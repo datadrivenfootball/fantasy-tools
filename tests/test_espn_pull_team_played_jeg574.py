@@ -24,6 +24,19 @@ sys.path.insert(0, str(ROOT / "pipelines"))
 sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
 
 
+# Cases from the season. From the first Week 17 kickoff on these jobs keep what the site has (JEG-2109), so they must not
+# follow the real clock. Started and stopped by hand: pytest does not run unittest's module cleanups.
+IN_SEASON = mock.patch("lib.final_week.is_final", lambda now=None: False)
+
+
+def setUpModule():
+    IN_SEASON.start()
+
+
+def tearDownModule():
+    IN_SEASON.stop()
+
+
 def _load(name, path):
     spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
@@ -145,8 +158,8 @@ class PullMainPerTeamWindowTest(unittest.TestCase):
         self.assertEqual([1, 2, 3, 4], meta["played_weeks"])
         by_team = {pl["team"]: pl for pl in side["players"].values()}
         for team, pl in by_team.items():
-            self.assertEqual(list(range(5, 19)), pl["ros_weeks"], team)
-            self.assertEqual(13, pl["games_remaining"], team)  # 14 weeks, one bye
+            self.assertEqual(list(range(5, 18)), pl["ros_weeks"], team)
+            self.assertEqual(12, pl["games_remaining"], team)  # weeks 5-17 (JEG-2109), one bye
             self.assertEqual(9, pl["bye_week"], team)
             # 50 rush yards x 0.1 = 5 half-PPR points per game week
             self.assertAlmostEqual(5.0 * pl["games_remaining"], pl["ros"]["half_ppr"], places=1)
@@ -158,8 +171,8 @@ class PullMainPerTeamWindowTest(unittest.TestCase):
         import games_remaining as gr
         _, _, csv_text = self.run_pull(PLAYED_THURSDAY)
         rows = list(csv.DictReader(io.StringIO(csv_text)))
-        self.assertEqual({"5-18"}, {r["weeks_covered"] for r in rows})
-        self.assertEqual((5, 18), gr.window_from_rows(rows))
+        self.assertEqual({"5-17"}, {r["weeks_covered"] for r in rows})
+        self.assertEqual((5, 17), gr.window_from_rows(rows))
 
     def test_guard_fails_on_the_mixed_state(self):
         # Negative test: the pre-fix mix of per-team windows must be rejected.

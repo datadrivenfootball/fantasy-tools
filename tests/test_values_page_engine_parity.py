@@ -110,6 +110,9 @@ READ_TABLE_JS = """() => {
   const ci = k => thKeys.indexOf(k);
   const colDdf = ci('ddf'), colCbs = ci('cbs'), colFc = ci('fc');
 
+  // JEG-1912: a DDF number carries the DD unit, a dash does not.
+  const dd = t => t.endsWith('\u202FDD') ? t.slice(0, -3) : t === '—' ? t : t + ' (no DD unit)';
+
   /* ---- iterate visible table rows ---- */
   const rows = [];
   document.querySelectorAll('#rows tr[data-i]').forEach(tr => {
@@ -125,7 +128,7 @@ READ_TABLE_JS = """() => {
     if (!eng) return;
 
     /* cell text */
-    const ddfText = colDdf >= 0 && cells[colDdf] ? cells[colDdf].textContent.trim() : '';
+    const ddfText = colDdf >= 0 && cells[colDdf] ? dd(cells[colDdf].textContent.trim()) : '';
     const cbsText = colCbs >= 0 && cells[colCbs] ? cells[colCbs].textContent.trim() : '';
     const fcText  = colFc  >= 0 && cells[colFc]  ? cells[colFc].textContent.trim()  : '';
 
@@ -173,7 +176,8 @@ READ_BUYSELL_JS = r"""() => {
     const ddfEl = row.querySelector('.bs-ddf');
     const mktEl = row.querySelector('.bs-mkt');
     /* Charts cell text includes the src count badge (e.g. "32.14 3/4"); strip it */
-    const ddfText = ddfEl ? ddfEl.textContent.trim() : '';
+    // JEG-1912: a DDF number carries the DD unit
+    const ddfText = ddfEl ? ddfEl.textContent.trim().replace(/\u202FDD$/, '') + (/\u202FDD$/.test(ddfEl.textContent) ? '' : ' (no DD unit)') : '';
     const mktRaw  = mktEl ? mktEl.textContent.trim() : '';
     const mktText = mktRaw.replace(/[ \t]*\d+\/4[ \t]*$/, '').trim();
 
@@ -446,11 +450,11 @@ class ValuesPageEngineParityTest(unittest.TestCase):
         html = (DIST / 'values.html').read_text(encoding='utf-8')
         js = (DIST / 'values-buysell.js').read_text(encoding='utf-8')
         self.assertIn('Each list is ranked by the gap to the Charts average (the last column); a player is listed in Buy '
-                      'when his DDF Value is above the Charts average, and in Sell when it is below.', html)
+                      'when their DDF Value is above the Charts average, and in Sell when it is below.', html)
         for code in ('const byGap=(a,b)=>Math.abs(b.g.g)-Math.abs(a.g.g);', 'p.yours&&p.mkt>p.ddf', '!p.yours&&p.ddf>p.mkt'):
             self.assertIn(code, js, 'Buy / Sell ranking or filter changed; update its note in values.html')
         # JEG-1805: Jeremy chose the two-item 0.0 / dash legend (Dec 10); it still names both ways an estimate is made.
-        self.assertIn("<strong>— (dash)</strong>: the engine filled him in from the other charts or the chart’s own curve", html)
+        self.assertIn("<strong>— (dash)</strong>: the engine filled the player in from the other charts or the chart’s own curve", html)
         self.assertIn('when only one of the two has an indexed value for the player, it is DDF Value minus that one', html)
 
     def test_guard_fails_on_stale_value(self):

@@ -332,39 +332,64 @@ class SimulatorCheapEnd(unittest.TestCase):
 
 
 SIM_RIVAL_BIDS_JS = """
-import { simulate, POLICIES, rivalCap, bandOf, BANDS, RIVAL_BIDS, OLD_RIVAL_BIDS } from './tools/draft_sim.mjs';
-import { salesByBand, fitScore, simBands } from './tools/draft_noise_calibrate.mjs';
+import { simulate, POLICIES, rivalCap, rivalReserve, bandOf, BANDS, EVEN_RIVAL_BIDS, VARIED_RIVAL_BIDS, OLD_RIVAL_BIDS } from './tools/draft_sim.mjs';
+import { salesByBand, fitScore, simBands, unpricedSplit, realMaxBids, topThree } from './tools/draft_noise_calibrate.mjs';
 
-// A 120-player dollar curve shaped like the 2026 market (stars near $60, a
-// long $1-5 tail), then players the market leaves unpriced; the platform still
-// puts a few dollars on the first 25 of those, as ESPN does.
+// A 120-player market shaped like the USO 2026 room (JEG-2111): the same
+// number of players per price band as its sales (27 at $35+, 23 at $15-35, 27
+// at $5-15, 43 at $1-5; docs/draft-tool/engine.md), a $68.50 top price, and
+// straight lines between the band edges, which puts the $1-5 mean at $3 (USO
+// $2.99). Then players the market leaves unpriced; the platform puts a few
+// dollars on the first 5 of those, as ESPN did.
+const KNOTS = [[0, 68.5], [27, 35], [50, 15], [77, 5], [120, 1]];
+const curve = i => {
+  const n = KNOTS.findIndex(([at]) => at > i), [x0, y0] = KNOTS[n - 1], [x1, y1] = KNOTS[n];
+  return y0 + (y1 - y0) * (i - x0) / (x1 - x0);
+};
 const players = {}, market = {}, platform = {}, values = {}, ecrRank = {};
 const cycle = ['RB', 'WR', 'WR', 'RB', 'TE', 'WR', 'QB', 'RB', 'WR'];
 for (let i = 0; i < 260; i += 1) {
   const k = String(1000 + i);
   players[k] = { pos: cycle[i % cycle.length], name: k };
   ecrRank[k] = i + 1;
-  if (i < 120) { market[k] = 1 + 60 * Math.exp(-i / 33); values[k] = market[k] - 1; }
-  if (i < 145) platform[k] = i < 120 ? market[k] : 3;
+  if (i < 120) { market[k] = curve(i); values[k] = market[k] - 1; }
+  if (i < 125) platform[k] = i < 120 ? market[k] : 3;
 }
 const source = Object.fromEntries(Object.keys(market).map(k => [k, 'proj']));
 const prices = { players, ours: market, market, platform, values, source, ecrRank };
 const league = {teams:12,budget:200,minBid:1,slots:{QB:1,RB:2,WR:3,TE:1,FLEX:1,K:1,DST:1,BN:5}};
 const policy = POLICIES.find(p => p.name === 'B');
 const run = rivalBids => Array.from({ length: 6 }, (_, d) => simulate({ prices, league, policy, draft: d, seed: 5, rivalBids }));
-const before = run(OLD_RIVAL_BIDS), after = run(RIVAL_BIDS), byDefault = run(undefined);
+const before = run(OLD_RIVAL_BIDS), even = run(EVEN_RIVAL_BIDS), after = run(VARIED_RIVAL_BIDS), byDefault = run(undefined);
+const checkpoints = [135];
+const late = rivalBids => {
+  const runs = Array.from({ length: 12 }, (_, d) => simulate({ prices, league, policy, draft: d, seed: 5, rivalBids, checkpoints }));
+  return { top: runs.reduce((t, r) => t + topThree(r.maxBids[135]), 0) / runs.length, split: unpricedSplit(runs.flatMap(r => r.saleLog), prices) };
+};
+const keepers = [{ key: '1000', team: 0, price: 50 }, { key: '1001', team: 3, price: 5 }];
+const kept = simulate({ prices, league, policy, draft: 1, seed: 5, keepers, checkpoints: [0] });
+const paste = ['1.\tA One (Det - RB)\t$60\tX', '2.\tK Two (Dal - K)\t$3\tY', '3.\tB Three (Atl - WR)\t$10\tY', '4.\tC Four (Atl - WR)\t$2\tX'].join('\\n');
 const bandMarket = Object.fromEntries(BANDS.map(([name], b) => {
   const v = Object.values(market).filter(x => bandOf(x) === b);
   return [name, v.length ? v.reduce((t, x) => t + x, 0) / v.length : 0];
 }));
 const real = salesByBand([{key:'a',price:1},{key:'b',price:3},{key:'c',price:4},{key:'d',price:6}], {c:3,d:5});
-process.stdout.write(JSON.stringify({ before: simBands(before), after: simBands(after), bandMarket, real,
+process.stdout.write(JSON.stringify({
+  late: { even: late(EVEN_RIVAL_BIDS), varied: late(VARIED_RIVAL_BIDS) },
+  variedFilled: POLICIES.map(policy => [policy.name, Array.from({ length: 6 }, (_, d) => simulate({ prices, league, policy, draft: d, seed: 5, rivalBids: VARIED_RIVAL_BIDS }))
+    .every(r => r.filled && r.unspent >= 0 && r.bands.every(b => Number.isInteger(b.paid)))]),
+  reserves: [rivalReserve(0.9, EVEN_RIVAL_BIDS), rivalReserve(0, VARIED_RIVAL_BIDS),
+    Array.from({ length: 2000 }, (_, i) => rivalReserve((i + 0.5) / 2000, VARIED_RIVAL_BIDS)).reduce((a, b) => a + b, 0) / 2000],
+  kept: { sold: kept.saleLog.map(s => s.key).filter(k => k === '1000' || k === '1001'), start: kept.maxBids[0] },
+  realMax: realMaxBids(paste, { budget: 100, slots: { RB: 1, WR: 1, K: 1 } }, [1, 2, 3]),
+  before: simBands(before), even: simBands(even), after: simBands(after), bandMarket, real,
+  bandCounts: BANDS.map((_, b) => Object.values(market).filter(x => bandOf(x) === b).length),
   sameDefault: JSON.stringify(after) === JSON.stringify(byDefault),
   filled: POLICIES.map(policy => [policy.name, Array.from({ length: 6 }, (_, d) => simulate({ prices, league, policy, draft: d, seed: 5 }))
     .every(r => r.filled && r.unspent >= 0)]),
   caps: [rivalCap(100, 5, 0) === Infinity, rivalCap(100, 5, 4), rivalCap(20, 5, 4), rivalCap(9, 5, 4), rivalCap(5, 5, 4), rivalCap(7, 1, 4)],
   fractionalCaps: [rivalCap(100, 4, 3.75), rivalCap(20, 5, 3.75), rivalCap(9, 5, 3.75)],
-  wholeDollars: Array.from({ length: 2 }, (_, d) => simulate({ prices, league, policy, draft: d, seed: 5, rivalBids: { ...RIVAL_BIDS, reserve: 3.75 } }))
+  wholeDollars: Array.from({ length: 2 }, (_, d) => simulate({ prices, league, policy, draft: d, seed: 5, rivalBids: { ...EVEN_RIVAL_BIDS, reserve: 3.75 } }))
     .every(r => Number.isInteger(r.unspent) && r.bands.every(b => Number.isInteger(b.paid))),
   score: fitScore({ unpriced: { meanPrice: 3 } }, { unpriced: { meanPrice: 2, se: 0.5 } }, ['unpriced']) }));
 """
@@ -381,17 +406,23 @@ class SimulatorRivalBids(unittest.TestCase):
 
     def test_cheap_players_sell_above_market_by_default(self):
         """USO 2026 paid 1.5x market for $1-5 players and $1.74 for unpriced
-        ones; without the reserve the simulator sold both below that."""
+        ones; without the reserve the simulator sold both below that. The
+        default is the varied rivals (Jeremy, 2026-12-26; JEG-2111)."""
         d = self.data
+        self.assertEqual(d["bandCounts"], [0, 43, 27, 23, 27])
         self.assertTrue(d["sameDefault"])
         market = d["bandMarket"]["$1-5"]
         self.assertLess(d["before"]["$1-5"]["meanPrice"], market)
-        self.assertGreater(d["after"]["$1-5"]["meanPrice"], 1.2 * market)
-        self.assertGreater(d["after"]["unpriced"]["meanPrice"], d["before"]["unpriced"]["meanPrice"] + 0.2)
+        for rule in ("after", "even"):
+            with self.subTest(rule=rule):
+                self.assertGreater(d[rule]["$1-5"]["meanPrice"], 1.2 * market)
+                self.assertGreater(d[rule]["unpriced"]["meanPrice"], d["before"]["unpriced"]["meanPrice"] + 0.2)
 
     def test_stars_do_not_get_dearer(self):
         d = self.data
-        self.assertLessEqual(d["after"]["$35+"]["meanPrice"], d["before"]["$35+"]["meanPrice"])
+        for rule in ("after", "even"):
+            with self.subTest(rule=rule):
+                self.assertLessEqual(d[rule]["$35+"]["meanPrice"], d["before"]["$35+"]["meanPrice"])
 
     def test_every_policy_still_fills_within_budget(self):
         self.assertEqual([name for name, ok in self.data["filled"] if not ok], [])
@@ -414,6 +445,38 @@ class SimulatorRivalBids(unittest.TestCase):
         self.assertEqual((real["unpriced"]["meanPrice"], real["unpriced"]["se"], real["unpriced"]["atMin"]), (2, 1, 0.5))
         self.assertEqual((real["$1-5"]["meanPrice"], real["$1-5"]["meanMarket"]), (5, 4))
         self.assertEqual(self.data["score"], 4)
+
+    def test_varied_rivals_fill_within_budget_in_whole_dollars(self):
+        self.assertEqual([name for name, ok in self.data["variedFilled"] if not ok], [])
+        self.assertEqual(len(self.data["variedFilled"]), 8)
+
+    def test_varied_rivals_are_broke_by_the_endgame(self):
+        """JEG-2111: with one equal reserve the top three max bids after 135
+        sales stayed at $13-16; USO 2026's were $4, $4 and $2."""
+        late = self.data["late"]
+        self.assertLess(late["varied"]["top"], 0.6 * late["even"]["top"])
+
+    def test_varied_rivals_move_both_unpriced_groups_toward_the_real_room(self):
+        """Players with an ESPN value sold too high (USO $2.60), those with no
+        price anywhere at a flat $1 (USO $1.62)."""
+        even, varied = self.data["late"]["even"]["split"], self.data["late"]["varied"]["split"]
+        self.assertLess(varied["espnValue"]["meanPrice"], even["espnValue"]["meanPrice"] - 0.5)
+        self.assertGreater(varied["noPrice"]["meanPrice"], even["noPrice"]["meanPrice"] + 0.3)
+
+    def test_reserve_varies_by_rival_around_the_same_mean(self):
+        flat, lowest, mean = self.data["reserves"]
+        self.assertEqual((flat, lowest), (4, 0))
+        self.assertAlmostEqual(mean, 4, delta=0.05)
+
+    def test_keepers_start_on_rosters_and_are_not_sold(self):
+        # $198 less 12 other open slots is $186; the two keeper teams start
+        # with $148 and $193 and 12 open slots.
+        self.assertEqual(self.data["kept"]["sold"], [])
+        self.assertEqual(self.data["kept"]["start"], [186] * 10 + [182, 137])
+
+    def test_real_max_bids_take_kickers_off_up_front(self):
+        # X: $100, 3 slots, pays $60 then $2. Y: $97, 2 slots, pays $10.
+        self.assertEqual(self.data["realMax"], {"1": [96, 39], "2": [87, 39], "3": [87, 38]})
 
 
 if __name__ == "__main__":

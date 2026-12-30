@@ -5,8 +5,10 @@ name: Projection capture, Sunday pre-kickoff (JEG-944)
 # (ESPN's comes from espn-weekly-store.yml's Sunday run). It pulls the two sources and runs
 # pipelines/capture_projections_only.py: writes public.source_projection_captures only. It
 # does not touch cbs_ros_projections or razzball_projections and dispatches nothing, so it
-# can never move a published value. A missing copy is failed loudly by
-# pipelines/check_projection_captures.py in espn-weekly-store.yml.
+# can never move a published value. The regular CBS and Razzball syncs save no Sunday copy
+# (JEG-2270), so this job and the backstop in espn-weekly-store.yml are its only writers.
+# A missing copy is failed loudly by pipelines/check_projection_captures.py in
+# espn-weekly-store.yml.
 #
 # Scheduler owner: Supabase pg_cron `projection-capture-sunday` (15:30 UTC Sunday),
 # supabase/migrations/jeg944_source_projection_captures_20261023.sql. No `schedule:`.

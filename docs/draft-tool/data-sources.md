@@ -36,7 +36,21 @@ node tools/draft_pull_health.mjs [--now <iso>] [--mock-data <json_file>]
 ADP (`ffc_adp`) is read from `draft_adp`, because `draft_pulls` accepts only the
 other two names: a failed ADP day shows as stale, not failed.
 
-Tests: `tests/test_draft_pull_health.py` (ok, stale per season window, failed status, missing source, boundary).
+It also checks how old the content is, because a source can be pulled on time and still serve old numbers. The limit
+is 7 days in June and July and 3 days from August 1 to September 9; outside those dates the age only shows.
+
+| Source | Where its content date comes from |
+| --- | --- |
+| `fantasypros_ecr` | The date FantasyPros states (`draft_pulls.source_updated_at`) |
+| `ffc_adp` | The last day of the drafts behind the averages (`draft_adp.drafts_to`), the oldest of the three scorings |
+| `espn` | The feed states none. The newest pull's published value, average price paid and ADP are compared with earlier pulls: "unchanged 5d", or "8d+" when the oldest pull read was already the same |
+
+A source that loses its date fails the check inside those dates ("content date missing").
+
+Tests: `tests/test_draft_pull_health.py` (ok, stale per season window, failed status, missing source, boundary, content age, ESPN comparison, ADP dates).
+
+This tool runs by hand and records nothing. The monitor proves the pull ran with its own check, `draft_pull`, daily at
+11:45 UTC: `supabase/migrations/draft_pull_check_20261226.sql` (JEG-1603, applied 2026-12-29). A miss is a warning.
 
 ## The pull components
 
@@ -47,7 +61,8 @@ Tests: `tests/test_draft_pull_health.py` (ok, stale per season window, failed st
 | Tables and view | `supabase/migrations/draft_tool_phase0_20261127.sql` (`draft_pulls`, `draft_market_values`, `draft_market_latest`) | Applied 2026-11-27 |
 | Original flat daily schedule | `supabase/migrations/draft_pull_schedule_20261127.sql` (pg_cron `draft-pull-daily`, `15 11 * * *`) | Applied 2026-11-27; superseded by cadence migration |
 | Seasonal cadence schedule | `supabase/migrations/draft_pull_cadence_20261217.sql` | Applied 2026-12-17 (JEG-1956) |
-| ADP table and view (JEG-2156) | `supabase/migrations/draft_adp_20261224.sql` (`draft_adp`, `draft_adp_latest`) | Not applied yet; apply it before deploying the function that writes it |
+| Carries in the projections view (JEG-2305) | `draft_projections_latest` with `rush_att` (migration written, on branch `claude/JEG-2305-carries-view`) | **Not applied**: needs Jeremy's yes, as an approved view in `config/security_approvals.json` |
+| ADP table and view (JEG-2156) | `supabase/migrations/draft_adp_20261224.sql` (`draft_adp`, `draft_adp_latest`) | Applied 2026-12-24; `draft-pull` v7 deployed the same day |
 | Local runner | `tools/draft_pull.mjs` | Ran once 2026-11-27 |
 | Health check | `tools/draft_pull_health.mjs` | Added 2026-12-17 (JEG-1956) |
 

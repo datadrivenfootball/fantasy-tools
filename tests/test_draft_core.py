@@ -168,6 +168,73 @@ return [at + H, at + 24 * H, at + 26 * H, at + 80 * H].map(t => D.staleness(inpu
         self.assertEqual(PULLED_AT[:10], "2026-11-28")
 
 
+    def test_january_to_may_allows_the_weekly_pull(self):
+        """JEG-2247: the pull is weekly January to May, so a 3-day-old pull is not stale then."""
+        out = run("""
+const ages = (day, hours) => hours.map(h => D.staleness({ asOf: { pullDate: day, pulledAt: day + 'T11:15:00Z' } }, Date.parse(day + 'T11:15:00Z') + h * 3600000));
+return { jan: ages('2027-01-04', [72, 191, 193]), may: ages('2027-05-17', [191, 193]), june: ages('2027-06-02', [24, 26]) };
+""")
+        self.assertEqual([s["stale"] for s in out["jan"]], [False, False, True])
+        self.assertEqual([s["stale"] for s in out["may"]], [False, True])
+        self.assertEqual([s["stale"] for s in out["june"]], [False, True])
+
+
+class SeasonRollover(unittest.TestCase):
+    """JEG-2247: FantasyPros and ESPN change season on different days; the board never mixes the two."""
+
+    BODY = """
+const rank = (id, name) => ({ source: 'fantasypros_ecr', scoring: 'HALF', source_player_id: id, player_name: name, pos: 'RB', team: 'DET', rank_overall: 1, tier: 1 });
+const price = (id, name, dollars) => ({ source: 'espn', scoring: 'PPR', source_player_id: id, player_name: name, pos: 'RB', team: 'DET', dollars });
+const rows = { 'fantasypros_ecr|2027-05-10': [rank('1', 'Old Back')], 'espn|2027-05-10': [price('9', 'Old Back', 55)], 'espn|2027-05-17': [price('9', 'Old Back', 55)],
+  'fantasypros_ecr|2027-05-17': [rank('2', 'New Back')], 'espn|2027-05-24': [price('8', 'New Back', 60)] };
+const pull = (source, pull_date, season) => ({ source, pull_date, season, status: 'ok', pulled_at: pull_date + 'T11:15:00Z' });
+const load = async pulls => {
+  const newest = {}; pulls.forEach(p => { if (!newest[p.source] || p.pull_date > newest[p.source]) newest[p.source] = p.pull_date; });
+  const asked = [];
+  const fetch = async url => {
+    const u = decodeURIComponent(url), at = u.split('/rest/v1/')[1], table = at.split('?')[0]; asked.push(at);
+    let out = [];
+    if (table === 'draft_pulls') out = pulls.slice().sort((a, b) => a.pull_date < b.pull_date ? 1 : -1);
+    if (table === 'draft_market_latest') out = Object.keys(newest).flatMap(s => rows[s + '|' + newest[s]]);
+    if (table === 'draft_market_values') out = rows[/source=eq[.](\\w+)/.exec(at)[1] + '|' + /pull_date=eq[.]([\\d-]+)/.exec(at)[1]];
+    if (table === 'draft_adp_latest') out = [{ scoring: 'HALF', teams: 12, player_name: 'New Back', pos: 'RB', team: 'DET', adp: 3, drafts_from: '2027-05-01', drafts_to: '2027-05-20' }];
+    return { ok: true, status: 200, json: async () => out };
+  };
+  const b = await D.loadSupabase({ fetch });
+  return { season: b.season, players: b.players.map(p => [p.name, !!p.ecr.HALF, p.espn.PPR || null]), sources: Object.values(b.asOf.sources).map(s => s.season),
+    pullDate: b.asOf.pullDate, adp: Object.keys(b.adp || {}), projections: asked.find(a => /^draft_projections/.test(a)), latest: asked.some(a => /^draft_market_latest/.test(a)) };
+};
+const old = [pull('fantasypros_ecr', '2027-05-10', 2026), pull('espn', '2027-05-10', 2026)];
+return {
+  before: await load(old),
+  half: await load(old.concat([pull('fantasypros_ecr', '2027-05-17', 2027), pull('espn', '2027-05-17', 2026)])),
+  both: await load(old.concat([pull('fantasypros_ecr', '2027-05-17', 2027), pull('espn', '2027-05-24', 2027)])),
+};
+"""
+
+    def setUp(self):
+        self.out = run(self.BODY)
+
+    def test_one_source_ahead_keeps_the_whole_board_on_the_old_season(self):
+        half = self.out["half"]
+        self.assertEqual((half["season"], half["sources"]), (2026, [2026, 2026]))
+        self.assertEqual(half["players"], [["Old Back", True, 55]])
+        self.assertIn("season=eq.2026", half["projections"])
+        self.assertEqual(half["adp"], [])
+
+    def test_the_board_moves_when_both_sources_have(self):
+        both = self.out["both"]
+        self.assertEqual((both["season"], both["sources"]), (2027, [2027, 2027]))
+        self.assertEqual(both["players"], [["New Back", True, 60]])
+        self.assertIn("season=eq.2027", both["projections"])
+        self.assertEqual(both["adp"], ["HALF"])
+
+    def test_one_season_reads_the_latest_view_as_before(self):
+        before = self.out["before"]
+        self.assertEqual((before["season"], before["latest"]), (2026, True))
+        self.assertEqual(before["players"], [["Old Back", True, 55]])
+
+
 class BoardSpeed(unittest.TestCase):
     def test_a_sale_recomputes_under_200_ms(self):
         out = run("""
@@ -345,6 +412,87 @@ def _dst_raw(espn_team: str = "BUF", fp_team: str = "BUF", extra_market: list | 
          "rank_overall": 1, "tier": 1, "rank_sd": 2.0},
     ] + (extra_market or [])
     return {"pulls": [], "projections": [], "market": market, "vegas": []}
+
+
+class OnePlayerTwoPositions(unittest.TestCase):
+    """JEG-2304: sources that disagree on position must not make one person two players."""
+
+    @staticmethod
+    def _row(source, sid, name, pos, team, **kw):
+        return dict({"source": source, "scoring": "STD", "source_player_id": sid, "player_name": name, "pos": pos, "team": team}, **kw)
+
+    def _players(self, rows, name, projections=()):
+        b = run("return D.assemble(input);", {"pulls": [], "vegas": [], "market": rows, "projections": list(projections)})
+        return [p for p in b["players"] if p["name"] == name], b
+
+    def test_joins_on_name_and_team(self):
+        got, b = self._players([self._row("espn", "5", "Connor Heyward", "TE", "JAX", dollars=1, aav=0.2),
+                                self._row("fantasypros_ecr", "9", "Connor Heyward", "RB", "JAC", rank_overall=300, tier=12)], "Connor Heyward")
+        self.assertEqual([(p["key"], p["pos"]) for p in got], [("espn:5", "TE")])
+        self.assertEqual((got[0]["espn"]["STD"], got[0]["ecr"]["STD"]["rank"]), (1, 300))
+        self.assertEqual(b["keyAliases"], {"fp:9": "espn:5"})  # an old link to the other copy still opens
+
+    def test_projection_position_wins(self):
+        proj = {"player_key": "77", "player_name": "Connor Heyward", "position": "TE", "team": "LV"}
+        got, _ = self._players([self._row("espn", "5", "Connor Heyward", "RB", "LV", dollars=1)], "Connor Heyward", [proj])
+        self.assertEqual([(p["key"], p["pos"], p["espn"]["STD"]) for p in got], [("77", "TE", 1)])
+
+    HEYWARD = [dict(source="espn", scoring="STD", source_player_id="5", player_name="Connor Heyward", pos="TE", team="LV"),
+               dict(source="fantasypros_ecr", scoring="STD", source_player_id="9", player_name="Connor Heyward", pos="RB", team="LV", rank_overall=300)]
+
+    def test_draft_position_joins_at_either_position(self):
+        for pos in ("TE", "RB"):
+            b = run("return D.assemble(input);", {"pulls": [], "vegas": [], "projections": [], "market": self.HEYWARD,
+                                                  "adp": [{"scoring": "HALF", "teams": 12, "player_name": "Connor Heyward", "pos": pos, "team": "LV", "adp": 180.5}]})
+            self.assertEqual([p.get("adp") for p in b["players"]], [{"HALF": 180.5}])
+
+    def test_alias_follows_a_later_projection_key(self):
+        proj = {"player_key": "77", "position": "TE", "team": "LV"}  # no name: takes over the market player's key
+        got, b = self._players(self.HEYWARD, "Connor Heyward", [proj])
+        self.assertEqual(([p["key"] for p in got], b["keyAliases"]), (["77"], {"fp:9": "77"}))
+
+    def test_three_positions_are_one_player(self):
+        third = dict(self.HEYWARD[1], source="other", source_player_id="3", pos="WR")
+        self.assertEqual(len(self._players(self.HEYWARD + [third], "Connor Heyward")[0]), 1)
+
+    def test_two_people_stay_two(self):
+        other_team = [self._row("espn", "5", "Sam Same", "TE", "LV"), self._row("fantasypros_ecr", "9", "Sam Same", "RB", "SEA", rank_overall=9)]
+        no_team = [self._row("espn", "5", "Sam Same", "TE", "LV"), self._row("fantasypros_ecr", "9", "Sam Same", "RB", None, rank_overall=9)]
+        same_team = [self._row("espn", "5", "Sam Same", "TE", "LV"), self._row("fantasypros_ecr", "9", "Sam Same", "RB", "LV", rank_overall=9),
+                     self._row("fantasypros_ecr", "8", "Sam Same", "TE", "LV", rank_overall=50)]
+        for rows in (other_team, no_team, same_team):
+            got, b = self._players(rows, "Sam Same")
+            self.assertEqual((len(got), b["keyAliases"]), (2, {}))
+
+
+class AdpJoin(unittest.TestCase):
+    """JEG-1959: average draft position joins by name and position, defenses by team, and changes nothing else."""
+
+    ADP = [{"scoring": "HALF", "teams": 12, "player_name": "Bills Defense", "pos": "DST", "team": "BUF", "adp": 140.2, "drafts_from": "2026-09-08", "drafts_to": "2026-09-13"},
+           {"scoring": "PPR", "teams": 12, "player_name": "Nobody We Know", "pos": "RB", "team": "BUF", "adp": 9.1, "drafts_from": "2026-09-08", "drafts_to": "2026-09-15"}]
+
+    def test_joins_and_adds_no_player(self):
+        raw = _dst_raw()
+        plain = run("return D.assemble(input);", raw)
+        got = run("return D.assemble(input);", dict(raw, adp=self.ADP))
+        self.assertEqual(plain["adp"], {})
+        self.assertEqual(got["adp"], {"HALF": {"from": "2026-09-08", "to": "2026-09-13", "teams": 12}})  # no PPR player matched
+        dst = next(p for p in got["players"] if p["pos"] == "DST")
+        self.assertEqual(dst.pop("adp"), {"HALF": 140.2})
+        got["adp"] = {}
+        self.assertEqual(got, plain)  # nothing else moved, and the unknown player was not added
+
+    def test_failed_adp_request_still_loads_the_board(self):
+        r = run("""
+const asked = [];
+const page = adp => async url => { asked.push(url); if (/draft_adp_latest/.test(url)) return adp;
+  const rows = /draft_pulls/.test(url) ? input.pulls : /draft_market_latest/.test(url) ? input.market : [];
+  return { ok: true, status: 200, json: async () => rows, text: async () => '' }; };
+const good = await D.loadSupabase({ fetch: page({ ok: true, status: 200, json: async () => input.adp }) });
+const bad = await D.loadSupabase({ fetch: page({ ok: false, status: 500, json: async () => ({}), text: async () => 'no' }) });
+return { good: good.adp, bad: bad.adp, same: good.players.length === bad.players.length, asked: asked.filter(u => /draft_adp/.test(u)).length };
+""", dict(_dst_raw(), adp=self.ADP))
+        self.assertEqual((list(r["good"]), r["bad"], r["same"], r["asked"]), (["HALF"], {}, True, 2))
 
 
 class DstTeamJoin(unittest.TestCase):

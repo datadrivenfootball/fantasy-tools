@@ -8,7 +8,7 @@ TradeValueV2.applyLinkLeague). Before the fix they were not saved, so a reload p
 Checks under Standard, Half PPR and PPR, after opening the link and again after a reload:
   - the engine holds USO's scoring, team count and roster;
   - all six reported players keep their standard-bench values; with CBS explicitly shown (the local server holds
-    CBS), Kyren is not priced at the default settings' value, read on the same inputs before the link was opened.
+    CBS), the six are not priced at the default settings' values, read on the same inputs before the link was opened.
 The numbers move with each input refresh (55.8 / 45.9 on the inputs of 2026-10-30 at c7c8800b, 54.3 at USO's settings
 after the next comparison rebuild), so the test compares settings on one set of inputs instead of pinning a number.
 """
@@ -109,7 +109,8 @@ class LinkSettingsReloadTest(unittest.TestCase):
             self.assertEqual(reloaded["teamsLoaded"], 12)
             self.assertEqual(reloaded["kyren"], opened["kyren"], "a reload prices Kyren Williams differently from the link")
             self.assertEqual(reloaded["kyrenLive"], opened["kyrenLive"], "with CBS shown, a reload prices Kyren Williams differently from the link")
-            self.assertNotEqual(reloaded["kyrenLive"], fresh["kyrenLive"], "with CBS shown, a reload prices Kyren Williams at the default settings")
+            # All six at full precision: one player's rounded price can match at both settings (21.4 == 21.4, JEG-1745).
+            self.assertNotEqual(reloaded["sentinels"], fresh["sentinels"], "with CBS shown, a reload prices the six players at the default settings")
             print(f"\nKyren Williams with CBS shown: defaults {fresh['kyrenLive']}, link {opened['kyrenLive']}, reload {reloaded['kyrenLive']}")
         self.assertEqual(self.problems, [])
 

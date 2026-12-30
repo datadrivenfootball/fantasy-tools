@@ -11,7 +11,7 @@ written.
 
 | File | Keys, in order | Rows |
 |---|---|---|
-| `grid.json` | `v, build, as_of, week, prior_week, held, stamp, cells, mkt_basis, notice, ddf_basis` | `cells` is the list of the 1,728 cell ids; `mkt_basis` and `notice` come from `config/public_build/market_basis.json`; `ddf_basis` is `"charts"` or `"projections"`, the family DDF Value averages at the default cell (JEG-2063) |
+| `grid.json` | `v, build, as_of, week, prior_week, held, stamp, cells, mkt_basis, notice, ddf_basis, prior_note` | `cells` is the list of the 1,728 cell ids; `mkt_basis` and `notice` come from `config/public_build/market_basis.json`; `ddf_basis` is `"charts"` or `"projections"`, the family DDF Value averages at the default cell (JEG-2063); `prior_note` says why no change since last week is shown (the two weeks' projections end at different NFL weeks, JEG-2109), and then `prior_week` is null and the page ignores the rows' `prior`; otherwise null |
 | `players.json` | `v, build, fields, rows` | `key, name, pos, team` (same as answers), `status` (JEG-1814: the roster status the Find a player card names, such as `Injured reserve`; null for an active or unknown one, and for one the bake inferred) |
 | `<cell>.json` | `v, cell, build, as_of, week, fields, alloc, bench_share, rows` | `key, ddf, tier, prior, agr, mkt, vaw, sd, low, mkt_sd` |
 
@@ -116,7 +116,8 @@ unchanged (the mean VORP of the four charts that have one), except that since JE
 out") a held chart is left out, as `ddf` does. On the projections basis it is the mean
 VORP of the projections version's own inputs (`ddfByVersion.projections.sources`), the sources `ddf` averages then:
 every current, not hidden projection that prices the position, one whose list does not reach him counting 0
-(projections are never missing; lead 2026-12-22; in `ddf` too since JEG-2081, Jeremy 2026-12-22, "Count it as 0"). A projection held for
+(projections are never missing; lead 2026-12-22; in `ddf` too since JEG-2081, Jeremy 2026-12-22, "Count it as 0"; a player
+Razzball drops keeps his last number for 3 days first, JEG-2174). A projection held for
 him (Razzball's `rz_held`, JEG-555, JEG-611) is skipped, not 0, and so is one whose holds are unknown
 (docs/methodology.md, JEG-1992).
 Under 2 inputs it is null (the Market Consensus rule; lead's pick 2026-12-22), which on the projections basis means

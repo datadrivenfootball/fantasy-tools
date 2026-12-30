@@ -484,7 +484,8 @@ class WatchdogStaleTest(ClockMixin, unittest.TestCase):
         """The committed season-end file parses, is for this season, and names known chart sources."""
         import nfl_week
         ends = week_state.season_end()
-        self.assertEqual(ends, {"usatoday": 12, "fantasypros": 12, "cbs": 13})
+        self.assertEqual(ends, {"usatoday": 12, "fantasypros": 12, "cbs": 13,
+                                "espn": 17, "cbsros": 17, "razzball": 17})
         doc = json.loads((Path(__file__).resolve().parents[1] / week_state.SEASON_END_FILE).read_text(encoding="utf-8"))
         self.assertEqual(doc["season"], nfl_week.SEASON)
         for entry in doc["sources"].values():

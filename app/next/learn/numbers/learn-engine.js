@@ -109,7 +109,8 @@
 
   /* JEG-2102: what each projection gives one player in DDF Value, read from the engine's own list of the sources it
      averaged for him (ddfByVersion.blended.sources), so the shown sum has the engine's divisor.
-       value  averaged at its adjusted value
+       value  averaged at its adjusted value; lastListed = the date Razzball dropped him after, while his last
+              number is kept (3 days, JEG-2174), or absent
        zero   averaged as 0: it prices his position but does not project him (JEG-2081)
        held   not averaged: held for the week, or our hold on this one number (rz_held)
        none   not averaged for another reason (it does not price the position, or whether he is held is unknown) */
@@ -117,7 +118,11 @@
     return PROJECTIONS.filter(function (s) { return inputs.indexOf(s) >= 0 || heldInputs.indexOf(s) >= 0; }).map(function (s) {
       var adj = sources[s] ? sources[s].adjusted : null;
       if (heldInputs.indexOf(s) >= 0) return { source: s, state: 'held', value: null, week: true };
-      if (averaged.indexOf(s) >= 0) return adj === null ? { source: s, state: 'zero', value: 0 } : { source: s, state: 'value', value: adj };
+      if (averaged.indexOf(s) >= 0) {
+        if (adj === null) return { source: s, state: 'zero', value: 0 };
+        var last = s === 'razzball' && !earlier ? row.rz_carried_from : null;
+        return last ? { source: s, state: 'value', value: adj, lastListed: last } : { source: s, state: 'value', value: adj };
+      }
       if (s === 'razzball' && row.rz_held && !earlier) return { source: s, state: 'held', value: null, week: false };
       return { source: s, state: 'none', value: null };
     });
@@ -194,7 +199,8 @@
 
     var startSlots = ['QB', 'RB', 'WR', 'TE', 'FLEX', 'SUPERFLEX'].reduce(function (t, k) { return t + (settings.roster[k] || 0); }, 0);
     var pie = finite(vp.pie);
-    var perSlot = pie !== null && settings.teams && startSlots ? pie / (settings.teams * startSlots) : null;
+    // JEG-1745: the pie is 200 per team by default (budget x teams).
+    var perTeam = pie !== null && settings.teams ? pie / settings.teams : null;
 
     var srcMeta = {};
     SOURCES.forEach(function (s) {
@@ -218,9 +224,9 @@
 
     return {
       settings: settings,
-      meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf || null, build: meta.buildTag || null,
+      meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf || null, build: meta.buildTag || null, builtAt: meta.builtAt || null,
         ddfBasis: meta.ddfBasis || null },   // JEG-2063 / JEG-1992: "charts" | "projections"
-      pie: pie, perSlot: perSlot !== null && Math.abs(perSlot - Math.round(perSlot)) < 1e-6 ? Math.round(perSlot) : perSlot,
+      pie: pie, perTeam: perTeam !== null && Math.abs(perTeam - Math.round(perTeam)) < 1e-6 ? Math.round(perTeam) : perTeam,
       startSlots: startSlots,
       family: family, inputs: inputs, heldInputs: heldInputs, lateInputs: lateInputs, charts: charts, earlier: !!meta.earlierWeek,
       basis: basis ? { isDefault: basis.isDefault !== false, label: basis.label || '', percents: basis.percents || {} } : { isDefault: true, label: '', percents: {} },
@@ -540,7 +546,7 @@
     players.forEach(function (p, i) { p.rank = i + 1; });
     return {
       settings: settings,
-      meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf ? String(meta.asOf).slice(0, 10) : null, build: meta.buildTag || null, ddfBasis: meta.ddfBasis || null },
+      meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf ? String(meta.asOf).slice(0, 10) : null, build: meta.buildTag || null, builtAt: meta.builtAt || null, ddfBasis: meta.ddfBasis || null },
       players: players,
       overrides: players.filter(function (p) { return p.overrideSet; }).length
     };
@@ -589,10 +595,26 @@
     var b = C.getBasis ? C.getBasis() : null;
     if (b && b.isDefault === false) C.setBasis(null, false);
   }
+  /* JEG-1774: when assets/comparison-sources-data.json cannot be fetched, the engine never becomes ready and
+     ddf-engine.js gives up only after a minute. product-data.js (JEG-1774) exposes `detailFailed`, a Promise
+     that rejects the moment the detail asset has exhausted all its attempts. We race it against E.ready so the
+     error box appears immediately — no polling timer, no multiple-timer risk from repeated load() calls. */
+  function readyOrDataFailure(ready) {
+    var P = window.TradeValueProductData;
+    var fail = P && P.detailFailed ? P.detailFailed : null;
+    return fail ? Promise.race([ready, fail]) : ready;
+  }
+  /* JEG-2205: after a load() that failed because there was no engine yet: fn runs once when it comes, and load() works. */
+  var cameLate = false;
+  function onArrival(fn) {
+    boot().then(function (E) {
+      if (E.arrived && !(E.controls && E.controls())) E.arrived.then(function () { cameLate = true; fn(); });
+    }, function () { /* no engine */ });
+  }
   function load(settings) {
     /*<public>pending += 1;
     var done = function (v) { pending -= 1; return v; }, fail = function (e) { pending -= 1; throw e; };
-    </public>*/return boot().then(function (E) { return E.ready; }).then(function (C) {
+    </public>*/return boot().then(function (E) { return cameLate ? E.arrived : readyOrDataFailure(E.ready); }).then(function (C) {
       var E = engine();
       C = E.controls() || C;
       pinDefaultBasis(C);
@@ -610,7 +632,7 @@
   window.DDFLearnEngine = {
     /*<private>*/CHARTS: CHARTS, LABELS: LABELS, /*</private>*/SCORING_LABEL: SCORING_LABEL,
     load: load, snapshot: snapshot, /*<private>*/health: health, buildUp: buildUp, worked: worked, fillMethods: fillMethods, buildUpSources: buildUpSources, sourceUrl: sourceUrl,/*</private>*/
-    rosterLabel: rosterLabel, boot: boot,
+    rosterLabel: rosterLabel, boot: boot, onArrival: onArrival,
     onRebuild: /*<private>*/function (fn) { var E = engine(); if (E && E.on) E.on(fn); else pendingRebuild.push(fn); }/*</private>*//*<public>function (fn) {
       var settled = function () { var E = engine(); if (!pending && !(E.status && E.status().state === 'working')) fn(); };
       var E = engine();

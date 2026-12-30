@@ -7,7 +7,7 @@
  * No value math here. docs/public-data.md describes the files.
  *
  * Data (relative to the page, or window.DDF_PUBLIC_DATA):
- *   data/grid.json     {v, build, as_of, week, prior_week, held, stamp, cells:[cell id], mkt_basis, notice, ddf_basis}
+ *   data/grid.json     {v, build, as_of, week, prior_week, held, stamp, cells:[cell id], mkt_basis, notice, ddf_basis, prior_note}
  *   data/players.json  {v, build, fields:[key, name, pos, team, status], rows}
  *   data/<cell>.json   {v, cell, build, as_of, week, fields, alloc, bench_share, rows}
  *                      rows: [key, ddf, tier, prior, agr ('h'|'m'|'l'), mkt, vaw, sd, low, mkt_sd]
@@ -32,6 +32,7 @@
  *
  * API: window.DDF.engine (tests/node/public_engine_parity_check.cjs pins the list)
  *   ready                 Promise<controls>, after the first table loaded (or it is known that there is none)
+ *   arrived               ready for a page that has shown its error already: resolves, never rejects (ddf-engine.js, JEG-2205)
  *   leagueReady           Promise<controls>, as soon as the names, grid.json and the reader's league are in. Forms and name
  *                         lists wait for this one: a table can take SERVER_LIMIT_MS (JEG-2161)
  *   controls()            the value-controls object (read-only use; settings go through apply), null before leagueReady
@@ -176,7 +177,7 @@
       var ov = table && entry !== null && entry !== undefined;
       return {player_key: Number(p.key), name: p.n, pos: p.pos, team: p.team, offRosterStatus: p.status,
         values: {ddf_value: value, perceived: c ? c.perceived : null}, estimated: {}, missingReasons: {},
-        ddfTier: c ? c.tier : null, ddfPrior: c ? c.prior : null, ddfPipelineValue: base,
+        ddfTier: c ? c.tier : null, ddfPrior: c && !(GRID && GRID.prior_note) ? c.prior : null, ddfPipelineValue: base,
         valueOverride: ov ? value : null, valueOverrideSpec: ov ? entry : null,
         ddfLowConfidence: c ? c.low : false, consensus: c ? c.consensus : null, vaw: c ? c.vaw : null,
         ddfNoise: c ? c.sd : 0, perceivedNoise: c ? c.mktSd : 0};
@@ -199,6 +200,21 @@
     var list = buildRows().map(record).filter(function (p) { return p.ddf !== null; });
     cache = {list: list, byKey: new Map(list.map(function (p) { return [p.key, p]; }))};
     return cache;
+  }
+  /* JEG-1505: the players in players.json with no row in the table in use, by name, as ddf-engine.js unpriced(): for search
+     boxes and pick lists only, never in players() or player(). DDF Value is 0; their status is on the row. */
+  function unpriced() {
+    if (!current) return [];
+    build();
+    if (!cache.unpriced) {
+      cache.unpriced = buildRows().filter(function (r) { return !cache.byKey.has(String(r.player_key)); }).map(function (r) {
+        var p = record(Object.assign({}, r, {values: {ddf_value: 0, perceived: null}, ddfPipelineValue: 0}));
+        p.ddf = p.base = 0; p.ov = false; p.ovSpec = null;   // a saved override on him is ignored, as before
+        p.unpriced = true; p.why = "";
+        return p;
+      }).sort(function (a, b) { return a.n.localeCompare(b.n); });
+    }
+    return cache.unpriced;
   }
   function changed() {
     rows = null; cache = null;
@@ -515,7 +531,8 @@
     var prior = GRID && Number.isInteger(GRID.prior_week) ? GRID.prior_week : null;
     var week = current && Number.isInteger(current.doc.week) ? current.doc.week : (GRID ? GRID.week : null);
     var available = Object.keys(values).length > 0;
-    return Promise.resolve({available: available, reason: available ? null : "no prior week at these settings", series: "ddf_value",
+    return Promise.resolve({available: available, reason: available ? null
+      : (GRID && typeof GRID.prior_note === "string" && GRID.prior_note) || "no prior week at these settings", series: "ddf_value",
       values: values, currentValues: now, priorWeek: prior, currentWeek: week, week: prior});
   }
 
@@ -526,6 +543,7 @@
     var ws = data.workspaces.find(function (w) { return w && w.id === data.activeId; }) || data.workspaces[0];
     if (!ws || !Array.isArray(ws.teams) || !ws.teams.length) return null;
     var teams = ws.teams.map(function (t, i) {
+      t = t || {};   // a damaged saved league still loads
       return {id: String(t.id), name: String(t.name || ("Team " + (i + 1))),
         keys: new Set((t.entries || []).filter(function (e) { return e && e.key !== undefined && e.key !== null; }).map(function (e) { return String(e.key); }))};
     });
@@ -703,9 +721,11 @@
 
   DDF.engine = {
     ready: ready, leagueReady: leagueReady,
+    arrived: new Promise(function (resolve) { ready.then(resolve, function () { /* no later try here: ready says so */ }); }),
     controls: function () { return GRID ? C : null; },   // null until there are names, as in ddf-engine.js
     players: function () { return build().list; },
     player: function (key) { return build().byKey.get(String(key)) || null; },
+    unpriced: unpriced,
     settings: settings, defaultRoster: defaultRoster, defaultTeams: defaultTeams, rosterText: rosterText,
     isStandardRoster: isStandardRoster, apply: apply, applyVisit: applyVisit, endVisit: endVisit, meta: meta,
     status: function () { return clone(status); },

@@ -163,7 +163,8 @@ def run_ref(included: list, hidden: list, fixture: Path = FIXTURE) -> dict:
     s = fx["setting"]
     league = ref.League(teams=s["teams"], slots=dict(s["slots"]), flex=s["flex"], superflex=s["superflex"],
                         bench=s["bench_per_team"], bench_share=s["bench_share"],
-                        flex_eligible=tuple(s["flex_eligible"]), seat_sigma=s.get("seat_sigma"))
+                        flex_eligible=tuple(s["flex_eligible"]), seat_sigma=s.get("seat_sigma"),
+                        pie_basis=s.get("pie_basis") or ref.DEFAULT_PIE_BASIS)
     sources = {}
     for k, v in fx["inputs"].items():
         key = RENAME.get(k, k)
@@ -585,7 +586,7 @@ class LinearFitFingerprint(unittest.TestCase):
             files = {
                 "grid": {"v": 1, "build": "b", "as_of": "2026-12-22T00:00:00+00:00", "week": 16, "prior_week": 15,
                          "held": False, "stamp": None, "cells": [cell], "mkt_basis": "projections", "notice": None,
-                         "ddf_basis": "projections"},
+                         "ddf_basis": "projections", "prior_note": None},
                 "players": {"v": 1, "build": "b", "fields": pds.PLAYER_FIELDS,
                             "rows": [[k, f"P{k}", self.pos_of[k], "", None] for k in keys]},
                 cell: {"v": 1, "cell": cell, "build": "b", "as_of": "2026-12-22T00:00:00+00:00", "week": 16,

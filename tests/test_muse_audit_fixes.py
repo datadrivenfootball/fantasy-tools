@@ -102,8 +102,8 @@ class ValuesMethodologyWording(unittest.TestCase):
         self.assertNotIn("live market</a>: live market activity", self.page)
 
     def test_zero_and_dash_are_a_two_item_legend(self):
-        self.assertIn('<ul class="vlegend-zero"><li><strong>0.0</strong>: he’s past the end of that chart’s list', self.page)
-        self.assertIn("<li><strong>— (dash)</strong>: the engine filled him in from the other charts", self.page)
+        self.assertIn('<ul class="vlegend-zero"><li><strong>0.0</strong>: the player is past the end of that chart’s list', self.page)
+        self.assertIn("<li><strong>— (dash)</strong>: the engine filled the player in from the other charts", self.page)
         self.assertNotIn("indexed value shows 0.0 if he falls past", self.page)
 
 
@@ -136,7 +136,7 @@ class ZeroValueCardNamesStatus(unittest.TestCase):
         out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
         self.assertEqual(json.loads(out), [True, True, False, False, False, False, False])
         self.assertIn('id="vfind-zero"', src)
-        self.assertIn("${zero?ZERO_NOTE:", src)
+        self.assertIn("${zero?ZERO_NOTE+", src)
         self.assertIn('class="vfind-rs"', src)
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")

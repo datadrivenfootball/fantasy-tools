@@ -5,7 +5,7 @@
 // Usage:
 //   node tools/draft_sim.mjs --fp fp.json --vegas vegas.json --espn espn.json \
 //     --ecr-dir <dir> [--actuals weekly_actuals.csv] [--drafts 200] [--seed 1] \
-//     [--rivals calibrated|old] > sim.json
+//     [--rivals varied|calibrated|old] > sim.json
 //
 // League: Jeremy's 2026 auction league settings (12 teams, half PPR with
 // Yahoo scoring, QB/2RB/3WR/TE/FLEX/K/DEF/5 bench). Budget $200 is assumed.
@@ -17,8 +17,10 @@
 // Rivals: each rival's limit for a player = room price now (engine opponent
 // model, market/platform blend, inflated) x its own seeded noise (lognormal,
 // sigma 0.2) x need (1 starting slot, 0.6 bench only), capped at its max bid
-// and at what it lets itself spend with $4 kept per other open slot
-// (RIVAL_BIDS, fitted to USO 2026 prices; JEG-1979).
+// and at what it lets itself spend with a reserve kept per other open slot.
+// By default each rival draws its own reserve (mean $4) and likes some players
+// (VARIED_RIVAL_BIDS; JEG-2111). --rivals calibrated keeps $4 for every rival
+// (EVEN_RIVAL_BIDS, fitted to USO 2026 prices; JEG-1979).
 // Rivals nominate by a two-exponential draw on rank among the players they
 // can roster (NOM_DRAW, fitted to the USO 2026 auction's real nomination
 // order by tools/draft_nom_calibrate.mjs; JEG-1739).
@@ -30,11 +32,14 @@
 //   A         walk-away on targets and neutrals, push floor A on fades
 //   B         our roster value (buy limit) on everyone
 //   C         B on targets; B plus bounded overreach (push floor C) otherwise
+//   plan      the roster planner's breakeven (draft_planner.mjs, JEG-2288);
+//             our nominations stay the engine's, so only the bid differs
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { buildPrices, ecrRanks, espnTable } from "./draft_backtest.mjs";
 import { realizedPoints } from "./draft_outcome.mjs";
+import { createPlanner, planSlot } from "./draft_planner.mjs";
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -96,20 +101,31 @@ export const bandOf = v => (!(v > 0) ? 0 : BANDS.findIndex(([, lo, hi], i) => i 
 const STARTERS = { QB: 1, RB: 2, WR: 3, TE: 1, FLEX: 1 };
 // How rivals bid (JEG-1979). A rival's limit is
 //   need x (room price x lognormal(sigma) x tendency + normal(dollarSd)),
-// capped by his max bid and by rivalCap(reserve).
+// raised to what he set aside for one slot if he likes the player (like),
+// and capped by his max bid and by rivalCap(his reserve).
 //   sigma     relative spread of opinion, the same at every price
 //   dollarSd  whole-dollar spread on top; 0, see below
-//   reserve   dollars a rival keeps back for each other open slot
+//   reserve   dollars a rival keeps back for each other open slot, on average
+//   varied    each rival draws his own reserve per draft (exponential with
+//             that mean: many keep little, a few keep a lot); false = all equal
+//   like      chance that a rival likes a given player and will pay up to one
+//             slot's reserve for him, whatever the published price
 // The cheap end was a cash problem, not a noise problem: with no reserve half
 // the rivals are down to a $1-2 max bid when most $1-5 players come up, and
 // no noise can lift a bid past that. reserve 4 is fitted to the unpriced,
 // $1-5 and $5-15 bands of the USO 2026 auction (109 sales) by
 // tools/draft_noise_calibrate.mjs, 2026-12-23; 3.75 fits about as well. With
 // the reserve in place a dollarSd of 1.5 fits no better, so it stays 0.
-// One league, one season.
-export const OLD_RIVAL_BIDS = { sigma: 0.2, dollarSd: 0, reserve: 0 }; // before JEG-1979
-export const RIVAL_BIDS = { sigma: 0.2, dollarSd: 0, reserve: 4 };
-export const RIVAL_BID_MODELS = { old: OLD_RIVAL_BIDS, calibrated: RIVAL_BIDS };
+// VARIED_RIVAL_BIDS (JEG-2111, 2026-12-26): with one equal reserve the top
+// rivals still held $13-16 bids after 135 sales (USO $2-4) and players with no
+// price anywhere sold for $1. Varying the reserve fixes the first, like the
+// second. Closer to both real auctions, and the default since 2026-12-26
+// (Jeremy): see docs/draft-tool/engine.md, "Reserves that vary by rival".
+export const OLD_RIVAL_BIDS = { sigma: 0.2, dollarSd: 0, reserve: 0, varied: false, like: 0 }; // before JEG-1979
+export const EVEN_RIVAL_BIDS = { ...OLD_RIVAL_BIDS, reserve: 4 };
+export const VARIED_RIVAL_BIDS = { ...EVEN_RIVAL_BIDS, varied: true, like: 0.3 };
+export const RIVAL_BID_MODELS = { old: OLD_RIVAL_BIDS, calibrated: EVEN_RIVAL_BIDS, varied: VARIED_RIVAL_BIDS };
+export const DEFAULT_RIVALS = "varied";
 // Bots are not the engine's opponent model (review of f662c66): each bot has
 // its own market/platform blend (uniform 0-1; the model assumes 0.5) and its
 // own position tendencies (lognormal, sigma 0.1), drawn per draft.
@@ -151,7 +167,7 @@ function mulberry32(a) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const uniform = (...parts) => mulberry32(hash32(parts.join("|")))();
+export const uniform = (...parts) => mulberry32(hash32(parts.join("|")))();
 function gauss(...parts) {
   const u1 = Math.max(1e-12, uniform(...parts, "a")), u2 = uniform(...parts, "b");
   return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
@@ -186,15 +202,18 @@ export function rivalCap(budgetLeft, open, reserve) {
   return Math.max(Math.floor(budgetLeft - reserve * (open - 1)), Math.floor(budgetLeft / open));
 }
 
-function slotFor(open, pos) {
-  if ((open[pos] || 0) > 0) return pos;
-  if (["RB", "WR", "TE"].includes(pos) && (open.FLEX || 0) > 0) return "FLEX";
-  if ((open.BN || 0) > 0) return "BN";
-  return null;
+// One rival's reserve for a draft, from a uniform u in [0, 1).
+export function rivalReserve(u, { reserve, varied }) {
+  return varied ? -reserve * Math.log(1 - u) : reserve;
 }
 
-// Best lineup value of a roster under one value map.
-export function starterValue(roster, pos, val) {
+// Best lineup value of a roster under one value map. slots: only for a league
+// with RB/WR or WR/TE slots; every other one uses STARTERS.
+export function starterValue(roster, pos, val, slots) {
+  if (slots) {
+    const list = roster.slice().sort((a, b) => (val[b] || 0) - (val[a] || 0)), at = E.fillLineup(slots, list.map(k => pos[k])).slots;
+    return list.reduce((t, k, i) => t + (at[i] ? val[k] || 0 : 0), 0);
+  }
   const byPos = { QB: [], RB: [], WR: [], TE: [] };
   roster.forEach(k => byPos[pos[k]] && byPos[pos[k]].push(k));
   Object.values(byPos).forEach(l => l.sort((a, b) => (val[b] || 0) - (val[a] || 0)));
@@ -207,11 +226,16 @@ export function starterValue(roster, pos, val) {
   return total;
 }
 
-export function simulate({ prices: realPrices, league, policy: pol, draft, seed, teams = 12, truth = false, rivalBids = RIVAL_BIDS }) {
+// keepers: [{key, team, price}] already rostered; team is an index, rotated by
+// draft so no seat always holds the same keepers. checkpoints: sale counts at
+// which to record every open team's max bid (result.maxBids).
+export function simulate({ prices: realPrices, league, policy: pol, draft, seed, teams = 12, truth = false, rivalBids = RIVAL_BID_MODELS[DEFAULT_RIVALS], keepers = [], checkpoints = [] }) {
   const prices = truth ? truthWorld(realPrices, seed, draft) : realPrices;
   const policy = pol.rule;
   const simLeague = { teams, budget: league.budget - (league.slots.K + league.slots.DST) * league.minBid,
-    minBid: league.minBid, slots: { QB: 1, RB: 2, WR: 3, TE: 1, FLEX: 1, BN: league.slots.BN } };
+    minBid: league.minBid, slots: { QB: 1, RB: 2, WR: league.slots.WR, TE: 1, FLEX: 1, BN: league.slots.BN } };
+  const narrow = E.hasNarrowFlex(league.slots);
+  if (narrow) Object.assign(simLeague.slots, { FLEX: league.slots.FLEX || 0, RBWR: league.slots.RBWR || 0, WRTE: league.slots.WRTE || 0 });
   const totalOurSlots = Object.values(simLeague.slots).reduce((a, b) => a + b, 0);
   const pos = Object.fromEntries(Object.entries(prices.players).map(([k, p]) => [k, p.pos]));
   const me = Math.floor(uniform(seed, draft, "me") * teams);
@@ -222,18 +246,47 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
     available: Object.keys(prices.players),
     pos, prices: { ours: prices.ours, market: prices.market, platform: prices.platform, source: prices.source },
     ourFactor: pol.factor,
+    // Buy-limit options under test (JEG-2287); undefined = the board's rules.
+    // A planner's benchWeight is its own; the engine's stays at its default, or the prices it plans on would move.
+    upgradeRule: pol.upgradeRule, budgetRule: pol.budgetRule, benchWeight: policy === "plan" ? undefined : pol.benchWeight,
   };
   const rosters = Array.from({ length: teams }, () => []);
+  state.myRoster = rosters[me];
   const ours = { buys: [], pushWins: 0, aboveValue: 0, aboveValueDollars: 0, aboveWalkAway: 0, drained: 0 };
   const rivalSales = [];
   const sales = [];
+  const maxBids = {};
+  const planner = policy === "plan" ? createPlanner(prices, pos, { benchWeight: pol.benchWeight }) : null;
+  const reserves = state.teams.map(t => rivalReserve(uniform(seed, draft, t.id, "reserve"), rivalBids));
+  // One more player for a team, already on its roster.
+  const fill = (t, slot) => {
+    if (!narrow) { t.open[slot] -= 1; return; }
+    const has = rosters[t.id].slice().sort((a, b) => (prices.ours[b] || 0) - (prices.ours[a] || 0)).map(k => pos[k]);
+    const line = E.fillLineup(simLeague.slots, has);
+    Object.keys(t.open).forEach(s => { t.open[s] = simLeague.slots[s] - line.slots.filter(x => x === s).length; });
+    t.open.BN -= line.slots.filter(x => !x).length;
+    t.starts = line.starts;
+    t.starting = has.filter((_, i) => line.slots[i]);
+  };
+  if (narrow) state.teams.forEach(t => { t.starts = E.fillLineup(simLeague.slots, []).starts; });
   let nominator = Math.floor(uniform(seed, draft, "first") * teams);
   const openTotal = t => Object.values(t.open).reduce((a, b) => a + b, 0);
   // A team that still has open slots but no player left who fits them can
   // neither nominate nor buy (a real league fills it from waivers).
-  const canStillBuy = t => openTotal(t) > 0 && state.available.some(k => slotFor(t.open, pos[k]));
+  const canStillBuy = t => openTotal(t) > 0 && state.available.some(k => planSlot(t, pos[k]));
+  keepers.forEach(k => {
+    const t = state.teams[(k.team + draft) % teams];
+    const slot = planSlot(t, pos[k.key]);
+    t.budgetLeft -= k.price;
+    rosters[t.id].push(k.key);
+    fill(t, slot);
+    state.available = state.available.filter(x => x !== k.key);
+  });
   let guard = 0;
   while (state.teams.some(canStillBuy) && guard < 1000) {
+    if (checkpoints.includes(sales.length)) {
+      maxBids[sales.length] = state.teams.filter(t => openTotal(t) > 0).map(t => E.maxBid(t, simLeague)).sort((a, b) => b - a);
+    }
     guard += 1;
     while (!canStillBuy(state.teams[nominator])) nominator = (nominator + 1) % teams;
     const nomTeam = state.teams[nominator];
@@ -243,7 +296,7 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
       key = plays.length ? plays[0].key : null;
     }
     if (!key) {
-      const can = rivalOrder(state.available.filter(k => slotFor(nomTeam.open, pos[k])), prices);
+      const can = rivalOrder(state.available.filter(k => planSlot(nomTeam, pos[k])), prices);
       const h = uniform(seed, draft, guard, "nom-mix") < NOM_DRAW.w ? NOM_DRAW.short : NOM_DRAW.long;
       key = can[rankDraw(can.length, uniform(seed, draft, guard, "nom"), h)];
     }
@@ -252,10 +305,10 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
       platform: E.inflation(state, state.prices.platform) };
     const model = E.opponentModel(state, key, { cache });
     const bids = [];
-    const nRivals = state.teams.filter(t => t.id !== me && openTotal(t) > 0 && slotFor(t.open, pos[key])).length;
+    const nRivals = state.teams.filter(t => t.id !== me && openTotal(t) > 0 && planSlot(t, pos[key])).length;
     const shift = runnerUpShift(nRivals);
     state.teams.forEach(t => {
-      if (openTotal(t) === 0 || !slotFor(t.open, pos[key])) return;
+      if (openTotal(t) === 0 || !planSlot(t, pos[key])) return;
       const mb = E.maxBid(t, simLeague);
       if (mb < simLeague.minBid) return;
       let limit;
@@ -275,7 +328,10 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
         if (policy === "walkaway") limit = row.walkAway;
         else if (policy === "A") { limit = pf.classification === "fade" ? (pf.pushFloor.A || 0) : row.walkAway; mode = pf.classification === "fade" ? "push" : "buy"; }
         else if (policy === "B") limit = pf.buyLimit;
+        else if (policy === "plan") limit = planner.breakeven(state, key, cache);
         else { limit = pf.classification === "target" ? pf.buyLimit : (pf.pushFloor.C || 0); mode = (pf.pushFloor.C || 0) > pf.buyLimit ? "push" : "buy"; }
+        // Bid level (JEG-2284): our limit times pol.scale, never past our max bid.
+        if (pol.scale != null && pol.scale !== 1) limit = Math.min(mb, Math.round((limit || 0) * pol.scale));
         bids.push({ id: t.id, limit: Math.max(0, limit), mode, value: pf.rosterValue, walkAway: pf.walkAway });
       } else {
         const need = E.needFactor(t, pos[key]);
@@ -288,7 +344,9 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
         // Math.round (vs floor) spreads bids on cheap players across a 2-unit
         // range instead of collapsing them to a single integer.
         const dollars = rivalBids.dollarSd ? rivalBids.dollarSd * gauss(seed, draft, t.id, key, "dollar") : 0;
-        limit = Math.min(mb, rivalCap(t.budgetLeft, openTotal(t), rivalBids.reserve), Math.round(room * noise * need * tend + dollars * need));
+        const likes = rivalBids.like > 0 && uniform(seed, draft, t.id, key, "like") < rivalBids.like;
+        const wants = likes ? Math.floor(Math.min(reserves[t.id], t.budgetLeft / openTotal(t))) : 0;
+        limit = Math.min(mb, rivalCap(t.budgetLeft, openTotal(t), reserves[t.id]), Math.max(wants, Math.round(room * noise * need * tend + dollars * need)));
         if (t.id === nominator) limit = Math.max(limit, simLeague.minBid);
         bids.push({ id: t.id, limit: Math.max(0, limit) });
       }
@@ -303,11 +361,12 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
     const second = live.length > 1 ? live[1].limit : 0;
     const price = Math.max(simLeague.minBid, Math.min(win.limit, second + simLeague.minBid));
     const team = state.teams[win.id];
-    const slot = slotFor(team.open, pos[key]);
-    team.open[slot] -= 1;
+    const slot = planSlot(team, pos[key]);
+    if (planner) planner.record(state, key, price, cache);
     team.budgetLeft -= price;
     rosters[win.id].push(key);
-    sales.push({ band: bandOf(realPrices.market[key]), price, ours: win.id === me });
+    fill(team, slot);
+    sales.push({ key, band: bandOf(realPrices.market[key]), price, ours: win.id === me });
     state.available = state.available.filter(k => k !== key);
     if (win.id !== me && live.length > 1 && live[1].id === me) {
       // We set the price: what the winner would have paid without us.
@@ -326,7 +385,7 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
     nominator = (nominator + 1) % teams;
   }
   const roster = rosters[me];
-  const vals = prices.values;
+  const vals = prices.values, startSlots = narrow ? simLeague.slots : undefined;
   // Independent judges: market dollars, and DDF Value with hidden noise.
   const marketVals = prices.market;
   const truthVals = prices.truth || {};
@@ -335,14 +394,14 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
   // summed over the whole roster, so bench depth counts as well as starters.
   const realVals = prices.realized || {};
   return {
-    starterValue: starterValue(roster, pos, vals),
-    starterMarket: starterValue(roster, pos, marketVals),
-    starterTruth: starterValue(roster, pos, truthVals),
+    starterValue: starterValue(roster, pos, vals, startSlots),
+    starterMarket: starterValue(roster, pos, marketVals, startSlots),
+    starterTruth: starterValue(roster, pos, truthVals, startSlots),
     rosterRealized: roster.reduce((t, k) => t + (realVals[k] || 0), 0),
-    starterRealized: starterValue(roster, pos, realVals),
+    starterRealized: starterValue(roster, pos, realVals, startSlots),
     rosterMarket: roster.reduce((t, k) => t + (marketVals[k] || 0), 0),
     rosterValue: roster.reduce((t, k) => t + (vals[k] || 0), 0),
-    starterDollars: starterValue(roster, pos, prices.ours),
+    starterDollars: starterValue(roster, pos, prices.ours, startSlots),
     unspent: state.teams[me].budgetLeft - Object.values(state.teams[me].open).reduce((a, b) => a + b, 0) * simLeague.minBid,
     pushWins: ours.pushWins,
     aboveValue: ours.aboveValue,
@@ -352,6 +411,12 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
     aboveWalkAway: ours.aboveWalkAway,
     filled: openTotal(state.teams[me]) === 0,
     openLeft: Object.fromEntries(Object.entries(state.teams[me].open).filter(([, v]) => v > 0)),
+    // Every team's starters under each judge, for our rank in the room (JEG-2284).
+    // rosters: every team's players, for the season judge (JEG-2288).
+    rosters,
+    me, room: rosters.map(x => ({ ours: starterValue(x, pos, vals, startSlots), market: starterValue(x, pos, marketVals, startSlots),
+      truth: starterValue(x, pos, truthVals, startSlots), realized: starterValue(x, pos, realVals, startSlots) })),
+    maxBids, saleLog: sales.map(({ key, price, ours: mine }) => ({ key, price, mine })),
     sales: guard, poolLeft: state.available.length,
     // Cheap-end diagnostics by real market band: players sold, dollars paid,
     // mean position in the sale order (0 = first sale, 1 = last), our buys.
@@ -415,7 +480,7 @@ function main() {
     "half_ppr", Number(a.weeks || 11), keys);
   const LINEUP = JSON.parse(fs.readFileSync(path.join(ROOT, "config", "lineup_parameters.json"), "utf8"));
   prices.realized = E.ddfDraftValues({ league, players: prices.players, projections: { realized: pts }, lineupConfig: LINEUP }).values;
-  const rivals = a.rivals || "calibrated", rivalBids = RIVAL_BID_MODELS[rivals];
+  const rivals = a.rivals || DEFAULT_RIVALS, rivalBids = RIVAL_BID_MODELS[rivals];
   if (!rivalBids) throw new Error(`--rivals must be one of ${Object.keys(RIVAL_BID_MODELS).join(", ")}`);
   const results = {}, allRuns = {}, truthRuns = {}, truthResults = {};
   POLICIES.forEach(policy => {

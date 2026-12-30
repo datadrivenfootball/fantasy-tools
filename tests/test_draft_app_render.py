@@ -94,7 +94,7 @@ class DraftPage(unittest.TestCase):
         slots_per_team = 15
         total = 12 * slots_per_team
         want_order = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "K", "DST", "BN"]
-        used = {"arrow": 0, "search": 0, "walk": 0, "push": 0, "mine": 0, "sold": 0, "undo": 0}
+        used = {"arrow": 0, "search": 0, "undo": 0}
         timings = []
         for n in range(total):
             st = page.evaluate(STATE_JS)
@@ -105,12 +105,13 @@ class DraftPage(unittest.TestCase):
             slot = next(s for s in want_order if team["open"][s] > 0)
             fits = {"FLEX": ("RB", "WR", "TE"), "SUPERFLEX": ("QB", "RB", "WR", "TE"), "BN": ("QB", "RB", "WR", "TE")}.get(slot, (slot,))
             target = next(p for p in st["avail"] if p["pos"] in fits)
-            # pick the player: arrows when he is near the selection, "/" search otherwise
+            # pick the player: arrows when he is near the top, "/" search otherwise
             vis = st["visible"]
-            if target["k"] in vis and st["sel"] in vis and abs(vis.index(target["k"]) - vis.index(st["sel"])) <= 6:
-                step = vis.index(target["k"]) - vis.index(st["sel"])
-                for _ in range(abs(step)):
-                    kb.press("ArrowDown" if step > 0 else "ArrowUp")
+            self.assertIsNone(st["sel"])  # nobody is up after a sale; the first arrow marks the top row
+            if target["k"] in vis and vis.index(target["k"]) <= 6:
+                step = vis.index(target["k"]) + 1
+                for _ in range(step):
+                    kb.press("ArrowDown")
                 used["arrow"] += 1
             else:
                 kb.press("/")
@@ -120,26 +121,9 @@ class DraftPage(unittest.TestCase):
             self.assertEqual(page.evaluate("DraftApp.app.sel"), target["k"])
             self.assertEqual(page.inner_text("#block-name"), target["name"])
             price = max(1, min(team["max"], round((target["market"] or 1) * 0.9)))
-            mine = buyer == st["me"]
-            if mine and target["walk"] >= 1 and (used["walk"] + used["push"]) % 2 == 0:
-                kb.press("w")
-                price = target["walk"]
-                used["walk"] += 1
-            elif mine and target["push"]:
-                kb.press("p")
-                price = target["push"]
-                used["push"] += 1
-            else:
-                kb.type(str(price))
-            self.assertEqual(page.input_value("#bid"), str(price))
-            if mine:
-                kb.press("m")
-                used["mine"] += 1
-            else:
-                kb.press("s")
-                self.assertTrue(page.is_visible("#buyers"))
-                kb.press(chr(ord("a") + buyer))
-                used["sold"] += 1
+            # Set bid and record sale via DraftApp API (W/P/M/S shortcuts removed in JEG-2291)
+            page.evaluate("p => DraftApp.setBid(String(p))", price)
+            page.evaluate("b => DraftApp.sell(b)", buyer)
             after = page.evaluate("() => ({ picks: DraftApp.app.state.picks, ms: DraftApp.app.lastMs })")
             self.assertEqual(after["picks"][-1], [target["k"], buyer, price])
             timings.append(after["ms"])
@@ -147,10 +131,8 @@ class DraftPage(unittest.TestCase):
                 kb.press("u")
                 self.assertEqual(page.evaluate("DraftApp.app.state.picks.length"), n)
                 self.assertEqual(page.evaluate("DraftApp.app.sel"), target["k"])
-                self.assertEqual(page.input_value("#bid"), str(price))
-                kb.press("m" if mine else "s")
-                if not mine:
-                    kb.press(chr(ord("a") + buyer))
+                page.evaluate("p => DraftApp.setBid(String(p))", price)
+                page.evaluate("b => DraftApp.sell(b)", buyer)
                 used["undo"] += 1
                 self.assertEqual(page.evaluate("DraftApp.app.state.picks.length"), n + 1)
         end = page.evaluate(STATE_JS)
@@ -179,12 +161,9 @@ class DraftPage(unittest.TestCase):
         kb = page.keyboard
         for n in range(23):
             kb.press("ArrowDown")
-            kb.type(str(3 + n))
-            if n % 5 == 0:
-                kb.press("m")
-            else:
-                kb.press("s")
-                kb.press(chr(ord("b") + n % 11))
+            # M/S shortcuts removed in JEG-2291; use DraftApp API
+            buyer_n = 0 if n % 5 == 0 else (n % 11) + 1
+            page.evaluate("function(args){ DraftApp.setBid(String(args[0])); DraftApp.sell(args[1]); }", [3 + n, buyer_n])
         page.evaluate("() => DraftApp.app.latestSave()")
         page.wait_for_function("() => /#s=/.test(location.hash) && DraftApp.app.token && location.hash === '#s=' + DraftApp.app.token")
         before = page.evaluate("() => ({ state: DraftApp.app.state, hash: location.hash, walk: [...document.querySelectorAll('#rows td[data-f=walk]')].map(c => c.textContent), count: document.querySelector('#pick-count').textContent })")
@@ -213,9 +192,9 @@ class DraftPage(unittest.TestCase):
         page = self.open()
         for n in range(6):
             page.keyboard.press("b")   # a copy the browser refuses (headless) opens Setup with the link shown
-            page.keyboard.type(str(2 + n))
-            page.keyboard.press("s")
-            page.keyboard.press(chr(ord("b") + n))
+            # S + team-letter removed in JEG-2291; use DraftApp API (ArrowDown selects first visible player)
+            page.keyboard.press("ArrowDown")
+            page.evaluate("function(args){ DraftApp.setBid(String(args[0])); DraftApp.sell(args[1]); }", [2 + n, (n + 1) % 12])
             # copy in the same task as the sale's save, before it can finish
             page.evaluate("() => { DraftApp.app.setup.linkShown = null; document.getElementById('save-link').click(); }")
             page.wait_for_function("() => DraftApp.app.setup.linkShown")
@@ -232,10 +211,10 @@ class DraftPage(unittest.TestCase):
           DraftCore.encodeState = s => { const slow = window.__slowNext; window.__slowNext = false;
             return enc(s).then(t => slow ? new Promise(r => setTimeout(() => r(t), 250)) : t); }; }""")
         for n in range(8):
-            page.keyboard.type(str(3 + n))
+            # S + team-letter removed in JEG-2291; use DraftApp API
+            page.keyboard.press("ArrowDown")
             page.evaluate("() => { window.__slowNext = true; }")
-            page.keyboard.press("s")
-            page.keyboard.press(chr(ord("b") + n))
+            page.evaluate("function(args){ DraftApp.setBid(String(args[0])); DraftApp.sell(args[1]); }", [3 + n, (n + 1) % 12])
             if n % 2:
                 page.keyboard.press("u")   # straight after the sale, while its save is still running
         page.wait_for_timeout(400)          # every slow save has finished
@@ -265,8 +244,9 @@ class DraftPage(unittest.TestCase):
         return "window.DRAFT_PREVIEW = { model: %s, state: %s };" % (json.dumps(model), json.dumps(state))
 
     def board_cells(self, page):
+        # JEG-2291: "walk" column now shows buyLimit (Bid to); "buy" column removed.
         return page.evaluate("""() => Object.fromEntries([...document.querySelectorAll('#rows tr[data-key]')].map(r =>
-          [r.getAttribute('data-key'), Object.fromEntries(['walk', 'push', 'buy'].map(f => [f, r.querySelector('td[data-f=' + f + ']').textContent]))]))""")
+          [r.getAttribute('data-key'), Object.fromEntries(['walk', 'push'].map(f => [f, r.querySelector('td[data-f=' + f + ']').textContent]))]))""")
 
     def test_worked_example_on_the_board_to_the_dollar(self):
         cell = lambda v: "–" if not v else "$%d" % v
@@ -274,24 +254,99 @@ class DraftPage(unittest.TestCase):
             page = self.open(script=self.worked_script(factor))
             cells = self.board_cells(page)
             for key, exp in expected.items():
-                self.assertEqual(cells[key], {"walk": cell(exp["walkAway"]), "push": cell(exp["pushFloor"]), "buy": cell(exp["buyLimit"])}, f"{key} ({factor})")
+                # JEG-2291: "walk" column now shows buyLimit (Bid to); pushFloor in "push" column; buy limit column removed.
+                self.assertEqual(cells[key], {"walk": cell(exp["buyLimit"]), "push": cell(exp["pushFloor"])}, f"{key} ({factor})")
             bids = page.evaluate("() => Object.fromEntries([...document.querySelectorAll('#maxbids .mb')].map(r => [r.getAttribute('data-team'), r.querySelector('[data-f=maxbid]').textContent]))")
             self.assertEqual(bids, {"0": "$13", "1": "$13", "2": "$27"})
             self.assertEqual(page.inner_text("#infl-room"), "+25.0%")
             self.assertEqual(page.inner_text("#infl-main"), "+25.0%" if factor == "room" else "−20.0%")
-            # the block leads with walk-away, then push floor and buy limit as separate numbers
+            # JEG-2291: block now shows Bid to (buyLimit) as main number, pushFloor in .pushto, walkAway in .fills
             page.evaluate("DraftApp.select('P5')")
-            lead = page.evaluate("() => [...document.querySelectorAll('#block .lead > div')].map(d => d.textContent)")
             p5 = expected["P5"]
-            self.assertEqual(lead, ["Walk-away$%d" % p5["walkAway"], "Push floor$%d" % p5["pushFloor"], "Buy limit$%d" % p5["buyLimit"]])
+            buy_text = page.evaluate("() => document.querySelector('#block-buy') && document.querySelector('#block-buy').textContent")
+            self.assertEqual(buy_text, "–" if not p5["buyLimit"] else "$%d" % p5["buyLimit"])
+            walk_text = page.evaluate("() => document.querySelector('#block-walk') && document.querySelector('#block-walk').textContent")
+            self.assertEqual(walk_text, "–" if not p5["walkAway"] else "$%d" % p5["walkAway"])
             self.assertEqual(self.errors, [])
+
+    # --------------------------------------------------------------------- 4b  No spare money (JEG-1960)
+    def _no_spare_script(self, extra_dollars: int = 0, broke_room: str = ""):
+        """Worked-example state where my team (A, me=0) has minBid * openSlots + extra_dollars left.
+
+        Base: team A bought P1 (RB, $15). Open = QB, WR, TE = 3 slots. Budget left = 15.
+        Add a QB buy at price that leaves exactly 2 open slots with (2*minBid + extra_dollars) dollars.
+        P5 is QB, minBid=1, so price = 15 - (2 + extra_dollars) = 13 - extra_dollars.
+        Result: open={WR, TE} (2 slots), budgetLeft = 2 + extra_dollars, maxBid = 1 + extra_dollars.
+        broke_room ("room" or "personal", the rate in use): nothing sold and every team has $1 per slot.
+        """
+        price_p5 = 13 - extra_dollars
+        # Inject P5 at the right price for team A into the state's picks.
+        # worked_script builds a state string; we patch it via DRAFT_PREVIEW overwrite.
+        ids = ["A", "B", "C"]
+        pos, ours, market, source, players = {}, {}, {}, {}, {}
+        for k, p in WORKED["players"].items():
+            pos[k], ours[k], market[k], source[k] = p["pos"], p["ours"], p["market"], "proj"
+            players[k] = {"key": k, "name": k, "pos": p["pos"], "team": ""}
+        for s in WORKED["sold"]:
+            pos[s["key"]] = s["pos"]
+            players[s["key"]] = {"key": s["key"], "name": s["key"], "pos": s["pos"], "team": ""}
+        # Also record P5 as sold
+        players["P5"] = {"key": "P5", "name": "P5", "pos": "QB", "team": ""}
+        pos["P5"] = "QB"
+        slots = {**dict(QB=0, RB=0, WR=0, TE=0, FLEX=0, SUPERFLEX=0, K=0, DST=0, BN=0), **WORKED["league"]["slots"]}
+        league = {"name": "Worked example", "teams": [{"name": i, "budget": 30} for i in ids],
+                  "budget": 30, "minBid": 1, "slots": slots,
+                  "scoring": {"pass_yds": 0.04, "pass_tds": 4, "ints": -2, "rush_yds": 0.1, "rush_tds": 6,
+                              "rec": 0.5, "rec_yds": 0.1, "rec_tds": 6, "fum_lost": -2}}
+        model = {"league": {"teams": 3, "budget": 30, "minBid": 1, "slots": slots, "scoring": league["scoring"]},
+                 "players": players, "pos": pos, "prices": {"ours": ours, "market": market, "source": source},
+                 "values": {}, "tiers": {},
+                 "order": list(WORKED["players"]) + [s["key"] for s in WORKED["sold"]] + ["P5"],
+                 "counts": {}}
+        picks = [[s["key"], ids.index(s["team"]), s["price"]] for s in WORKED["sold"]]
+        picks.append(["P5", 0, price_p5])  # team A buys P5 (QB)
+        state = {"v": 1, "league": league, "me": 0, "ourFactor": "personal", "overrides": {}, "picks": picks}
+        if broke_room:
+            league.update(budget=sum(slots.values()), teams=[{"name": i, "budget": sum(slots.values())} for i in ids])
+            state.update(picks=[], ourFactor=broke_room)
+        return "window.DRAFT_PREVIEW = { model: %s, state: %s };" % (json.dumps(model), json.dumps(state))
+
+    def test_no_spare_money_shows_text(self):
+        """When my team has only minBid per open slot left, infl-main shows 'No spare money' (JEG-1960).
+        The room-rate reference (infl-room) still shows a percentage (room has spare money).
+        """
+        page = self.open(script=self._no_spare_script(extra_dollars=0))
+        page.keyboard.press("b")  # board view
+        self.assertEqual(page.inner_text("#infl-main"), "No spare money")
+        # infl-room (room reference) still shows a rate; room surplus is positive
+        self.assertNotEqual(page.inner_text("#infl-room"), "No spare money")
+        self.assertRegex(page.inner_text("#infl-room"), r"[+−−][\d.]+%")
+        self.assertEqual(self.errors, [])
+
+    def test_a_room_with_no_spare_money_says_so(self):
+        for factor in ("room", "personal"):
+            with self.subTest(factor=factor):
+                page = self.open(script=self._no_spare_script(broke_room=factor))
+                page.keyboard.press("b")
+                self.assertEqual((page.inner_text("#infl-main"), page.inner_text("#infl-room")), ("No spare money",) * 2)
+                self.assertEqual(self.errors, [])
+
+    def test_one_dollar_spare_shows_percentage(self):
+        """$1 above the per-slot minimum => infl-main shows a percentage, not 'No spare money' (JEG-1960)."""
+        page = self.open(script=self._no_spare_script(extra_dollars=1))
+        page.keyboard.press("b")
+        infl = page.inner_text("#infl-main")
+        self.assertNotEqual(infl, "No spare money")
+        self.assertRegex(infl, r"[+−−][\d.]+%", f"Expected a percentage, got: {infl!r}")
+        self.assertEqual(self.errors, [])
 
     # --------------------------------------------------------------------- 5
     def test_stale_warning(self):
         fresh = self.open(script=preview_script(hours_after_pull=20))
         fresh.keyboard.press("b")
         self.assertEqual(fresh.locator("#stale").count(), 0)
-        self.assertEqual(fresh.inner_text("#updated"), "Updated 2026-11-28")
+        # JEG-2291: status strip only shows when last-sale or stale; #updated not shown pre-draft
+        self.assertEqual(fresh.locator("#updated").count(), 0)
         fresh.keyboard.press("v")
         self.assertEqual(fresh.inner_text("#v-updated"), "Updated 2026-11-28")
         self.assertEqual(fresh.locator("#v-stale").count(), 0)
@@ -333,18 +388,39 @@ class DraftPage(unittest.TestCase):
     def test_roster_screen(self):
         page = self.open()
         page.keyboard.press("b")
+        page.keyboard.press("ArrowDown")  # select first player so sell() has a target
         for price in ("31", "9", "4"):
-            page.keyboard.type(price)
-            page.keyboard.press("m")
+            # M shortcut removed in JEG-2291; use DraftApp API
+            page.evaluate("function(p){ DraftApp.setBid(p); DraftApp.sell(DraftApp.app.state.me); }", price)
+            page.keyboard.press("ArrowDown")
         page.keyboard.press("r")
         self.assertEqual(page.get_attribute("#app", "data-view"), "roster")
-        self.assertEqual(page.locator("#r-slots .slot[data-key]").count(), 3)
-        self.assertEqual(page.locator("#r-slots .slot.open").count(), 12)
-        self.assertIn("$44 spent · $156 left", page.inner_text("#r-money"))
+        self.assertEqual(page.locator("#r-slots .mr[data-key]").count(), 3)
+        self.assertEqual(page.locator("#r-slots .mr:not([data-key])").count(), 12)
+        self.assertEqual((page.inner_text("#r-left"), page.inner_text("#r-spent")), ("$156", "$44 of $44"))
         self.assertTrue(page.is_visible("#r-open"))
         self.assertTrue(page.is_visible("#r-byes"))
-        self.assertGreater(float(page.inner_text("#r-roster-value")), 0)
-        self.assertGreaterEqual(float(page.inner_text("#r-roster-value")), float(page.inner_text("#r-starter-value")))
+        def ddf(selector):   # "123.4 DD": the number and its unit (JEG-1912)
+            text = page.inner_text(selector)
+            self.assertRegex(text, r"^\d+\.\d\s*DD$")
+            return float(text[:-2])
+        self.assertGreater(ddf("#r-roster-value"), 0)
+        self.assertGreaterEqual(ddf("#r-roster-value"), ddf("#r-starter-value"))
+
+    def test_espn_league_from_another_season_says_so(self):
+        body = (LEAGUE_FX / "espn_league.json").read_text()
+        asked = []
+
+        def espn(route):
+            asked.append(route.request.url)
+            route.fulfill(status=200, content_type="application/json", body=body, headers={"access-control-allow-origin": "*"})
+
+        page = self.open(routes={"**/lm-api-reads.fantasy.espn.com/**": espn})
+        page.fill("#league-ref", "https://fantasy.espn.com/football/league?leagueId=123456&seasonId=2024")
+        page.click("button[data-act=fetch-league]")
+        page.wait_for_function("() => DraftApp.app.state.league.platform === 'espn'")
+        self.assertIn("/seasons/2024/", asked[0])
+        self.assertIn("These are its 2024 settings.", page.inner_text("#league-msg"))
 
     def test_league_id_import_and_paste_fallback(self):
         if not (ROOT / "app" / "draft" / "draft-league.js").exists():
@@ -445,20 +521,18 @@ class DraftPage(unittest.TestCase):
         page.keyboard.press("Enter")
         page.keyboard.press("Escape")
 
-        # Type a price above Team Alpha's max bid
+        # Set a price above Team Alpha's max bid (JEG-2291: use DraftApp API, S/buyer-mode removed)
         over_price = st["maxA"] + 2
-        page.keyboard.type(str(over_price))
-        page.keyboard.press("s")  # enter buyer mode
-        page.wait_for_function("() => document.querySelector('#buyers')")
-        page.keyboard.press("a")  # first team = Team Alpha -> should trigger refusal
+        page.evaluate("p => DraftApp.setBid(String(p))", over_price)
+        page.evaluate("() => DraftApp.sell(0)")  # first call → refusal (over max bid)
 
         # Refusal reason should be visible
         page.wait_for_function("() => document.querySelector('#refusal-reason')")
         reason_text = page.inner_text("#refusal-reason")
         self.assertIn("max bid", reason_text.lower())
 
-        # Press 'a' again to override
-        page.keyboard.press("a")
+        # Call sell(0) again to override
+        page.evaluate("() => DraftApp.sell(0)")
         picks = page.evaluate("() => DraftApp.app.state.picks")
         override_picks = [p for p in picks if p[1] == 0 and p[2] == over_price]
         self.assertEqual(len(override_picks), 1, "override pick not found")
@@ -468,10 +542,11 @@ class DraftPage(unittest.TestCase):
         self.assertIsNone(page.query_selector("#refusal-reason"))
 
     def test_stale_banner_fits_390_and_guard_fails_on_old_css(self):
-        """JEG-1838: .warn's 13px font overrode .tag's 11px and pushed the stale banner 14px past 390px."""
+        """JEG-1838: .warn's 13px font overrode .tag's 11px and pushed the stale banner 14px past 390px.
+        Measured at 375 since JEG-2291: the page margins on a phone are 12px narrower in all, so 390 has room to spare."""
         probe = "() => document.documentElement.scrollWidth - document.documentElement.clientWidth"
         stale = preview_script(hours_after_pull=50)
-        page = self.open(script=stale, width=390)
+        page = self.open(script=stale, width=375)
         for key, banner in (("b", "#stale"), ("v", "#v-stale")):
             page.keyboard.press(key)
             self.assertTrue(page.is_visible(banner), banner)
@@ -479,7 +554,7 @@ class DraftPage(unittest.TestCase):
         css = (ROOT / "app" / "draft" / "draft.css").read_text(encoding="utf-8")
         fixed = ".tag.warn{font-size:11px}"
         self.assertIn(fixed, css, "stale mutation anchor")
-        old = self.open(script=stale, width=390, routes={
+        old = self.open(script=stale, width=375, routes={
             "**/draft.css*": lambda route: route.fulfill(status=200, content_type="text/css", body=css.replace(fixed, ""))})
         over = []
         for key in ("b", "v"):
@@ -494,15 +569,102 @@ class DraftPage(unittest.TestCase):
             over = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
             self.assertLessEqual(over, 0, key)
         page.keyboard.press("b")
-        # one tap per action on a phone: the five actions are buttons
-        self.assertEqual(page.evaluate("() => [...document.querySelectorAll('#block .actions button')].map(b => b.getAttribute('data-act'))"),
-                         ["walk", "push", "mine", "sold", "undo"])
-        page.click("#rows tr:nth-child(2)")
-        page.click("button[data-act=walk]")
-        page.click("button[data-act=mine]")
+        # JEG-2291: the card saves a sale; Undo sits with the last sale under it
+        page.keyboard.press("ArrowDown")
+        self.assertTrue(page.is_visible("#block [data-act=save-sale]"))
+        page.evaluate("() => { DraftApp.setBid('10'); DraftApp.sell(DraftApp.app.state.me); }")
         self.assertEqual(page.evaluate("DraftApp.app.state.picks.length"), 1)
         page.click("button[data-act=undo]")
         self.assertEqual(page.evaluate("DraftApp.app.state.picks.length"), 0)
+
+    # ------------------------------------------------------------------ JEG-2207
+    def test_unconfirmed_paste_does_not_change_my_team_in_auction(self):
+        """Pasting a same-named league with a different me index must not apply
+        res.me (or any change) until the user confirms.  JEG-2207."""
+        b = bundle()
+        # 3-team auction state: me=2, one sale already recorded.
+        scoring = {"rec": 0.5, "pass_yds": 0.04, "pass_tds": 4, "ints": -2,
+                   "rush_yds": 0.1, "rush_tds": 6, "rec_yds": 0.1, "rec_tds": 6, "fum_lost": -2}
+        league_name = "JEG-2207 Paste Guard Test"
+        injected_state = {
+            "v": 1,
+            "league": {
+                "platform": "manual", "leagueId": None, "name": league_name,
+                "teams": [{"name": "Team Alpha", "budget": 200},
+                           {"name": "Team Beta", "budget": 200},
+                           {"name": "Team Gamma", "budget": 200}],
+                "budget": 200, "minBid": 1,
+                "slots": {"QB": 1, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1,
+                          "SUPERFLEX": 0, "K": 1, "DST": 1, "BN": 6},
+                "scoring": scoring, "scoringLabel": "Half PPR", "notes": []
+            },
+            "me": 2,  # I am Team Gamma
+            "picks": [["1001", 0, 50]],  # one sale: player 1001 to Team Alpha for $50
+            "overrides": {},
+            "ourFactor": "personal"
+        }
+        script = ("window.DRAFT_PREVIEW = { bundle: %s, lineup: %s, now: %s + 2 * 3600000, state: %s };"
+                  % (json.dumps(b), json.dumps(LINEUP), PULL_MS, json.dumps(injected_state)))
+        page = self.open(script=script)
+
+        # Patch parsePaste to return a controlled result: same league name, me=0.
+        # This simulates the paste detecting a different "my team" index.
+        paste_result = {
+            "ok": True,
+            "platform": "espn",
+            "source": "settings",
+            "found": ["name", "teams", "my team"],
+            "missing": [],
+            "unread": [],
+            "me": 0,  # paste says I am Team Alpha — different from current me=2
+            "league": {
+                "platform": "espn", "leagueId": None, "name": league_name,
+                "teams": [{"name": "Team Alpha", "budget": 200},
+                           {"name": "Team Beta", "budget": 200},
+                           {"name": "Team Gamma", "budget": 200}],
+                "budget": 200, "minBid": 1,
+                "slots": {"QB": 1, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1,
+                          "SUPERFLEX": 0, "K": 1, "DST": 1, "BN": 6},
+                "scoring": scoring, "scoringLabel": "Half PPR", "notes": [],
+                "provenance": {}
+            }
+        }
+        page.evaluate("(r) => { window.DraftLeague.parsePaste = function() { return r; }; }",
+                      paste_result)
+
+        # Navigate to setup (league) view where the paste box lives.
+        page.keyboard.press("l")
+        page.wait_for_function("() => document.querySelector('#app[data-view=\"setup\"]')", timeout=3000)
+        page.fill("#league-paste", "fake paste text")
+
+        # First click: unconfirmed.  applyLeague returns undefined because
+        # picks.length > 0 and confirmed() returns false on first call.
+        page.click("button[data-act=read-paste]")
+        page.wait_for_function("() => DraftApp.app.setup.msg && DraftApp.app.setup.msg.includes('confirm')",
+                               timeout=3000)
+
+        state_before = page.evaluate("""() => ({
+            me: DraftApp.app.state.me,
+            picks: DraftApp.app.state.picks.length,
+            leagueName: DraftApp.app.state.league.name
+        })""")
+        self.assertEqual(state_before["me"], 2, "me must be unchanged before confirm")
+        self.assertEqual(state_before["picks"], 1, "sales must be unchanged before confirm")
+        self.assertEqual(state_before["leagueName"], league_name, "league name must be unchanged before confirm")
+
+        # Second click: confirmed.  applyLeague proceeds; res.me is applied.
+        page.click("button[data-act=read-paste]")
+        page.wait_for_function("() => DraftApp.app.state.picks.length === 0", timeout=3000)
+
+        state_after = page.evaluate("""() => ({
+            me: DraftApp.app.state.me,
+            picks: DraftApp.app.state.picks.length,
+            leagueName: DraftApp.app.state.league.name
+        })""")
+        self.assertEqual(state_after["me"], 0, "me must be updated to 0 after confirm")
+        self.assertEqual(state_after["picks"], 0, "sales must be cleared after confirm")
+        self.assertEqual(state_after["leagueName"], league_name, "league name must match paste")
+        self.assertEqual(self.errors, [])
 
 
 class DstKeyMigrationRender(unittest.TestCase):

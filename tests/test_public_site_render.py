@@ -20,6 +20,8 @@ For each HTML page in config/public_build/manifest.json:
 
 All four categories are collected before asserting, so none can hide another.
 
+Also clicks every "Copy AI prompt" button and opens the address it copies (JEG-1812).
+
 JEG-2161 adds the league the public site has no values for (3 QB): every page that shows values says so, and shows none of
 the empty lists or untrue lines it had in their place. With an endpoint address (a test one, faked here) the same league
 shows the endpoint's values, and an answer that is late, failing or for another week ends in a message, never in values.
@@ -29,6 +31,7 @@ gate step) or RENDER_TESTS_REQUIRED=1 turns those skips into errors.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -240,6 +243,54 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                 finally:
                     del self.base
 
+    def test_copy_ai_prompt_address_opens(self):
+        """JEG-1812: every "Copy AI prompt" button copies an address that opens and carries the prompt without scripts."""
+        clicked = []
+        for page_name in HTML_PAGES:
+            if 'id="copy-ai-line"' not in (self.pub / page_name).read_text(encoding="utf-8"):
+                continue
+            clicked.append(page_name)
+            with self.subTest(page=page_name):
+                context = self.browser.new_context(viewport={"width": 1280, "height": 900})
+                try:
+                    page = context.new_page()
+                    page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(self.base)
+                               else route.fulfill(status=204, body=b""))
+                    page.goto(f"{self.base}/{page_name}", wait_until="load", timeout=30000)
+                    page.evaluate("() => { window.__copied = null; DDF.copyText = t => { window.__copied = t; }; }")
+                    page.locator("#copy-ai-line").click()
+                    url = re.search(r"https?://\S+", page.evaluate("() => window.__copied")).group(0)
+                    self.assertEqual(url, f"{self.base}/ai-instructions.html")
+                    answer = context.request.get(url)
+                    self.assertEqual(answer.status, 200)
+                    self.assertIn("STEP 0 - CONNECT THE DDF TOOL", bps.SCRIPT_OR_STYLE.sub("", answer.text()))
+                finally:
+                    context.close()
+        self.assertEqual(sorted(clicked), ["ai.html", "connect.html", "find.html", "index.html", "values.html"])
+
+    def test_ai_band_is_never_squeezed(self):
+        """JEG-1812: the "Copy the full prompt" note is a line under the AI band's row, never a squeezed column in it,
+        and the intro text keeps a readable width. Just above the shared 900 px breakpoint (901 to about 970 px) it
+        is still 130 to 200 px wide on all four pages, so no width there is listed."""
+        for page_name in ("connect.html", "find.html", "index.html", "values.html"):
+            for width in (1280, 1024, 900, 820, 768, 700, 600, 375):
+                with self.subTest(page=page_name, width=width):
+                    context = self.browser.new_context(viewport={"width": width, "height": 900})
+                    try:
+                        page = context.new_page()
+                        page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(self.base)
+                                   else route.fulfill(status=204, body=b""))
+                        page.goto(f"{self.base}/{page_name}", wait_until="load", timeout=30000)
+                        box = page.evaluate("""() => { const r = s => document.querySelector(s).getBoundingClientRect();
+                            const note = r('.copy-full-note'), row = r('.aiband .ai-in');
+                            return {gap: note.top - row.bottom, note: note.width, row: row.width,
+                                    intro: r('.aiband .ai-in > p').width}; }""")
+                        self.assertGreaterEqual(box["gap"], 0, box)
+                        self.assertGreater(box["note"], box["row"] / 2, box)
+                        self.assertGreaterEqual(box["intro"], 200, box)
+                    finally:
+                        context.close()
+
     def test_all_pages_pass(self):
         """Every public HTML page loads without errors, broken assets, or banned text."""
         all_console: list[str] = []
@@ -335,12 +386,12 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
 
     def _open(self, name: str, *, qb: int = 3, width: int = 1280, server: str | None = None, break_file: str | None = None,
               endpoint=None, limit_ms: int | None = None, link: str = "", hold: str | None = None, scoring: str = "ppr",
-              block: str | None = None):
+              block: str | None = None, saved: bool = True):
         """Open a page with a saved 12-team league (rosters included) that starts `qb` QBs. `server` is a JS function
         standing in for DDF.publicServer.cell; `break_file` is a data file that answers 503. `endpoint` gives the built
         engine file the address VALUES_URL and is a Playwright route handler answering there; `limit_ms` shortens the
         page's wait for it. `link` is a league in the address, as a shared Learn link has it. `hold` is a data file whose
-        requests wait in `page.held`; `block` a script that never loads. `page.asked` lists every request that left the site."""
+        requests wait in `page.held`; `block` a script that never loads; saved=False: no league. `page.asked` lists every request that left the site."""
         cell = json.loads((self.pub / "data" / f"{IN_GRID_CELL}.json").read_text(encoding="utf-8"))
         people = {r[0]: r for r in json.loads((self.pub / "data" / "players.json").read_text(encoding="utf-8"))["rows"]}
         best = [r[0] for r in sorted(cell["rows"], key=lambda r: -(r[1] or 0))][:180]
@@ -352,6 +403,8 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
             "ddf.v2.workspaces": {"v": 1, "activeId": "w", "workspaces": [
                 {"id": "w", "name": "L", "myTeamId": "t0", "teams": teams}]},
         }
+        if not saved:
+            del stored["ddf.v2.workspaces"]
         context = self.browser.new_context(viewport={"width": width, "height": 900})
         self.addCleanup(context.close)
         page = context.new_page()
@@ -401,6 +454,25 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
         for name in VALUE_PAGES:
             html = (self.pub / name).read_text(encoding="utf-8")
             self.assertEqual(len(re.findall(r'<p data-ddf-values-state(?:="unavailable")? role="status"></p>', html)), 1, name)
+
+    def test_values_ranks_come_back_after_a_search_or_a_filter(self):
+        """JEG-2215, on the public page."""
+        from tests.test_jeg2215_values_range_render import check_range
+        for width in (1280, 375):
+            with self.subTest(width=width):
+                page = self._open("values.html", qb=1, width=width)
+                check_range(self, page)
+                page.context.close()
+
+    def test_values_a_search_has_a_range_of_its_own(self):
+        """JEG-2227, on the public page."""
+        from tests.test_jeg2215_values_range_render import check_pinch, check_search_range
+        for check in (check_search_range, check_pinch):
+            for width in (1280, 375):
+                with self.subTest(check=check.__name__, width=width):
+                    page = self._open("values.html", qb=1, width=width)
+                    check(self, page)
+                    page.context.close()
 
     def test_no_values_message(self):
         """A 3-QB league the server does not answer for: every value page says so and drops what it cannot fill."""
@@ -479,6 +551,151 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
         page = self._open("values.html", server="() => Promise.reject(new Error('down'))")
         self._wait_note(page, FAILED_TEXT)
         page.context.close()
+
+    def test_a_reader_with_a_league_is_not_told_to_add_one(self):
+        """JEG-2211: Team, Pick players and Pick trading partners when the values do not load, or come late."""
+        from tests.test_jeg2211_team_values_fail_render import FAILED, PAGES, SAID, WHOLE
+        shown = "() => document.querySelector('.ddf-actionbar__sum').innerText.trim()"
+        for name in PAGES:
+            for broken in ("grid.json", "players.json"):
+                with self.subTest(page=name, broken=broken):
+                    page = self._open(name, qb=1, width=375, break_file=broken)
+                    self._until(page, lambda: page.evaluate(SAID) == "failed", "it does not say the values did not load")
+                    self.assertNotRegex(page.inner_text("main"), "(?i)add your league")
+                    notes = [q for q in (NOTE, "#no-league", "#values-fail-note") if page.locator(q).count() and page.is_visible(q)]
+                    self.assertEqual(notes, ["#values-fail-note" if name == "team.html" else NOTE], "said once")
+                    if name == "partners.html":
+                        page.evaluate("document.getElementById('waivers-switch').click()")   # hidden without values
+                    self.assertEqual(page.evaluate(shown), FAILED if name == "team.html" else FAILED_TEXT)
+                    page.context.close()
+            with self.subTest(page=name, league=None):
+                page = self._open(name, qb=1, break_file="grid.json", saved=False)
+                self._until(page, lambda: page.is_visible("#no-league a[href='connect.html']"), "it does not say to add a league")
+                page.context.close()
+            with self.subTest(page=name, late=True):
+                normal, late = self._open(name, qb=1), self._open(name, qb=1, hold="grid.json")
+                self._until(late, lambda: late.held, "nothing was asked for")
+                late.wait_for_timeout(1000)
+                self.assertIsNone(late.evaluate(SAID), "no message while the file is on its way")
+                late.held[0].continue_()
+                for page in (normal, late):
+                    page.wait_for_function("() => window.DDF && DDF.engine && DDF.engine.status().state === 'ready' && !!DDF.league.current()", timeout=15000)
+                    page.wait_for_timeout(1500)
+                drop = "The player values are ready."   # for screen readers, after a wait
+                lines = [[x for x in p.evaluate(WHOLE) if drop not in x and "data-ddf-values-state" not in x] for p in (normal, late)]
+                self.assertEqual(lines[1], lines[0])
+                normal.context.close()
+                late.context.close()
+
+    def test_build_a_trade_never_tells_a_reader_with_a_league_to_add_it(self):
+        """JEG-2222: while the values load, when they do not, and when they come late."""
+        from tests.test_jeg2211_team_values_fail_render import WHOLE
+        from tests.test_jeg2222_build_trade_load_render import ASKS, CARDS, LIVE, SHOWN_CARDS
+        for broken in ("grid.json", "players.json"):
+            with self.subTest(broken=broken):
+                page = self._open("build.html", qb=1, width=375, break_file=broken)
+                self._wait_note(page, FAILED_TEXT)
+                self.assertEqual(page.evaluate(ASKS), [])
+                page.context.close()
+        with self.subTest(late=True):
+            normal, late = self._open("build.html", qb=1), self._open("build.html", qb=1, hold="grid.json")
+            self._until(late, lambda: late.held and late.evaluate("!!window.DDFBuild"), "the page never asked for its values")
+            self.assertEqual(late.evaluate(ASKS), [], "told to add a league while the values load")
+            self._until(late, lambda: late.inner_text(NOTE).strip(), "it never says that it is loading")
+            self.assertEqual(late.evaluate(ASKS), [])
+            late.held[0].continue_()
+
+            def lines(p):   # the line for screen readers says once that the values are ready, after a wait
+                return [x for x in p.evaluate(WHOLE) if "The player values are ready." not in x and "data-ddf-values-state" not in x]
+            for p in (normal, late):
+                self._until(p, lambda p=p: p.evaluate(LIVE), "the page never started")
+            for _ in range(200):
+                if lines(late) == lines(normal):
+                    break
+                late.wait_for_timeout(100)
+            self.assertEqual(lines(late), lines(normal))
+        with self.subTest(league=None):   # as it was: the page asks for a league from the start
+            page = self._open("build.html", qb=1, hold="grid.json", saved=False)
+            self._until(page, lambda: page.held and page.evaluate(SHOWN_CARDS), "it does not ask for a league")
+            self.assertEqual(page.evaluate(SHOWN_CARDS), CARDS)
+            page.held[0].abort()
+            page.context.close()
+
+    def test_build_a_trade_controls_while_the_values_are_missing(self):
+        """JEG-2224: no control throws, what the reader did during the wait is kept, the cards follow the league."""
+        from tests import test_jeg2224_build_controls_render as steps
+        for saved in (True, False):
+            with self.subTest("no control throws", league=saved):
+                page = self._open("build.html", qb=1, break_file="grid.json", saved=saved)
+                thrown = []
+                page.on("pageerror", lambda e: thrown.append(str(e)))
+                self._wait_note(page, FAILED_TEXT)
+                self.assertGreater(page.evaluate(steps.USE_ALL), 15)
+                self.assertEqual(thrown, [])
+                page.context.close()
+            with self.subTest("the choices are kept", league=saved):
+                page = self._open("build.html", qb=1, hold="grid.json", saved=saved)
+                self._until(page, lambda: page.held and page.evaluate(steps.SCRIPT), "the page never asked for its values")
+                steps.choose(page)
+                page.held[0].continue_()
+                self._until(page, lambda: page.evaluate(steps.LIVE), "the page never started")
+                steps.check_chosen(self, page)
+                page.context.close()
+        with self.subTest("a choice wins over the view of a chat link"):
+            page = self._open("ai.html", qb=1, saved=False)
+            self._until(page, lambda: page.evaluate("!!DDF.link && !!DDF.link.table(1)"), "the link code never came")
+            link = page.evaluate(steps.TOKEN, steps.PICKUP)
+            page.context.close()
+            page = self._open("build.html" + link, qb=1, hold="grid.json", saved=False)
+            self._until(page, lambda: page.held and page.evaluate(steps.SCRIPT + " && !!DDF.leagueMeta.info()"), "the link was never read")
+            page.evaluate(steps.CLICK, "[data-pick-kind=trade]")
+            page.held[0].continue_()
+            self._until(page, lambda: page.evaluate(steps.LIVE), "the page never started")
+            self.assertEqual(page.evaluate(steps.PRESSED, "[data-pick-kind=trade]"), "true")
+            page.context.close()
+        page = self._open("ai.html", qb=1, saved=False)
+        self._until(page, lambda: page.evaluate("!!DDF.link && !!DDF.link.table(1)"), "the link code never came")
+        chat = page.evaluate(steps.TOKEN, steps.CHAT)
+        page.context.close()
+
+        @contextlib.contextmanager
+        def opened(address, kept, kind):
+            page = self._open("ai.html", qb=1, saved=bool(kind))
+            if kept:
+                page.evaluate(steps.REMEMBER, kept)
+            page.route(lambda url: "/data/grid.json" in url, lambda route: page.held.append(route))
+            page.goto(page.url.replace("ai.html", "build.html" + address), wait_until="load")
+            self._until(page, lambda: page.held and page.evaluate(steps.SCRIPT), "the page never asked for its values")
+            yield page
+            page.context.close()
+
+        def start(page):
+            page.held[0].continue_()
+            self._until(page, lambda: page.evaluate(steps.LIVE), "the page never started")
+
+        steps.check_links(self, chat, opened, start)
+        with self.subTest("a league from another tab"):
+            page = self._open("build.html", qb=1, hold="grid.json", saved=False)
+            self._until(page, lambda: page.held and page.evaluate(steps.ASKING) == steps.ALL_ASK, "it does not ask for a league")
+            tab = page.context.new_page()
+            tab.goto(page.url.replace("build.html", "ai.html"), wait_until="load")
+            key, value = steps.league("saved")[1:]
+            for stored, asking in ((value, []), (None, steps.ALL_ASK)):
+                tab.evaluate(steps.OTHER_TAB, [key, stored])
+                self._until(page, lambda asking=asking: page.evaluate(steps.ASKING) == asking, "the cards stay as they were")
+            page.held[0].abort()
+            page.context.close()
+
+    def test_no_element_of_a_page_shows_when_it_is_marked_hidden(self):
+        """JEG-2223, on the public pages."""
+        from tests.test_jeg2222_build_trade_load_render import STILL_SHOWN
+        for name in HTML_PAGES:
+            if "styles.css" not in (self.pub / name).read_text(encoding="utf-8"):
+                continue
+            with self.subTest(page=name):
+                page = self._open(name, qb=1)
+                self.assertEqual(page.evaluate(STILL_SHOWN), [])
+                page.context.close()
 
     # ---- JEG-2161: the endpoint's values for a league outside the grid ----
 
@@ -733,6 +950,38 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
         self.assertEqual((saved["scoring"], saved["roster"]["QB"]), ("half_ppr", 3))
         page.context.close()
 
+    def test_add_from_waivers_with_an_unpriced_drop(self):
+        """JEG-1505: a player no source prices is worth 0.0 as the drop and as the add, and sits on the bench."""
+        from tests.test_search_everyone_render import PUBLIC_PLAYER, check_waiver_drop
+        page = self._open("build.html", qb=1)
+        page.wait_for_function("() => window.DDFBuild && DDF.engine.players().length > 100 && DDF.engine.unpriced().length", timeout=30000)   # before the values, everyone looks unpriced
+        p = page.evaluate(PUBLIC_PLAYER)
+        page.add_init_script("localStorage.removeItem('ddf.v2.workspaces')")   # no league: your roster is typed on this page
+        page.goto(self.base + "/build.html?waivers=1", wait_until="load")
+        page.wait_for_function("() => window.DDFBuild && !document.getElementById('waivers-ui').hidden", timeout=30000)
+        check_waiver_drop(self, page, p)
+
+    def test_my_league_with_an_unpriced_player(self):
+        """JEG-2218: a confirmed unpriced add joins the bench, and one already on my team is the suggested drop."""
+        from tests.test_search_everyone_render import BOARD, MY_TEAM, PUBLIC_PLAYER, check_my_league_adds_him
+        page = self._open("build.html", qb=1)
+        page.wait_for_function("() => window.DDFBuild && DDF.engine.players().length > 100 && DDF.engine.unpriced().length", timeout=30000)   # before the values, everyone looks unpriced
+        p, team = page.evaluate(PUBLIC_PLAYER), page.evaluate(MY_TEAM)
+        mine = """(() => { const w = JSON.parse(localStorage.getItem('ddf.v2.workspaces')), mine = %s, own = new Set(mine.map(p => String(p.key)));
+          w.workspaces[0].teams.forEach(t => { t.entries = t.entries.filter(e => !own.has(String(e.key))); });
+          w.workspaces[0].teams[0].entries = mine; localStorage.setItem('ddf.v2.workspaces', JSON.stringify(w)); })()"""
+        page.add_init_script(mine % json.dumps(team))
+        board = "() => window.DDFBuild && DDFBuild.state().mode === 'league' && document.querySelector('#wv-roster input:checked')"
+        page.goto(self.base + "/build.html?waivers=1", wait_until="load")
+        page.wait_for_function(board, timeout=30000)
+        check_my_league_adds_him(self, page, p)
+        page.add_init_script("sessionStorage.clear();" + mine % json.dumps(team + [p]))
+        page.goto(self.base + "/build.html?waivers=1&again=1", wait_until="load")
+        page.wait_for_function(board, timeout=30000)
+        got = page.evaluate(BOARD)
+        self.assertEqual(got["drop"], p["key"])
+        self.assertLess(got["groups"].index(p["key"]), got["groups"].index("Starters · DDF"))
+
     def test_player_names_do_not_wait_for_values(self):
         """Edit teams and Paste my league suggest every player while the values are on their way."""
         names = len(json.loads((self.pub / "data" / "players.json").read_text(encoding="utf-8"))["rows"])
@@ -868,6 +1117,55 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
                 self.assertEqual(page.evaluate(dim), 1)
                 self.assertEqual(page.evaluate(boxes), locked)
                 page.context.close()
+
+
+class PublicToolNamesInBuiltPages(unittest.TestCase):
+    """JEG-2163 fix 1 (built pages): every HTML page in dist-public/ must not embed private
+    tool names in its prompt blocks or visible text.
+
+    Runs with PUBLIC_BUILD_REQUIRED=1 in preview.yml, which also runs the render crawl.
+    Fails (does not skip) when that var is set and dist-public/ is missing.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.dist = _require_public_dir()
+
+    def _reader_text(self, html_path: Path) -> str:
+        """What a reader or a chatbot gets from a built page: its prompt blocks and all its visible text."""
+        text = html_path.read_text(encoding="utf-8")
+        prompts = re.findall(
+            r'<script[^>]+id="prompt-text(?:-short)?"[^>]*>(.*?)</script>', text, re.S
+        )
+        visible = re.sub(r"<!--.*?-->|<(script|style)\b.*?</\1>", " ", text, flags=re.S)
+        return "\n".join(prompts + [re.sub(r"<[^>]+>", " ", visible)])
+
+    @staticmethod
+    def _load_public_tools() -> frozenset[str]:
+        from tests.test_public_tool_names import PUBLIC_TOOLS
+        return PUBLIC_TOOLS
+
+    @staticmethod
+    def _bad_tokens(text: str, public_tools: frozenset[str]) -> list[str]:
+        from tests.test_public_tool_names import _bad_tokens_in_text
+        return _bad_tokens_in_text(text, public_tools)
+
+    def test_all_built_pages_name_only_public_tools(self) -> None:
+        """No page's prompt or visible text may name a tool mcp-public lacks.
+
+        Mutation: add find_trades to dist-public/ai-instructions.html → this test fails.
+        """
+        public_tools = self._load_public_tools()
+        all_findings: dict[str, list[str]] = {}
+        for page in HTML_PAGES:
+            path = self.dist / page
+            self.assertTrue(path.exists(), f"dist-public/{page} was not built")
+            hits = self._bad_tokens(self._reader_text(path), public_tools)
+            if hits:
+                all_findings[page] = hits
+        self.assertEqual(all_findings, {},
+                         f"Built pages embed unrecognised snake_case tokens:\n"
+                         + "\n".join(f"  {p}: {t}" for p, t in sorted(all_findings.items())))
 
 
 if __name__ == "__main__":

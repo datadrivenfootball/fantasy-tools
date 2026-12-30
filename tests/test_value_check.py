@@ -263,6 +263,22 @@ class Attribution(unittest.TestCase):
         # record_chain_holds reads amber/red from hold_severity.
         self.assertEqual(status["held_detail"]["usatoday"]["hold_severity"], "amber")
 
+    def test_chain_detail_survives_value_check_update(self):
+        """JEG-2278 case 2: when a chain hold has already written stage/detail into held_detail,
+        value_check.update_chain_status must not replace it (matches fidelity_hold.py PR 2795 pattern)."""
+        chain_detail = {"reason": "failed at stage 'promote'", "stage": "promote",
+                        "detail": "STALE_VINTAGE: content vintage Week 10 != current Week 11",
+                        "hold_severity": "red", "weeks_behind": 1, "rolled_back": 0}
+        prior_status = {"status": "green", "held": ["usatoday"], "held_detail": {"usatoday": chain_detail}}
+        report = {"verdict": "disagree", "disagreeing_sources": ["usatoday"],
+                  "hold": {"usatoday": ["usatoday"]}, "values_compared": 3}
+        result = vc.update_chain_status(prior_status, report, 11)
+        self.assertEqual(result["held_detail"]["usatoday"]["stage"], "promote",
+                         "chain hold's stage must survive value_check update")
+        self.assertIn("STALE_VINTAGE", result["held_detail"]["usatoday"]["detail"],
+                      "chain hold's detail must survive value_check update")
+        self.assertEqual(result["held_detail"]["usatoday"]["hold_severity"], "red")
+
     def test_hold_is_released_once_the_root_agrees(self):
         fixture = {"sources": {
             "cbs": {"validationHold": {"reason": "x", "week": 4, "root": "cbs"}},

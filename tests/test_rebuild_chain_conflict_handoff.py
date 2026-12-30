@@ -34,9 +34,21 @@ PROBE_STUB = (
     "pathlib.Path('dispatch.log').write_text(' '.join(sys.argv[1:]))\n")
 
 
-def scenario(text, other_push, attempt="1"):
+# Stands in for the publication guard, which the step calls right before each push: the first
+# call lands a commit on main, so that push is rejected and the step sorts again from the new tip.
+LATE_PUSH_GUARD = (
+    "import pathlib, subprocess, sys\n"
+    "seen = pathlib.Path('../late-pushed')\n"
+    "if sys.argv[sys.argv.index('--phase') + 1] == 'push' and not seen.exists():\n"
+    "    seen.touch()\n"
+    "    subprocess.run(['git', 'push', '-q', 'origin', 'main'], cwd='../other', check=True)\n")
+
+
+def scenario(text, other_push, attempt="1", fixture="NEW", scripts=None, late_push=None):
     """Run SYNC_OK + COMMIT after another chain run pushed `other_push`
-    ({path: content}) to main while this run built a NEW fixture."""
+    ({path: content}) to main while this run built `fixture`. `scripts` adds
+    {path: content} to the checkout, uncommitted. `late_push` ({path: content})
+    lands on main between this run's first fetch and its first push."""
     with tempfile.TemporaryDirectory() as td:
         td = Path(td)
         remote, work, other = td / "remote.git", td / "work", td / "other"
@@ -55,11 +67,19 @@ def scenario(text, other_push, attempt="1"):
         git(other, "add", "-A")
         git(other, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "other run")
         git(other, "push", "-q", "origin", "main")
+        if late_push:
+            for rel, content in late_push.items():
+                write(other, rel, content)
+            git(other, "add", "-A")
+            git(other, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "late")
+            scripts = {**(scripts or {}), "pipelines/main_write_guard.py": LATE_PUSH_GUARD}
         other_head = git(other, "rev-parse", "HEAD")
         # This run's rebuild.
-        write(work, FIXTURE, "NEW")
+        write(work, FIXTURE, fixture)
         write(work, "output/comparison-chain-status.json", "GREEN")
         write(work, "pipelines/source_probe.py", PROBE_STUB)
+        for rel, content in (scripts or {}).items():
+            write(work, rel, content)
         out, summary = td / "gh_out.txt", td / "summary.md"
         env = {"PATH": f"{os.path.dirname(sys.executable)}:/usr/bin:/bin:/usr/local/bin",
                "GITHUB_OUTPUT": str(out), "GITHUB_STEP_SUMMARY": str(summary),
@@ -74,6 +94,7 @@ def scenario(text, other_push, attempt="1"):
             "rc": r.returncode,
             "log": r.stdout + r.stderr,
             "remote_fixture": (verify / FIXTURE).read_text(encoding="utf-8"),
+            "remote_files": {rel: (verify / rel).read_text(encoding="utf-8") for rel in {**other_push, **(late_push or {})}},
             "remote_monitor": (verify / MONITOR_FIXTURE).read_text(encoding="utf-8"),
             "remote_head_is_other": git(verify, "rev-parse", "HEAD") == other_head,
             "dispatch": dispatch.read_text(encoding="utf-8") if dispatch.exists() else None,

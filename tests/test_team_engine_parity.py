@@ -128,6 +128,8 @@ ORACLE = r"""(league) => {
 }"""
 
 READ_TEAM = r"""() => {
+  // JEG-1912: a DDF number carries the DD unit, a dash and every other number do not.
+  const dd = t => t.endsWith('\u202FDD') ? t.slice(0, -3) : t === '—' ? t : t + ' (no DD unit)';
   const num = el => el ? el.textContent.trim() : '';
   const posTiers = {};
   document.querySelectorAll('#pos-grid tr[data-pos]').forEach(tr => { posTiers[tr.dataset.pos] = tr.dataset.tier; });
@@ -138,26 +140,30 @@ READ_TEAM = r"""() => {
     const cell = c => [c.querySelector('.cell > span').textContent.replace('*', '').trim(), c.querySelector('.tier').textContent.trim()];
     const heads = [...document.querySelectorAll('.team-table thead th')].filter(th => !th.hidden).map(th => th.querySelector('button').dataset.sort);
     table[name] = {};
-    heads.slice(1).forEach((k, i) => { table[name][k] = cell(td[i + 1]); });
+    heads.slice(1).forEach((k, i) => { table[name][k] = cell(td[i + 1]); if (!k.startsWith('analyst')) table[name][k][0] = dd(table[name][k][0]); });
   });
-  return {starter: num(document.getElementById('val-starter')), roster: num(document.getElementById('val-roster')), posTiers, table};
+  return {starter: dd(num(document.getElementById('val-starter'))), roster: dd(num(document.getElementById('val-roster'))), posTiers, table};
 }"""
 
 READ_EXPLORE = r"""() => {
+  // JEG-1912: a DDF number carries the DD unit, a dash and every other number do not.
+  const dd = t => t.endsWith('\u202FDD') ? t.slice(0, -3) : t === '—' ? t : t + ' (no DD unit)';
   const explore = {};
   document.querySelectorAll('#roster-rows tr.prow').forEach(tr => {
-    explore[tr.dataset.key] = [tr.querySelector('td.ddf').textContent.trim(), tr.querySelector('td.mkt').childNodes[0].textContent.trim()];
+    explore[tr.dataset.key] = [dd(tr.querySelector('td.ddf').textContent.trim()), tr.querySelector('td.mkt').childNodes[0].textContent.trim()];
   });
   return {explore, heading: Number(document.getElementById('trade-n').textContent), toggles: document.querySelectorAll('#roster-rows input[type=checkbox]').length,
     total: Number(document.getElementById('sel-total').textContent)};
 }"""
 
 READ_PARTNERS = r"""() => {
+  // JEG-1912: a DDF number carries the DD unit, a dash and every other number do not.
+  const dd = t => t.endsWith('\u202FDD') ? t.slice(0, -3) : t === '—' ? t : t + ' (no DD unit)';
   const partners = {};
   // JEG-1560: the values sit in each partner's Details toggle; the old tag keys ride on data-tags (labels renamed).
   const NAMES = {edge: 'DDF edge', analyst: 'Analyst premium', live: 'Live market premium'};
   document.querySelectorAll('#team-list .pt-row').forEach(r => {
-    partners[r.querySelector('.tn').textContent.trim()] = {ddf: r.querySelector('[data-v=ddf]').textContent.trim(),
+    partners[r.querySelector('.tn').textContent.trim()] = {ddf: dd(r.querySelector('[data-v=ddf]').textContent.trim()),
       analyst: r.querySelector('[data-v=analyst]').textContent.trim(), tags: (r.dataset.tags || '').split(' ').filter(Boolean).map(k => NAMES[k])};
   });
   return {partners, waiversRow: !!document.querySelector('#team-list [data-waivers]')};

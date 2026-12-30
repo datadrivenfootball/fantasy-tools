@@ -140,7 +140,8 @@ class PriorWeek(unittest.TestCase):
         s = self.fx["setting"]
         league = ref.League(teams=s["teams"], slots=dict(s["slots"]), flex=s["flex"], superflex=s["superflex"],
                             bench=s["bench_per_team"], bench_share=s["bench_share"],
-                            flex_eligible=tuple(s["flex_eligible"]), seat_sigma=s.get("seat_sigma"))
+                            flex_eligible=tuple(s["flex_eligible"]), seat_sigma=s.get("seat_sigma"),
+                            pie_basis=s.get("pie_basis") or ref.DEFAULT_PIE_BASIS)
         for name, (then, held_then, now, held_now) in self.cases.items():
             saved = self.saved(then, held_then)
             cur = ref.SourceInput("razzball", "projection", self.razz_values(now),

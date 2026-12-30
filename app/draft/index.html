@@ -9,11 +9,13 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="draft.css">
 </head>
-<body>
+<body class="auction">
 <header class="site"><div class="header-inner">
   <div class="brand">DDF<small>AUCTION DRAFT</small></div>
   <nav class="tabs" aria-label="Draft tool screens">
     <button type="button" data-view="board" aria-pressed="true">Board</button>
+    <button type="button" data-view="sold" aria-pressed="false">Drafted</button>
+    <button type="button" data-view="rosters" aria-pressed="false" hidden>Rosters</button>
     <button type="button" data-view="roster" aria-pressed="false">My roster</button>
     <div class="tabs-setup" role="group" aria-label="Draft setup">
       <button type="button" data-view="setup" aria-pressed="false">Setup</button>
@@ -21,33 +23,41 @@
     </div>
   </nav>
   <div class="header-right">
+    <button type="button" id="up-now-hdr" data-view="board" hidden class="up-now-hdr"></button>
+    <span id="pick-count" class="hdr-pick"></span>
     <button type="button" id="save-link">Copy link</button>
     <button type="button" id="help-open" aria-label="Keyboard help">?</button>
   </div>
-</div></header>
+</div>
+<!-- JEG-1912: DD unit caption -->
+<p class="ddf-dd-caption">DDF value, worth $1 per <abbr title="1 DD = $1 of a $200 draft budget">DD</abbr> of a $200 draft budget</p></header>
 <main id="app" aria-live="polite"><p class="muted">Loading draft data…</p></main>
+<div id="pop" role="tooltip" hidden></div>
+<dialog id="del" aria-labelledby="del-title" aria-describedby="del-text">
+  <h2 id="del-title"></h2>
+  <p id="del-text"></p>
+  <div><button type="button" id="del-no">Keep it</button><button type="button" id="del-yes">Delete <kbd>Enter</kbd></button></div>
+</dialog>
 <footer class="credits" id="credits"></footer>
 <dialog id="help">
   <h2>Keyboard</h2>
   <div class="keys">
     <span><kbd>↑</kbd> <kbd>↓</kbd></span><span>Move through players (<kbd>PgUp</kbd> <kbd>PgDn</kbd> by ten)</span>
     <span><kbd>/</kbd></span><span>Search by name; <kbd>Enter</kbd> picks the first match, <kbd>Esc</kbd> clears</span>
-    <span><kbd>0</kbd>-<kbd>9</kbd></span><span>Type the current bid (<kbd>+</kbd> <kbd>-</kbd> step it, <kbd>Backspace</kbd> erases)</span>
-    <span><kbd>W</kbd></span><span>Bid walk-away</span>
-    <span><kbd>P</kbd></span><span>Bid push floor</span>
-    <span><kbd>M</kbd></span><span>My buy at the current bid</span>
-    <span><kbd>S</kbd></span><span>Sold at the current bid, then the buyer's letter</span>
+    <span><kbd>0</kbd>-<kbd>9</kbd>, <kbd>Backspace</kbd></span><span>Type the sale price (digits update the Sold for field)</span>
+    <span><kbd>Enter</kbd> in Sold for</span><span>Move focus to Sold to; <kbd>Enter</kbd> in Sold to saves the sale</span>
     <span><kbd>U</kbd></span><span>Undo the last sale</span>
-    <span><kbd>B</kbd> <kbd>V</kbd> <kbd>R</kbd> <kbd>L</kbd></span><span>Board, Values, My roster, Setup (league)</span>
+    <span><kbd>B</kbd> <kbd>V</kbd> <kbd>R</kbd> <kbd>Z</kbd> <kbd>T</kbd> <kbd>L</kbd></span><span>Board, Values, My roster, Drafted, Rosters (all teams), Setup (league)</span>
     <span><kbd>?</kbd></span><span>This help</span>
   </div>
-  <p class="small muted">Walk-away is the most we pay. Push floor is as high as we bid to make a rival pay; above it no rival can top us. Buy limit is what he is worth to our roster as it stands.</p>
+  <p class="small muted">Dollar values are on a $200 draft budget. Bid to is what this player is worth to your roster as it stands. Should sell is the price rivals are likely to push to. Use Nominate buttons on the board or type in "Who is nominated" to select a player.</p>
   <div class="row" style="margin-top:12px"><button type="button" class="primary" id="help-close">Close</button></div>
 </dialog>
 <script src="../trade-value-chart/assets/value-model.js"></script>
 <script src="draft-engine.js"></script>
 <script src="draft-data.js"></script>
 <script src="draft-core.js"></script>
+<script src="draft-snake.js"></script>
 <script src="../v2/roster-paste.js"></script>
 <script src="../next/rosterparse.js"></script>
 <script src="../next/league-paste.js"></script>
@@ -57,6 +67,12 @@
 <script src="draft-tendencies.js"></script>
 <script src="draft-flags.js"></script>
 <script src="draft-nominations.js"></script>
+<script src="draft-card.js"></script>
+<script src="draft-teams.js"></script>
+<script src="draft-sold.js"></script>
+<script src="draft-drafted.js"></script>
+<script src="draft-keepers.js"></script>
+<script src="draft-rosters.js"></script>
 <script src="draft-app.js"></script>
 <script>DraftApp.init();</script>
 </body>

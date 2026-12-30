@@ -972,7 +972,8 @@ class RebuiltSinceTheMeasurement(unittest.TestCase):
         self.players = lag["players"]["rebuilt"]
         self.hold = dict(self.real["hold"], measured_built_at=self.live["lineage"]["raw_built_at"])
         rows = [{"player_key": k, "player_norm": n, "pos": pos, "per_game_standard": std,
-                 "per_game_half_ppr": half, "per_game_ppr": full, "pulled_at": "2026-12-24T07:34:45Z"}
+                 "per_game_half_ppr": half, "per_game_ppr": full, "pulled_at": "2026-12-24T07:34:45Z",
+                 "razzball_snapshot_date": "2026-12-23"}
                 for k, n, pos, std, half, full in lag["stored"]]
         self.saved, self.latest = {"2026-12-23": rows}, "2026-12-23"
         self.reads = 0
@@ -993,6 +994,9 @@ class RebuiltSinceTheMeasurement(unittest.TestCase):
 
             def snapshot_rows(self, _mod, snapshot):
                 return outer.saved.get(snapshot, [])
+
+            def rows_before(self, _mod, snapshot, _listed):
+                return [r for day, rows in outer.saved.items() if day < snapshot for r in rows]
 
         pulse = {"checked_at": "2026-12-24T12:02:33Z", "holds": {"razzball": hold or self.hold}}
         log = io.StringIO()
@@ -1032,6 +1036,33 @@ class RebuiltSinceTheMeasurement(unittest.TestCase):
         self.assertEqual("red", level)
         self.assertIn("still held: red", log)
         self.assertIn("mismatched 1", log)
+
+    def drop_ferguson(self, last_listed):
+        """JEG-2174: Razzball last listed Jake Ferguson on `last_listed`; the rebuild has him on that number."""
+        day = self.saved["2026-12-23"]
+        row = next(r for r in day if r["player_key"] == 3550)
+        self.saved["2026-12-23"] = [r for r in day if r is not row]
+        self.saved[last_listed] = [dict(row, razzball_snapshot_date=last_listed)]
+        self.section["carried"] = {self.slug(3550): last_listed}
+
+    def test_a_good_rebuild_with_a_player_razzball_dropped_is_not_held(self):
+        self.drop_ferguson("2026-12-21")
+        level, log = self.apply()
+        self.assertIsNone(level, log)
+        self.assertIn("the hold is not applied: green", log)
+
+    def test_a_dropped_player_on_a_wrong_number_is_held(self):
+        self.drop_ferguson("2026-12-21")
+        self.section["combos"]["half_12"]["native"][self.slug(3550)] += 0.1
+        level, log = self.apply()
+        self.assertEqual("red", level)
+        self.assertIn("mismatched 1", log)
+
+    def test_a_player_dropped_more_than_3_days_ago_is_held(self):
+        self.drop_ferguson("2026-12-19")
+        level, log = self.apply()
+        self.assertEqual("red", level)
+        self.assertIn("extra_on_chart 1", log)
 
     def test_a_player_missing_from_the_rebuild_is_held(self):
         for combo in self.section["combos"].values():
@@ -1076,7 +1107,8 @@ class RebuiltSinceTheMeasurement(unittest.TestCase):
 
     def test_a_wrong_value_the_pulse_would_call_stale_is_held(self):
         """With a newer save the pulse calls a live chart's wrong value stale (amber). A new build has no such excuse."""
-        self.saved["2026-12-24"] = [dict(r, per_game_ppr=r["per_game_ppr"] + 1) for r in self.saved["2026-12-23"]]
+        self.saved["2026-12-24"] = [dict(r, per_game_ppr=r["per_game_ppr"] + 1, razzball_snapshot_date="2026-12-24")
+                                    for r in self.saved["2026-12-23"]]
         self.latest = "2026-12-24"
         self.assertIsNone(self.apply()[0], "a build equal to its own save is good, though a newer save exists")
         self.section["combos"]["half_12"]["native"][self.slug(217)] += 0.1

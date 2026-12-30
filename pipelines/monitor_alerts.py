@@ -17,10 +17,16 @@ and reconciles that set with what is already open:
     security-regression     public.monitoring_security_posture() reports a
                             table without RLS, an anon/authenticated write
                             grant, a public definer view, a mutable
-                            search_path or an anon-executable definer function
+                            search_path or an anon-executable definer function,
+                            and config/security_approvals.json does not name it
+                            (JEG-2234)
     identity-unmatched-<source>  more than identity_queue.OPEN_NAMES_ALERT
                             player names from one source seen in the last
                             week still resolve to no player (JEG-438)
+    site-not-deployed       the live site serves an older data build than the
+                            newest one main has had for SITE_BEHIND_HOURS
+                            (JEG-1725; read by the fidelity pulse, so it runs
+                            in fidelity-pulse.yml every 3 h, not here)
 
 Everything else on the monitor (staleness, holds, yellow checks) stays a
 warning on the page, per Jeremy's pre-launch direction. Nothing here can fail
@@ -51,6 +57,7 @@ import os
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -59,6 +66,7 @@ from pathlib import Path as _Path  # noqa: E402
 # `lib` lives in pipelines/; make it importable whatever the CWD, checkout path or
 # import order (tests import this module as pipelines.X without pipelines/ on sys.path).
 _sys.path.insert(0, str(_Path(__file__).resolve().parent))
+from lib import security_approvals  # noqa: E402
 from lib.timestamps import parse_iso_timestamp  # noqa: E402
 from lib.repository import SITE_URL
 from pathlib import Path
@@ -67,6 +75,8 @@ LABEL = "ops-alert"
 SOURCE_STUCK_DAYS = 10      # weekly sources + 3 days of slack
 REBUILD_STALE_HOURS = 12    # two missed 6-hourly chain runs
 BAKE_STALE_HOURS = 24       # one missed daily ESPN scrape → alert
+SITE_BEHIND_HOURS = 2       # a deploy takes 15 to 45 minutes
+DATA_FILE = "data/fixtures/current/comparison-sources-data.json"  # the chain's data; the site serves it with the same built_at
 KEY_MARKER = re.compile(r"<!--\s*ops-alert-key:\s*([a-z0-9_.-]+)\s*-->")
 
 
@@ -122,7 +132,10 @@ def source_stuck_alerts(import_health, now, stuck_days=SOURCE_STUCK_DAYS):
         if isinstance(cv, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", cv):
             times.append(parse_ts(cv))
         newest = max((t for t in times if t), default=None)
-        if newest is not None and now - newest <= timedelta(days=stuck_days):
+        # JEG-2109: a source final for the season gets no new data on purpose. It is quiet only when it was
+        # current at the cutoff (verify_import_health.py stops its age there); else it stays named.
+        if entry["status"] == "ok" if entry.get("final_week") else (
+                newest is not None and now - newest <= timedelta(days=stuck_days)):
             continue
         age = "unknown age" if newest is None else f"{(now - newest).days} days"
         out.append(Alert(
@@ -150,13 +163,16 @@ def stale_bake_fallback_alerts(summary, now, stale_hours=BAKE_STALE_HOURS):
     CHECK = "rebuild_chain_bake_stale_fallback"
     check = next((c for c in (summary.get("checks") or [])
                   if c.get("check_id") == CHECK), None)
-    if not check or check.get("state") not in ("error",):
+    # An unknown result is not recorded, so after a cadence without one the check reads "missed".
+    # If the last recorded result was a failure, nothing says it has cleared (JEG-2148).
+    unknown = check and check.get("state") == "missed" and check.get("obs_ok") is False
+    if not check or not (check.get("state") == "error" or unknown):
         return []
     last_ok = parse_ts(check.get("last_ok_at"))
     if last_ok and now - last_ok <= timedelta(hours=stale_hours):
         return []
     age = "unknown" if last_ok is None else f"{int((now - last_ok).total_seconds() // 3600)} h"
-    error_code = check.get("reason") or check.get("error_code") or ""
+    error_code = (check.get("obs_error_code") if unknown else check.get("reason") or check.get("error_code")) or ""
     # Pull anchor/latest from the error_code if present.
     # Formats:
     #   STALE_FALLBACK_ESPN:anchor=YYYY-MM-DD,latest=YYYY-MM-DD,days=N  (older date)
@@ -164,6 +180,8 @@ def stale_bake_fallback_alerts(summary, now, stale_hours=BAKE_STALE_HOURS):
     extra = ""
     if "anchor=" in error_code:
         extra = f"\nLast recorded: `{error_code}`"
+    if unknown:
+        extra += f"\nNo run since {_fmt(parse_ts(check.get('obs_run_at')))} could tell whether this has cleared."
     return [Alert(
         "stale-bake-fallback-espn",
         "ESPN bake has used a stale committed anchor for over 24 h",
@@ -173,7 +191,8 @@ def stale_bake_fallback_alerts(summary, now, stale_hours=BAKE_STALE_HOURS):
         f"Last ok: {_fmt(last_ok)}.{extra}\n\n"
         "Causes seen: the chain could not find the newest scrape's CSV (JEG-1780: the "
         "local-runner artifact lookup), the scrape failed (`espn-supabase-sync.yml`), "
-        "or an ESPN hold re-baked on the committed anchor. The next chain run that "
+        "an ESPN hold re-baked on the committed anchor, or the run that baked the newest CSV "
+        "did not publish it (it failed, was paused or was handed to another attempt). The next chain run that "
         "bakes a CSV matching Supabase's latest clears this.")]
 
 
@@ -185,16 +204,26 @@ def monitor_unreadable_alert(summary):
                  f"`public.monitoring_refresh_summary()` failed or the evaluator did not run: {reason}.")
 
 
-def security_alert(summary):
+def security_review(summary):
+    """What the posture found, split into open and approved (JEG-2234); None when it is clean or was not read."""
     sec = summary.get("security")
     if not isinstance(sec, dict) or sec.get("read_error") or sec.get("ok") is not False:
         return None
-    counts = {k: sec.get(k) for k in ("tables_without_rls", "anon_or_auth_write_grants", "public_definer_views",
-                                      "mutable_search_path_functions", "anon_executable_definer_functions")}
-    lines = "\n".join(f"- {k}: {v}" for k, v in counts.items() if v)
+    return security_approvals.review(sec)
+
+
+def security_alert(summary):
+    review = security_review(summary)
+    if not review or review.only_approved:
+        return None
+    lines = "\n".join(f"- {kind}: {count}" for kind, (count, _) in review.open.items())
+    names = {kind: names for kind, (_, names) in review.open.items()}
+    notes = "".join(f"Approved, not counted: {', '.join(v)} ({k}).\n\n" for k, v in review.approved.items())
+    if review.problem:
+        notes += f"The list of approved findings was not used ({security_approvals.LIST}): {review.problem}.\n\n"
     return Alert("security-regression", "Supabase security regression: a public table or grant is open",
                  f"`public.monitoring_security_posture()` is not clean:\n{lines}\n\n"
-                 f"Details: `{json.dumps(sec.get('details') or {}, sort_keys=True)[:1500]}`\n\n"
+                 f"Details: `{json.dumps(names, sort_keys=True)[:1500]}`\n\n{notes}"
                  "Fix pattern: supabase/migrations/20261008_security_lockdown.sql.")
 
 
@@ -264,8 +293,49 @@ def pulse_alerts(pulse):
     return out
 
 
+SITE_KEY = "site-not-deployed"
+
+
+class SiteUnknown(Exception):
+    """The live build or main's data could not be read: neither up to date nor stalled."""
+
+
+def site_deploy_alert(pulse, data_commit, hours=SITE_BEHIND_HOURS):
+    """JEG-1725: the live site must serve at least the newest data commit main
+    had `hours` before the pulse read the page. Comparing with that commit, not
+    with main's newest, keeps the clock running while new data keeps landing.
+
+    data_commit(before) returns {sha, committed_at, built_at} of the newest
+    commit to DATA_FILE at `before`; a code-only commit is not one. Raises
+    SiteUnknown when either side cannot be read."""
+    site = pulse.get("site") or {}
+    live, read_at = parse_ts(site.get("built_at")), parse_ts(pulse.get("checked_at"))
+    if site.get("error") or not live or not read_at:
+        raise SiteUnknown(f"live site not read: {site.get('error') or 'no build time or check time'}")
+    try:
+        due = data_commit(read_at - timedelta(hours=hours))
+        built, committed = parse_ts(due["built_at"]), parse_ts(due["committed_at"])
+    except Exception as exc:  # noqa: BLE001 - whatever cannot be compared is unknown
+        raise SiteUnknown(f"main's data not read: {type(exc).__name__}: {str(exc)[:200]}") from exc
+    if not built or not committed:
+        raise SiteUnknown("main's data commit has no build time")
+    if live >= built:
+        return None
+    return Alert(
+        SITE_KEY, "The live site has not deployed main's newest data",
+        f"The live site still serves the data built **{_fmt(live)}**. Main has had newer data since at least "
+        f"{_fmt(committed)} (`{due['sha'][:9]}`, built {_fmt(built)}), more than {hours} h before this check, so "
+        "readers see old numbers.\n\n"
+        "The Mac publishes the site unless the repo variable DDF_DEPLOY_OWNER is `github`. Check that the Mac is awake "
+        "and online, then read the newest `~/Library/Logs/ddf-runner/*-pages.yml.log` on it. If no new one has appeared, "
+        "read `poller.log` in the same folder: the runner may have stopped. While the Mac publishes, "
+        "GitHub's \"Deploy dashboard\" runs only check the build, so a green one does not mean the site moved."
+        f"\n\nPage read {_fmt(read_at)}: {site.get('url')}")
+
+
 def in_pulse_scope(key):
-    return bool(key) and key.startswith(PULSE_PREFIX)
+    """The keys fidelity-pulse.yml owns: its sources, and the live build it reads."""
+    return bool(key) and (key.startswith(PULSE_PREFIX) or key == SITE_KEY)
 
 
 def evaluate(summary, import_health, now, stuck_days=SOURCE_STUCK_DAYS, stale_hours=REBUILD_STALE_HOURS,
@@ -298,7 +368,7 @@ def plan(alerts, open_issues, scope=lambda key: not in_pulse_scope(key)):
     """Return (to_open, to_update, to_close). Pure; one open issue per key.
 
     `scope` names the keys this run owns: health-artifacts.yml owns every key
-    except the fidelity pulse's (fidelity-*), fidelity-pulse.yml owns only
+    except the fidelity pulse's (in_pulse_scope), fidelity-pulse.yml owns only
     those, so neither run closes the other's issues."""
     by_key = {}
     for issue in open_issues:
@@ -320,13 +390,13 @@ class GitHubIssues:
     """Minimal REST client (GITHUB_TOKEN with issues: write)."""
 
     def __init__(self, repo, token, api="https://api.github.com"):
-        self.base, self.token = f"{api}/repos/{repo}", token
+        self.api, self.repo, self.base, self.token = api, repo, f"{api}/repos/{repo}", token
 
-    def _call(self, method, path, body=None):
-        req = urllib.request.Request(self.base + path, method=method,
+    def _call(self, method, path, body=None, accept="application/vnd.github+json", base=None):
+        req = urllib.request.Request((base or self.base) + path, method=method,
                                      data=json.dumps(body).encode() if body is not None else None)
         req.add_header("Authorization", f"Bearer {self.token}")
-        req.add_header("Accept", "application/vnd.github+json")
+        req.add_header("Accept", accept)
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
                 raw = resp.read()
@@ -348,9 +418,54 @@ class GitHubIssues:
             if e.code != 422:  # 422 = already exists
                 raise
 
+    def data_commit(self, before):
+        """The newest commit on main to DATA_FILE at `before` (read only)."""
+        until = before.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        commit = self._call("GET", f"/commits?sha=main&path={DATA_FILE}&until={until}&per_page=1")[0]
+        doc = self._call("GET", f"/contents/{DATA_FILE}?ref={commit['sha']}", accept="application/vnd.github.raw+json")
+        return {"sha": commit["sha"], "committed_at": commit["commit"]["committer"]["date"],
+                "built_at": doc["built_at"]}
+
+    @staticmethod
+    def _pages(fetch, max_pages):
+        """The rows of every page. A read that ends early keeps what it has: newest first, so only old issues are missing."""
+        rows, why = [], f"there are more than {max_pages * 100}"
+        for page in range(1, max_pages + 1):
+            try:
+                batch = fetch(f"&per_page=100&page={page}") or []
+            except Exception as exc:  # noqa: BLE001 - from page 2 on, part of the list beats no alerts at all
+                if page == 1:
+                    raise
+                why = f"page {page} failed ({type(exc).__name__})"
+                break
+            rows += batch
+            if len(batch) < 100:
+                return rows
+        print(f"::warning title=ops-alert::only the newest {len(rows)} open issues were read: {why}. "
+              "An alert with an older issue may open again")
+        return rows
+
+    def _search(self, page):
+        query = urllib.parse.quote(f"repo:{self.repo} is:issue is:open label:{LABEL}")
+        found = self._call("GET", f"/search/issues?q={query}&sort=created&order=desc{page}", base=self.api)
+        if found.get("incomplete_results"):
+            print("::warning title=ops-alert::GitHub's search was incomplete: an alert that is already open may open again")
+        return found["items"]
+
     def open_issues(self):
-        return [i for i in self._call("GET", f"/issues?state=open&labels={LABEL}&per_page=100") or []
-                if "pull_request" not in i]
+        """Every open alert issue, newest first. An empty list is checked with the search: from 2026-11-29 to 12-11
+        the list answered [] while hundreds were open, and each run opened its alerts again (JEG-1772, JEG-2234)."""
+        found = self._pages(lambda page: self._call(
+            "GET", f"/issues?state=open&labels={LABEL}&sort=created&direction=desc{page}"), 50)
+        if not found:
+            try:
+                found = self._pages(self._search, 10)   # GitHub's search ends at 1,000 results
+            except Exception as exc:  # noqa: BLE001 - a copy is better than an alert nobody gets
+                print(f"::warning title=ops-alert::the issue list is empty and the search failed ({type(exc).__name__}): "
+                      "an alert that is already open may open again")
+            if found:
+                print(f"::warning title=ops-alert::GitHub's issue list is empty but the search finds {len(found)}; using those")
+        return [i for i in found if "pull_request" not in i]
 
     def create(self, title, body):
         return self._call("POST", "/issues", {"title": f"[{LABEL}] {title}", "body": body, "labels": [LABEL]})
@@ -420,13 +535,15 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--summary")
     ap.add_argument("--import-health")
-    ap.add_argument("--pulse", help="fidelity-pulse.json: reconcile only the fidelity-* alerts (fidelity-pulse.yml)")
+    ap.add_argument("--pulse", help="fidelity-pulse.json: reconcile only the fidelity-* and site-not-deployed alerts "
+                                    "(fidelity-pulse.yml)")
     ap.add_argument("--stuck-days", type=float, default=float(os.environ.get("ALERT_SOURCE_STUCK_DAYS", SOURCE_STUCK_DAYS)))
     ap.add_argument("--stale-hours", type=float, default=float(os.environ.get("ALERT_REBUILD_STALE_HOURS", REBUILD_STALE_HOURS)))
     ap.add_argument("--dry-run", action="store_true", help="print the plan; touch no issue")
     args = ap.parse_args(argv)
 
     now = datetime.now(timezone.utc)
+    repo, token = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_TOKEN")
     if args.pulse:
         pulse = _load(args.pulse)
         if pulse.get("read_error"):
@@ -434,17 +551,28 @@ def main(argv=None) -> int:
             print(f"::warning title=ops-alert::fidelity pulse unreadable ({pulse['read_error']}); issues untouched")
             return 0
         alerts, scope, by = pulse_alerts(pulse), in_pulse_scope, "fidelity-pulse.yml"
+        try:
+            if not (repo and token):
+                raise SiteUnknown("GITHUB_REPOSITORY/GITHUB_TOKEN not set")
+            behind = site_deploy_alert(pulse, GitHubIssues(repo, token).data_commit)
+            alerts += [behind] if behind else []
+        except SiteUnknown as exc:
+            # Same rule as an unreadable pulse: an open issue stays open, none is opened.
+            print(f"::warning title=ops-alert::live site deploy unknown ({exc}); its issue is untouched")
+            scope = lambda key: in_pulse_scope(key) and key != SITE_KEY  # noqa: E731
     else:
         if not (args.summary and args.import_health):
             ap.error("--summary and --import-health are required without --pulse")
         health = _load(args.import_health)
-        alerts = evaluate(_load(args.summary), {} if health.get("read_error") else health, now,
-                          args.stuck_days, args.stale_hours)
+        summary = _load(args.summary)
+        alerts = evaluate(summary, {} if health.get("read_error") else health, now, args.stuck_days, args.stale_hours)
+        review = security_review(summary)
+        for kind, names in (review.approved if review else {}).items():
+            print(f"security: approved, no alert: {kind} {', '.join(names)}")
         scope, by = (lambda key: not in_pulse_scope(key)), "health-artifacts.yml"
     for a in alerts:
         print(f"::warning title=ops-alert {a.key}::{a.title}")
     print(f"{len(alerts)} alert condition(s) hold: {', '.join(a.key for a in alerts) or 'none'}")
-    repo, token = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_TOKEN")
     if args.dry_run or not (repo and token):
         print("dry run: no issues touched" if args.dry_run else "GITHUB_REPOSITORY/GITHUB_TOKEN not set: no issues touched")
         return 0

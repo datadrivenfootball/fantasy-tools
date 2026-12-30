@@ -232,5 +232,98 @@ class TeamOpportunityRenderTest(unittest.TestCase):
         self.assertTrue(any(e.startswith(f"{label}: tier page=") for e in errors),
                         f"the check passes with the {tier_of(pct)} line moved to {mutant} ({label} at {pct:.2f}%): {errors[:5]}")
 
+PATCH_BASIS = r"""(basis) => {
+  if (!DDF.engine._origMeta) DDF.engine._origMeta = DDF.engine.meta;
+  const orig = DDF.engine._origMeta;
+  DDF.engine.meta = function() {
+    const m = (typeof orig === 'function' ? orig.apply(this, arguments) : {}) || {};
+    return Object.assign({}, m, {ddfBasis: basis});
+  };
+  document.getElementById('opp-tier').removeAttribute('data-tier');
+  const s = DDF.engine.settings();
+  DDF.engine.apply({scoring: s.scoring, teams: s.teams, superflex: s.superflex});
+}"""
+
+READ_NOTE = r"""async () => {
+  const t0 = Date.now();
+  while (!document.querySelector('#opp-tier[data-tier]') && Date.now() - t0 < 30000) await new Promise(r => setTimeout(r, 100));
+  const el = document.getElementById('opp-trade-note');
+  if (!el) return {missing: true};
+  return {hidden: el.hidden, text: el.textContent,
+          overflow: document.documentElement.scrollWidth > window.innerWidth + 1};
+}"""
+
+
+class TeamTradeNoteRenderTest(unittest.TestCase):
+    """JEG-2195: 'Your best move' card shows a note when fewer than two trade charts are current."""
+
+    def _run_note_test(self, widths=(1440, 390)):
+        try:
+            from playwright.sync_api import sync_playwright
+        except Exception as exc:  # noqa: BLE001
+            raise _render_env.unavailable(f"Playwright not available: {exc}") from exc
+        if not all((DIST / p).exists() for p in ("team.html", "ddf-opportunity.js", "find-engine.js")):
+            raise _render_env.unavailable("dist workspace pages are not built")
+        league = seeded_league()
+        league["me"] = 0
+        errors: list[str] = []
+        with serve(DIST) as base, sync_playwright() as pw:
+            try:
+                browser = pw.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_render_env.chromium_executable())
+            except Exception as exc:  # noqa: BLE001
+                raise _render_env.unavailable(f"Chromium not available: {exc}") from exc
+            try:
+                for width in widths:
+                    page = browser.new_page(viewport={"width": width, "height": 900 if width > 500 else 844})
+                    page_errors: list[str] = []
+                    page.on("pageerror", lambda e: page_errors.append(str(e)))
+                    page.route(lambda u: not u.startswith(base), lambda route: route.abort())
+                    route_pinned_weeks(page, DIST)
+                    page.add_init_script(seed_script(league))
+                    page.goto(f"{base}/team.html", wait_until="networkidle", timeout=60000)
+                    page.wait_for_function(READY, timeout=30000)
+                    page.evaluate(APPLY, ["half_ppr", 12, False])
+                    page.wait_for_function("() => !!document.querySelector('#opp-tier[data-tier]')", timeout=30000)
+
+                    # --- element must exist (fails on old code) ---
+                    probe = page.evaluate("() => { const el = document.getElementById('opp-trade-note'); return el ? 'found' : 'missing'; }")
+                    if probe == "missing":
+                        errors.append(f"{width}: opp-trade-note element not in DOM")
+                        page.close()
+                        continue
+
+                    # --- note hidden with charts basis (explicitly patched) ---
+                    page.evaluate(PATCH_BASIS, "charts")
+                    page.wait_for_function("() => !!document.querySelector('#opp-tier[data-tier]')", timeout=30000)
+                    got_charts = page.evaluate(READ_NOTE)
+                    if got_charts.get("missing"):
+                        errors.append(f"{width} charts-basis: opp-trade-note missing after re-render")
+                    elif not got_charts["hidden"]:
+                        errors.append(f"{width} charts-basis: note visible when ddfBasis is 'charts': {got_charts['text']!r}")
+
+                    # --- note shown with projections basis ---
+                    page.evaluate(PATCH_BASIS, "projections")
+                    page.wait_for_function("() => !!document.querySelector('#opp-tier[data-tier]')", timeout=30000)
+                    got_proj = page.evaluate(READ_NOTE)
+                    if got_proj.get("missing"):
+                        errors.append(f"{width} projections-basis: opp-trade-note missing after re-render")
+                    elif got_proj["hidden"]:
+                        errors.append(f"{width} projections-basis: note hidden when ddfBasis is 'projections'")
+                    elif "fewer than two trade charts" not in got_proj["text"]:
+                        errors.append(f"{width} projections-basis: note text wrong: {got_proj['text']!r}")
+                    if not got_proj.get("missing") and got_proj.get("overflow"):
+                        errors.append(f"{width} projections-basis: horizontal overflow at {width}px with note visible")
+
+                    errors.extend(f"{width}: page error {e}" for e in page_errors)
+                    page.close()
+            finally:
+                browser.close()
+        return errors
+
+    def test_note_shown_fewer_than_two_charts_hidden_with_two_no_overflow(self):
+        errors = self._run_note_test(widths=(1440, 390))
+        self.assertEqual(errors, [], "\n".join(errors[:20]))
+
+
 if __name__ == "__main__":
     unittest.main()

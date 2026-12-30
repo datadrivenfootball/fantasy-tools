@@ -9,6 +9,7 @@ Gates covered here:
    it brings the board back to the no-history card; reading a league's settings keeps the history; 40 sales with
    history loaded each recompute in under 200 ms.
 3. No horizontal scroll at 375 px with the table drawn.
+4. Setup says what is done with keepers and K/DEF, and the read summary counts a kept K/DEF once (JEG-2206).
 """
 from __future__ import annotations
 
@@ -73,9 +74,9 @@ class TendenciesPage(unittest.TestCase):
         page.keyboard.press("/")
         page.keyboard.type(name)
         page.keyboard.press("Enter")
-        page.keyboard.type(str(price))
-        page.keyboard.press("s")
-        page.keyboard.press(team_letter.lower())
+        # S + team-letter removed in JEG-2291; use DraftApp API
+        team_idx = ord(team_letter.lower()) - ord("a")
+        page.evaluate("function(args){ DraftApp.setBid(String(args[0])); DraftApp.sell(args[1]); }", [price, team_idx])
         page.wait_for_function("(k) => DraftApp.app.calc.derived.sold[k]", arg=key)
         return key
 
@@ -135,6 +136,23 @@ class TendenciesPage(unittest.TestCase):
         self.assertIsNone(again.evaluate("DraftApp.app.heat"))
         self.assertEqual(again.query_selector("#tend-table"), None)
 
+    def test_setup_text_says_what_happens_to_keepers_and_kdef(self):
+        page = self.open()
+        page.keyboard.press("l")
+        text = page.text_content("#tend-card")
+        self.assertNotIn("Keepers and K/DEF are left out", text)
+        self.assertIn("K/DEF sales are left out.", text)
+        self.assertIn("he holds his market rank and his cost comes off the money the room had left", text)
+        self.assertIn("For a kept K or DEF only the cost counts.", text)
+        kept = USO_RAW
+        for player in ("Jahmyr Gibbs (Det - RB)", "Brandon Aubrey (Dal - K)"):
+            self.assertEqual(kept.count(player + "\t"), 1, player)
+            kept = kept.replace(player + "\t", player + " K\t")
+        page.fill("#tend-paste", kept)
+        page.click("[data-act=tend-read]")
+        msg = page.text_content("#tend-msg")
+        self.assertIn("Left out: 20 K/DEF. 2 keepers: prices not compared, costs taken off the money left.", msg)
+
     def test_league_reload_keeps_history_and_recompute_stays_fast(self):
         page = self.open()
         page.keyboard.press("l")
@@ -157,6 +175,46 @@ class TendenciesPage(unittest.TestCase):
         page.fill("#tend-paste", USO_RAW)
         page.click("[data-act=tend-read]")
         page.wait_for_selector("#tend-table")
+        over = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        self.assertLessEqual(over, 0)
+
+    def test_tend_share_table_renders_with_history(self):
+        """#tend-share appears with a past auction and shows all four positions with room, market and gap."""
+        page = self.open()
+        page.keyboard.press("l")
+        page.fill("#tend-label", "USO XVIII 2026")
+        page.fill("#tend-paste", USO_RAW)
+        page.click("[data-act=tend-read]")
+        page.wait_for_selector("#tend-share")
+        rows = page.evaluate("[...document.querySelectorAll('#tend-share tbody tr')].map(r => ({ pos: r.cells[0].textContent.trim().split(' ')[0], room: r.cells[1].textContent.trim(), market: r.cells[2].textContent.trim(), gap: r.cells[3].textContent.trim() }))")
+        self.assertEqual(len(rows), 4)
+        positions = [r["pos"] for r in rows]
+        self.assertEqual(positions, ["QB", "RB", "WR", "TE"])
+        for row in rows:
+            with self.subTest(pos=row["pos"]):
+                # room and market are percentages
+                self.assertTrue(row["room"].endswith("%"), row)
+                self.assertTrue(row["market"].endswith("%"), row)
+                # gap: "+" or unicode minus "−" (U+2212) or nothing, then digits
+                g = row["gap"]
+                self.assertRegex(g, r"^[+\u2212-]?\d+$", row)
+        # room percentages sum to 100 (rounded integers)
+        total = sum(int(r["room"].rstrip("%")) for r in rows)
+        self.assertAlmostEqual(total, 100, delta=2)
+
+    def test_tend_share_absent_without_history(self):
+        """#tend-share does not appear when no past auction is loaded."""
+        page = self.open()
+        page.keyboard.press("l")
+        self.assertIsNone(page.query_selector("#tend-share"))
+
+    def test_390px_no_horizontal_scroll_with_share_table(self):
+        """Card fits at 390px with no sideways page scroll, with #tend-share rendered."""
+        page = self.open(width=390)
+        page.keyboard.press("l")
+        page.fill("#tend-paste", USO_RAW)
+        page.click("[data-act=tend-read]")
+        page.wait_for_selector("#tend-share")
         over = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
         self.assertLessEqual(over, 0)
 
