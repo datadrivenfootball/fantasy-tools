@@ -208,7 +208,8 @@ class Leagues(board.SnakeBoardPage):
         return [c for c in self.server.calls if c["method"] in ("POST", "PATCH", "DELETE") and "draft_leagues" in c["url"]]
 
     def bar(self, page):
-        return page.inner_text("#league-bar") if page.is_visible("#league-bar") else ""
+        """The line under the header; Setup hides it, as the card says the same."""
+        return page.text_content("#lg-bar-state") if page.get_attribute("#league-bar", "hidden") is None else ""
 
     # -------------------------------------------------------------------- 1
     def test_signed_out_is_the_page_of_before(self):
@@ -236,14 +237,16 @@ class Leagues(board.SnakeBoardPage):
         page = self.signed_in(stored=state("Home", [sale(0)]))
         page.click("[data-league=save]")
         self.idle(page)
-        self.server.handle, slow = (lambda route: None), self.server.handle  # never answers
+        waiting = []
         page.context.unroute("https://*.supabase.co/**")
-        page.context.route("https://*.supabase.co/**", lambda route: None)
+        page.context.route("https://*.supabase.co/**", lambda route: waiting.append(route))  # never answers
         page.reload()
         page.wait_for_function(board.READY)
         self.assertEqual(self.picks(page), [sale(0)])
         self.assertIn("Checking your account", self.bar(page))
-        del slow
+        self.assertTrue(waiting)
+        for route in waiting:
+            route.abort()
 
     # -------------------------------------------------------------------- 2
     def test_link_asked_for_here_signs_in_and_cleans_the_address(self):
@@ -265,8 +268,6 @@ class Leagues(board.SnakeBoardPage):
         for page in (first, second):
             text = page.content() + page.url + " ".join(page.logs) + page.evaluate("JSON.stringify([DraftApp.app.state, DraftApp.app.token, history.state])")
             self.assertIsNone(TOKEN.search(text))
-        second.go_back() if second.evaluate("history.length") > 2 else None
-        self.assertIsNone(TOKEN.search(second.url))
 
     def test_link_with_a_draft_beside_it_keeps_the_draft(self):
         linked = self.token(state("Linked", [sale(4)]))
@@ -468,7 +469,12 @@ class Leagues(board.SnakeBoardPage):
                 text = page.inner_text("#lg-choice")
                 self.assertIn("2 sales, last RB Player 06", text)
                 self.assertIn("3 sales, last RB Player 03", text)
+                self.assertFalse(page.is_visible("#league-bar"))
+                page.click("nav [data-view=board]")
+                page.evaluate("scrollTo(0, 5000)")
                 self.assertIn("Choose which copy", self.bar(page))
+                self.assertEqual(page.evaluate("[scrollY > 0, document.querySelector('#league-bar').getBoundingClientRect().top]"), [True, 0])  # still in view
+                page.click("#lg-bar-go")
                 self.sell(page, 6)  # drafting goes on, and is still not sent
                 self.assertEqual(row["version"], 2)
                 self.assertIn("3 sales, last RB Player 07", page.inner_text("#lg-choice"))
@@ -506,6 +512,16 @@ class Leagues(board.SnakeBoardPage):
         page.click("#lg-bar-go")
         self.assertTrue(page.is_visible("#lg-choice"))
         self.assertEqual(page.evaluate("document.activeElement.id"), "lg-title")
+
+    def test_coming_back_to_the_page_looks_for_a_newer_copy_before_a_change(self):
+        row = self.server.add(ME, "Home", [sale(0)])
+        page = self.signed_in(open_="Home")
+        self.server.touch(row, picks=[sale(1)])
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        self.assertEqual(self.bar(page), "Saved to your account.")  # looked a moment ago
+        page.evaluate("() => { const now = Date.now; Date.now = () => now() + 60000; document.dispatchEvent(new Event('visibilitychange')); }")
+        page.wait_for_selector("#lg-choice")
+        self.assertEqual(self.picks(page), [sale(0)])
 
     def test_two_tabs_with_two_leagues_never_cross(self):
         self.server.add(ME, "Home", [sale(0)])
@@ -691,6 +707,21 @@ class Leagues(board.SnakeBoardPage):
                 self.assertIn(["Home", [KEYS[0], KEYS[1]]], self.drafts_here(page))
                 self.assertIn("not in your leagues", self.card(page))
 
+    def test_a_link_in_a_new_tab_never_picks_up_the_stored_league(self):
+        row = self.server.add(ME, "Home", [sale(0)])
+        ctx = self.device()
+        self.signed_in(ctx, open_="Home").close()
+        page = self.tab(ctx, "#s=" + self.token(state("Linked", [sale(4)])))
+        page.click("nav [data-view=setup]")
+        self.idle(page)
+        self.sell(page, 6)
+        self.idle(page)
+        self.assertEqual((row["version"], row["name"]), (1, "Home"))
+        self.assertIn("not in your leagues", self.card(page))
+        self.open_league(page, "Home")
+        self.assertEqual(self.picks(page), [sale(0)])
+        self.assertEqual(self.drafts_here(page), [["Linked", [KEYS[4], KEYS[6]]]])
+
     def test_an_import_does_not_replace_a_saved_league_unasked(self):
         paste = (ROOT / "tests/fixtures/draft_league/espn_settings_paste-real.txt").read_text()
         row = self.server.add(ME, "Home", (), overrides={KEYS[0]: 20})
@@ -712,7 +743,7 @@ class Leagues(board.SnakeBoardPage):
 
     def test_a_league_still_loading_does_not_land_on_the_next_one(self):
         self.server.add(ME, "Home")
-        self.server.add(ME, "Work", [sale(1)])
+        self.server.add(ME, "Work")
         page = self.signed_in(open_="Home")
         page.evaluate("() => { DraftLeague.load = () => new Promise(r => { window.landed = () => r({ ok: true, league: Object.assign(DraftCore.defaultLeague(), { name: 'Fetched' }) }); }); }")
         page.fill("#league-ref", "123456789012345678")

@@ -513,7 +513,9 @@ footer.credits{max-width:1320px;margin:auto;padding-block:0 24px;padding-left:ma
 #league-bar p{min-width:0;overflow-wrap:anywhere}
 #league-bar b{color:var(--text)}
 #league-bar button{flex:none;min-height:36px;padding:0 10px;font-size:13px}
-#league-bar.bad{margin-top:8px;padding-block:6px;background:var(--attention);color:var(--attention-text);font-weight:600}
+body:has(main[data-view=setup]) #league-bar{display:none} /* the card says it there */
+/* Stays in view: on the board nobody scrolls up to look for it. */
+#league-bar.bad{position:sticky;top:0;z-index:20;padding-block:6px;background:var(--attention);color:var(--attention-text);font-weight:600}
 @media(max-width:480px){.lg-kept{grid-template-columns:minmax(0,1fr) auto}.lg-kept>span{grid-column:1/-1}.lg-kept>button:last-child{justify-self:start}.lg-kept{grid-template-columns:auto minmax(0,1fr)}}
 
 :is(#del,#lg-ask){width:min(380px,calc(100vw - 32px));border-radius:14px}

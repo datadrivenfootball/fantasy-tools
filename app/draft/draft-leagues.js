@@ -126,6 +126,7 @@
       // Changed while signed out: not the same as a draft that only loads then.
       var now = canon(app.state);
       if (cur.id && !userId() && cur.last !== null && now !== cur.last) cur.out = true;
+      if (cur.last !== null && now !== cur.last && !gone) note = null; // about the draft before this change
       cur.last = now;
       persist();
       sync();
@@ -161,7 +162,7 @@
     }
     function failed(d, r) {
       if (!mine(d)) return session_changed();
-      if (r.error === "conflict") d.choice = { current: r.current, out: false };
+      if (r.error === "conflict") { d.choice = { current: r.current, out: false }; note = null; }
       else if (r.error === "gone") lost(d);
       else { d.error = r; if (r.error === "unreadable") d.checked = false; }
       retryLater();
@@ -331,10 +332,11 @@
       note = said + (kind === "league" ? " Changes to " + name + " are not in your account. They are kept in this browser, below." : kind ? " The draft you had open is kept in this browser, below." : "");
       return true;
     }
-    // get() -> an account result with a league. Then the page moves to it.
+    // get() -> an account result with a league. Then this draft is saved, and
+    // the page moves to that one.
     function moveTo(get, said) {
       var from = cur;
-      return settle().then(get).then(function (r) {
+      return get().then(function (r) {
         if (!r.ok) return bad(r);
         listed(r.league);
         return settle().then(function () {
@@ -580,7 +582,7 @@
     function html() {
       if (!on() || !cur) return "";
       var u = account.user(), s = status(), h = '<div class="card stack" id="leagues-card" aria-live="off"><h2 id="lg-title" tabindex="-1">Your leagues</h2>' +
-        '<p class="small muted">Sign in to keep several leagues. Duplicate copies the settings and preferences to a new one.</p>';
+        '<p class="small muted">' + (u ? "" : "Sign in to keep several leagues. ") + "Duplicate copies the settings and preferences to a new one.</p>";
       if (!u) {
         if (s) h += '<p class="' + (s.bad ? "warn" : "note") + '" id="lg-state"><b>' + esc(app.state.league.name) + "</b>: " + esc(s.text) + "</p>";
         return h + signInHtml() + noteHtml() + "</div>";
