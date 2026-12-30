@@ -26,7 +26,7 @@
 //   (snakeSeats, JEG-2296)}
 // league = {platform, leagueId, name, teams: [{name, budget}], budget, minBid,
 //   slots: {QB,RB,WR,TE,FLEX,SUPERFLEX,K,DST,BN, and RBWR,WRTE,IR when it has them},
-//   scoring: {per-stat points},
+//   scoring: {per-stat points, and EXTRA_SCORING when set},
 //   scoringLabel, notes}
 (function (root) {
   "use strict";
@@ -45,6 +45,13 @@
   // TE premium (extra points per TE reception) is kept only when it is not 0,
   // so a league without one keeps the exact shape (and link) it had before.
   var TE_PREMIUM_KEY = E.TE_PREMIUM_KEY;
+  // Kept the same way (JEG-2305). Points per carry is priced. The rest are saved
+  // and shown but change no number: first downs, a 300-yard passing game, a
+  // 100-yard rushing or receiving game, and any 2-point play. No source we load
+  // projects them.
+  var NOT_IN_VALUES = ["pass_fd", "rush_fd", "rec_fd", "pass_300", "rush_100", "rec_100", "two_pt"];
+  var EXTRA_SCORING = [E.CARRY_KEY].concat(NOT_IN_VALUES);
+  function extraLimit(k) { return k === E.CARRY_KEY ? 10 : 100; } // more than this either way is a typing slip
   // A tier is a price band: it holds every player at the position priced
   // within the larger of $3 and 20% of the tier's best player.
   var TIER_GAP_DOLLARS = 3, TIER_GAP_SHARE = 0.2;
@@ -87,9 +94,13 @@
     });
     var tePremium = Number(l.scoring && l.scoring[TE_PREMIUM_KEY]);
     if (isFinite(tePremium) && tePremium !== 0 && Math.abs(tePremium) <= 10) scoring[TE_PREMIUM_KEY] = tePremium;
+    EXTRA_SCORING.forEach(function (k) {
+      var v = Number(l.scoring && l.scoring[k]);
+      if (isFinite(v) && v !== 0 && Math.abs(v) <= extraLimit(k)) scoring[k] = v;
+    });
     var p = {};
     ["name", "teams", "budget", "minBid"].concat(SLOT_KEYS.concat(["IR"]).map(function (k) { return "slot." + k; }),
-      SCORING_KEYS.concat([TE_PREMIUM_KEY]).map(function (k) { return "scoring." + k; })).forEach(function (k) {
+      SCORING_KEYS.concat([TE_PREMIUM_KEY], EXTRA_SCORING).map(function (k) { return "scoring." + k; })).forEach(function (k) {
       var source = l.provenance && l.provenance[k];
       if (["imported", "assumed", "default", "edited"].indexOf(source) >= 0) p[k] = source;
     });
@@ -172,6 +183,14 @@
     var model = { league: el, players: players, pos: pos, prices: prices, values: build.values, tiers: tiersOf(prices.ours, pos),
       order: order, counts: build.counts, vegasUsed: build.vegasUsed, formats: { ecr: fmt, espn: efmt } };
     if (build.tePremiumMissed) model.tePremiumMissed = build.tePremiumMissed;
+    if (build.carryMissed) {
+      model.carryMissed = build.carryMissed;
+      // Positions with no projected carries at all: tight ends, or every one when
+      // the projections came without the column.
+      model.noCarries = SKILL.filter(function (ps) {
+        return !Object.keys(proj).some(function (k) { return pos[k] === ps && proj[k] && typeof proj[k][E.CARRY_KEY] === "number"; });
+      });
+    }
     return model;
   }
 
@@ -558,7 +577,7 @@
 
   var DraftCore = {
     SLOT_KEYS: SLOT_KEYS, STARTER_SLOTS: STARTER_SLOTS, SCORING_KEYS: SCORING_KEYS, TE_PREMIUM_KEY: TE_PREMIUM_KEY,
-    rosterSpots: rosterSpots,
+    EXTRA_SCORING: EXTRA_SCORING, NOT_IN_VALUES: NOT_IN_VALUES, extraLimit: extraLimit, rosterSpots: rosterSpots,
     TIER_GAP_DOLLARS: TIER_GAP_DOLLARS, TIER_GAP_SHARE: TIER_GAP_SHARE,
     defaultLeague: defaultLeague, normalizeLeague: normalizeLeague, teamLabel: teamLabel, scoringLabel: scoringLabel,
     engineLeague: engineLeague, ecrFormat: ecrFormat, espnFormat: espnFormat,

@@ -122,6 +122,16 @@
     return isFinite(rec) ? rec * bonus : 0;
   }
 
+  // Points per carry (JEG-2305), Sleeper's key name; 0 or absent adds nothing.
+  // Carries come only from the projection: no book posts a season line on them.
+  // A player with no projected carries has unknown carries, never 0: he goes in
+  // carryMissed (ddfDraftValues) and his points leave them out.
+  var CARRY_KEY = "rush_att";
+  function carryPoints(stats, scoring) {
+    var per = Number(scoring && scoring[CARRY_KEY]), n = num(stats && stats[CARRY_KEY]);
+    return isFinite(per) && per !== 0 && !isNaN(n) ? n * per : 0;
+  }
+
   function fantasyPoints(stats, scoring) {
     var rules = scoringRules(scoring);
     var pts = 0;
@@ -447,6 +457,7 @@
     var source = {}, ppg = {};
     // TE premium 0 or absent leaves every number untouched (byte-identical).
     var tePremium = tePremiumPoints({ rec: 1 }, league.scoring, "TE") !== 0;
+    var carries = carryPoints({ rush_att: 1 }, league.scoring) !== 0, carryMissed = {}; // the same for points per carry
     var keys = {};
     var tePremiumMissed = {};
     Object.keys(proj).forEach(function (k) { keys[k] = 1; });
@@ -463,18 +474,22 @@
         if (!all) return; // no projection and partial props: the market fallback prices him
         var vpts = fantasyPoints(cov.line, league.scoring);
         if (tePremium) vpts += tePremiumPoints(cov.line, league.scoring, skill[k].pos);
+        if (carries) carryMissed[k] = "no-projection";
         if (isFinite(vpts)) { ppg[k] = vpts / SEASON_GAMES; source[k] = "vegas"; }
         return;
       }
       var pts;
       // A points-only row has no receptions, so a TE premium cannot reach it.
-      if (typeof row === "number") { pts = row; source[k] = "proj"; if (tePremium && skill[k].pos === "TE") tePremiumMissed[k] = "points-only"; }
+      if (typeof row === "number") { pts = row; source[k] = "proj"; if (tePremium && skill[k].pos === "TE") tePremiumMissed[k] = "points-only"; if (carries) carryMissed[k] = "points-only"; }
       else {
         var m = mergeStatLine(vegas[k], row);
         pts = fantasyPoints(m.line, league.scoring);
         if (tePremium) pts += tePremiumPoints(m.line, league.scoring, skill[k].pos);
         // No projected receptions and no receptions prop: the premium has nothing to multiply.
         if (tePremium && skill[k].pos === "TE" && !hasNum(row.rec) && !(vegas[k] && hasNum(vegas[k].rec))) tePremiumMissed[k] = "no-rec";
+        // From the projection even when every other stat of his came from Vegas.
+        if (carries && hasNum(row[CARRY_KEY])) pts += carryPoints(row, league.scoring);
+        else if (carries) carryMissed[k] = "no-carries";
         source[k] = m.source;
       }
       if (isFinite(pts)) ppg[k] = pts / SEASON_GAMES;
@@ -500,11 +515,12 @@
     Object.keys(fill).forEach(function (k) {
       values[k] = fill[k]; source[k] = "market";
       if (tePremium && skill[k].pos === "TE") tePremiumMissed[k] = "market";
+      if (carries) carryMissed[k] = "market";
       if (mktDollars[k] != null) fixedDollars[k] = mktDollars[k];
     });
     Object.keys(input.overrides || {}).forEach(function (k) {
       var v = num(input.overrides[k]);
-      if (!isNaN(v) && v >= 0) { values[k] = v; delete fixedDollars[k]; delete tePremiumMissed[k]; }
+      if (!isNaN(v) && v >= 0) { values[k] = v; delete fixedDollars[k]; delete tePremiumMissed[k]; delete carryMissed[k]; }
     });
     var counts = {};
     SOURCE_LABELS.forEach(function (l) { counts[l] = 0; });
@@ -515,6 +531,7 @@
       vegasUsed: vegasOk && Object.keys(input.vegas || {}).length > 0 };
     // Only a TE premium league carries this key, so TE premium 0 output is unchanged.
     if (tePremium) out.tePremiumMissed = tePremiumMissed;
+    if (carries) out.carryMissed = carryMissed;
     return out;
   }
 
@@ -1110,6 +1127,7 @@
     fantasyPoints: fantasyPoints,
     tePremiumPoints: tePremiumPoints,
     TE_PREMIUM_KEY: TE_PREMIUM_KEY,
+    CARRY_KEY: CARRY_KEY,
     FLEX_ELIGIBLE: FLEX_ELIGIBLE,
     STARTING_SLOTS: STARTING_SLOTS,
     hasNarrowFlex: hasNarrowFlex,

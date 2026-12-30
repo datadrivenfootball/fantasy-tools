@@ -140,6 +140,10 @@
       if (SKILL.indexOf(pos) === -1) return;
       var proj = {};
       Object.keys(STAT_COLUMNS).forEach(function (k) { var v = numOrNull(r[STAT_COLUMNS[k]]); proj[k] = v === null ? 0 : v; });
+      // Carries (JEG-2305) are left out when the source has none, as for every
+      // tight end: unknown is not 0.
+      var carries = numOrNull(r.rush_att);
+      if (carries !== null) proj.rush_att = carries;
       var nm = r.player_name ? { name: r.player_name, team: r.team || "" } : names[key];
       if (!nm) { unnamed.push({ key: key, pos: pos, team: r.team || "", proj: proj }); return; }
       add(blank(key, nm.name, pos, r.team || nm.team)).proj = proj;
@@ -317,8 +321,9 @@
       })).then(function (parts) { return [].concat.apply([], parts); });
     }).then(function (market) {
       raw.market = market;
-      var cols = ["snapshot_date", "player_key", "player_name", "position", "team"].concat(Object.keys(STAT_COLUMNS).map(function (k) { return STAT_COLUMNS[k]; }));
-      return getAll(f, "draft_projections_latest?select=" + cols.join(",") + "&season=eq." + raw.season + "&order=player_key");
+      // Every column the view has: naming rush_att would fail (HTTP 400) until
+      // draft_projections_carries_20261230.sql has added it.
+      return getAll(f, "draft_projections_latest?select=*&season=eq." + raw.season + "&order=player_key");
     }).then(function (proj) {
       raw.projections = proj;
       raw.projectionSnapshot = proj.length ? proj[0].snapshot_date : null;
