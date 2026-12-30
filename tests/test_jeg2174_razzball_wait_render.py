@@ -1,7 +1,8 @@
 """JEG-2174, rendered: what the pages say about a player Razzball dropped whose last number still counts.
 
 Three real players of the built data. Two get the mark the bake writes (`rz_carried_from`) in the page's own player
-data: one Razzball prices, one held (JEG-555). The third is ordinary and must read as before.
+data: one Razzball prices, one held (JEG-555; nobody is since JEG-2190, so the test holds one as an older bake would).
+The third is ordinary and must read as before.
 
   Learn        the first is dated on DDF Value's card and trace, the held one is "held", the method line gives the rule
   v2 audit     Razzball's first step dates the first and not the third
@@ -32,10 +33,10 @@ class Rendered(unittest.TestCase):
         rows = sorted((p for p in doc["players"] if (p.get("espn_ppg") or {}).get("ppr")), key=lambda p: -p["espn_ppg"]["ppr"])
         priced = [p for p in rows if p.get("rz_ppg") and p["pos"] == "RB"]
         cls.carried, cls.ordinary = priced[0], priced[1]
-        cls.held = next((p for p in rows if p.get("rz_held")), None)
+        cls.held = next((p for p in rows if p.get("rz_held")), priced[2])
 
     def open(self, url: str):
-        marked = {p["player_key"] for p in (self.carried, self.held) if p}
+        marked = {p["player_key"] for p in (self.carried, self.held)}
         site = re.match(r"https?://[^/]+/", url).group(0)
         found = []
 
@@ -44,6 +45,9 @@ class Rendered(unittest.TestCase):
             for p in doc["players"]:
                 if p["player_key"] in marked:
                     p["rz_carried_from"] = DAY
+                    if p["player_key"] == self.held["player_key"]:
+                        p["rz_held"] = p.get("rz_held") or "razzball ppr 1.0 ppg is 10% of the ESPN/CBS mean 10.0 (< 60%)"
+                        p.pop("rz_ppg", None)
                     found.append(p["player_key"])
             return match.group(1) + json.dumps(doc).replace("</", "<\\/") + match.group(3)
 
@@ -72,8 +76,6 @@ class Rendered(unittest.TestCase):
         dated = f"Razzball last projected this player on {DAY}, at"
         for view in ("pie", "trace"):
             for who, player in (("carried", self.carried), ("ordinary", self.ordinary), ("held", self.held)):
-                if player is None:
-                    continue    # nobody is held in this week's data
                 with self.subTest(view=view, who=who):
                     page.evaluate(f"location.hash = '#numbers/{view}/{player['player_key']}'")
                     page.wait_for_timeout(500)
@@ -87,8 +89,6 @@ class Rendered(unittest.TestCase):
         self.assertEqual([], self.errors)
 
     def test_the_held_reason_gives_the_date(self):
-        if self.held is None:
-            self.skipTest("nobody is held in this week's data")
         page = self.open(self.base + "learn.html#numbers/pie")
         got = page.evaluate("(key) => JSON.stringify(TradeValueCurveControls.getAllRows().find((r) => r.player_key === key))",
                             self.held["player_key"])

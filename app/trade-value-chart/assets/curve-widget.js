@@ -463,7 +463,7 @@
         pos: player.pos,
         espn_ppg: player.espn_ppg || null,
         rz_ppg: player.rz_ppg || null,
-        rz_held: player.rz_held || null,
+        rz_held: player.rz_held,   // absent stays undefined: projectionHolds tells "nobody held" from "not known"
         rz_carried_from: player.rz_carried_from || null,
         cbsros_ppg: player.cbsros_ppg || null,
         projectionSource: player.espn_ppg ? "ESPN" : null,

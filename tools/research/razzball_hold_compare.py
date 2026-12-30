@@ -35,6 +35,8 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "pipelines"))
 
 import bake_players  # noqa: E402
+
+bake_players.RZ_OUTLIER_RATIO = 0.60   # the hold these numbers are about; off in the bake since JEG-2190
 import value_reference as ref  # noqa: E402
 from canonical_players import Registry  # noqa: E402
 

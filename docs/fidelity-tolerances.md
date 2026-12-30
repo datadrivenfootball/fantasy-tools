@@ -185,6 +185,14 @@ them.
 
 ### The missed-games guard's hold list moved after the chart was built (stage 2, JEG-2150)
 
+**Off since JEG-2190 (2026-12-30):** a low Razzball number counts, so the guard
+holds nobody and a stored player missing from the chart is red. The pulse and the
+leg then read the holds `players.json` itself carries (`rz_held`): one baked before
+the change keeps its own until the next bake. Between that first bake and its
+deploy the live chart still lacks the players it held, and a pulse run then is
+red; the run after the deploy clears it. The rest of this section applies when
+the guard is on (`RZ_OUTLIER_RATIO` above 0).
+
 The guard (JEG-555) leaves a player off the Razzball chart by comparing his
 rate with ESPN's and CBS's in `players.json`. Between a data update and its
 deploy, `main` has a newer `players.json` than the live chart. The pulse runs

@@ -382,13 +382,16 @@ class SourceInput:
 
 def projection_holds(source: str, players: dict | None) -> frozenset | None:
     """value-model.js projectionHolds: ESPN and CBS rest of season have no per-player hold rule; Razzball's holds are
-    the rz_held rows of the players its values were read from (JEG-555, JEG-611: never filled, never zero). None =
-    unknown: a saved week (players None) or a bake with no rz_held row."""
+    the rz_held rows of the players its values were read from (JEG-555, JEG-611: never filled, never zero). Nobody
+    held is a known, empty list when any row carries the field (null = judged, not held; JEG-2190). None = unknown:
+    a saved week (players None) or a bake from before the field."""
     if source in ("espn", "cbsros"):
         return frozenset()
     if source != "razzball" or players is None:
         return None
-    return frozenset(k for k, p in players.items() if p.get("rz_held")) or None
+    if not any("rz_held" in p for p in players.values()):
+        return None
+    return frozenset(k for k, p in players.items() if p.get("rz_held"))
 
 
 def saved_week_holds(source: str, saved) -> frozenset | None:
@@ -1883,7 +1886,7 @@ class Inputs:
             canon[key] = {
                 "player_key": key, "name": name, "pos": p["pos"],
                 "espn_ppg": p.get("espn_ppg") or None, "rz_ppg": p.get("rz_ppg") or None,
-                "cbsros_ppg": p.get("cbsros_ppg") or None, "rz_held": p.get("rz_held") or None,
+                "cbsros_ppg": p.get("cbsros_ppg") or None, **({"rz_held": p["rz_held"]} if "rz_held" in p else {}),
                 "espn_zero": espn_projects_zero(p),
             }
         key_of = {}

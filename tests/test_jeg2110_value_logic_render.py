@@ -25,7 +25,6 @@ import unittest
 from pathlib import Path
 
 import pipelines.build_values_explainer as bve
-from pipelines import bake_players
 from tests import _render_env
 from tests._dist_server import DIST, serve
 from tests._served_weeks import DETAIL, INDEX, newest_served_week
@@ -451,7 +450,7 @@ class ValueLogicStates(unittest.TestCase):
         self.assertNotIn("JEG-2063", step)
         self.assertNotIn("never a projection fallback", step)
 
-    # JEG-2110 Q4+Q5: Projection source step says ESPN/CBS/Razzball and 60% rule.
+    # JEG-2110 Q4+Q5: Projection source step says what each per-game number is, and that Razzball's always counts (JEG-2190).
     @each_state
     def test_per_game_projection_step_descriptions(self, state, data, read):
         for k in ("espn", "cbsros", "razzball"):
@@ -462,12 +461,9 @@ class ValueLogicStates(unittest.TestCase):
                           f"state {state}, source {k}")
             self.assertIn("Razzball: its own per-game number, which can include Week 18", card_text,
                           f"state {state}, source {k}")
-            self.assertIn("under 60% of the average of the other projections", card_text,
+            self.assertIn("Every Razzball number counts, also one far below the other projections", card_text,
                           f"state {state}, source {k}")
-            self.assertIn("It is skipped, not counted as 0", card_text,
-                          f"state {state}, source {k}")
-            self.assertIn(f"average under {bake_players.RZ_OUTLIER_MIN_REF:g} points a game are exempt", card_text,
-                          f"state {state}, source {k}")
+            self.assertNotIn("under 60%", card_text, f"state {state}, source {k}")
 
     # JEG-2110 Q6: Fixed league pie step mentions DD and the dollar amount.
     @each_state

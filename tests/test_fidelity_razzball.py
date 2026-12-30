@@ -9,6 +9,7 @@ for _p in (ROOT / "pipelines", ROOT / "pipelines" / "lib"):
         sys.path.insert(0, str(_p))
 
 from fidelity_sources import razzball  # noqa: E402
+from tests._razzball_hold import hold_on  # noqa: E402
 
 STAMP = ('<p>Updated:  <abbr class="entry-date" title="2026-10-08 06:44:22 PM">'
          '2026-10-08 06:44:22 PM EST</abbr> | Maintained by Rudy</p>')
@@ -168,6 +169,9 @@ class ChartDropsTests(unittest.TestCase):
     Pulse 39740353223 held Razzball red on 27 such rows with 1947/1947
     served values equal."""
 
+    def setUp(self):
+        self.enterContext(hold_on())   # off as shipped (JEG-2190)
+
     def players_json(self, espn=20.0, cbs=22.0):
         import json
         import tempfile
@@ -263,6 +267,7 @@ class GuardListLagTests(unittest.TestCase):
         import copy
         import json
         import fidelity_pulse as fp
+        self.enterContext(hold_on())   # off as shipped (JEG-2190)
         self.fp = fp
         self.data = json.loads((ROOT / "tests" / "fixtures" / "jeg2150_guard_lag.json").read_text(encoding="utf-8"))
         self.chart = copy.deepcopy(self.data["charts"])

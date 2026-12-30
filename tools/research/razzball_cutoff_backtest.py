@@ -48,6 +48,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(REPO / "pipelines"), str(REPO / "pipelines" / "lib"), str(REPO / "tools" / "research")]
 import bake_players  # noqa: E402
+
+bake_players.RZ_OUTLIER_RATIO = 0.60   # the hold these numbers are about; off in the bake since JEG-2190
 import cbsros_games  # noqa: E402
 from games_remaining import canonical_team, load_byes  # noqa: E402
 

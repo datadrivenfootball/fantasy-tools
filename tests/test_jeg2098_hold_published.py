@@ -3,6 +3,7 @@ rate"), not ESPN per game played through Week 18 (his 2026-10-16 choice, JEG-702
 
 The real bake runs on seven players whose two ESPN rates give different answers. The Razzball leg and the fidelity
 pulse must then hold exactly the players the bake holds (JEG-611), also when there is nothing to compare with.
+The hold is off as shipped (JEG-2190, tests/test_jeg2190_razzball_always_counts.py); here it runs with its old ratio.
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ import bake_players  # noqa: E402
 import build_espn_section_from_ddf_leg as section  # noqa: E402
 import build_razzball_ddf_leg as leg  # noqa: E402
 import fidelity_pulse  # noqa: E402
+from _razzball_hold import hold_on  # noqa: E402
 from test_jeg1830_source_basis import SCORINGS, bake_rows  # noqa: E402
 
 PULSE = fidelity_pulse.projection_module("razzball")
@@ -59,6 +61,7 @@ def razzball_row(key):
 class HoldReadsThePublishedRate(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.enterClassContext(hold_on())
         cls.rows = bake_rows(PLAYERS)
 
     def reason(self, key, espn):
@@ -130,6 +133,7 @@ class FirstRebuilds(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        cls.enterClassContext(hold_on())
         rows = bake_rows(PLAYERS)
         cls.baked = {k: rows[k] for k in PLAYERS}
         cls.old = {}

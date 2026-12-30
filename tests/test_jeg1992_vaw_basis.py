@@ -385,22 +385,23 @@ class HoldSignal(unittest.TestCase):
     ROWS = [{"player_key": 1, "rz_held": "razzball ppr 1.0 ppg is 10%"}, {"player_key": 2, "rz_ppg": {"ppr": 4.0}}]
 
     def test_the_rule(self):
-        code = ("const V=require(process.argv[1]);const R=JSON.parse(process.argv[2]);const none=[{player_key:2}];"
+        code = ("const V=require(process.argv[1]);const R=JSON.parse(process.argv[2]);const none=[{player_key:2}],nobody=[{player_key:2,rz_held:null}];"
                 "process.stdout.write(JSON.stringify([['espn',R],['espn',null],['cbsros',null],['razzball',R],"
-                "['razzball',none],['razzball',null],['new',R]].map(a=>V.projectionHolds(...a))));")
+                "['razzball',none],['razzball',nobody],['razzball',null],['new',R]].map(a=>V.projectionHolds(...a))));")
         proc = subprocess.run([_node(), "-e", code, str(VALUE_MODEL), json.dumps(self.ROWS)], capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0, proc.stderr[-800:])
-        self.assertEqual(json.loads(proc.stdout), [[], [], [], [1], None, None, None])
+        self.assertEqual(json.loads(proc.stdout), [[], [], [], [1], None, [], None, None])
         rows = {r["player_key"]: r for r in self.ROWS}
         got = [ref.projection_holds("espn", rows), ref.projection_holds("cbsros", None),
                ref.projection_holds("razzball", rows), ref.projection_holds("razzball", {2: {}}),
+               ref.projection_holds("razzball", {2: {"rz_held": None}}),
                ref.projection_holds("razzball", None), ref.projection_holds("new", rows)]
-        self.assertEqual(got, [frozenset(), frozenset(), frozenset({1}), None, None, None])
+        self.assertEqual(got, [frozenset(), frozenset(), frozenset({1}), None, frozenset(), None, None])
 
     def test_the_bake_carries_it_and_held_means_no_rate(self):
         players = json.loads(PLAYERS.read_text(encoding="utf-8"))["players"]
-        held = [p for p in players if p.get("rz_held")]
-        self.assertTrue(held)
+        held = [p for p in players if p.get("rz_held")]    # nobody since JEG-2190; an older bake still names its own
+        self.assertTrue(any("rz_held" in p for p in players))
         self.assertTrue(all(not p.get("rz_ppg") for p in held))
         inp = ref.Inputs.load(BUNDLE, PLAYERS)
         self.assertEqual(ref.projection_holds("razzball", inp.players),
@@ -410,17 +411,19 @@ class HoldSignal(unittest.TestCase):
         code = ("const P=require(process.argv[1]);const V=require(process.argv[2]);const R=JSON.parse(process.argv[3]);"
                 "const b={ValueModel:V,players:R};const old={ValueModel:{},players:R};"
                 "process.stdout.write(JSON.stringify([P.projectionHolds(b,'razzball',R),P.projectionHolds(b,'razzball',null),"
-                "P.projectionHolds(b,'espn',null),P.projectionHolds(old,'espn',R)]));")
+                "P.projectionHolds(b,'espn',null),P.projectionHolds(old,'espn',R),"
+                "P.projectionHolds(b,'razzball',[{player_key:2,rz_held:null}])]));")
         proc = subprocess.run([_node(), "--experimental-strip-types", "--no-warnings", "-e", code,
                                str(REPO / "supabase" / "functions" / "get-values" / "pipeline.ts"), str(VALUE_MODEL),
                                json.dumps(self.ROWS)], capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0, proc.stderr[-800:])
-        self.assertEqual(json.loads(proc.stdout), [[1], None, [], None])
+        self.assertEqual(json.loads(proc.stdout), [[1], None, [], None, []])
 
     def test_the_page_passes_it(self):
         widget = (VALUE_MODEL.parent / "curve-widget.js").read_text(encoding="utf-8")
-        self.assertIn("rz_held: player.rz_held || null", (VALUE_MODEL.parent / "product-data.js").read_text(encoding="utf-8"))
-        self.assertIn("rz_held: player.rz_held || null", widget)
+        self.assertIn("rz_held: player.rz_held,", (VALUE_MODEL.parent / "product-data.js").read_text(encoding="utf-8"))
+        self.assertIn("rz_held: player.rz_held,", widget)
+        self.assertNotIn("rz_held: player.rz_held ||", widget)    # would read an older bake as "nobody held"
         self.assertIn("values.held = ValueModel.projectionHolds(key, [...canonicalByKey.values()]);", widget)
         self.assertIn("sources[key].held = natives.held || ValueModel.projectionHolds(key, null);", widget)
 

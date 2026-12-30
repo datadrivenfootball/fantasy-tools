@@ -1253,8 +1253,8 @@ count) from the ESPN pull in `espn_projections.csv`. Implemented: JEG-535.
 only"): ESPN is per team game again, now through Week 17 (JEG-2109).
 Razzball's hold read `espn_expected_games` until 2026-12-29 (JEG-2098). On 2026-12-24 Jeremy put
 CBS on the same basis (JEG-2192): its total over all the team's games left. So
-option (b) holds for CBS, and only Razzball is per game played, with the 60%
-hold. Evidence: `docs/research/per-game-basis-by-source.md`. Test:
+option (b) holds for CBS, and only Razzball is per game played (with the 60%
+hold until 2026-12-30, JEG-2190). Evidence: `docs/research/per-game-basis-by-source.md`. Test:
 `tests/test_jeg1830_source_basis.py`.
 
 **Depends on:** G4 (b) and (c) of JEG-521. Ticket: JEG-535.

@@ -170,7 +170,11 @@ RZ_LEGS = (("rz_std_ppg", "standard"),
 # rate below RZ_OUTLIER_RATIO of the ESPN/CBS mean (references at least
 # RZ_OUTLIER_MIN_REF) is HELD: the Razzball number is dropped from the row and
 # the row says why (rz_held). Never filled, never zero.
-RZ_OUTLIER_RATIO = 0.60
+# OFF since JEG-2190 (Jeremy, 2026-12-30, "B"): the ratio was 0.60 and is 0, so
+# nobody is held and a low Razzball number counts like any other. On 2026 Weeks
+# 5 to 16 counting it was closer to the points scored than dropping it, and
+# nobody jumps at a cutoff. To turn the hold back on, set 0.60 and bake.
+RZ_OUTLIER_RATIO = 0
 RZ_OUTLIER_MIN_REF = 3.0
 
 
@@ -188,8 +192,10 @@ def razzball_outlier_reason(rz, espn_ppg, cbsros_ppg):
 
     rz / espn_ppg / cbsros_ppg are {scoring: ppg} (the latter two may be
     None); espn_ppg is ESPN's published rate (hold_espn_ppg). The reference is
-    the mean of the ESPN and CBS ROS rates present.
+    the mean of the ESPN and CBS ROS rates present. Nobody while the ratio is 0.
     """
+    if not RZ_OUTLIER_RATIO:
+        return None
     for s in SCORINGS:
         refs = [d[s] for d in (espn_ppg, cbsros_ppg)
                 if d and isinstance(d.get(s), (int, float)) and d[s] > 0]
@@ -201,6 +207,15 @@ def razzball_outlier_reason(rz, espn_ppg, cbsros_ppg):
                     f"ESPN/CBS mean {ref:.1f} (< {RZ_OUTLIER_RATIO:.0%}): "
                     "likely an expected-missed-games discount")
     return None
+
+
+def razzball_hold(rz, row):
+    """Why the build made from this players.json row holds his Razzball number, or None: what the Razzball leg and the
+    fidelity pulse read, so they hold the players the bake holds (JEG-611). With the hold off (JEG-2190) that is the
+    row's own rz_held: a row baked before it went off stays held until the next bake, in every reader at once."""
+    if not RZ_OUTLIER_RATIO:
+        return row.get("rz_held")
+    return razzball_outlier_reason(rz, hold_espn_ppg(row), row.get("cbsros_ppg"))
 
 
 # Team-abbreviation variants for the games-remaining lookup.
@@ -1121,6 +1136,9 @@ def bake(args):
                 row["rz_covered"] = []
                 row["rz_held"] = rz_held
             elif rz_complete:
+                # Null, not absent: "judged and not held", so a bake that holds nobody still says its holds are known
+                # and a player Razzball does not list counts 0 (JEG-2081; projectionHolds).
+                row["rz_held"] = None
                 row["rz_ppg"] = {s: round(z[s], PPG_DECIMALS) for s in SCORINGS}
                 row["rz_ros"] = {s: round(z[s] * gr, 2) for s in SCORINGS}
                 row["rz_filled_ppg"] = dict(row["rz_ppg"])

@@ -1357,16 +1357,20 @@
   // the holds are known, null when they are not. A projection's missing player is an implied 0 only when he is not
   // held, so null means nobody missing from it counts (skipped, never 0).
   //   ESPN, CBS rest of season: no per-player hold rule, so [] always.
-  //   Razzball: the bake drops a rate under 60% of the ESPN/CBS mean and writes rz_held on the player's row
+  //   Razzball: the bake can hold a rate far below the ESPN/CBS mean and writes why in rz_held on the player's row
   //   (bake_players.razzball_outlier_reason, JEG-555, JEG-611: "never filled, never zero"). `rows` = the players
-  //   rows its values were read from; none for a saved week (savedWeekHolds). No row held at all
-  //   reads as unknown too: an older bake carries no rz_held.
+  //   rows its values were read from; none for a saved week (savedWeekHolds). The hold is off since JEG-2190
+  //   (2026-12-30): rows that carry rz_held as null say nobody is held, and the list is empty. No row with the
+  //   field at all reads as unknown: a bake from before it.
   function projectionHolds(source, rows) {
     if (source === "espn" || source === "cbsros") return [];
     if (source !== "razzball" || !rows) return null;
-    var keys = [];
-    rows.forEach(function (p) { if (p.rz_held) keys.push(Number(p.player_key)); });
-    return keys.length ? keys : null;
+    var keys = [], known = false;
+    rows.forEach(function (p) {
+      if (p.rz_held !== undefined) known = true;
+      if (p.rz_held) keys.push(Number(p.player_key));
+    });
+    return known ? keys : null;
   }
 
   // JEG-2105: `held` for a source priced on its saved copy of the week shown (it already serves a later week).
@@ -1392,7 +1396,7 @@
 
   // Why a projection we hold back for a player is missing, in plain words, or null when we do not hold it (JEG-2098:
   // the page said "doesn't project this player"). `player` = his players row. The hold: bake_players.py
-  // razzball_outlier_reason (JEG-555).
+  // razzball_outlier_reason (JEG-555), off since JEG-2190: only a row baked before that has rz_held.
   function projectionMissReason(source, label, player) {
     if (source === "razzball" && player && player.rz_held) {
       // JEG-2174: a number kept after Razzball dropped him is held by the same rule.
