@@ -1,6 +1,7 @@
 // Sales log (JEG-2289): its rows, and the snake draft's Drafted tab.
 // The auction's Drafted screen is draft-drafted.js, built on the same rows.
 // Receives state/model from DraftApp; no globals or app state read directly.
+// Snake keepers (JEG-2296) sit on their own pick (DraftCore.snakeSeats) and are listed before the picks made here.
 // Snake: pick label, player, pos, team, ADP (when available) or our rank, vs ADP / vs our rank.
 //   Positive vs value = player went later than expected = good value.
 //   K and DST have no DDF value of their own; show dash for Vs our rank.
@@ -56,6 +57,9 @@
     var order = model.order || [];
     var prices = model.prices || {};
     var rows = [];
+    var keeps = function (p) { return p[3] === 2 || p[3] === 3; };
+    var seats = snake && picks.some(keeps) ? root.DraftCore.snakeSeats(state) : null;
+    if (seats) picks = seats.kept.slice().sort(function (a, b) { return (seats.no[a[0]] || Infinity) - (seats.no[b[0]] || Infinity) || 0; }).concat(seats.live);
 
     for (var i = 0; i < picks.length; i++) {
       var p = picks[i];
@@ -68,12 +72,12 @@
       var ours = prices.ours ? prices.ours[key] : undefined;
       var market = prices.market ? prices.market[key] : undefined;
       var platform = prices.platform ? prices.platform[key] : undefined;
-      var pickNum = i + 1;
-      var label = snake ? pickLabel(pickNum, teams.length || 12) : String(pickNum);
+      var pickNum = seats ? seats.no[key] || null : i + 1; // null: a keeper whose round has no pick for him
+      var label = !snake ? String(pickNum) : pickNum ? pickLabel(pickNum, teams.length || 12) : "\u2013";
 
       // Snake: ADP and our rank.
       var adp = null, vsAdp = null, ourRank = null, vsOurRank = null;
-      if (snake) {
+      if (snake && pickNum) {
         // ADP: from player data when fmt is available.
         if (fmt && pl.adp && pl.adp[fmt] != null) {
           adp = Number(pl.adp[fmt]);
@@ -106,7 +110,7 @@
         ourRank: ourRank,
         vsOurRank: vsOurRank,
         hasAdp: !!(fmt),
-        keeper: p[3] === 2 || p[3] === 3,
+        keeper: keeps(p),
         snake: snake
       });
     }
@@ -187,7 +191,7 @@
           var vsClass = fmt ? vsDiffClass(r.vsAdp) : vsDiffClass(r.vsOurRank);
           h += "<tr>" +
             "<td class=\"num\">" + esc(r.label) + "</td>" +
-            "<td class=\"nm\"><b>" + esc(r.name) + "</b> <span class=\"pos\">" + esc(r.pos) + "</span>" +
+            "<td class=\"nm\"><b>" + esc(r.name) + "</b> <span class=\"pos\">" + esc(r.pos) + "</span>" + (r.keeper ? " <span class=\"tier\">Keeper</span>" : "") +
             "<span class=\"small muted sold-team-inline\">" + esc(r.teamName) + "</span></td>" +
             "<td class=\"r sold-buyer-col\">" + esc(r.teamName) + "</td>" +
             "<td class=\"r num\">" + rankVal + "</td>" +

@@ -1,5 +1,5 @@
 """Keepers card on auction Setup (JEG-2296): entry row, paste, edit, delete,
-link round trip, budget math, no card in snake, three widths.
+link round trip, budget math, a round in snake, three widths.
 
 1. Keyboard add: tab through Player → Team → Price → Enter adds the keeper.
 2. Refusals: each of the six error conditions stops the add.
@@ -11,7 +11,7 @@ link round trip, budget math, no card in snake, three widths.
 7. Board Undo does not remove keepers.
 8. Money, max bids and open spots add up for 10, 12, 14 teams; superflex;
    league with no kicker.
-9. No card in snake.
+9. In snake the card asks for a round (tests/test_draft_snake_keepers.py).
 10. Three widths (1440, 390, 320): no sideways scroll.
 """
 from __future__ import annotations
@@ -486,7 +486,7 @@ class KeepersCard(unittest.TestCase):
         self.assertTrue(self._team_math_ok(page))
 
     # ------------------------------------------------------------------ 9
-    def test_no_card_in_snake(self):
+    def test_snake_card_has_a_round_and_no_price(self):
         # snake state: state.snake must be {"draftType": "snake", "draftOrder": [...]}
         teams = [{"name": "T" + str(i), "budget": 200} for i in range(12)]
         script = preview_script(", state: " + json.dumps({"v": 1, "me": 0, "pie": "per_team", "overrides": {}, "picks": [],
@@ -497,8 +497,8 @@ class KeepersCard(unittest.TestCase):
         page = self.open_page(script)
         page.keyboard.press("l")
         page.wait_for_function("() => document.querySelector('#app[data-view=\"setup\"]')", timeout=3000)
-        self.assertIsNone(page.query_selector("#keepers-card"))
-        self.assertIsNone(page.query_selector("#kp-pl"))
+        self.assertEqual((page.locator("#kp-round").count(), page.locator("#kp-price").count()), (1, 0))
+        self.assertNotIn("$", page.inner_text("#keepers-card"))
 
     # ------------------------------------------------------------------ 10
     def test_three_widths_no_sideways_scroll(self):

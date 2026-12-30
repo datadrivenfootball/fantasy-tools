@@ -72,10 +72,17 @@
     function refusal(r, key, team, price, keeper) {
       var check = C.checkSale(r.derived, r.max, { teamIndex: team, pos: app.model.pos[key], price: price }, app.state.league.minBid);
       if (check.ok) return "";
-      var open = r.derived.teams[team].open, name = teamName(team);
-      if (!C.SLOT_KEYS.some(function (k) { return open[k] > 0; })) return (name === "You" ? "Your" : name + "\u2019s") + " roster is full.";
+      var name = teamName(team);
+      if (full(r, team)) return noSpot(r, key, team);
       if (price > r.max[team]) return name + (keeper ? " can keep him for $" : " could pay $") + r.max[team] + " at most.";
-      return name + (name === "You" ? " have" : " has") + " no open spot for a " + app.model.pos[key] + ".";
+      return noSpot(r, key, team);
+    }
+    function full(r, team) { var open = r.derived.teams[team].open; return !C.SLOT_KEYS.some(function (k) { return open[k] > 0; }); }
+    // Why he doesn't fit the team's open spots, or "".
+    function noSpot(r, key, team) {
+      var open = r.derived.teams[team].open, name = teamName(team), pos = app.model.pos[key];
+      if (full(r, team)) return (name === "You" ? "Your" : name + "\u2019s") + " roster is full.";
+      return C.SLOT_KEYS.some(function (k) { return open[k] > 0 && C.posInSlot(pos, k); }) ? "" : name + (name === "You" ? " have" : " has") + " no open spot for a " + pos + ".";
     }
     // The typed price, or null with the reason in msg.
     function readPrice(text) {
@@ -144,13 +151,13 @@
       save("add-pl");
       if (sayIfHidden(key, "Added " + player(key).name + ", " + teamName(team) + ", $" + price + ".")) focus("add-pl");
     }
-    // after(pick, index): what another screen does once he is deleted.
-    function ask(key, after) {
+    // after(pick, index): what another screen does once he is deleted. text: its own words for what is lost.
+    function ask(key, after, text) {
       var p = app.state.picks[indexOf(key)];
       if (!p) return;
       asking = key; afterDelete = after || null;
       $("del-title").textContent = "Delete " + player(key).name + "?";
-      $("del-text").textContent = (C.isKeeper(p) ? "Keeper, " : "") + teamName(p[1]) + ", $" + p[2] + ". He goes back to available, and the money goes back to " +
+      $("del-text").textContent = text || (C.isKeeper(p) ? "Keeper, " : "") + teamName(p[1]) + ", $" + p[2] + ". He goes back to available, and the money goes back to " +
         (p[1] === app.state.me ? "you." : "the team.");
       $("del").showModal();
       $("del-yes").focus();
@@ -339,7 +346,7 @@
 
     return { html: html, fields: fields, bind: bind, reset: reset, leave: leave,
       // For the Keepers card on Setup (draft-keepers.js): one set of limits, one delete popup.
-      shared: { teamName: teamName, indexOf: indexOf, room: room, refusal: refusal, checkPrice: checkPrice, teamItems: teamItems, combo: combo, tag: tag, ask: ask, saveSoon: saveSoon, focus: focus } };
+      shared: { teamName: teamName, indexOf: indexOf, room: room, refusal: refusal, noSpot: noSpot, checkPrice: checkPrice, teamItems: teamItems, combo: combo, tag: tag, ask: ask, saveSoon: saveSoon, focus: focus } };
   }
 
   var DraftDrafted = { create: create, dollars: dollars, gap: gap, gapHtml: gapHtml, total: total, leftOut: leftOut };

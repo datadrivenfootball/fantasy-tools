@@ -8,11 +8,11 @@ const appSource = fs.readFileSync(path.join(__dirname, '../app/draft/draft-app.j
 const start = appSource.indexOf('  function settingSourceTag(');
 const end = appSource.indexOf('  // ----------------------------------------------------------------- render', start);
 assert(start >= 0 && end > start);
-const render = new Function('app', 'C', 'SCORING_FIELDS', 'esc',
+const render = new Function('app', 'C', 'SCORING_FIELDS', 'esc', 'Ke',
   appSource.slice(start, end) + '\nreturn setupHtml();');
 const draw = league => render(
   {state: core.newState(league), setup: {}, calc: {derived: {teams: []}, board: {maxBids: []}}},
-  core, [['rec', 'Receptions']], String);
+  core, [['rec', 'Receptions']], String, {html: () => ''}); // Ke: the Keepers card, not under test
 const assertTag = (html, caption, source) =>
   assert(html.includes('<label><span>' + caption + ' <span class="small muted" data-setting-source="'
     + source + '">(' + source + ')</span></span><input'), caption + ': ' + source);

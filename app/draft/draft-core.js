@@ -22,7 +22,8 @@
 //   QB, RB, WR, TE: [prices]}] (draft-tendencies.js),
 //   snake (only in a snake draft, JEG-1959): {draftType: "snake", draftOrder:
 //   [team index per round-1 slot], thirdRoundReversal}; picks then run in
-//   draft order with price 0}
+//   draft order with price 0, and a keeper holds his round there instead
+//   (snakeSeats, JEG-2296)}
 // league = {platform, leagueId, name, teams: [{name, budget}], budget, minBid,
 //   slots: {QB,RB,WR,TE,FLEX,SUPERFLEX,K,DST,BN}, scoring: {per-stat points},
 //   scoringLabel, notes}
@@ -224,7 +225,8 @@
 
   // A pick is [playerKey, teamIndex, price], plus a mark when it has one:
   // true = saved over the team's limit (as in every link so far), 2 = keeper,
-  // 3 = both. An older page reads 2 and 3 as a plain sale.
+  // 3 = both. An older page reads 2 and 3 as a plain sale. In a snake draft a
+  // keeper's third entry is the round he costs, never money.
   function isOverride(p) { return p[3] === true || p[3] === 1 || p[3] === 3; }
   function isKeeper(p) { return p[3] === 2 || p[3] === 3; }
   function makePick(key, team, price, override, keeper) {
@@ -234,13 +236,14 @@
   }
 
   function normalizeState(s) {
-    var league = normalizeLeague(s && s.league);
+    var league = normalizeLeague(s && s.league), snake = !!(s && s.snake && s.snake.draftType === "snake");
     var seen = Object.create(null), picks = [];
     ((s && s.picks) || []).forEach(function (p) {
       if (!Array.isArray(p) || p.length < 3) return;
       var key = String(p[0]), team = int(p[1], 0, league.teams.length - 1, -1), price = int(p[2], 0, 100000, -1);
       if (team < 0 || price < 0 || seen[key]) return;
-      seen[key] = 1; picks.push(makePick(key, team, price, isOverride(p), isKeeper(p)));
+      // A snake keeper without a round is an ordinary pick.
+      seen[key] = 1; picks.push(makePick(key, team, price, isOverride(p), isKeeper(p) && !(snake && !price)));
     });
     var overrides = {}, scale = overrideScale(s, league);
     Object.keys((s && s.overrides) || {}).sort().forEach(function (k) {
@@ -271,11 +274,45 @@
     // round trip whether the snake flag is on or off (the flag gates the
     // board display, not the state). Picks still use [key, team, price]
     // shape with price 0; the team is set by pick order, not by the user.
-    if (s && s.snake && s.snake.draftType === "snake") {
+    if (snake) {
       out.snake = { draftType: "snake", draftOrder: normalizeDraftOrder(s.snake.draftOrder, league.teams.length),
         thirdRoundReversal: !!s.snake.thirdRoundReversal };
     }
     return out;
+  }
+
+  function rosterSpots(league) { return SLOT_KEYS.reduce(function (t, k) { return t + (league.slots[k] || 0); }, 0); }
+
+  // Snake: which pick of the draft each player holds (JEG-2296). A keeper holds
+  // his team's pick in his round; the other picks fill what is left, in order.
+  // draft: another {draftOrder, thirdRoundReversal} to try (default: the state's).
+  // -> {order: [team per pick], open: [pick numbers nobody was kept with],
+  //    at: {pick number: pick}, no: {player key: pick number}, live: [picks made
+  //    here], kept: [keepers], loose: [keepers whose round has no pick for them],
+  //    rounds: the league's, openTotal: open picks in those rounds, now: the pick
+  //    on the clock, last: the last pick made here (0: none)}
+  function snakeSeats(state, draft) {
+    var DS = root.DraftSnake;
+    if (!DS && typeof require === "function") DS = require("./draft-snake.js");
+    var sn = draft || state.snake, n = state.league.teams.length, rounds = rosterSpots(state.league);
+    var kept = state.picks.filter(isKeeper), live = state.picks.filter(function (p) { return !isKeeper(p); });
+    var r = Math.max(rounds, Math.ceil(live.length / n)), order, at, no, open, loose;
+    // Slots can be removed after picks were made: then the order runs on until it holds them all.
+    for (;; r += 1) {
+      order = DS.pickOrder(n, r, { draftOrder: sn.draftOrder, thirdRoundReversal: sn.thirdRoundReversal });
+      at = {}; no = {}; open = []; loose = [];
+      kept.forEach(function (p) {
+        var seat = p[2] >= 1 && p[2] <= r ? order.indexOf(p[1], (p[2] - 1) * n) + 1 : 0;
+        if (!seat || at[seat]) return loose.push(p);
+        at[seat] = p; no[p[0]] = seat;
+      });
+      for (var i = 1; i <= order.length; i += 1) if (!at[i]) open.push(i);
+      if (open.length >= live.length) break;
+    }
+    live.forEach(function (p, j) { at[open[j]] = p; no[p[0]] = open[j]; });
+    return { order: order, open: open, at: at, no: no, live: live, kept: kept, loose: loose, rounds: rounds,
+      openTotal: open.filter(function (x) { return x <= n * rounds; }).length,
+      now: live.length < open.length ? open[live.length] : order.length + 1, last: live.length ? open[live.length - 1] : 0 };
   }
 
   // Fill a team's slots with the players it owns: each position's own slots
@@ -307,11 +344,13 @@
 
   // -> {teams: [{id, name, budget, spent, budgetLeft, open, roster, overflow}],
   //    available: [keys in board order], sold: {key: [teamIndex, price]}}
+  // A snake draft has no money: a keeper's round is not a price.
   function derive(state, model) {
     var sold = {}, owned = state.league.teams.map(function () { return []; });
     state.picks.forEach(function (p) {
-      sold[p[0]] = [p[1], p[2]];
-      owned[p[1]].push({ key: p[0], price: p[2] });
+      var price = state.snake && isKeeper(p) ? 0 : p[2];
+      sold[p[0]] = [p[1], price];
+      owned[p[1]].push({ key: p[0], price: price });
     });
     var rank = function (o) { var v = model.prices.ours[o.key]; return isFinite(v) ? v : 0; };
     var teams = state.league.teams.map(function (t, i) {
@@ -495,7 +534,7 @@
     engineLeague: engineLeague, ecrFormat: ecrFormat, espnFormat: espnFormat,
     buildModel: buildModel, tiersOf: tiersOf,
     posInSlot: posInSlot, checkSale: checkSale, makePick: makePick, isOverride: isOverride, isKeeper: isKeeper,
-    newState: newState, normalizeState: normalizeState, assignSlots: assignSlots, derive: derive,
+    snakeSeats: snakeSeats, newState: newState, normalizeState: normalizeState, assignSlots: assignSlots, derive: derive,
     engineState: engineState, board: board, tierCliffs: tierCliffs, rosterSummary: rosterSummary,
     encodeState: encodeState, decodeLink: decodeLink, checkChars: checkChars, crc16: crc16,
     LINK_HEADER: LINK_HEADER
