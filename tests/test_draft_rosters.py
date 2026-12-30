@@ -24,14 +24,14 @@ COLUMNS = ["name", "filled", "left", "bid", "open", "bench", "ours", "cons"]
 # What each team's numbers must be, worked out here from the picks, not from the page's code.
 TRUTH = """() => { const a = DraftApp.app, s = a.state, L = s.league, size = Object.values(L.slots).reduce((x, y) => x + y, 0), P = a.model.prices;
   return L.teams.map((t, i) => { const mine = s.picks.filter(p => p[1] === i), spent = mine.reduce((n, p) => n + p[2], 0), open = size - mine.length;
-    const gain = m => mine.reduce((n, p) => n + (m[p[0]] == null ? 0 : Math.round(m[p[0]]) - p[2]), 0);
+    const gain = m => { const known = mine.filter(p => m[p[0]] != null); return mine.length && !known.length ? null : known.reduce((n, p) => n + Math.round(m[p[0]]) - p[2], 0); };
     return { name: i === s.me ? 'You' : t.name, filled: mine.length + ' of ' + size, left: t.budget - spent, bid: open > 0 ? Math.max(0, t.budget - spent - (open - 1) * L.minBid) : 0, ours: gain(P.ours), cons: gain(P.market), spent }; }); }"""
-NUM = "const num = e => Number(e.textContent.replace('\u2212', '-').replace(/[$+]/g, ''));"
-ROWS = "() => { " + NUM + """ return [...document.querySelectorAll('.rt[data-team]')].map(r => { const q = c => r.querySelector('.c-' + c), bold = c => num(q(c).querySelector('b'));
+NUM = "const num = e => e.textContent === '\u2013' ? null : Number(e.textContent.replace('\u2212', '-').replace(/[$+]/g, ''));"
+ROWS = "() => { " + NUM + """ return [...document.querySelectorAll('.rt[data-team]')].map(r => { const q = c => r.querySelector('.c-' + c), bold = c => num(q(c).querySelector('b') || q(c).lastChild);
   const words = c => { const e = q(c).cloneNode(true); e.querySelectorAll('.short,.long').forEach(x => x.remove()); return e.textContent; };
   return { team: Number(r.dataset.team), name: q('name').textContent, filled: q('filled').textContent, left: num(q('left')), bid: num(q('bid')), open: words('open'), bench: words('bench'), ours: bold('ours'), cons: bold('cons') }; }); }"""
 TOTALS = "() => { " + NUM + """ return [...document.querySelectorAll('[data-roster]')].map(r => { const q = c => r.querySelector('.t-' + c), text = c => q(c) ? q(c).textContent : '';
-  const sums = [3, 4, 5].map(n => [...r.querySelectorAll('.sl[data-key] > :nth-child(' + n + ')')].reduce((s, e) => s + (num(e) || 0), 0));
+  const sums = [3, 4, 5].map(n => { const all = [...r.querySelectorAll('.sl[data-key] > :nth-child(' + n + ')')].map(num), known = all.filter(v => v !== null); return all.length && !known.length ? null : known.reduce((a, v) => a + v, 0); });
   return { team: Number(r.dataset.roster), name: r.querySelector('h3').textContent, filled: text('filled'), left: num(q('left')), bid: num(q('bid')), open: text('open') || 'Set', bench: text('bench'), ours: num(q('ours')), cons: num(q('cons')), sums }; }); }"""
 OVERLAPS = """() => { const out = [], hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
   if (document.documentElement.scrollWidth > innerWidth) out.push('page is wider than the screen');
@@ -100,7 +100,7 @@ class RostersPage(unittest.TestCase):
     def test_drafted_and_my_roster_show_the_same_value_gained(self):
         page = self.rosters()
         rows = self.agree(page)
-        shown = lambda n: "0" if n == 0 else ("+" if n > 0 else "\u2212") + str(abs(n))
+        shown = lambda n: "\u2013" if n is None else "0" if n == 0 else ("+" if n > 0 else "\u2212") + str(abs(n))
         for team, name in enumerate(["you", "bravo", "charlie", "delta"]):
             page.keyboard.press("z")
             page.fill("#show-tm", name); page.keyboard.press("Enter"); page.keyboard.press("Escape")
@@ -132,11 +132,17 @@ class RostersPage(unittest.TestCase):
             page.click("#sort-ours")
 
     def test_the_sentence_ranks_us(self):
-        page = self.rosters()
-        truth = page.evaluate(TRUTH)
-        place = lambda k: 1 + sum(t[k] > truth[0][k] for t in truth)
-        want = [page.evaluate("n => DraftRosters.ordinal(n)", place(k)) for k in ("ours", "cons")]
-        self.assertRegex(page.inner_text("#rosters .say"), r"^You rank %s by our prices \(.*\) and %s by consensus \(.*\)\.$" % tuple(want))
+        for us in (0, 1):  # in the sample, our team 0 has no player with a consensus value
+            page = self.rosters(more={"me": us})
+            truth, parts = page.evaluate(TRUTH), []
+            for k, by in (("ours", "by our prices"), ("cons", "by consensus")):
+                mine = truth[us][k]
+                place = 1 + sum(t[k] is not None and mine is not None and t[k] > mine for t in truth)
+                parts.append("have no rank %s yet" % by if mine is None else "rank %s %s (%s$%d)" % (page.evaluate("n => DraftRosters.ordinal(n)", place), by, "\u2212" if mine < 0 else "+", abs(mine)))
+            if None not in (truth[us]["ours"], truth[us]["cons"]):
+                parts[1] = parts[1].replace("rank ", "")
+            self.assertEqual(page.inner_text("#rosters .say"), "You %s and %s." % tuple(parts))
+        self.assertIsNotNone(truth[1]["cons"])
         self.assertEqual(page.evaluate("[1, 2, 3, 4, 11, 12, 13, 21, 22, 32].map(DraftRosters.ordinal).join(' ')"), "1st 2nd 3rd 4th 11th 12th 13th 21st 22nd 32nd")
 
     # ------------------------------------------------------------------ 3
@@ -159,7 +165,8 @@ class RostersPage(unittest.TestCase):
                 rows = page.evaluate(ROWS)
                 self.assertEqual((rows[0]["team"], rows[0]["name"]), (2, "You"), key)
                 got = [measure.get(key, lambda r: r[key])(r) for r in rows[1:]]
-                self.assertEqual(got, sorted(got, reverse=way == "descending"), (key, way))
+                known = [v for v in got if v is not None]  # a team with no total is last, whichever way it runs
+                self.assertEqual(got, sorted(known, reverse=way == "descending") + [None] * (len(got) - len(known)), (key, way))
                 self.assertEqual(page.evaluate("document.activeElement.id"), "sort-" + key)
                 self.agree(page)
             self.assertEqual(seen, ["ascending", "descending"] if key in first else ["descending", "ascending"])
@@ -305,10 +312,11 @@ class RostersPage(unittest.TestCase):
     def test_bars_match_the_numbers(self):
         page = self.rosters()
         bars = page.evaluate("() => { " + NUM + """ return [...document.querySelectorAll('.rt .dv')].map(d => { const w = s => { const e = d.querySelector(s + ' > span'); return e ? e.getBoundingClientRect().width / e.parentNode.clientWidth : 0; };
-          return [num(d.querySelector('b')), w('.up-side') - w('.dn-side')]; }); }""")
-        most = max(abs(n) for n, _ in bars)
+          return [num(d.querySelector('b') || d.lastChild), w('.up-side') - w('.dn-side')]; }); }""")
+        most = max(abs(n or 0) for n, _ in bars)
         for n, width in bars:
-            self.assertAlmostEqual(width, n / most, delta=0.03)
+            self.assertAlmostEqual(width, (n or 0) / most,  # no total, no bar
+                                   delta=0.03)
 
 
 if __name__ == "__main__":
