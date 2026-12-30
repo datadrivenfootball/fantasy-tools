@@ -361,7 +361,7 @@ class InjuryFlagRender(unittest.TestCase):
         for view, field in (("board", "nom-pl"), ("setup", "league-paste")):
             with self.subTest(field=field):
                 held = []
-                page = self._open(beta="news", routes={"**/draft_injury_status**": held.append})
+                page = self._open(beta="news", routes={"**/draft_injury_status**": lambda route: held.append(route)})
                 page.click("nav.tabs button[data-view='%s']" % view)
                 page.evaluate("id => document.getElementById(id).focus()", field)
                 page.keyboard.type("ab1")
