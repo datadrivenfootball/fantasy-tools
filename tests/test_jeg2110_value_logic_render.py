@@ -461,7 +461,7 @@ class ValueLogicStates(unittest.TestCase):
                           f"state {state}, source {k}")
             self.assertIn("Razzball: its own per-game number, which can include Week 18", card_text,
                           f"state {state}, source {k}")
-            self.assertIn("Every Razzball number counts, also one far below the other projections", card_text,
+            self.assertIn("Every Razzball number counts, even one far below the other projections", card_text,
                           f"state {state}, source {k}")
             self.assertNotIn("under 60%", card_text, f"state {state}, source {k}")
 
