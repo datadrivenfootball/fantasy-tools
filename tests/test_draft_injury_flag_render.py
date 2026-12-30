@@ -3,7 +3,7 @@
 Gates covered here:
 1. Flag off (?beta= without 'news'): no request to draft_injury_status, page output identical.
 2. Flag on + changed status: flag appears next to player name in board row and card.
-3. Recovery (Out -> null): "Off IR since <date>" appears.
+3. Recovery (Out -> null): "No longer Out since <date>" appears.
 4. Unknown and unchanged: no flag shown.
 5. Failed load (HTTP 500): board still works, no uncaught error.
 6. Hostile status text: HTML-escaped in the DOM.
@@ -227,8 +227,8 @@ class InjuryFlagRender(unittest.TestCase):
         self.assertEqual(self.errors, [])
 
     # ------------------------------------------------------------------ 3
-    def test_recovery_shows_off_ir(self):
-        """A recovery (Out -> null) shows 'Off IR since <date>'."""
+    def test_recovery_names_the_old_status(self):
+        """A recovery (Out -> null) names the old status; he was never on IR."""
         page = self._open(
             beta="news",
             routes={"**/draft_injury_status**": _inj_route_ok(_ROWS_RECOVERY)},
@@ -236,8 +236,7 @@ class InjuryFlagRender(unittest.TestCase):
         page.wait_for_function(INJ_LOADED)
         flag = page.query_selector("tr[data-key='9001'] .inj-flag")
         self.assertIsNotNone(flag)
-        self.assertIn("Off IR", flag.inner_text())
-        self.assertIn(_RECOVERY_FMT, flag.inner_text())
+        self.assertEqual(flag.inner_text(), "No longer Out since " + _RECOVERY_FMT)
 
     # ------------------------------------------------------------------ 4
     def test_unknown_and_unchanged_no_flag(self):
@@ -354,6 +353,43 @@ class InjuryFlagRender(unittest.TestCase):
         self.assertEqual(focused, "sold-price",
                          "sold-price lost focus after injury re-render")
         self.assertEqual(self.errors, [])
+
+    # ------------------------------------------------------------------ 9
+    def test_typing_in_another_field_survives_late_load(self):
+        """A half-typed player name or league paste is not cleared when the
+        injury data arrives, and the flags show with the next redraw."""
+        for view, field in (("board", "nom-pl"), ("setup", "league-paste")):
+            with self.subTest(field=field):
+                held = []
+                page = self._open(beta="news", routes={"**/draft_injury_status**": held.append})
+                page.click("nav.tabs button[data-view='%s']" % view)
+                page.evaluate("id => document.getElementById(id).focus()", field)
+                page.keyboard.type("ab1")
+                self.assertEqual(len(held), 1)
+                _inj_route_ok(_ROWS_CHANGED)(held[0])
+                page.wait_for_function(INJ_LOADED)
+                self.assertEqual(
+                    page.evaluate("[document.activeElement.id, document.activeElement.value]"),
+                    [field, "ab1"])
+                page.click("nav.tabs button[data-view='values']")
+                page.click("nav.tabs button[data-view='board']")
+                page.wait_for_selector("tr[data-key='9001'] .inj-flag")
+                self.assertEqual(self.errors, [])
+
+    # ------------------------------------------------------------------ 10
+    def test_date_is_the_stored_day_in_every_time_zone(self):
+        """A reader in Auckland sees the same day as one in Chicago."""
+        for tz in ("Pacific/Auckland", "Pacific/Honolulu"):
+            ctx = self.browser.new_context(timezone_id=tz)
+            self.addCleanup(ctx.close)
+            page = ctx.new_page()
+            page.route("**/draft_injury_status**", _inj_route_ok(_ROWS_CHANGED))
+            page.add_init_script(_preview(beta="news"))
+            page.goto(self.base.rstrip("/") + "/" + PAGE + "?beta=news")
+            page.wait_for_function(INJ_LOADED)
+            page.keyboard.press("b")
+            flag = page.wait_for_selector("tr[data-key='9001'] .inj-flag")
+            self.assertEqual(flag.inner_text(), "Out since " + _CHANGED_FMT, tz)
 
     # ------------------------------------------------------------------ widths
     def test_no_horizontal_overflow_at_320(self):

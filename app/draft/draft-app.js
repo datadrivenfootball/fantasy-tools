@@ -1277,12 +1277,13 @@
     return null;
   }
 
-  // "YYYY-MM-DD" -> "Dec 28" (Chicago timezone, noon anchor avoids DST edge).
+  // "YYYY-MM-DD" -> "Dec 28". Read and shown as UTC, so every reader sees the
+  // stored day whatever their own time zone.
   function fmtMonthDay(iso) {
     if (!iso || typeof iso !== "string") return "";
-    var d = new Date(iso + "T12:00:00");
+    var d = new Date(iso + "T12:00:00Z");
     if (isNaN(d.getTime())) return "";
-    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Chicago" });
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   }
 
   // Returns the HTML fragment for the injury flag (or "" when nothing to show).
@@ -1298,13 +1299,13 @@
     var pd = pricingDateFor(key);
     var chk = root.DraftNews.checkInjuryChange(rows, pd);
     if (chk.result !== "changed") return "";
-    var label = chk.after === null
-      ? "Off IR since " + fmtMonthDay(chk.changeDate)
-      : esc(chk.after) + " since " + fmtMonthDay(chk.changeDate);
-    return ' <span class="tag warn inj-flag" title="' + esc(label) + '">' + label + "</span>";
+    // A cleared status names the old one: most players who come back were
+    // Questionable or Out, not on IR.
+    var label = (chk.after === null ? "No longer " + chk.before : chk.after) + " since " + fmtMonthDay(chk.changeDate);
+    return ' <span class="tag warn inj-flag">' + esc(label) + "</span>";
   }
 
-// -------------------------------------- nominations (JEG-1676, Phase 2)
+  // -------------------------------------- nominations (JEG-1676, Phase 2)
   // Top three nomination suggestions, each labeled with its play
   // (draft-nominations.js). Only with ?beta=nominations.
   function nominationsOn() { return !!(app.flags && app.flags.isOn("nominations") && N); }
@@ -2255,11 +2256,14 @@
       render();
       // Injury flags (JEG-1675 part 2): load after the board is ready.
       // Gated by ?beta=news. A failed or slow load leaves the board working
-      // with no flags and no uncaught error. Re-renders once on arrival.
+      // with no flags and no uncaught error. Re-renders once on arrival, unless
+      // someone is typing in a field a redraw would clear: the flags then show
+      // with the next redraw.
       if (app.flags && app.flags.isOn("news") && root.DraftNews) {
         root.DraftNews.loadInjuryStatus().then(function (map) {
           app.injuryStatus = map;
-          var focusedId = doc.activeElement && doc.activeElement.id;
+          var active = doc.activeElement, focusedId = active && active.id;
+          if (active && focusedId !== "sold-price" && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
           render();
           // restore sold-price focus and cursor (render() does not handle it)
           if (focusedId === "sold-price") {

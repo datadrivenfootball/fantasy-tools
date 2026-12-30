@@ -88,7 +88,8 @@ injury DB uses bigint.
 `checkInjuryChange` returns `result: "changed"`.
 
 - **Changed status** (e.g. healthy → Out): label = `"<after> since <date>"`
-- **Recovery** (Out → null): label = `"Off IR since <date>"`
+- **Recovery** (Out → null): label = `"No longer <before> since <date>"`. Most
+  recoveries were Questionable or Out, not IR.
 - **Unknown or unchanged**: returns `""` (no DOM element added)
 
 The flag is placed inline after the player name in every rendering surface
@@ -96,6 +97,8 @@ The flag is placed inline after the player name in every rendering surface
 values table). Load is non-blocking: `board` is usable before data arrives;
 a failed or slow load leaves the board working with no flags and no uncaught
 error. The re-render after load preserves `sold-price` input focus and value.
+If another field has focus when the data arrives, there is no re-render, so
+typed text is not lost; the flags appear with the next redraw.
 
 ## Tests
 

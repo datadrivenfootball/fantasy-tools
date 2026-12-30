@@ -19,7 +19,7 @@ default). No prices, rankings, bids, or saved state were changed.
 - `app/draft/draft.css` — `.inj-flag { vertical-align: middle; margin-left: 3px }`
 - `docs/draft-tool/injury-status.md` — added Part 2 sections
 - `tests/test_draft_news.py` — 5 new pure-logic tests for display readiness
-- `tests/test_draft_injury_flag_render.py` — new headless browser test module (9 tests)
+- `tests/test_draft_injury_flag_render.py` — new headless browser test module (11 tests)
 - `tests/registry/draft_injury_flag_render.txt` — shard 5 registry entry
 
 ## Key decisions
@@ -46,9 +46,22 @@ players `source="proj"` and a valid pricing date.
 ## Tests run
 
 - `tests.test_draft_news` (32 tests): OK
-- `tests.test_draft_injury_flag_render` (9 tests): OK
+- `tests.test_draft_injury_flag_render` (11 tests): OK
 - `tests.test_draft_flags` (12 tests): OK
 - `tests.test_draft_app_render`: OK
 - `tests.test_draft_nominations_render`: OK
 - `tests.test_draft_opponent_flags_render`: OK
 - `tests.test_draft_card`: OK
+
+## Lead corrections before review (12:31 run)
+
+- **Label:** a cleared player read "Off IR" whatever his old status. In the live
+  view, 53 of 71 players cleared since 2026-11-15 were never on IR. The label
+  now names the old status ("No longer Out since Nov 5").
+- **Typing:** late injury data redrew the page and cleared the board's player
+  and team boxes and Setup's league link and paste boxes. No redraw happens
+  while a field other than `sold-price` has focus.
+- **Date:** dates are read and shown as UTC, so readers ahead of Chicago no
+  longer see the day before.
+
+Each has a test that fails on the version before this change.
