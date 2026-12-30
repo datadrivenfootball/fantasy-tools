@@ -395,14 +395,17 @@ footer.credits{max-width:1320px;margin:auto;padding-block:0 24px;padding-left:ma
 .rs>.card{display:flex;flex-direction:column;padding:10px 14px}
 .rs>.me{border:2px solid var(--primary-hover);padding:9px 13px}
 .rs>.card>.s{margin-bottom:6px}
-.sl{display:grid;grid-template-columns:42px minmax(0,1fr) 36px 35px 35px;gap:0 4px;align-items:baseline;padding:3px 0;border-top:1px solid var(--border);font-size:14px}
+/* ch: the number columns grow with the font. Sizes and weights sit on the cells so every row's columns line up. */
+.sl{display:grid;grid-template-columns:42px minmax(0,1fr) 36px max(35px,4.8ch) max(35px,4.8ch);gap:0 4px;align-items:baseline;padding:3px 0;border-top:1px solid var(--border);font-size:14px}
 .sl>*{text-align:right;white-space:nowrap}
 .sl>:nth-child(-n+2){text-align:left}
-.sl.hh{border:0;font-size:12px;color:var(--muted)}
+.sl.hh{border:0;color:var(--muted)}
+.sl.hh>*{font-size:12px}
 .sl .who{display:flex;gap:4px;align-items:baseline;overflow:hidden}
 .sl .nm{overflow:hidden;text-overflow:ellipsis}
 .tb{margin-top:auto;padding-top:10px}
-.tb .sl{border-top:2px solid var(--text);font-weight:700}
+.tb .sl{border-top:2px solid var(--text)}
+.tb .sl>*{font-weight:700}
 .tb dl{display:grid;grid-template-columns:auto 1fr auto auto;gap:0 8px;margin:6px 0 2px;font-size:14px}
 .tb dt{color:var(--muted)}
 .tb dd{margin:0;font-weight:700}
