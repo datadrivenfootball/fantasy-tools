@@ -247,7 +247,8 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
     pos, prices: { ours: prices.ours, market: prices.market, platform: prices.platform, source: prices.source },
     ourFactor: pol.factor,
     // Buy-limit options under test (JEG-2287); undefined = the board's rules.
-    upgradeRule: pol.upgradeRule, budgetRule: pol.budgetRule, benchWeight: pol.benchWeight,
+    // A planner's benchWeight is its own; the engine's stays at its default, or the prices it plans on would move.
+    upgradeRule: pol.upgradeRule, budgetRule: pol.budgetRule, benchWeight: policy === "plan" ? undefined : pol.benchWeight,
   };
   const rosters = Array.from({ length: teams }, () => []);
   state.myRoster = rosters[me];

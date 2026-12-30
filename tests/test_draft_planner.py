@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 JS = """
 import { simulate, POLICIES } from './tools/draft_sim.mjs';
+import { createRequire } from 'node:module';
 import { bestPlan, createPlanner } from './tools/draft_planner.mjs';
 const pool = rows => ({ n: rows.length, pos: rows.map(r => r[0]), val: rows.map(r => r[1]), cost: rows.map(r => r[2]) });
 // Every way to fill the slots within budget, for a small pool.
@@ -51,13 +52,16 @@ const state = { league: { teams: 12, budget: 198, minBid: 1, slots }, me: 0, pos
   teams: Array.from({ length: 12 }, (_, id) => ({ id, budgetLeft: 198, open: { ...slots } })) };
 heat.record(state, '1031', 100);
 const league = { teams: 12, budget: 200, minBid: 1, slots: { QB: 1, RB: 2, WR: 3, TE: 1, FLEX: 1, K: 1, DST: 1, BN: 5 } };
+// The bench share the engine is told while a planner drafts: none, whatever the planner's own is.
+const ENGINE = createRequire(import.meta.url)(process.cwd() + '/app/draft/draft-engine.js'), told = new Set(), floors = ENGINE.pushFloors;
+ENGINE.pushFloors = (st, ...rest) => { told.add(String(st.benchWeight)); return floors(st, ...rest); };
 const drafts = [];
 for (const benchWeight of [1, 0.5]) for (const truth of [false, true]) for (const draft of [0, 1]) {
   const r = simulate({ prices, league, policy: { name: 'p', rule: 'plan', factor: 'personal', benchWeight }, draft, seed: 7, truth });
   const mine = r.saleLog.filter(s => s.mine);
   drafts.push({ filled: r.filled, players: mine.length, spent: mine.reduce((t, s) => t + s.price, 0), least: Math.min(...mine.map(s => s.price)) });
 }
-process.stdout.write(JSON.stringify({ plans, broke, thin, before, after: [heat.heat('RB', 1), heat.heat('WR', 1)], drafts,
+process.stdout.write(JSON.stringify({ plans, broke, thin, before, after: [heat.heat('RB', 1), heat.heat('WR', 1)], drafts, told: [...told],
   policies: POLICIES.map(p => p.rule) }));
 """
 
@@ -95,6 +99,10 @@ class RosterPlanner(unittest.TestCase):
                 self.assertEqual(r["players"], 13)
                 self.assertLessEqual(r["spent"], 198)  # $200 less $1 each for K and DEF
                 self.assertGreaterEqual(r["least"], 1)
+
+    def test_the_planners_bench_weight_stays_out_of_the_engine(self):
+        # It once leaked in and moved the prices the planner plans on.
+        self.assertEqual(self.d["told"], ["undefined"])
 
     def test_the_planner_is_not_one_of_the_default_policies(self):
         self.assertNotIn("plan", self.d["policies"])
