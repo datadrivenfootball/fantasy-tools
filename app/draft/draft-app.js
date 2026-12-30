@@ -177,7 +177,7 @@
     root.DraftCard.closeInfo();
     if (Dr) { Dr.reset(); if (!isSnakeDraft()) app.soldTeam = "ALL"; }
     if (Ke) Ke.reset();
-    if (app.setup.teams) app.setup.teams.error = app.setup.teams.undone = null;
+    if (app.setup.teams) app.setup.teams.error = app.setup.teams.undone = app.setup.teams.ask = null;
     app.buyer = null; app.refusal = null; // a team picked for the old league may be another team in the new one, or none
     if (app.bundle && app.bundle.keyAliases && app.state) {
       migrateStateKeys(app.state, app.bundle.keyAliases);
@@ -1024,6 +1024,8 @@
   function teamsReadHtml() {
     var tp = app.setup.teams || {}, lg = app.state.league;
     if (tp.error) return '<p class="warn" id="teams-msg" role="status">' + esc(tp.error) + "</p>";
+    if (tp.ask) return '<div class="note" id="teams-msg"><p role="status">That page has ' + tp.ask + " names, and this league has " + lg.teams.length + ' teams. Is every second line a manager?</p><div class="row">' +
+      '<button type="button" id="teams-ask-tm" data-act="teams-tm">Yes, team first</button><button type="button" id="teams-ask-mt" data-act="teams-mt">Yes, manager first</button><button type="button" id="teams-ask-no" data-act="teams-no">No</button></div></div>';
     if (!tp.read || JSON.stringify(namesOf(lg.teams)) !== tp.read.after) return tp.undone ? '<p class="note" id="teams-msg" role="status">The team names are back as they were.</p>' : "";
     return '<div class="note" id="teams-msg"><div class="row between"><span role="status">' + esc(tp.read.note) + '</span><button type="button" id="teams-undo" data-act="undo-teams">Undo</button></div><ol id="teams-got">' +
       lg.teams.map(function (t) { return "<li>" + esc(t.name) + (t.manager ? ' <span class="muted">' + esc(t.manager) + "</span>" : "") + "</li>"; }).join("") + "</ol></div>";
@@ -1039,9 +1041,11 @@
     return '<div class="team-names"><input type="text" id="tn-' + i + '" data-team-name maxlength="40" aria-label="' + n + ' name" value="' + esc(t.name) + '">' +
       '<input type="text" id="tg-' + i + '" data-team-manager maxlength="40" aria-label="' + n + ' manager" placeholder="Manager" value="' + esc(t.manager) + '"></div>';
   }
-  function readTeams() {
+  // pairs: the answer when the page could not show which lines are managers.
+  function readTeams(pairs) {
     var DT = root.DraftTeams, tp = app.setup.teams = { text: $("teams-paste") ? $("teams-paste").value : "" }, lg = app.state.league, snake = isSnakeDraft();
-    var got = DT.read(tp.text, lg.teams.length, { rows: pasteRows(), known: lg.teams });
+    var got = DT.read(tp.text, lg.teams.length, { rows: pasteRows(), known: lg.teams, pairs: pairs });
+    if (got.ask) { tp.ask = got.ask; return render(); }
     if (got.error) { tp.error = got.error + " Nothing changed."; return render(); }
     var has = lg.teams.map(function (_t, i) { return app.state.picks.some(function (p) { return p[1] === i; }); });
     // An order set for named teams belongs to those teams.
@@ -1063,7 +1067,7 @@
   }
   function teamTyped() {
     app.state = C.normalizeState(app.state);
-    if (app.setup.teams) app.setup.teams.error = app.setup.teams.undone = null;
+    if (app.setup.teams) app.setup.teams.error = app.setup.teams.undone = app.setup.teams.ask = null;
     Dr.shared.saveSoon();
   }
   function undoTeams() {
@@ -1774,7 +1778,7 @@
       if (focusId === "kp-paste") $(focusId).focus({ preventScroll: true }); else root.DraftCard.focusQuietly($(focusId));
     }
     if (focusId && app.view === "setup" && /^(t[ngb]-|teams-)/.test(focusId)) {
-      var back = $(focusId) || (focusId === "teams-undo" || focusId === "teams-read" ? $("teams-read") : null);
+      var back = $(focusId) || (/^teams-(undo|read|ask)/.test(focusId) ? $("teams-read") : null);
       if (back && back.type === "text") root.DraftCard.focusQuietly(back); else if (back) back.focus({ preventScroll: true });
     }
     var credits = $("credits");
@@ -1918,6 +1922,11 @@
     if (act === "fetch-league") return fetchLeague();
     if (act === "read-paste") return readPaste();
     if (act === "read-teams") return readTeams();
+    if (act === "teams-tm" || act === "teams-mt") return readTeams(act.slice(6));
+    if (act === "teams-no") {
+      app.setup.teams = { text: app.setup.teams.text, error: "Then that page has " + app.setup.teams.ask + " teams, and this league has " + app.state.league.teams.length + ". Change the number of teams in Settings, then read it again. Nothing changed." };
+      return render();
+    }
     if (act === "undo-teams") return undoTeams();
     if (act === "copy-link") return copyLink();
     if (act === "open-link") return openLink($("open-link").value);

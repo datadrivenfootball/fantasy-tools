@@ -142,6 +142,9 @@ and its manager on alternate lines, and plain lists. Emails are dropped before a
 its page is read. The page shows what it read, with Undo.
 
 - **Wrong number of teams:** nothing changes, and the message says how many were found.
+- **Twice as many bare names as teams:** it asks whether every second line is a manager, and which
+  comes first. It pairs them without asking only when the page shows it: both headings, an email or
+  code for each team, or our own team names on the same lines.
 - **Teams already in use** (players, keepers, a changed budget, a set draft order): `place()` matches by team name, then
   manager, then either against the other, and one team left over takes the one place left. If a team in use is still
   unmatched, nothing changes and the message names it. Unused leagues are filled in page order.

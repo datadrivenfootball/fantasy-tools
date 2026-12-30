@@ -46,7 +46,7 @@ PAGES = {
     "Yahoo managers, cells over several lines, menus around": ("Home\nLeague\nPlayers\nTeam\tManager\tEmail\tMoves\n" + rows(lambda t, m, c, i: f"{i}.\nTeam logo\n{t}\n{m}\n{m.lower()}@example.com\t0\t0") + "\nHelp\nPrivacy", True),
     "manager first": (rows(lambda t, m, c, i: f"{m}\t{t}", "Manager\tTeam\n"), True),
     "Sleeper, handles under teams, menus around": ("Sleeper\nLEAGUE\nTEAM\n" + rows(lambda t, m, c, i: f"{t}\n@{m}\n0-0") + "\nChat", True),
-    "alternate lines": (rows(lambda t, m, c, i: f"{t}\n{m}"), True),
+    "alternate lines under both headings": (rows(lambda t, m, c, i: f"{t}\n{m}", "Team\nManager\n"), True),
     "alternate lines, an email under each": (rows(lambda t, m, c, i: f"{t}\n{m}\n{m.lower()}@example.com"), True),
     "alternate lines with codes": (rows(lambda t, m, c, i: f"{t} ({c})\n{m}"), True),
     "code on its own line": (rows(lambda t, m, c, i: f"{t}\n{c}\n{m}"), True),
@@ -149,6 +149,33 @@ class TeamsPaste(unittest.TestCase):
         self.assertIn("more than once", said("Dogs\nDogs\nCats\nBirds"))
         self.assertIn("names the 3 other teams but not your own", said("ESPN\nOpposing Teams\n" + "\n".join("%s (%s)\n%s" % (t, c, m) for t, m, c in list(zip(TEAMS, MANAGERS, CODES))[:3]) + "\nGet Another Team"))
 
+    def test_twice_as_many_names_asks_which_are_managers(self):
+        """Eight bare names in a league of four: four teams and managers, or a league of eight. Never guessed."""
+        page = self.open(state=auction())
+        read = lambda text, want, pairs=None: page.evaluate("([t, n, pairs]) => DraftTeams.read(t, n, { pairs })", [text, want, pairs])
+        self.assertEqual(read("Team\nGridiron Goblins\nFourth and Long\nEnd Zone Express\nBlitz Brigade", 2), {"ask": 4})
+        bare = "\n".join("%s\n%s" % (t, m) for t, m in PAIRS)
+        self.assertEqual(read(bare, 4), {"ask": 8})
+        self.assertEqual(read(bare, 4, "tm")["teams"], [{"name": t, "manager": m} for t, m in PAIRS])
+        self.assertEqual(read(bare, 4, "mt")["teams"], [{"name": m, "manager": t} for t, m in PAIRS])
+        self.assertEqual(len(read(bare, 8)["teams"]), 8)
+        for state in (auction(), snake(None, ["Team 1", "Team 2", "Team 3", "Team 4"], live=0, keepers=[])):
+            for answer, want in (("tm", PAIRS), ("mt", [[m, t] for t, m in PAIRS]), ("no", None)):
+                with self.subTest(answer=answer, snake="snake" in state):
+                    page = self.setup_page(state, width=390)
+                    before = self.teams(page)
+                    self.assertIn("8 names, and this league has 4 teams", self.paste(page, bare))
+                    self.assertEqual(self.teams(page), before)
+                    self.assertFalse(page.evaluate("document.documentElement.scrollWidth > innerWidth"))
+                    page.focus("#teams-ask-" + answer)
+                    page.keyboard.press("Enter")
+                    self.assertEqual(self.teams(page), want or before)
+                    self.assertEqual(page.evaluate("document.activeElement.id"), "teams-read")
+                    self.assertEqual(page.locator("#teams-ask-tm").count(), 0)
+                    if not want:
+                        self.assertIn("8 teams, and this league has 4", page.inner_text("#teams-msg"))
+                        self.assertEqual(page.input_value("#teams-paste"), bare)
+
     def test_the_league_tells_which_line_is_the_team(self):
         page = self.open(state=auction())
         text = "\n".join("%s\n%s" % (m, t) for t, m in PAIRS)
@@ -248,12 +275,12 @@ class TeamsPaste(unittest.TestCase):
 
     def test_undo_goes_when_a_name_changes_and_keeps_later_sales(self):
         page = self.setup_page(auction())
-        self.paste(page, PAGES["alternate lines"][0])
+        self.paste(page, PAGES["alternate lines under both headings"][0])
         page.evaluate("k => { DraftApp.select(k); DraftApp.setBid('7'); DraftApp.sell(2); }", KEY["RB Player 01"])
         page.click("#teams-undo")
         self.assertEqual((self.teams(page)[2][0], self.picks(page)), ("Team 3", [[KEY["RB Player 01"], 2, 7]]))
         page = self.setup_page(auction())
-        self.paste(page, PAGES["alternate lines"][0])
+        self.paste(page, PAGES["alternate lines under both headings"][0])
         page.fill("#tg-0", "Someone Else")
         page.keyboard.press("Tab")
         page.wait_for_timeout(50)
@@ -474,7 +501,7 @@ class TeamsPaste(unittest.TestCase):
 
     def test_no_auction_words_in_a_snake_draft(self):
         page = self.setup_page(snake(None, ["Team 1", "Team 2", "Team 3", "Team 4"], live=0, keepers=[]))
-        for text in ("", "x", "a\nb\nc", PAGES["alternate lines"][0]):
+        for text in ("", "x", "a\nb\nc", PAGES["alternate lines under both headings"][0]):
             self.assertIsNone(AUCTION_WORDS.search(self.paste(page, text)))
         self.assertIsNone(AUCTION_WORDS.search(page.inner_text(".pastes") + page.inner_text("#team-rows") + page.inner_text("label:has(#teams-as)")))
 

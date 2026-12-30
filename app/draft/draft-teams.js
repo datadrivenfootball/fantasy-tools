@@ -1,8 +1,10 @@
 // DDF draft tool: the league's teams (JEG-2305). No page access, no network.
 //
 //   read(text, want, opts)  a pasted managers, members, standings or rosters page
-//     -> {teams: [{name, manager}]} or {error}. opts: {rows: player rows for the
-//        rosters reader, known: the league's teams, to tell which column is which}
+//     -> {teams: [{name, manager}]}, {error}, or {ask: how many names} when bare
+//        lines could be teams alone or teams with managers. opts: {pairs: "tm" or "mt",
+//        the answer to that: team line first, or manager line first; rows: player rows for the
+//        rosters reader; known: the league's teams, to tell which column is which}
 //   place(league, used, teams)  put what was read on the league's teams
 //     -> {teams: [{name, manager}] in the league's order, moved: [indexes that got
 //        a team they could not be matched to]} or {stuck: [indexes it cannot settle]}
@@ -155,8 +157,24 @@
       function () { if (!all) return [];
         // A code on every third line means team, code, manager, however many teams that makes.
         var coded = single.length % 3 === 0 && [0, 1].some(function (c) { return rows(3).every(function (r) { return ABBR.test(r[c]); }); });
-        return toTeams(rows(coded || single.length === 3 * want ? 3 : single.length === 2 * want ? 2 : 1), order, known); }];
-    var got = null, seen = 0, what = " teams, and this league has " + want + ".";
+        if (coded || single.length === 3 * want && order !== null) return toTeams(rows(3), order, known);
+        if (single.length !== 2 * want) return toTeams(rows(1), order, known);
+        // Twice as many names as teams is not enough: it may be a bigger league with no managers.
+        if (o.pairs) return toTeams(rows(2), o.pairs === "mt", known);
+        if (paired()) return toTeams(rows(2), order, known);
+        ask = true;
+        return []; }];
+    // What shows that every second line is the other name: both headings, an email or
+    // a code for each team, or most of the league's own names on the same lines.
+    function paired() {
+      var every = function (n) { return single.filter(function (_c, i) { return i % 2 === n; }); };
+      return order !== null || (String(text).match(EMAIL) || []).length === want || [0, 1].some(function (n) {
+        return every(n).every(function (c) { return /\([^()]+\)$/.test(c); }) && !every(1 - n).some(function (c) { return /\([^()]+\)$/.test(c); }) ||
+          count(every(n), function (c) { return known.some(function (t) { return !isPlaceholder(t.name) && key(t.name) === key(c); }); }) > want / 2 &&
+          !every(1 - n).some(function (c) { return known.some(function (t) { return key(t.name) === key(c); }); });
+      });
+    }
+    var ask = false, got = null, seen = 0, what = " teams, and this league has " + want + ".";
     // The first five know the page. The rest go by how many names there are, so they
     // are not asked once a real list with another number of teams has been seen.
     tries.some(function (t, n) {
@@ -168,6 +186,7 @@
       }
       return !!got;
     });
+    if (ask) return { ask: single.length };
     if (!got && menu.teams.length === want - 1) return { error: "This page names the " + menu.teams.length + " other teams but not your own. Copy the page that lists every team, such as League, then Members." };
     if (!got) return { error: seen ? "Found " + seen + what + " Copy the whole page and try again, or change the number of teams in Settings." : "No list of " + want + " teams was found in that text. Copy the page that lists every team, or type the names below." };
     got = got.map(function (t) {
