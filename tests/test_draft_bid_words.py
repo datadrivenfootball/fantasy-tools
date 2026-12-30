@@ -39,6 +39,22 @@ _BROKE_STATE = ", state: " + json.dumps({
         [str(k) for k in list(range(1036, 1064)) + list(range(1108, 1135))])],
 })
 
+# A simulated draft where one Drain suggestion has no push price: he is worth
+# too little to us to have a Bid to.
+_NO_PUSH_STATE = ", state: " + json.dumps({"v": 1, "me": 3, "picks": [
+    ["1210", 3, 5], ["1073", 3, 12], ["1173", 3, 12], ["1170", 3, 12], ["1123", 3, 5],
+    ["1179", 3, 5], ["1118", 3, 5], ["1160", 3, 12], ["1065", 3, 5], ["1126", 3, 12],
+    ["1207", 0, 15], ["1067", 1, 15], ["1143", 2, 5], ["1013", 4, 15], ["1074", 5, 15],
+    ["1016", 6, 15], ["1009", 7, 5], ["1214", 8, 5], ["1024", 9, 5], ["1042", 10, 15],
+    ["1187", 11, 15], ["1050", 0, 15], ["1220", 1, 5], ["1084", 2, 15], ["1137", 4, 5],
+    ["1039", 5, 15], ["1202", 6, 15], ["1028", 7, 15], ["1209", 8, 5], ["1201", 9, 5],
+    ["1164", 10, 5], ["1148", 11, 15], ["1037", 0, 5], ["1145", 1, 5], ["1127", 2, 5],
+    ["1109", 4, 5], ["1133", 5, 15], ["1101", 6, 5], ["1035", 7, 5], ["1025", 8, 5],
+    ["1182", 9, 5], ["1058", 10, 5], ["1026", 11, 15], ["1049", 0, 5], ["1163", 1, 15],
+    ["1018", 2, 5], ["1082", 4, 5], ["1144", 5, 15], ["1169", 6, 15], ["1156", 7, 15],
+    ["1032", 8, 15], ["1057", 9, 5], ["1189", 10, 5], ["1158", 11, 5],
+]})
+
 WAIT_READY = (
     "() => window.DraftApp && DraftApp.app.calc && "
     "document.querySelector('#app[data-view]') && DraftApp.app.token"
@@ -141,8 +157,8 @@ class BidWordsPage(unittest.TestCase):
         """In Nominate next, "Bid to $X" is the player's Bid to and "Push to $X"
         his Push to, in the reason and beside the play. Our other limit (walkAway)
         is a different number and must not carry either name."""
-        plays = set()
-        for state in (_MID_STATE, _BROKE_STATE):
+        plays, no_push = set(), 0
+        for state in (_MID_STATE, _BROKE_STATE, _NO_PUSH_STATE):
             page = self.open(query="?beta=nominations", state=state)
             page.keyboard.press("b")
             page.wait_for_selector("#nominations li, #nom-none", timeout=5000)
@@ -152,12 +168,17 @@ class BidWordsPage(unittest.TestCase):
             })""")
             for it in items:
                 plays.add(it["play"])
+                if it["push"] is None and it["play"] not in ("uncontested", "endgame"):
+                    no_push += 1
+                    self.assertNotIn("Push to", it["text"])
+                    self.assertIn("Don\u2019t bid past the $1 opening.", it["text"])
                 self.assertNotRegex(it["text"], r"(?i)\bstop\b")
                 for n in re.findall(r"Bid to (?:of )?\$(\d+)", it["text"]):
                     self.assertEqual(int(n), it["bid"], it)
                 for n in re.findall(r"Push to \$(\d+)", it["text"]):
-                    self.assertEqual(int(n), it["push"] if it["push"] is not None else 1, it)
+                    self.assertEqual(int(n), it["push"], it)
         self.assertLessEqual({"drain", "uncontested"}, plays)
+        self.assertGreater(no_push, 0, "no suggestion without a push price was checked")
 
     # ------------------------------------------------------------------ 3
     def test_rank_sentence_shows_even_at_zero_gain(self):

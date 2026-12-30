@@ -1332,6 +1332,14 @@
   // -------------------------------------- nominations (JEG-1676, Phase 2)
   // Top three nomination suggestions, each labeled with its play
   // (draft-nominations.js). Only with ?beta=nominations.
+  // A suggestion's second price, by the name the board gives that number: Bid to
+  // on a player we want, Push to on one we don't. An endgame play opens at the
+  // winning bid, and a player with no push price has none to show.
+  function stopWords(x) {
+    if (x.play === "endgame") return "";
+    if (x.play === "uncontested") return " \u00b7 Bid to " + money(x.stopAt);
+    return x.facts.pushFloor == null ? "" : " \u00b7 Push to " + money(x.facts.pushFloor);
+  }
   function nominationsOn() { return !!(app.flags && app.flags.isOn("nominations") && N); }
   function nominations() {
     var es = C.engineState(app.state, app.model, app.calc.derived);
@@ -1369,12 +1377,6 @@
   }
   // Returns the flag badge markup for a single row (used in both the wide
   // desktop column and the compact phone line).
-  // A suggestion's stop price by the name the board gives that number: our
-  // limit on a player we want, the push price on one we don't. An endgame play
-  // opens at the winning bid, so it has no second number.
-  function stopWords(x) {
-    return x.play === "endgame" ? "" : " \u00b7 " + (x.play === "uncontested" ? "Bid to " : "Push to ") + money(x.stopAt);
-  }
   function oppBadgeHtml(flags, words) {
     var f = flags || {};
     var out = "";
