@@ -477,6 +477,10 @@
     } catch (ex) { return null; }
   }
 
+  // Teams saved over their limits can leave the room with less money than open
+  // spots, and the inflated prices then fall below what anyone may bid.
+  function priceNow(v) { return v == null ? v : Math.max(app.state.league.minBid, v); }
+
   // The auction card, as in the approved mockup (v21): who is up, the answer,
   // two prices on one bar, the rivals on the same dollar scale, what happened.
   // Only Bid to and Should sell are shown: opening, floor, squeeze and "rivals
@@ -554,8 +558,8 @@
 
     h += '<div class="facts"><span><b>' + esc(p.pos + (p.team ? " " + p.team : "")) + "</b>" + (p.bye ? " \u00b7 bye " + p.bye : "") +
       (tier ? " \u00b7 tier " + tier + " " + iBtn("tier") : "") + "</span>" +
-      (r.marketInflated != null ? "<span>Consensus <b>$" + Math.round(r.marketInflated) + "</b> " + iBtn("consensus") + "</span>" : "") +
-      (r.platformInflated != null ? "<span>Draft site <b>$" + Math.round(r.platformInflated) + "</b> " + iBtn("draft-site") + "</span>" : "") +
+      (r.marketInflated != null ? "<span>Consensus <b>$" + Math.round(priceNow(r.marketInflated)) + "</b> " + iBtn("consensus") + "</span>" : "") +
+      (r.platformInflated != null ? "<span>Draft site <b>$" + Math.round(priceNow(r.platformInflated)) + "</b> " + iBtn("draft-site") + "</span>" : "") +
       "<span>Most you can bid <b>$" + myMaxBid + "</b> " + iBtn("max-bid") + "</span></div>";
     h += tendLineHtml(app.sel) + "</div>";
 
@@ -657,9 +661,9 @@
         '<td class="nm"><b>' + esc(p.name) + '</b> <span class="pos">' + esc(r.pos) + '</span> <span class="src">' + esc(p.team || "") + "</span>" + (withOpp ? oppPhoneBadges(k) : "") + "</td>" +
         '<td class="r walk" data-f="walk">' + bidCell(r.buyLimit) + "</td>" +
         '<td class="r num" data-f="push">' + bidCell(r.pushFloor) + "</td>" +
-        '<td class="r num wide" data-f="ours">' + money(r.oursInflated) + "</td>" +
-        '<td class="r num wide" data-f="market">' + money(r.marketInflated) + "</td>" +
-        '<td class="r num wide" data-f="platform">' + money(r.platformInflated) + "</td>" +
+        '<td class="r num wide" data-f="ours">' + money(priceNow(r.oursInflated)) + "</td>" +
+        '<td class="r num wide" data-f="market">' + money(priceNow(r.marketInflated)) + "</td>" +
+        '<td class="r num wide" data-f="platform">' + money(priceNow(r.platformInflated)) + "</td>" +
         '<td class="wide">' + tfCell + "</td>" +
         '<td class="wide">' + (tier ? '<span class="tier">T' + tier + "</span>" : "") + "</td>" +
         '<td class="wide src" data-f="source">' + esc(r.source) + "</td>" +

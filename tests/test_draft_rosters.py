@@ -124,6 +124,14 @@ class RostersPage(unittest.TestCase):
         self.assertEqual(page.inner_text("#r-ours"), "\u2013")
         self.assertIn("1 with no value of ours", page.inner_text("#r-out"))
 
+    def test_no_price_below_the_minimum_bid(self):
+        # Three teams far over their limit: the room has less money than open spots.
+        page = self.rosters([["WR Player 01", 1, 99, True], ["RB Player 02", 2, 99, True], ["RB Player 03", 3, 99, True], ["RB Player 01", 0, 99, True]])
+        self.assertLess(page.evaluate("DraftApp.app.calc.board.inflation.market.factor"), 0)
+        page.keyboard.press("b")
+        page.click("#rows .nom-row-btn >> nth=0")
+        self.assertNotRegex(page.inner_text("#block") + page.inner_text("#rows"), r"\$?[-\u2212]\$?\d")
+
     def test_a_team_with_no_total_sorts_last_both_ways(self):
         page = self.rosters([["RB Player 01", 1, 60], ["K Player 01", 3, 4]])
         order = lambda: page.evaluate("[...document.querySelectorAll('.rt[data-team]')].map(r => Number(r.dataset.team))")
