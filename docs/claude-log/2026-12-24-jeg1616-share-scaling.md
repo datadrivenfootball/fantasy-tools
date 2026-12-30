@@ -15,6 +15,8 @@ ticket (Jeremy, 2026-12-24). Default values do not change.
 - Default values: identical in 24 settings on 2026-12-24 live data, and in 36 snapshot settings (same review).
 - 2026-12-30: main merged with no conflicts. The values explainer covers default weights only, so its text still holds;
   marked reviewed. The position-weights research post now says how the projections are scaled.
+- `tests.test_learn_load_budget` failed on `ba64007dd`: the Learn page's Writing tab was 1,129 bytes over its 450,000
+  limit (main is 34 under). Shortened comments in `learn-engine.js` and `numbers.js`; no code in them changed.
 
 ### Claimed, not confirmed
 - The rule on the published site: not merged yet.

@@ -459,9 +459,8 @@
     var x = p.parts ? p.parts.filter(function (y) { return y.source === s; })[0] : null;
     return !x ? '' : x.state === 'zero' ? '0.0' : x.state === 'held' ? 'held' : x.state === 'none' ? 'not counted' : '';
   }
-  /* The worked path from a source's own number to its adjusted value, one player, from the engine's own readouts
-     (DDFLearnEngine.worked: getInspection's per-player parts and the source's rates). For a projection it starts at
-     projected points; for a trade chart (JEG-1393, R1-CX-07 / R1-OP-07) at the published value, in the chart's own units. */
+  /* One player's worked path from a source's own number to its adjusted value (DDFLearnEngine.worked). A projection
+     starts at projected points, a trade chart (JEG-1393) at the published value in its own units. */
   /* Enough decimals that the printed equation reproduces the result (R1-CX-08); a positive part is never shown as 0. */
   function fPart(n) {
     if (!num(n)) return DASH;
@@ -475,9 +474,8 @@
     if (![w.starterPart, w.starterRate, w.fillInPart, w.fillInRate].every(num)) return f1(w.adjusted);
     return fPart(w.starterPart) + ' × ' + fRate(w.starterRate) + ' + ' + fPart(w.fillInPart) + ' × ' + fRate(w.fillInRate) + ' ≈ ' + w.adjusted.toFixed(3) + ' → ' + f1(w.adjusted);
   }
-  /* R2-OP-03 / R2-CX-02: each part and rate as its formula with this player's numbers. The engine runs every league
-     allocation the seat counts can produce and restates each part at the averaged rate, so these single-formula
-     figures come out close to, not equal to, the parts it shows. */
+  /* R2-OP-03 / R2-CX-02: each part and rate as its formula with this player's numbers. The engine averages over league
+     allocations, so these single-formula figures come out close to, not equal to, the parts it shows. */
   function fProb(n) { return !num(n) ? DASH : n >= 0.1 ? n.toFixed(4) : String(Number(n.toPrecision(3))); }
   function fGroup(src, n) { return !num(n) ? DASH : src === 'fantasycalc' || n >= 1000 ? fInt(n) : n.toFixed(2); }
   function fApprox(n) { return Math.abs(n) >= 100 ? n.toPrecision(4) : n.toFixed(2); }
@@ -537,9 +535,8 @@
       var t = g.next ? '(' + who(g.last, g.starters) + ' + ' + who(g.next, g.starters + 1) + ') ÷ 2 = ' + plain(g.mid) : who(g.last, g.starters) + ', the last player listed';
       return t + (g.floored ? ', under the waiver line, so ' + plain(g.line) : '');
     };
-    /* JEG-1727: when the weighted sum agrees with the engine's line, state the engine's figure (the row's own value):
-       summation order can leave the sum one ulp under a 2 dp tie (0.32499999999999996 for eight reads of 0.325) and
-       print a different figure from the row and from every read it averages. */
+    /* JEG-1727: when the weighted sum agrees with the engine's line, state the engine's figure: summation order can leave
+       the sum one ulp under a 2 dp tie and print a different figure from the row. */
     var ok = Math.abs(L.line - w.starterLine) <= 1e-6 * Math.max(1, Math.abs(w.starterLine));
     var body = L.groups.length === 1 ? one(L.groups[0]) + ' (' + L.groups[0].starters + ' ' + pos + ' starters)'
       : L.groups.map(function (g) { return pct(g.share) + ' of the league allocations have ' + g.starters + ' ' + pos + ' starters: ' + one(g); }).join('; ') +
@@ -632,7 +629,7 @@
       base = plainMean + renorm() + (Math.abs(wi.total - 1) > 5e-6 ? ' = ' + pct2(wi.base) : '');
     }
     if (sh && num(sh.chartShare)) {
-      /* JEG-1616: a projection keeps its own split, scaled by the reader's change to the trade charts' split. */
+      /* JEG-1616: scaled by the reader's change to the charts' split. */
       base += '; your saved position share for ' + pos + ' (' + pct2(sh.share) + ', against the trade charts’ ' + pct2(sh.chartShare) + ') scales it by the same change: ' +
         pct2(wi.base) + ' × ' + pct2(sh.share) + ' ÷ ' + pct2(sh.chartShare) + ', ÷ ' + pct2(sh.scaledSum) + ' (the 8 scaled weights summed) = ' + pct2(wi.computed);
     } else if (sh) {
@@ -1103,9 +1100,8 @@
     if (LE()) LE().onRebuild(reload);
     route();
   }
-  /* JEG-1762 (Jeremy, 2026-11-30: B): once the Writing text is showing, learn.html calls prefetch() when the browser
-     is idle, so the engine and the reader's numbers are ready before the tab opens. One load: nothing happens when a
-     snapshot is in or loading, or when a #numbers route is already loading its own settings. */
+  /* JEG-1762 (Jeremy, 2026-11-30: B): learn.html calls prefetch() when the browser is idle, so the numbers are ready before
+     the tab opens. One load: nothing happens when a snapshot is in or loading, or a #numbers route is loading its own. */
   function prefetch() {
     if (snap || loading || isNumbersHash()) return loading ? loading.p : Promise.resolve(snap);
     return ensureLoaded('').catch(function () { return null; });
