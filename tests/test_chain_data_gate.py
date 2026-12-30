@@ -168,14 +168,23 @@ class TheDataGateNeverSkipsItsBrowser(unittest.TestCase):
         from tests import _render_env
         playwright = mock.Mock()
         launch = playwright.chromium.launch
-        launch.side_effect = [RuntimeError("no start"), "browser"]
-        self.assertEqual(_render_env.launch_chromium(playwright, "chromium"), "browser")
-        for required, error in (("1", RuntimeError), ("", unittest.SkipTest)):
+
+        def start(required, *results):
+            """What a start gives: a browser or the exception's type, never a skip of this test. And its tries."""
             launch.reset_mock()
-            launch.side_effect = RuntimeError("no start")
-            with mock.patch.dict(os.environ, RENDER_TESTS_REQUIRED=required), self.assertRaisesRegex(error, "no start"):
-                _render_env.launch_chromium(playwright, "chromium")
-            self.assertEqual(launch.call_count, 2)
+            launch.side_effect = results
+            with mock.patch.dict(os.environ, RENDER_TESTS_REQUIRED=required):
+                try:
+                    got = _render_env.launch_chromium(playwright, "chromium")
+                except (RuntimeError, unittest.SkipTest) as exc:
+                    self.assertIn("no start", str(exc))
+                    got = type(exc)
+            return got, launch.call_count
+
+        fail = RuntimeError("no start")
+        for required, given_up in (("1", RuntimeError), ("", unittest.SkipTest)):
+            self.assertEqual(start(required, fail, "browser"), ("browser", 2))
+            self.assertEqual(start(required, fail, fail, "browser"), (given_up, 2))
 
 
 class PublicationUsesTheDataGate(unittest.TestCase):
