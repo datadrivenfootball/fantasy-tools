@@ -704,6 +704,28 @@ class Leagues(board.SnakeBoardPage):
         self.idle(mine)
         self.assertEqual(row["state"]["picks"], [sale(0), sale(1)])
 
+    def test_a_change_still_being_encoded_stays_with_the_first_account(self):
+        row = self.server.add(ME, "Home", [sale(0)])
+        ctx = self.device()
+        page = self.signed_in(ctx, open_="Home")
+        # The link of the next change is not ready until the account has changed.
+        page.evaluate("""() => { const f = DraftCore.encodeState; let first = true;
+          DraftCore.encodeState = s => { if (!first) return f(s); first = false; const p = f(s); return new Promise(r => { window.go = () => r(p); }); }; }""")
+        page.evaluate("k => { DraftApp.app.sel = null; DraftApp.select(k); DraftApp.setBid('5'); DraftApp.sell(1); }", KEYS[1])
+        page.wait_for_function("!!window.go")
+        self.signed_in(ctx, OTHER)
+        page.wait_for_function("e => document.querySelector('#leagues-card').innerText.includes(e)", arg=OTHER)
+        page.evaluate("window.go()")
+        page.evaluate("DraftApp.app.latestSave()")
+        self.idle(page)
+        self.assertEqual(self.drafts_here(page), [["Home", [KEYS[0], KEYS[1]]]])
+        self.assertEqual(row["state"]["picks"], [sale(0)])
+        mine = self.signed_in(ctx, ME)
+        mine.click("#lg-kept [data-league=open-kept]")
+        mine.wait_for_function("DraftApp.app.state.picks.length === 2")
+        self.idle(mine)
+        self.assertEqual(row["state"]["picks"], [sale(0), sale(1)])
+
     def test_a_late_answer_is_not_listed_for_the_next_account(self):
         for what in ("save", "add", "new"):
             with self.subTest(what):

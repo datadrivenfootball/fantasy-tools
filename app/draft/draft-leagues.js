@@ -105,6 +105,18 @@
       if (d) cur.kept = put(local, KEPT_KEY + cur.key, text); else drop(KEPT_KEY + cur.key);
       if (!d || cur.kept) { cur.old.forEach(drop); cur.old = []; }
     }
+    // d is about to be left at once, maybe while its newest change is still being
+    // made into a link: its copy is made from the draft itself, not app.token.
+    function keepLatest(d) {
+      if (!dirty()) return;
+      var state = C.normalizeState(app.state); // the page changes its state in place
+      d.left = canon(app.state);
+      C.encodeState(state).then(function (token) {
+        if (d.base === d.left) return; // a save that was still running has confirmed it
+        put(local, KEPT_KEY + d.key, JSON.stringify(entry(token, state, { id: d.id, version: version(d), userId: d.userId, out: d.out, dirty: true })));
+        paint();
+      }, function () { /* the copy persist() made stays */ });
+    }
     // Which league the draft just loaded belongs to: the one stored with the
     // same token, this tab's first. Before anything changes or saves it.
     function begin(token) {
@@ -232,6 +244,7 @@
       sign.sent = sign.error = null; sign.email = "";
       if (cur.userId && cur.userId !== seen) {
         persist(); // the other person's unsaved changes stay theirs
+        keepLatest(cur);
         cur = draft({ userId: seen, base: canon(app.state) });
       } else { cur.userId = seen; cur.checked = false; cur.error = cur.choice = null; }
       persist();
@@ -571,11 +584,13 @@
         (form.error ? '<p class="warn small" role="status">' + esc(form.error) + "</p>" : "") + "</div>";
     }
     function keptHtml() {
-      var tokens = {};
-      tokens[app.token] = 1;
+      var listedTokens = {};
       var rows = kept().filter(function (e) {
-        if (e.userId !== seen || e.key === KEPT_KEY + cur.key || cur.old.indexOf(e.key) !== -1 || tokens[e.token]) return false;
-        return (tokens[e.token] = 1);
+        if (e.userId !== seen || e.key === KEPT_KEY + cur.key || cur.old.indexOf(e.key) !== -1) return false;
+        // The draft on the page is not listed again, unless it is a league's
+        // changes and the page does not have that league open.
+        if (listedTokens[e.token] || (e.token === app.token && (!e.id || e.id === cur.id))) return false;
+        return (listedTokens[e.token] = true);
       });
       if (!rows.length) return "";
       return '<div id="lg-kept"><h3>Only in this browser</h3>' + rows.map(function (e) {
