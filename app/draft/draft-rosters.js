@@ -19,11 +19,20 @@
     return keys.filter(function (k) { return n[k] > 0; }).map(function (k) { return slotName(k) + (n[k] > 1 ? " \u00d7" + n[k] : ""); }).join(", ");
   }
 
+  var SKILL = { QB: 1, RB: 1, WR: 1, TE: 1 };
   function known(v) { return v != null && isFinite(v); }
   // Snake: what each pick is worth, first to last: the values of one list, best
   // first. Pick 12 is worth the 12th most valuable player on it.
   function pickWorth(values) {
     return Object.keys(values || {}).map(function (k) { return values[k]; }).filter(known).sort(function (a, b) { return b - a; });
+  }
+
+  // Our values for a snake draft. A skill player with a DDF Value too low for a
+  // price is known to be worth $0; one with no DDF Value at all stays unknown.
+  function ourValues(model) {
+    var out = Object.assign({}, model.prices.ours), values = model.values || {};
+    Object.keys(values).forEach(function (k) { if (!known(out[k]) && known(values[k]) && SKILL[model.pos[k]]) out[k] = 0; });
+    return out;
   }
 
   // host: {app, esc, player, render, pickLabel(pick number), clash(): the snake picks do not match the order}
@@ -43,12 +52,12 @@
         facts: function (t) { return '<dt>Left</dt><dd class="t-left">' + money(t.left) + '</dd><dt>Can bid</dt><dd class="t-bid">' + money(t.bid) + "</dd>"; } };
     }
     function snake() {
-      var no = app.seats.no, prices = app.model.prices, worth = { ours: pickWorth(prices.ours), market: pickWorth(prices.market) };
-      return { cls: ' class="snake"', columns: ["name", "filled", "open", "bench", "value", "ours", "cons"], cost: "Pick",
-        none: "No picks yet. Every team starts even.", ourList: "by our values", gained: function (n) { return (n < 0 ? "\u2212" : "+") + Math.abs(n); },
+      var no = app.seats.no, lists = { ours: ourValues(app.model), market: app.model.prices.market || {} }, worth = { ours: pickWorth(lists.ours), market: pickWorth(lists.market) };
+      return { ours: lists.ours, cls: ' class="snake"', columns: ["name", "filled", "open", "bench", "value", "ours", "cons"], cost: "Pick",
+        none: "No picks yet. Every team starts even.", ourList: "by our values", gained: function (n) { return (n < 0 ? "\u2212" : n > 0 ? "+" : "") + Math.abs(n); },
         warn: host.clash() ? '<p class="warn">The picks do not match the draft order, so value gained may be wrong. The Board says which pick to fix.</p>' : "",
         gain: function (key, price, list) {
-          var value = prices[list] && prices[list][key], pick = worth[list][no[key] - 1];
+          var value = lists[list][key], pick = worth[list][no[key] - 1];
           return !known(value) || pick === undefined ? null : Math.round(value - pick);
         },
         said: function (s) { return no[s.key] ? host.pickLabel(no[s.key]) : "\u2013"; }, spent: function () { return ""; },
@@ -66,7 +75,7 @@
     // One row per team. The table, the totals under each roster and My roster
     // all print these numbers, so they cannot disagree.
     function measure(d) {
-      var state = app.state, derived = app.calc.derived, prices = app.model.prices;
+      var state = app.state, derived = app.calc.derived;
       var size = sum(C.SLOT_KEYS, function (k) { return state.league.slots[k]; });
       return derived.teams.map(function (t, at) {
         var list = C.rosterSummary(Object.assign({}, state, { me: at }), app.model, derived), bench = {}, byPos = {}, nPos = {};
@@ -84,7 +93,7 @@
         var starters = C.STARTER_SLOTS.filter(function (k) { return k !== "K" && k !== "DST"; });
         var got = list.slots.filter(function (s) { return s.key; }), openAll = sum(C.SLOT_KEYS, function (k) { return t.open[k]; });
         var ours = Dr.total(got.map(function (s) { return s.ours; })), cons = Dr.total(got.map(function (s) { return s.cons; }));
-        var worth = Dr.total(got.map(function (s) { var v = prices.ours && prices.ours[s.key]; return known(v) ? v : null; }));
+        var worth = Dr.total(got.map(function (s) { var v = d.ours && d.ours[s.key]; return known(v) ? v : null; }));
         return { at: at, mine: at === state.me, name: at === state.me ? "You" : t.name, list: list, byPos: byPos, nPos: nPos, value: worth.sum === null ? null : Math.round(worth.sum),
           filled: size - openAll, size: size, left: t.budgetLeft, bid: Math.max(0, app.calc.board.maxBids[at]), spent: t.spent,
           open: sum(starters, function (k) { return t.open[k]; }), openText: counts(starters, t.open), openAll: openAll,

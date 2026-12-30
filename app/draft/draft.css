@@ -415,6 +415,7 @@ footer.credits{max-width:1320px;margin:auto;padding-block:0 24px;padding-left:ma
 .rs>.card>.s{margin-bottom:6px}
 /* ch: the number columns grow with the font. Sizes and weights sit on the cells so every row's columns line up. */
 .sl{display:grid;grid-template-columns:42px minmax(0,1fr) 36px max(35px,4.8ch) max(35px,4.8ch);gap:0 4px;align-items:baseline;padding:3px 0;border-top:1px solid var(--border);font-size:14px}
+.snake .rs{grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))} /* three across: a pick is wider than a price */
 .snake .sl{grid-template-columns:42px minmax(0,1fr) max(36px,5ch) max(35px,4.8ch) max(35px,4.8ch)} /* 5ch: a pick such as 12.10 */
 .sl>*{text-align:right;white-space:nowrap}
 .sl>:nth-child(-n+2){text-align:left}

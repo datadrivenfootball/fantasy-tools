@@ -77,10 +77,12 @@ Snake keeps its own My roster.
   took a $36 player, it gained 6. No curve, no percentages.
 - **Rounding.** Each player's difference is rounded to a whole number and the
   rounded ones are added, so a card's rows add up to its total.
-- **Not counted:** a player with no value on that list (kickers, defenses), and a
-  pick past the list's end. A list is about as long as the league's roster spots
-  without kickers and defenses, or shorter for consensus, so late picks often show
-  a dash. The card says how many were left out. Never a 0.
+- **Too low for a price is $0.** A skill player with a DDF Value but no price is
+  known to be worth nothing, so an early pick on him costs what the pick was
+  worth, and picks past our last priced player are worth $0.
+- **Not counted:** kickers, defenses, skill players with no DDF Value at all, and
+  anyone or any pick past the end of the consensus list, which stops at about 120
+  players without saying why. The card says how many. Unknown is never a 0.
 - **Keepers count** (Jeremy, 2026-12-29: "Count keepers in"), against the pick
   they used up. One who uses up no pick counts in Total value only.
 - **Total value** is our values (`prices.ours`, the Board's Ours) added up. My

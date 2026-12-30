@@ -65,6 +65,11 @@ def counts(slots):
     return ", ".join(SHORT.get(k, k) + (" \u00d7%d" % n if n > 1 else "") for k, n in slots if n)
 
 
+def with_zeros(prices):
+    """Our values, with $0 for a skill player whose DDF Value is known but too low for a price."""
+    return {**{k: 0 for k, v in prices["ddf"].items() if v is not None and POS[k] in ("QB", "RB", "WR", "TE")}, **prices["ours"]}
+
+
 def truth(state, prices):
     """What each team's row must say, from the picks and the two value lists alone."""
     league, n, slots = state["league"], len(state["league"]["teams"]), state["league"]["slots"]
@@ -78,6 +83,8 @@ def truth(state, prices):
     for p in state["picks"]:
         if len(p) == 3:
             number[p[0]] = next(free)
+    priced = prices["ours"]
+    prices = {"market": prices["market"], "ours": with_zeros(prices)}
     lists = {k: sorted(prices[k].values(), reverse=True) for k in ("ours", "market")}
 
     def gain(key, which):
@@ -93,7 +100,7 @@ def truth(state, prices):
     out = []
     for i, team in enumerate(league["teams"]):
         keys = [p[0] for p in state["picks"] if p[1] == i]
-        slot, left = assign(keys, slots, prices["ours"])
+        slot, left = assign(keys, slots, priced)
         value = total([prices["ours"].get(k) for k in keys])
         bench = [POS[k] for k in keys if slot[k] == "BN"]
         out.append({"name": "You" if i == state["me"] else team["name"], "filled": "%d of %d" % (rounds - sum(left.values()), rounds),
@@ -130,7 +137,7 @@ class SnakeRosters(unittest.TestCase):
 
     def agree(self, page):
         """Table = cards = truth, and each card's rows add up to its total. Returns the rows by team."""
-        state, prices = self.state(page), page.evaluate("DraftApp.app.model.prices")
+        state, prices = self.state(page), page.evaluate("Object.assign({}, DraftApp.app.model.prices, { ddf: DraftApp.app.model.values })")
         want, got = truth(state, prices), page.evaluate(READ)
         kept = {p[0] for p in state["picks"] if len(p) > 3}
         self.assertEqual([r["team"] for r in got["table"]], [c["team"] for c in got["cards"]], "rosters run in the table's order")
@@ -204,14 +211,23 @@ class SnakeRosters(unittest.TestCase):
         page = self.rosters(play(12))
         ends = page.evaluate("['ours', 'market'].map(k => Object.keys(DraftApp.app.model.prices[k]).length)")
         self.assertLess(max(ends), 180, "every pick is on both lists, so this checks nothing")
-        # A valued player taken with one of the last picks: his value counts, the gain does not.
+        # A valued player taken with one of the last picks: worth nothing by our values, unknown by consensus.
         state = self.state(page)
         late = page.evaluate("() => { const a = DraftApp.app; return Object.keys(a.model.prices.ours).filter(k => !a.calc.derived.sold[k])[0]; }")
         at = next(i for i in range(179, ends[0], -1) if POS[state["picks"][i][0]] == POS[late])
         state["picks"][at][0] = late
         page = self.rosters(state)
         self.agree(page)
-        self.assertEqual(page.locator(".sl[data-key='%s'] > :nth-child(4)" % late).inner_text(), DASH)
+        self.assertEqual(page.locator(".sl[data-key='%s'] > :nth-child(5)" % late).inner_text(), DASH)
+        self.assertRegex(page.locator(".sl[data-key='%s'] > :nth-child(4)" % late).inner_text(), r"^\+\d+$")
+
+    def test_an_early_pick_on_a_player_worth_nothing_costs_what_the_pick_was_worth(self):
+        page = self.open(state=make(4))
+        poor = page.evaluate("(() => { const m = DraftApp.app.model; return Object.keys(m.values).filter(k => m.values[k] != null && m.prices.ours[k] == null && ['RB', 'WR'].includes(m.pos[k]))[0]; })()")
+        first = page.evaluate("Math.max(...Object.values(DraftApp.app.model.prices.ours))")
+        page = self.rosters(make(4, picks=[[poor, 0, 0]]))
+        rows = self.agree(page)
+        self.assertEqual((rows[0]["value"], rows[0]["ours"]), (0, math.floor(-first + 0.5)))
 
     def test_keepers_count_against_their_pick_and_a_loose_one_does_not(self):
         rb, wr = KEYS["RB"], KEYS["WR"]
