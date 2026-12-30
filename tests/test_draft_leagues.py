@@ -726,6 +726,46 @@ class Leagues(board.SnakeBoardPage):
         self.idle(mine)
         self.assertEqual(row["state"]["picks"], [sale(0), sale(1)])
 
+    def keys_of(self, page, email):
+        """The kept copies of one person: [[name, league id or None]]."""
+        return page.evaluate("""u => Object.keys(localStorage).filter(k => k.startsWith('ddf:draft:unsaved:')).map(k => JSON.parse(localStorage[k])).filter(e => e.userId === u).map(e => [e.name, e.id])""", self.server.user(email))
+
+    def test_saving_the_draft_on_the_page_leaves_the_first_ones_copy(self):
+        ctx = self.device()
+        page = self.signed_in(ctx, stored=state("Loose", [sale(4)]))
+        self.assertEqual(self.keys_of(page, ME), [["Loose", None]])
+        other = self.signed_in(ctx, OTHER)
+        other.click("[data-league=save]")
+        self.idle(other)
+        self.assertEqual([r["name"] for r in self.server.rows], ["Loose"])
+        self.assertIn(["Loose", None], self.keys_of(other, ME))
+        other.reload()
+        other.wait_for_function(board.READY)
+        other.click("nav [data-view=setup]")
+        self.idle(other)
+        self.assertIn(["Loose", None], self.keys_of(other, ME))
+        self.sell(other, 5)
+        self.idle(other)
+        mine = self.signed_in(ctx, ME)  # two tabs can each hold the copy; it is listed once
+        self.assertEqual(mine.locator("#lg-kept [data-league=open-kept]").count(), 1)
+        self.assertIn("Loose", mine.inner_text("#lg-kept"))
+
+    def test_a_load_never_clears_another_persons_identical_copy(self):
+        for later in (-1000, 1000):  # whichever copy is the newer one
+            with self.subTest(later):
+                self.server = Server()
+                page = self.signed_in(self.device(), stored=state("Loose", [sale(4)]))
+                # The same draft kept for someone else, and nothing that says whose page this was.
+                page.evaluate("""([u, later]) => { const k = Object.keys(localStorage).find(k => k.startsWith('ddf:draft:unsaved:')), e = JSON.parse(localStorage[k]);
+                  localStorage['ddf:draft:unsaved:other'] = JSON.stringify(Object.assign(e, { userId: u, at: e.at + later }));
+                  localStorage.removeItem('ddf:draft:open'); sessionStorage.removeItem('ddf:draft:open'); }""", [self.server.user(OTHER), later])
+                page.reload()
+                page.wait_for_function(board.READY)
+                page.click("nav [data-view=setup]")
+                self.idle(page)
+                for who in (ME, OTHER):
+                    self.assertEqual(self.keys_of(page, who), [["Loose", None]])
+
     def test_a_late_answer_is_not_listed_for_the_next_account(self):
         for what in ("save", "add", "new"):
             with self.subTest(what):

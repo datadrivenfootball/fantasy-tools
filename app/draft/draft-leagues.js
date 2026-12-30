@@ -69,8 +69,8 @@
       return Object.assign({ id: null, userId: null, version: null, key: Date.now().toString(36) + Math.random().toString(36).slice(2, 10), base: null, saver: null,
         checked: false, checkedAt: 0, checking: null, saves: 0, choice: null, error: null, out: false, last: null, kept: true, old: [], lost: null }, more || {});
     }
-    function savedDraft(league) {
-      return draft({ id: league.id, userId: userId(), version: league.version, base: canon(league.state), saver: A.createSaver(account, league), checked: true, checkedAt: Date.now() });
+    function savedDraft(league, who) {
+      return draft({ id: league.id, userId: who, version: league.version, base: canon(league.state), saver: A.createSaver(account, league), checked: true, checkedAt: Date.now() });
     }
     function attach(d, league) {
       d.id = league.id; d.version = league.version; d.saver = A.createSaver(account, league);
@@ -123,9 +123,10 @@
       cur = draft();
       if (!on() || !token) return;
       var from = [readJson(session, OPEN_KEY), readJson(local, OPEN_KEY)].filter(function (p) { return p && p.token === token && typeof p.userId === "string"; })[0];
-      var copies = kept().filter(function (e) { return e.token === token && (!from || (e.id === from.id && e.userId === from.userId)); });
-      from = from || copies[0];
+      var copies = kept().filter(function (e) { return e.token === token; });
+      from = from || copies.filter(function (e) { return e.userId === userId(); })[0] || copies[0];
       if (!from) return;
+      copies = copies.filter(function (e) { return e.id === (from.id || null) && e.userId === from.userId; }); // only this person's, for this league
       cur.id = from.id || null; cur.userId = from.userId; cur.version = from.version; cur.out = !!from.out; cur.last = canon(app.state);
       if (from.dirty === false) cur.base = canon(app.state);
       cur.old = copies.map(function (e) { return e.key; });
@@ -199,7 +200,7 @@
         if (canon(r.league.state) === canon(app.state)) attach(d, r.league);
         // Nothing here that the account has not had: the newer copy opens by itself.
         else if (r.league.version > known && d.base === canon(app.state) && !d.out && !busy) {
-          return become(Object.assign(savedDraft(r.league), { fresh: true }), r.league.state, "Opened the newer copy from your account. It was changed on another device or in another tab.");
+          return become(Object.assign(savedDraft(r.league, d.userId), { fresh: true }), r.league.state, "Opened the newer copy from your account. It was changed on another device or in another tab.");
         }
         else if (r.league.version !== known || d.out) { d.checked = true; d.error = null; d.choice = { current: r.league, out: r.league.version === known }; }
         else { attach(d, r.league); persist(); return sync(); }
@@ -359,7 +360,7 @@
         listed(r.league, who);
         return settle().then(function () {
           if (cur !== from || seen !== userId()) return paint(); // another draft was opened meanwhile
-          return become(savedDraft(r.league), r.league.state, said(r.league.name));
+          return become(savedDraft(r.league, who), r.league.state, said(r.league.name));
         });
       });
     }
@@ -390,9 +391,9 @@
           listed(r.league, who);
           if (d !== cur) return undefined;
           attach(d, r.league);
-          d.userId = userId();
+          d.userId = who;
           // The same draft in the tab that asked for the sign-in link.
-          kept().forEach(function (e) { if (!e.id && e.token === app.token) drop(e.key); });
+          kept().forEach(function (e) { if (!e.id && e.token === app.token && e.userId === who) drop(e.key); });
           note = "Saved " + r.league.name + " to your leagues.";
           persist();
           return sync();
@@ -419,7 +420,7 @@
           }
           drop(KEPT_KEY + d.key);
           d.base = canon(app.state); // kept above
-          become(savedDraft(other), other.state, "Opened the copy from your account. This page's copy is kept in this browser, below.");
+          become(savedDraft(other, d.userId), other.state, "Opened the copy from your account. This page's copy is kept in this browser, below.");
           return undefined;
         });
       }).then(function () { focus(cur.choice ? "lg-mine" : "lg-open-" + cur.id); });
@@ -470,7 +471,7 @@
       return act(function () {
         var d = cur;
         return settle().then(function () {
-          if (d !== cur || d.choice) return undefined;
+          if (d !== cur || d.choice || !mine(d)) return undefined;
           if (!d.saver) return bad(d.error || { message: "Your account could not be checked, so nothing was deleted." });
           return account.remove(d.id, version(d)).then(function (r) {
             if (!r.ok) {
