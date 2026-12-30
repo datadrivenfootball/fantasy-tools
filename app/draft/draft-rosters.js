@@ -40,16 +40,18 @@
         // Kickers and defenses are never what a team is short of.
         var starters = C.STARTER_SLOTS.filter(function (k) { return k !== "K" && k !== "DST"; });
         var got = list.slots.filter(function (s) { return s.key; }), openAll = sum(C.SLOT_KEYS, function (k) { return t.open[k]; });
+        var ours = Dr.total(got.map(function (s) { return s.ours; })), cons = Dr.total(got.map(function (s) { return s.cons; }));
         return { at: at, mine: at === state.me, name: at === state.me ? "You" : t.name, list: list, byPos: byPos,
           filled: size - openAll, size: size, left: t.budgetLeft, bid: Math.max(0, app.calc.board.maxBids[at]), spent: t.spent,
           open: sum(starters, function (k) { return t.open[k]; }), openText: counts(starters, t.open), openAll: openAll,
           bench: sum(Object.keys(bench), function (k) { return bench[k]; }), benchText: counts(C.STARTER_SLOTS, bench),
-          ours: sum(got, function (s) { return s.ours || 0; }), cons: sum(got, function (s) { return s.cons || 0; }) };
+          ours: ours.sum, cons: cons.sum, out: Dr.leftOut(ours.missing, cons.missing) };
       });
     }
     function inOrder(teams) {
       return teams.slice().sort(function (a, b) {
-        return b.mine - a.mine || (sort.by === "name" ? a.name.localeCompare(b.name) : a[sort.by] - b[sort.by]) * sort.dir ||
+        // A team with no total goes last, whichever way the column runs.
+        return b.mine - a.mine || (a[sort.by] === null) - (b[sort.by] === null) || (sort.by === "name" ? a.name.localeCompare(b.name) : a[sort.by] - b[sort.by]) * sort.dir ||
           b.ours - a.ours || a.name.localeCompare(b.name) || a.at - b.at;
       });
     }
@@ -98,14 +100,18 @@
         '<div class="tb"><div class="sl"><b>Total</b><span class="t-filled">' + t.filled + " of " + t.size + "</span><span>" + money(t.spent) + '</span><span class="t-ours">' + Dr.gapHtml(t.ours) + '</span><span class="t-cons">' + Dr.gapHtml(t.cons) + "</span></div>" +
         '<dl><dt>Left</dt><dd class="t-left">' + money(t.left) + '</dd><dt>Can bid</dt><dd class="t-bid">' + money(t.bid) + "</dd></dl>" +
         '<p class="s">' + (t.openText ? 'Still open: <span class="t-open">' + t.openText + "</span>" : "Starters are set") + "</p>" +
-        (t.benchText ? '<p class="s">Bench: <span class="t-bench">' + t.benchText + "</span></p>" : "") + "</div></section>";
+        (t.benchText ? '<p class="s">Bench: <span class="t-bench">' + t.benchText + "</span></p>" : "") + (t.out ? '<p class="s t-out">' + t.out + "</p>" : "") + "</div></section>";
     }
     function html() {
       var teams = measure(), order = inOrder(teams), me = teams[app.state.me];
       var most = Math.max.apply(null, teams.map(function (t) { return Math.max(1, Math.abs(t.ours), Math.abs(t.cons)); }));
-      var rank = function (key) { return ordinal(teams.filter(function (t) { return t[key] > me[key]; }).length + 1); };
+      var rank = function (key, by) {
+        return me[key] === null ? "have no rank " + by + " yet" : "rank " + ordinal(teams.filter(function (t) { return t[key] !== null && t[key] > me[key]; }).length + 1) + " " + by + " (" + gained(me[key]) + ")";
+      };
+      var ours = rank("ours", "by our prices"), cons = rank("cons", "by consensus");
+      if (me.ours !== null && me.cons !== null) cons = cons.replace("rank ", "");
       return '<div id="rosters"><button type="button" class="what-all" data-info="r-filled|r-left|r-bid|r-open|r-bench|r-ours|r-cons" aria-expanded="false"><span class="i" aria-hidden="true">i</span> What these numbers mean</button>' +
-        '<p class="say">' + (app.state.picks.length ? "You rank " + rank("ours") + " by our prices (" + gained(me.ours) + ") and " + rank("cons") + " by consensus (" + gained(me.cons) + ")." : "No sales yet. Every team starts even.") + "</p>" +
+        '<p class="say">' + (app.state.picks.length ? "You " + ours + " and " + cons + "." : "No sales yet. Every team starts even.") + "</p>" +
         '<div class="card teams" role="table" aria-label="All teams"><div role="row" class="rt hh">' + COLUMNS.map(headHtml).join("") + "</div>" + order.map(function (t) { return rowHtml(t, most); }).join("") + "</div>" +
         '<div class="rs">' + order.map(cardHtml).join("") + "</div></div>";
     }
@@ -129,7 +135,7 @@
         '<div class="side-cards"><div class="card"><h3>Money</h3><dl class="kv" id="r-money">' + pair("Left", money(t.left), "r-left", "r-left") + pair("Most you can bid", money(t.bid), "r-max", "r-bid") +
         pair("Open spots", t.openAll, "r-spots") + pair("Starters still open", t.openText || "None", "r-open", "r-open") + pair("Average per open spot", t.openAll ? money(Math.round(t.left / t.openAll)) : "\u2013", "r-average") +
         pair("Spent on starters", money(l.starterDollars) + " of " + money(t.spent), "r-spent") + "</dl></div>" +
-        '<div class="card"><h3>Value gained</h3><dl class="kv">' + pair("By our prices", Dr.gapHtml(t.ours), "r-ours", "r-ours") + pair("By consensus", Dr.gapHtml(t.cons), "r-cons", "r-cons") + "</dl></div>" +
+        '<div class="card"><h3>Value gained</h3><dl class="kv">' + pair("By our prices", Dr.gapHtml(t.ours), "r-ours", "r-ours") + pair("By consensus", Dr.gapHtml(t.cons), "r-cons", "r-cons") + "</dl>" + (t.out ? '<p class="s" id="r-out">' + t.out + "</p>" : "") + "</div>" +
         '<div class="card"><h3>Bye weeks</h3><div id="r-byes">' + (l.byeCollisions.length ? l.byeCollisions.map(function (c) {
           return '<p data-week="' + c.week + '">Week ' + c.week + ": " + esc(names(c.players)) + (c.players.length > 2 ? " are all off.</p>" : " are both off.</p>");
         }).join("") : "<p>No week has two of your starters off.</p>") + "</div></div>" +

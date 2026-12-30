@@ -111,6 +111,26 @@ class RostersPage(unittest.TestCase):
         self.assertEqual([page.inner_text("#" + i) for i in ("r-ours", "r-cons", "r-left", "r-max", "r-open")],
                          [shown(rows[0]["ours"]), shown(rows[0]["cons"]), "$%d" % rows[0]["left"], "$%d" % rows[0]["bid"], rows[0]["open"]])
 
+    def test_a_missing_value_is_never_a_zero(self):
+        page = self.rosters([["RB Player 01", 1, 60], ["K Player 02", 1, 3], ["K Player 01", 0, 4]])
+        self.assertEqual([page.inner_text("[data-roster='%d'] .t-ours" % t) for t in (0, 2)], ["\u2013", "0"])  # only a kicker; nobody
+        self.assertEqual(page.inner_text(".rt.me .c-ours"), "\u2013")
+        self.assertIn("1 with no value of ours", page.inner_text("[data-roster='0'] .t-out"))
+        self.assertIn("1 with no value of ours", page.inner_text("[data-roster='1'] .t-out"))
+        self.assertRegex(page.inner_text("[data-roster='1'] .t-ours"), r"^[+\u2212]?\d+$")
+        self.assertEqual(page.locator("[data-roster='2'] .t-out").count(), 0)
+        self.assertIn("You have no rank by our prices yet", page.inner_text("#rosters .say"))
+        page.keyboard.press("r")
+        self.assertEqual(page.inner_text("#r-ours"), "\u2013")
+        self.assertIn("1 with no value of ours", page.inner_text("#r-out"))
+
+    def test_a_team_with_no_total_sorts_last_both_ways(self):
+        page = self.rosters([["RB Player 01", 1, 60], ["K Player 01", 3, 4]])
+        order = lambda: page.evaluate("[...document.querySelectorAll('.rt[data-team]')].map(r => Number(r.dataset.team))")
+        for _ in range(2):
+            self.assertEqual((order()[0], order()[-1]), (0, 3))
+            page.click("#sort-ours")
+
     def test_the_sentence_ranks_us(self):
         page = self.rosters()
         truth = page.evaluate(TRUTH)
