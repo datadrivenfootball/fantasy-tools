@@ -75,8 +75,8 @@ Each item is closed (answered by a decision and live code) or carried (still wai
 | GAP-ADJ-CLIP-ZERO | Closed | Retired with the live cells (VP-10) and the fit (PR 532). |
 | MR-13, MR-14 (deploy gate after review; consumers comparing across views) | Closed 2026-10-16 | Checked on JEG-450: the gate pins the value invariants, and the consumers compare like units. |
 | MR-20 (per-game basis differs across projection sources) | Razzball only since 2026-12-24 | JEG-535 (wave 4), then JEG-702 and JEG-2192: see the note in MR-20. |
-| MR-21 (option value) | Decided 2026-10-12 | Jeremy, JEG-613: option value stays out of DDF Value (confirmed 2026-10-22). JEG-530 is parked. The waiver-upside bar (JEG-529) is display only, in `pipelines/stash_signals.py`. |
-| MR-22 (bench value through the season) | Decided 2026-10-12 | Jeremy, JEG-613: timing value stays out of DDF Value. JEG-528 is parked. |
+| MR-21 (option value) | Decided 2026-10-12 | Jeremy, JEG-613: option value stays out of DDF Value (confirmed 2026-10-22). Its own series shipped beside DDF Value (JEG-530, PR 604). The waiver-upside bar (JEG-529) is display only, in `pipelines/stash_signals.py`. |
+| MR-22 (bench value through the season) | Decided 2026-10-12 | Jeremy, JEG-613: timing value stays out of DDF Value. Its own series shipped beside DDF Value (JEG-528, PR 604). |
 | MR-23 (matchups and weekly variance) | Decided 2026-10-16 | Lineup hint only, values untouched (option a, confirmed by Jeremy 2026-10-16). JEG-534. |
 | MR-26 (handcuff contingency) | Parked 2026-10-16 | Jeremy, 2026-10-16: "Leave out for now, we can come back to this post launch". PR 578 is draft; JEG-526 and JEG-529 are Backlog, label Parked. Earlier state: JEG-526: option (b) built as a Python reference (`pipelines/stash_signals.py`, 2026-10-12, recommended default, awaiting Jeremy's review under JEG-450); drawer display is the open front-end half. |
 | MR-24, MR-25 (more seasons, RB health) | Closed 2026-10-09 | In the lineup parameters: 2015-2025 pooled, half-life of five seasons (JEG-533; checked on JEG-450). |
@@ -85,7 +85,7 @@ Each item is closed (answered by a decision and live code) or carried (still wai
 | MR-29 (top player pinned to 70) | Closed, moot | The pie is $200 per team (Jeremy, JEG-1745), so 70 is no longer a target. |
 | MR-30 (cap the Indexed pie) | Decided 2026-10-22 | Jeremy, JEG-613: "Keep VP-2.4 fill-in." No cap. |
 | MR-31 (0.15 fallback bench share) | Carried | Still in the code as a fallback the live page does not use (JEG-803). |
-| MR-32 (equal or data-driven weights) | Carried | Waits for more weeks of saved projections (JEG-944). |
+| MR-32 (equal or data-driven weights) | Carried | Equal weights stay for now (JEG-969, 2026-10-23). A retest waits for more weeks of saved projections (JEG-944). |
 | MR-34 (values below the waiver line) | Carried | GAP-BASIS-FC-TAIL-TIERS in `docs/risk-register.md`. |
 | VA-1 to VA-7, "Option A" and `viewInvariants` | Carried | JEG-450. VA-7 **decided 2026-10-15 (Jeremy): retired** (see "Math review answers 2026-10-15"). Check VA-4, VA-5 and VA-6 against the fit retirement before reviewing; parts of them describe the retired fit. |
 
