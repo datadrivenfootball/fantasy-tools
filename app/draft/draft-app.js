@@ -21,7 +21,7 @@
   var F = root.DraftFlags, N = root.DraftNominations, So = root.DraftSold;
   var Dr = null; // the auction's Drafted screen (draft-drafted.js), made in init()
   var Ke = null; // the Keepers card on Setup (draft-keepers.js), made in init()
-  var Ro = null; // the auction's Rosters and My roster (draft-rosters.js), made in init()
+  var Ro = null; // Rosters, and the auction's My roster (draft-rosters.js), made in init()
   var doc = root.document;
   var ROW_LIMIT = 150;
   var POSITIONS = ["ALL", "QB", "RB", "WR", "TE", "K", "DST"];
@@ -1636,7 +1636,7 @@
     keys.innerHTML = [["<kbd>↑</kbd> <kbd>↓</kbd>", "Move through players (<kbd>PgUp</kbd> <kbd>PgDn</kbd> by ten)"],
       ["<kbd>/</kbd>", "Search by name; <kbd>Enter</kbd> selects the first match, <kbd>Esc</kbd> clears"],
       ["<kbd>Enter</kbd>", "Pick the selected player for the team on the clock"], ["<kbd>U</kbd>", "Undo the last pick"],
-      ["<kbd>B</kbd> <kbd>V</kbd> <kbd>R</kbd> <kbd>Z</kbd> <kbd>L</kbd>", "Board, Values, My roster, Drafted, Setup (league)"], ["<kbd>?</kbd>", "This help"]]
+      ["<kbd>B</kbd> <kbd>V</kbd> <kbd>R</kbd> <kbd>Z</kbd> <kbd>T</kbd> <kbd>L</kbd>", "Board, Values, My roster, Drafted, Rosters (all teams), Setup (league)"], ["<kbd>?</kbd>", "This help"]]
       .map(function (k) { return "<span>" + k[0] + "</span><span>" + k[1] + "</span>"; }).join("");
     note.textContent = "Every pick goes to the team on the clock. Set the order in Setup.";
   }
@@ -1650,9 +1650,9 @@
     // draft. Moved in the page itself so Tab follows what is on screen.
     var mine = doc.querySelector('nav [data-view="roster"]'), before = doc.querySelector('nav [data-view="' + (snake ? "board" : "rosters") + '"]');
     if (mine && before && before.nextElementSibling !== mine) before.after(mine);
+    doc.querySelector("nav.tabs [data-view=rosters]").hidden = false;
     if (!up || !pick) return;
     up.hidden = pick.hidden = snake;
-    doc.querySelector("nav.tabs [data-view=rosters]").hidden = snake;
     if (snake) { up.textContent = pick.textContent = ""; return; }
     var total = app.model.league.teams * C.SLOT_KEYS.reduce(function (t, k) { return t + app.state.league.slots[k]; }, 0);
     var kept = app.state.picks.filter(C.isKeeper).length; // their spots are not auctioned
@@ -1665,7 +1665,6 @@
     var main = $("app");
     if (!main) return;
     if (!app.state) return; // still loading; loading message stays in DOM (JEG-2039)
-    if (app.view === "rosters" && isSnakeDraft()) app.view = "board"; // auction only
     var focusId = doc.activeElement && doc.activeElement.id;
     var tabs = doc.querySelectorAll("nav.tabs button");
     for (var i = 0; i < tabs.length; i += 1) tabs[i].setAttribute("aria-pressed", String(tabs[i].getAttribute("data-view") === app.view));
@@ -1966,7 +1965,7 @@
     if (lower === "v") return setView("values");
     if (lower === "r") return setView("roster");
     if (lower === "z") return setView("sold");
-    if (lower === "t" && !snake) return setView("rosters");
+    if (lower === "t") return setView("rosters");
     if (lower === "l") return setView("setup");
     if (app.view !== "board") return;
     if (k === "ArrowDown") { e.preventDefault(); return move(1); }
@@ -2009,7 +2008,7 @@
     app.preview = !!o.preview;
     if (!Dr) Dr = root.DraftDrafted.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems });
     if (!Ke) Ke = root.DraftKeepers.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems, shared: Dr.shared, pickLabel: pickLabel });
-    if (!Ro) Ro = root.DraftRosters.create({ app: app, esc: esc, player: player, render: render });
+    if (!Ro) Ro = root.DraftRosters.create({ app: app, esc: esc, player: player, render: render, pickLabel: pickLabel, clash: function () { return snakeClash(app.seats) !== -1; } });
     // Flags in the fragment (a preview link) win over ?beta=.
     var fragBeta = F && root.location ? F.betaFromLink(root.location.hash) : null;
     app.flags = F && root.location ? F.fromQuery(fragBeta !== null ? fragBeta : new URLSearchParams(root.location.search).get("beta")) : null;

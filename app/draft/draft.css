@@ -378,22 +378,24 @@ footer.credits{max-width:1320px;margin:auto;padding-block:0 24px;padding-left:ma
 .kp-row>.kp-loose{grid-column:1/-1;margin:4px 0}
 .kp-row>input{width:100%;min-height:44px;text-align:right;font-weight:700}
 
-/* ---- Rosters and My roster (JEG-2291 part 3, mockup v21), auction only. .s is small gray text. */
+/* ---- Rosters and the auction's My roster (JEG-2291 part 3, mockup v21). .snake: Rosters in a snake draft. .s is small gray text. */
 #rosters,#mine{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;max-width:1208px;margin:auto;font-variant-numeric:tabular-nums}
 :is(#rosters,#mine) h3{margin:0;font:700 16px/1.45 var(--sans);letter-spacing:0;text-transform:none;color:var(--text)}
 :is(#rosters,#mine) .s{color:var(--muted);font-size:13px;font-weight:400}
 #rosters .say{margin:0}
+#rosters h3{overflow-wrap:anywhere}
 #rosters .short{display:none}
 .teams{padding:0}
 .rt{display:grid;grid-template-columns:minmax(0,1.2fr) 66px 62px 82px minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1.25fr) minmax(0,1.45fr);gap:0 14px;align-items:center;padding:6px 14px;border-top:1px solid var(--border);min-height:40px}
+.snake .rt{grid-template-columns:minmax(0,1.2fr) 66px minmax(0,1.2fr) minmax(0,.9fr) 92px minmax(0,1.25fr) minmax(0,1.45fr)}
 .rt.hh{border:0;color:var(--muted);line-height:1.25}
 .rt.me{background:var(--selected)}
 .rt .c-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rt :is(.c-filled,.c-left,.c-bid){text-align:right}
+.rt :is(.c-filled,.c-left,.c-bid,.c-value){text-align:right}
 .rt .c-filled{white-space:nowrap}
 .rt:not(.hh) :is(.c-filled,.c-open,.c-bench){color:var(--muted);font-size:13px}
 .hh>[role=columnheader]{display:flex;align-items:center;gap:4px;min-width:0}
-.hh>:is(.c-filled,.c-left,.c-bid){justify-content:flex-end}
+.hh>:is(.c-filled,.c-left,.c-bid,.c-value){justify-content:flex-end}
 .hh .i{margin:0}
 .so{display:inline-flex;align-items:center;gap:3px;min-width:0;min-height:44px;padding:0;border:0;background:none;color:var(--muted);font-size:13px;text-align:left}
 .so:hover,.so.on{color:var(--text)}
@@ -401,6 +403,7 @@ footer.credits{max-width:1320px;margin:auto;padding-block:0 24px;padding-left:ma
 .so .ar{font-size:10px}
 .so .ar:empty{display:none}
 .dv{display:grid;grid-template-columns:1fr 1fr 42px;align-items:center;text-align:right}
+.snake .dv{grid-template-columns:1fr 1fr max(42px,5ch)}
 .dn-side,.up-side{display:grid;height:12px}
 .dn-side{border-right:1px solid var(--muted);justify-items:end}
 .dn-side>span{background:var(--attention-text);border-radius:6px 0 0 6px}
@@ -412,8 +415,10 @@ footer.credits{max-width:1320px;margin:auto;padding-block:0 24px;padding-left:ma
 .rs>.card>.s{margin-bottom:6px}
 /* ch: the number columns grow with the font. Sizes and weights sit on the cells so every row's columns line up. */
 .sl{display:grid;grid-template-columns:42px minmax(0,1fr) 36px max(35px,4.8ch) max(35px,4.8ch);gap:0 4px;align-items:baseline;padding:3px 0;border-top:1px solid var(--border);font-size:14px}
+.snake .sl{grid-template-columns:42px minmax(0,1fr) max(36px,5ch) max(35px,4.8ch) max(35px,4.8ch)} /* 5ch: a pick such as 12.10 */
 .sl>*{text-align:right;white-space:nowrap}
 .sl>:nth-child(-n+2){text-align:left}
+.sl>.kept{grid-column:2/-1;text-align:left}
 .sl.hh{border:0;color:var(--muted)}
 .sl.hh>*{font-size:12px}
 .sl .who{display:flex;gap:4px;align-items:baseline;overflow:hidden}
@@ -443,6 +448,7 @@ footer.credits{max-width:1320px;margin:auto;padding-block:0 24px;padding-left:ma
 @media(min-width:900px){#mine>.what-all{display:none}#mine{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}}
 @media(max-width:899px){
   .rt{grid-template-columns:minmax(0,1fr) 38px 48px 40px 38px;gap:2px 5px;padding:8px 10px}
+  .snake .rt{grid-template-columns:minmax(0,1fr) max(44px,5ch) max(42px,5ch) max(42px,5ch)}
   .rt.hh{gap:0 5px;padding-block:4px}
   #rosters .long,.hh>[role=columnheader]>.i,.dn-side,.up-side{display:none}
   #rosters .short{display:inline}
@@ -451,12 +457,16 @@ footer.credits{max-width:1320px;margin:auto;padding-block:0 24px;padding-left:ma
   .so .ar{order:-1;font-size:9px}
   .dv{display:block}
   .rt .c-name{white-space:normal;overflow-wrap:anywhere;line-height:1.2}
-  .rt :is(.c-name,.c-left,.c-bid,.c-ours,.c-cons){grid-row:1}
+  .rt :is(.c-name,.c-left,.c-bid,.c-value,.c-ours,.c-cons){grid-row:1}
   .rt .c-filled{grid-area:2/1;text-align:left;justify-content:flex-start}
   .rt .c-open{grid-area:2/2/3/6}
   .rt .c-bench{grid-area:3/2/4/6}
   .hh>.c-open{grid-column:2/4}
   .hh>.c-bench{grid-area:2/4/3/6;justify-content:flex-end}
+  .snake .rt .c-open{grid-area:2/2/3/5}
+  .snake .rt .c-bench{grid-area:3/2/4/5}
+  .snake .hh>.c-open{grid-area:2/2/3/3}
+  .snake .hh>.c-bench{grid-area:2/3/3/5}
   #mine .card{padding:10px 12px}
   .mr{grid-template-columns:46px minmax(0,1fr) 34px 34px 40px;gap:0 6px}
   .mr b,.mr b+.s{display:block}

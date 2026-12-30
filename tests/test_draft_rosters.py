@@ -5,7 +5,7 @@
    an edit, a delete and a keeper mark.
 3. Sorting: every column both ways, from the mouse and the keyboard, with aria-sort.
 4. My roster: the mockup's cards, and what the old page had.
-5. Leagues: 32 teams, superflex, no sales, every spot filled, unequal money, over the limit; snake has none of it.
+5. Leagues: 32 teams, superflex, no sales, every spot filled, unequal money, over the limit; a snake draft keeps its own My roster.
 6. As drawn: nothing past the edge or on top of a neighbour; names escaped.
 """
 from __future__ import annotations
@@ -285,16 +285,13 @@ class RostersPage(unittest.TestCase):
         self.agree(page)
         self.assertNotIn("Bravo", page.inner_text("#rosters"))
 
-    def test_a_snake_draft_has_no_rosters_screen(self):
+    def test_a_snake_draft_keeps_its_own_my_roster(self):  # its Rosters: tests/test_draft_snake_rosters.py
         page = self.rosters()
         tabs = lambda: page.evaluate("[...document.querySelectorAll('nav [data-view]')].filter(b => !b.hidden).map(b => b.dataset.view)")
         self.assertEqual(tabs(), ["board", "sold", "rosters", "roster", "setup", "values"])
         snake = state([["RB Player 01", 0, 0]], snake={"draftType": "snake", "draftOrder": [0, 1, 2, 3], "thirdRoundReversal": False})
         page.evaluate("async s => DraftApp.openLink('#s=' + await DraftCore.encodeState(s))", snake)
-        self.assertEqual(tabs(), ["board", "roster", "sold", "setup", "values"])
-        self.assertEqual((page.get_attribute("#app", "data-view"), page.is_visible("[data-view=rosters]")), ("board", False))
-        page.keyboard.press("t")
-        self.assertEqual(page.get_attribute("#app", "data-view"), "board")
+        self.assertEqual(tabs(), ["board", "roster", "sold", "rosters", "setup", "values"])
         page.keyboard.press("r")
         self.assertEqual((page.locator("#mine").count(), page.locator("#r-slots .slot").count()), (0, 5))
 

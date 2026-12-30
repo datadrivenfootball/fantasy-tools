@@ -64,6 +64,32 @@ round, and the draft skips it.
   keepers as the first picks: usually the "picks do not match the draft order"
   notice. Reloading the page fixes it.
 
+### Rosters
+
+JEG-2289. The auction's Rosters screen (`draft-rosters.js`; `auction()` and
+`snake()` there hold all that differs), also the results once the draft is over.
+Snake keeps its own My roster.
+
+- **Value gained** is a player's value minus what his pick is worth. Pick N is
+  worth the Nth most valuable player on the same list, before the draft: ours on
+  `prices.ours`, consensus on `prices.market`, each in its own order. Example:
+  pick 12 is worth our 12th most valuable player. If that is $30 and the team
+  took a $36 player, it gained 6. No curve, no percentages.
+- **Rounding.** Each player's difference is rounded to a whole number and the
+  rounded ones are added, so a card's rows add up to its total.
+- **Not counted:** a player with no value on that list (kickers, defenses), and a
+  pick past the list's end. A list is about as long as the league's roster spots
+  without kickers and defenses, or shorter for consensus, so late picks often show
+  a dash. The card says how many were left out. Never a 0.
+- **Keepers count** (Jeremy, 2026-12-29: "Count keepers in"), against the pick
+  they used up. One who uses up no pick counts in Total value only.
+- **Total value** is our values (`prices.ours`, the Board's Ours) added up. My
+  roster's DDF Value is in DD, a different unit, so the two do not match.
+- **Picks that clash with the order** still show, with a warning.
+- **Drafted** still shows Vs rank and Vs ADP, which are places, not value.
+
+Test: `tests/test_draft_snake_rosters.py` (shard 4).
+
 **Suggestions.** `snakeRecompute` calls `DraftSnake.recompute` once per redraw
 and must pass `slots` and each team's `bench` counts (see Extra backups). Off
 the clock, each suggestion also shows the chance he goes before our pick, which
