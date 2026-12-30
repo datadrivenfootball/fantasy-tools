@@ -14,6 +14,7 @@ since 2026-11-16). `make sync` builds `dist/draft/` with
 | `app/draft/draft-data.js` | Reads the public Supabase tables with the publishable key and assembles one bundle; the stale rule |
 | `app/draft/draft-league.js` | League by ID or link (Sleeper public API, ESPN public league endpoint), settings-page paste, rosters-page paste through the live readers; settings provenance; TE premium import |
 | `app/draft/draft-teams.js` | Pure: reads a pasted teams or managers page, puts it on the league, finds a team by either name (Teams, below) |
+| `app/draft/draft-account.js`, `draft-leagues.js` | Sign-in and saved leagues: the requests, and the card on Setup ([saved-leagues.md](saved-leagues.md)) |
 | `app/draft/draft-tendencies.js` | League tendencies from past auction pastes: room heat by position and rank band, fading toward current sales at n/(n+3) |
 | `tools/draft_bundle.mjs`, `tools/draft_preview_build.mjs` | The bundle as a file; the one-file review preview (outputs hold third-party numbers, kept out of the repo) |
 | `tests/test_draft_core.py`, `test_draft_league.py`, `test_draft_app_render.py` | Gates below |
