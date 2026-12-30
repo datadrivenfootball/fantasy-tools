@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-30T15:09:29.866512+00:00",
+  "run_at": "2026-12-30T15:35:03.627977+00:00",
   "nfl_week": 17,
   "sources": {
     "usatoday": "HELD at stage 'promote' (red, failed at stage 'promote'): kept last promoted section (Week 12); candidate not promoted: usatoday-full-12-section: promote refused/failed: promotion refused: import health for 'usatoday' is 'red', not 'ok' or a one-week lag (MISSED_WINDOW: content vintage Week 12 is 5 weeks behind current Week 17. usatoday publishes on Tue.)\n",
@@ -17,7 +17,6 @@
     "cbs",
     "espn",
     "fantasypros",
-    "razzball",
     "usatoday"
   ],
   "hold_severity": "red",
@@ -75,19 +74,6 @@
         "espn"
       ],
       "detail": "1932/1932 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player; parse notes: rest-of-season weeks 17-17 (the stored rows' window; weeks with actuals now: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]); 336 players without 2026 weekly projection bloc",
-      "hold_severity": "amber",
-      "week": 17
-    },
-    "razzball": {
-      "reason": "fidelity: publisher_vs_stored",
-      "held_series": [
-        "razzball",
-        "razzball_vorp"
-      ],
-      "sections": [
-        "razzball"
-      ],
-      "detail": "1860/1860 values match exactly across 3 columns; 1 publisher names do not resolve to a canonical player",
       "hold_severity": "amber",
       "week": 17
     }
@@ -181,7 +167,7 @@
       "source": "cbsros",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-12-29 -> 12 DDF legs -> section; review passed (4368 values)",
+      "detail": "snapshot 2026-12-30 -> 12 DDF legs -> section; review passed (4380 values)",
       "promoted": 1,
       "sections": 1
     },
@@ -189,7 +175,7 @@
       "source": "razzball",
       "status": "ok",
       "stage": "complete",
-      "detail": "snapshot 2026-12-29 -> 12 DDF legs -> section; review passed (7608 values)",
+      "detail": "snapshot 2026-12-30 -> 12 DDF legs -> section; review passed (7596 values)",
       "promoted": 1,
       "sections": 1
     }
@@ -230,13 +216,13 @@
       "lagging_one_week": false
     },
     "cbsros": {
-      "content_vintage": "2026-12-29",
+      "content_vintage": "2026-12-30",
       "content_week": 17,
       "health_status": "ok",
       "lagging_one_week": false
     },
     "razzball": {
-      "content_vintage": "2026-12-29",
+      "content_vintage": "2026-12-30",
       "content_week": 17,
       "health_status": "ok",
       "lagging_one_week": false
@@ -258,7 +244,7 @@
     "cbsros": {
       "served_week": 17,
       "label_week": 17,
-      "published_at": "2026-12-29",
+      "published_at": "2026-12-30",
       "basis": "section_label",
       "expected_week": 17,
       "weeks_behind": 0,
@@ -303,7 +289,7 @@
     "razzball": {
       "served_week": 17,
       "label_week": 17,
-      "published_at": "2026-12-29",
+      "published_at": "2026-12-30",
       "basis": "section_label",
       "expected_week": 17,
       "weeks_behind": 0,
@@ -333,7 +319,6 @@
   ],
   "stale_rule": "a source still serving week N after Thursday 12:00 CT of week N+1 is stale (Jeremy, 2026-10-27, JEG-1176); a warning only, never a chain failure",
   "fidelity_holds": {
-    "espn": "fidelity: publisher_vs_stored",
-    "razzball": "fidelity: publisher_vs_stored"
+    "espn": "fidelity: publisher_vs_stored"
   }
 }
