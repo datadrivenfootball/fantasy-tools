@@ -11,6 +11,9 @@
     return m ? Number(m[1]) : null;
   }
 
+  // A value minus the price paid, whole dollars (null: no value for him), and how it is shown.
+  function gap(value, price) { return value == null || !isFinite(value) || price == null ? null : Math.round(value) - price; }
+  function gapHtml(d) { return d == null ? "\u2013" : '<b class="' + (d > 0 ? "up" : d < 0 ? "dn" : "") + '">' + (d > 0 ? "+" : d < 0 ? "\u2212" : "") + Math.abs(d) + "</b>"; }
   // Gaps added up. A player with no value is counted as missing, never as 0; when nobody has one there is no total.
   function total(gaps) {
     var known = gaps.filter(function (d) { return d != null; });
@@ -212,8 +215,6 @@
       return '<input type="text" id="' + esc(id) + '" data-field="' + field + '" role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" value="' + esc(value) + '" ' + more + ">";
     }
     function tag(key) { var p = player(key); return '<span class="tg">' + esc(p.pos + (p.team ? " " + p.team : "")) + "</span>"; }
-    function gap(value, price) { return value == null || !isFinite(value) || price == null ? null : Math.round(value) - price; }
-    function gapHtml(d) { return d == null ? "\u2013" : '<b class="' + (d > 0 ? "up" : d < 0 ? "dn" : "") + '">' + (d > 0 ? "+" : d < 0 ? "\u2212" : "") + Math.abs(d) + "</b>"; }
     function value(v) { return v == null || !isFinite(v) ? "\u2013" : "$" + Math.round(v); }
 
     function addHtml() {
@@ -332,7 +333,7 @@
     return { html: html, fields: fields, bind: bind, reset: reset, leave: leave };
   }
 
-  var DraftDrafted = { create: create, dollars: dollars, total: total, leftOut: leftOut };
+  var DraftDrafted = { create: create, dollars: dollars, gap: gap, gapHtml: gapHtml, total: total, leftOut: leftOut };
   root.DraftDrafted = DraftDrafted;
   if (typeof module !== "undefined" && module.exports) module.exports = DraftDrafted;
 })(typeof globalThis !== "undefined" ? globalThis : this);

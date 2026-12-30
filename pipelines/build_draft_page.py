@@ -24,7 +24,8 @@ OUTPUT = "draft"
 # Browser files the page needs; tests and node-only helpers stay out.
 PAGE_FILES = ("index.html", "draft.css", "draft-engine.js", "draft-data.js", "draft-core.js", "draft-snake.js",
               "draft-league.js", "analyst-paste.js", "auction-paste.js", "draft-tendencies.js",
-              "draft-flags.js", "draft-nominations.js", "draft-card.js", "draft-sold.js", "draft-drafted.js", "draft-app.js")
+              "draft-flags.js", "draft-nominations.js", "draft-card.js", "draft-sold.js", "draft-drafted.js",
+              "draft-rosters.js", "draft-app.js")
 # Scripts from other app folders, copied beside the page: (path in app/draft/index.html, source).
 LIB = {
     "../v2/roster-paste.js": ROOT / "app" / "v2" / "roster-paste.js",

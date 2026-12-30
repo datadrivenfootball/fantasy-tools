@@ -28,6 +28,14 @@
     "vs-ours":  ["Vs ours", "Our value minus the price paid. Green means the buyer paid less than we think he is worth."],
     "vs-cons":  ["Vs consensus", "The consensus value minus the price paid. Green means the buyer paid less than consensus."],
     "vs-site":  ["Vs draft site", "The price your draft site showed before the draft, minus the price paid. Green means the buyer paid less."],
+    // The Rosters screen, and the same names on My roster.
+    "r-filled": ["Filled", "Roster spots the team has filled, out of all it has. Keepers count."],
+    "r-left":   ["Left", "Money the team has not spent."],
+    "r-bid":    ["Can bid", "The most the team can bid on one player: money left, minus the smallest bid for each other open spot."],
+    "r-open":   ["Starters still open", "Starting spots the team still has to fill, not counting kicker and defense."],
+    "r-bench":  ["Bench", "Players on the team\u2019s bench, by position."],
+    "r-ours":   ["Value gained, ours", "The team\u2019s players at our values from before the draft, minus what it paid for them. Keepers count. A player we have no value for, such as a kicker or defense, is left out."],
+    "r-cons":   ["Value gained, consensus", "The team\u2019s players at consensus values from before the draft, minus what it paid for them. Keepers count. A player with no consensus value is left out."],
     // Nomination plays, keyed "nom-" + the play id from draft-nominations.js.
     "nom-drain":       ["Drain", "At least two rivals who need a starter look willing to pay more than Your max. Nominate him so they spend their money, and stop bidding at the stop price."],
     "nom-discovery":   ["Price discovery", "A mid-priced player you don\u2019t need, at a position two or more rivals must fill. His price shows how freely the room is spending before your targets come up."],
@@ -222,6 +230,9 @@
     });
   }
 
+  // Closes an open (i) popup: its button is about to leave the page.
+  var closeInfo = function () {};
+
   // Initializes the floating (i) popup. Called once after DOM ready.
   // The popup element must exist: <div id="pop" hidden></div>
   function initInfoPop(doc) {
@@ -255,6 +266,7 @@
       pop.hidden = true;
     }
 
+    closeInfo = hide;
     var wasOpen = null;
 
     doc.addEventListener("pointerdown", function (e) {
@@ -290,6 +302,7 @@
     stepsHtml: stepsHtml,
     rivalsHtml: rivalsHtml,
     initInfoPop: initInfoPop,
+    closeInfo: function () { closeInfo(); },
     initFields: initFields,
     focusQuietly: focusQuietly,
     TEXTS: TEXTS

@@ -194,18 +194,20 @@ footer.credits{max-width:1320px;margin:auto;padding-block:0 24px;padding-left:ma
 .auction .header-right .up-now-hdr{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;background:#8fdcae;color:#0f1a17;border-color:transparent;border-radius:8px;padding:0 12px;font-size:14px}
 .auction .header-right .up-now-hdr.none{background:none;border:1px dashed #6d877b;color:#d3e0d8}
 .hdr-pick{font-size:14px;color:#c9d8cf;white-space:nowrap}
+@media(max-width:1199px){.auction .brand small{display:none}.auction nav.tabs button{padding-inline:8px}}
 @media(max-width:979px){
   .auction .header-inner{flex-wrap:wrap;padding-block:4px 6px;padding-inline:10px;gap:4px 10px}
-  .auction .brand small,.auction #save-link,.auction #help-open{display:none}
+  .auction #save-link,.auction #help-open{display:none}
   .auction .header-right{flex:1 1 0;justify-content:flex-end}
   .auction .header-right .up-now-hdr{min-height:36px;padding:0 8px;font-size:13px}
   .auction .hdr-pick{font-size:13px}
   .auction nav.tabs{order:3;flex:1 0 100%;gap:2px;flex-wrap:wrap} /* a wide font takes a second row, never off the edge */
-  .auction nav.tabs button{padding:0 9px;font-size:14px;min-height:44px;flex:none}
+  .auction nav.tabs button{padding:0 4px;font-size:14px;min-height:44px;flex:none}
   .auction .tabs-setup{display:contents}
 }
 @media(max-width:700px){.auction main{padding:10px 10px 60px}}
-@media(max-width:360px){.auction nav.tabs{gap:0}.auction nav.tabs button{padding:0 6px;font-size:13px}.auction .header-right{display:contents}.auction .header-right .up-now-hdr{margin-left:auto}.auction .hdr-pick{order:2}.auction .tag{white-space:normal}}
+@media(max-width:389px){.auction nav.tabs button{padding:0 3px;font-size:13px}}
+@media(max-width:360px){.auction nav.tabs{gap:0}.auction nav.tabs button{padding:0 2.5px;font-size:12px}.auction .header-right{display:contents}.auction .header-right .up-now-hdr{margin-left:auto}.auction .hdr-pick{order:2}.auction .tag{white-space:normal}}
 
 /* The card. A rival line shorter than the scale still shows as a 3px stub. */
 .auction .block{background:var(--surface);border:1px solid var(--border);padding:0;font-variant-numeric:tabular-nums}
@@ -359,6 +361,91 @@ footer.credits{max-width:1320px;margin:auto;padding-block:0 24px;padding-left:ma
   .dr .cell{padding-left:6px}
   .dr .pd .cell{border-color:var(--border)}
   .dr .lb{display:inline;color:var(--muted)}
+}
+
+/* ---- Rosters and My roster (JEG-2291 part 3, mockup v21), auction only. .s is small gray text. */
+#rosters,#mine{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;max-width:1208px;margin:auto;font-variant-numeric:tabular-nums}
+:is(#rosters,#mine) h3{margin:0;font:700 16px/1.45 var(--sans);letter-spacing:0;text-transform:none;color:var(--text)}
+:is(#rosters,#mine) .s{color:var(--muted);font-size:13px;font-weight:400}
+#rosters .say{margin:0}
+#rosters .short{display:none}
+.teams{padding:0}
+.rt{display:grid;grid-template-columns:minmax(0,1.2fr) 66px 62px 82px minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1.25fr) minmax(0,1.45fr);gap:0 14px;align-items:center;padding:6px 14px;border-top:1px solid var(--border);min-height:40px}
+.rt.hh{border:0;color:var(--muted);line-height:1.25}
+.rt.me{background:var(--selected)}
+.rt .c-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rt :is(.c-filled,.c-left,.c-bid){text-align:right}
+.rt .c-filled{white-space:nowrap}
+.rt:not(.hh) :is(.c-filled,.c-open,.c-bench){color:var(--muted);font-size:13px}
+.hh>[role=columnheader]{display:flex;align-items:center;gap:4px;min-width:0}
+.hh>:is(.c-filled,.c-left,.c-bid){justify-content:flex-end}
+.hh .i{margin:0}
+.so{display:inline-flex;align-items:center;gap:3px;min-width:0;min-height:44px;padding:0;border:0;background:none;color:var(--muted);font-size:13px;text-align:left}
+.so:hover,.so.on{color:var(--text)}
+.so.on{text-decoration:underline;text-underline-offset:4px}
+.so .ar{font-size:10px}
+.so .ar:empty{display:none}
+.dv{display:grid;grid-template-columns:1fr 1fr 42px;align-items:center;text-align:right}
+.dn-side,.up-side{display:grid;height:12px}
+.dn-side{border-right:1px solid var(--muted);justify-items:end}
+.dn-side>span{background:var(--attention-text);border-radius:6px 0 0 6px}
+.up-side>span{background:var(--primary-hover);border-radius:0 6px 6px 0}
+
+.rs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:12px}
+.rs>.card{display:flex;flex-direction:column;padding:10px 14px}
+.rs>.me{border:2px solid var(--primary-hover);padding:9px 13px}
+.rs>.card>.s{margin-bottom:6px}
+/* ch: the number columns grow with the font. Sizes and weights sit on the cells so every row's columns line up. */
+.sl{display:grid;grid-template-columns:42px minmax(0,1fr) 36px max(35px,4.8ch) max(35px,4.8ch);gap:0 4px;align-items:baseline;padding:3px 0;border-top:1px solid var(--border);font-size:14px}
+.sl>*{text-align:right;white-space:nowrap}
+.sl>:nth-child(-n+2){text-align:left}
+.sl.hh{border:0;color:var(--muted)}
+.sl.hh>*{font-size:12px}
+.sl .who{display:flex;gap:4px;align-items:baseline;overflow:hidden}
+.sl .nm{overflow:hidden;text-overflow:ellipsis}
+.tb{margin-top:auto;padding-top:10px}
+.tb .sl{border-top:2px solid var(--text)}
+.tb .sl>*{font-weight:700}
+.tb dl{display:grid;grid-template-columns:auto 1fr auto auto;gap:0 8px;margin:6px 0 2px;font-size:14px}
+.tb dt{color:var(--muted)}
+.tb dd{margin:0;font-weight:700}
+
+#mine{gap:14px;align-items:start}
+#mine .card{padding:12px 16px}
+#mine .card>h3{margin-bottom:8px}
+.side-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.mr{display:grid;grid-template-columns:50px minmax(0,1fr) 56px 56px 60px;gap:0 10px;align-items:center;min-height:42px;padding:8px 0;border-top:1px solid var(--border)}
+.mr.hh{border:0;min-height:0;font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap}
+.mr>:nth-child(n+3){text-align:right}
+.mr>*{overflow-wrap:anywhere}
+.mr .s>span{white-space:nowrap}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;margin:0}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;font-weight:700;text-align:right}
+#mine .big small{font-size:.55em;opacity:.72}
+#mine .kpis+.s{margin-top:8px}
+@media(max-width:1199px){.rt{grid-template-columns:minmax(0,1.15fr) 66px 62px 82px minmax(0,1.55fr) minmax(0,.8fr) minmax(0,1.1fr) minmax(0,1.15fr)}}
+@media(min-width:900px){#mine>.what-all{display:none}#mine{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}}
+@media(max-width:899px){
+  .rt{grid-template-columns:minmax(0,1fr) 38px 48px 40px 38px;gap:2px 5px;padding:8px 10px}
+  .rt.hh{gap:0 5px;padding-block:4px}
+  #rosters .long,.hh>[role=columnheader]>.i,.dn-side,.up-side{display:none}
+  #rosters .short{display:inline}
+  .so{font-size:12px;min-height:36px}
+  .hh>:is(.c-ours,.c-cons){justify-content:flex-end}
+  .so .ar{order:-1;font-size:9px}
+  .dv{display:block}
+  .rt .c-name{white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+  .rt :is(.c-name,.c-left,.c-bid,.c-ours,.c-cons){grid-row:1}
+  .rt .c-filled{grid-area:2/1;text-align:left;justify-content:flex-start}
+  .rt .c-open{grid-area:2/2/3/6}
+  .rt .c-bench{grid-area:3/2/4/6}
+  .hh>.c-open{grid-column:2/4}
+  .hh>.c-bench{grid-area:2/4/3/6;justify-content:flex-end}
+  #mine .card{padding:10px 12px}
+  .mr{grid-template-columns:46px minmax(0,1fr) 34px 34px 40px;gap:0 6px}
+  .mr b,.mr b+.s{display:block}
+  .mr.hh .i{display:none}
 }
 
 #del{width:min(380px,calc(100vw - 32px));border-radius:14px}
