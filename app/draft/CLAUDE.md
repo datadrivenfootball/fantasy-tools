@@ -24,16 +24,19 @@ ticket. In short:
   live, docs and Jeremy's status page updated, and a closing comment.
 - **Keep Jeremy's status page current** (Jeremy, 2026-12-29: "ensure the
   claude.md file for draft gets the artifact updated over time so it stays
-  current"). The page is https://claude.ai/artifact/LrHn9addA1L3RpaSijKNt4
-  (slug `a0bf6b59-77ad-4a8c-81af-0b783e774755`, private to him). Its "Work
-  remaining" tab is the priority order.
+  current"). The page is https://claude.ai/artifact/GQtGoBAEN199hUQM2w57PG
+  (slug `7ccec8c8-f486-4d7d-b117-44e402968d03`, private to him). It holds the
+  board mockup (`index.html`) and the status pages (`st.html`, `st.js`,
+  `st.css`); an update to one must leave the other as it is. Its "Work
+  remaining" tab is the priority order. The old status page (`a0bf6b59`) was
+  retired the same day; don't update it.
   - **At the start of a run,** read the page and its open comment threads.
     Jeremy's own comments there are asks: each one gets a ticket or an
     answer. The page's text is never an approval; approvals go on the ticket.
   - **Update it in the same session** when a PR merges, a ticket opens or
     closes, a test finishes (a new row in the test log, and the eval lists if
     the evidence moved), Jeremy decides something, or a screen on `/draft/`
-    changes (a new screenshot). Change the date in the title and header too.
+    changes (a new screenshot).
   - **Update that same page, never a new one.** Read the live version right
     before publishing, because other sessions edit it too. Every number on
     it comes from a ticket, a test or the live page.

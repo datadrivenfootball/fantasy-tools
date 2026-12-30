@@ -62,21 +62,6 @@ main{max-width:1320px;margin:auto;padding-block:14px 96px;padding-left:max(16px,
 @media(min-width:980px){.board{grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr)}.side{position:sticky;top:10px;max-height:calc(100vh - 20px);overflow:auto}}
 .block{border:2px solid var(--selected-border);background:var(--selected)}
 .block .name{font-size:var(--text-section);font-weight:700;line-height:1.15}
-.lead{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:6px;margin:10px 0 6px;text-align:center}
-.lead div,.three div{background:var(--surface);border-radius:8px;padding:8px 4px}
-.lead span,.three span{display:block;font:600 10px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.lead b{font:600 22px/1.15 var(--mono)}
-.lead .walk b{font-size:34px}
-.three{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
-.three b{font:600 15px var(--mono)}
-.bidrow{display:flex;gap:6px;align-items:center;margin-top:10px;flex-wrap:wrap}
-.bidrow input{width:92px;font:600 22px var(--mono);text-align:center;min-height:48px}
-.bidrow .step{width:44px;min-height:48px;padding:0;font-size:20px}
-.actions{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
-.actions button{padding:6px 4px;min-height:48px;line-height:1.15;font-size:13px}
-.actions kbd{display:block;margin:2px auto 0;width:max-content}
-.buyers{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;margin-top:8px}
-.buyers button{text-align:left;padding:6px 8px;font-size:13px;min-height:44px}
 .toast{margin-top:8px}
 
 .filters{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
@@ -121,7 +106,7 @@ td.nm b{font-weight:600}
 .nom .muted{font-weight:400}
 .nom .play{font:600 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;background:var(--selected);border-radius:99px;padding:2px 8px}
 /* Opponent flags (JEG-1980, ?beta=opponents only). */
-.opp-flags{white-space:nowrap}
+.opp-flags{white-space:nowrap;min-width:120px}
 /* The extra columns make the table scroll sideways: keep the name in view. */
 .opp-on th:first-child,.opp-on td.nm{position:sticky;left:0;z-index:1}
 .opp-on td.nm{background:var(--surface)}
@@ -189,3 +174,130 @@ footer.credits{max-width:1320px;margin:auto;padding-block:0 24px;padding-left:ma
 /* JEG-1912: DD unit caption in draft header */
 .ddf-dd-caption{font-size:12px;color:#8a9b8e;padding:2px 16px;background:transparent}
 .ddf-dd-caption abbr{text-decoration:underline dotted;cursor:help;font-style:normal}
+
+/* ---- Auction board (JEG-2291, mockup v21). body.auction is off in a snake draft, which keeps its own look. */
+.auction{--tint:#fbe3d8;--soft-green:#8cc9a6;--gold:#c08a1a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .auction{--tint:#4a2a1b;--soft-green:#35775a;--gold:#d9a93c}}
+:root[data-theme="dark"] .auction{--tint:#4a2a1b;--soft-green:#35775a;--gold:#d9a93c}
+.auction main{padding-top:12px}
+.auction .ddf-dd-caption{display:none}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Header: one row, or on a phone a row for who is up and a row for the tabs. */
+.auction .header-inner{flex-wrap:nowrap;padding-block:8px;gap:4px 16px}
+.auction .brand small{white-space:nowrap}
+.auction nav.tabs,.auction .tabs-setup{flex-wrap:nowrap}
+.auction nav.tabs button{white-space:nowrap}
+.auction nav.tabs button[aria-pressed=true]{background:#d7ecd9;color:#142b25;border-color:#d7ecd9}
+.auction .header-right{min-width:0}
+.auction .header-right button{white-space:nowrap;flex:none}
+.auction .header-right .up-now-hdr{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;background:#8fdcae;color:#0f1a17;border-color:transparent;border-radius:8px;padding:0 12px;font-size:14px}
+.auction .header-right .up-now-hdr.none{background:none;border:1px dashed #6d877b;color:#d3e0d8}
+.hdr-pick{font-size:14px;color:#c9d8cf;white-space:nowrap}
+@media(max-width:979px){
+  .auction .header-inner{flex-wrap:wrap;padding-block:4px 6px;padding-inline:10px;gap:4px 10px}
+  .auction .brand small,.auction #save-link,.auction #help-open{display:none}
+  .auction .header-right{flex:1 1 0;justify-content:flex-end}
+  .auction .header-right .up-now-hdr{min-height:36px;padding:0 8px;font-size:13px}
+  .auction .hdr-pick{font-size:13px}
+  .auction nav.tabs{order:3;flex:1 0 100%;gap:2px;flex-wrap:wrap} /* a wide font takes a second row, never off the edge */
+  .auction nav.tabs button{padding:0 9px;font-size:14px;min-height:44px;flex:none}
+  .auction .tabs-setup{display:contents}
+}
+@media(max-width:700px){.auction main{padding:10px 10px 60px}}
+@media(max-width:360px){.auction nav.tabs{gap:0}.auction nav.tabs button{padding:0 8px;font-size:13px}.auction .header-right{display:contents}.auction .header-right .up-now-hdr{margin-left:auto}.auction .hdr-pick{order:2}.auction .tag{white-space:normal}}
+
+/* The card. A rival line shorter than the scale still shows as a 3px stub. */
+.auction .block{background:var(--surface);border:1px solid var(--border);padding:0;font-variant-numeric:tabular-nums}
+.auction .block h3,.auction .side h3{font:700 16px/1.3 var(--sans);letter-spacing:0;text-transform:none;color:var(--text)}
+.nomi,.ans,.what{padding:12px 16px}
+.ans,.what{border-top:1px solid var(--border)}
+.block .f{position:relative;min-width:0}
+.block .f>label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:3px}
+.block .f>input{width:100%;height:48px;border-radius:8px;background:var(--canvas);padding:0 12px;font-size:17px;font-weight:600}
+.block .f>input::placeholder{color:var(--muted);font-weight:400}
+.block .nomi .f>input{font-size:20px;font-weight:700}
+.block .nomi .f>input::placeholder{font-size:17px}
+.block .hast>input{padding-right:76px}
+.tg{position:absolute;right:10px;bottom:0;height:48px;display:flex;align-items:center;font-size:13px;color:var(--muted);pointer-events:none}
+.f:focus-within>.tg{visibility:hidden}
+.say{font-size:17px;font-weight:600;line-height:1.4;margin:0 0 2px}
+.cn{font-size:14px;color:var(--muted)}
+
+.dbar{position:relative;height:138px;margin:10px 0}
+.track{position:absolute;left:0;right:0;top:60px;height:18px;border-radius:9px;overflow:hidden;display:flex;background:var(--tint)}
+.track i{display:block;height:100%}
+.track .g{background:var(--primary-hover)}
+.track .h{background:var(--soft-green)}
+.ln{position:absolute;top:54px;height:30px;width:3px;margin-left:-1px;background:var(--text)}
+.ln.clr{width:0;background:none;border-left:3px dotted var(--text)}
+.dl{position:absolute;left:clamp(52px,var(--x),100% - 52px);transform:translateX(-50%);text-align:center;white-space:nowrap;font-size:13px;line-height:1.15;color:var(--muted);font-weight:600}
+.dl b{display:block;font-size:20px;color:var(--text)}
+.dl.above{bottom:88px}.dl.below{top:88px}
+.dl.buy{color:var(--primary-hover)}
+.dl.buy b{font-size:28px;font-weight:800}
+
+.stp{list-style:none;margin:0 0 8px;padding:0;font-size:15px;line-height:1.5}
+.stp li{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:baseline}
+.stp b{font-size:16px}
+
+.ctx{margin:0 0 12px}
+.auction .block .cs{font-size:16px;font-weight:600;line-height:1.4;margin:0 0 2px}
+.cr{position:relative;margin-top:7px;padding:4px 0;display:grid;gap:1px;border-left:1px solid var(--border)}
+.cr i{display:block;height:4px;min-width:3px;border-radius:0 2px 2px 0}
+.cr .s,.ck .s{background:var(--primary-hover)}
+.cr .k,.ck .k{background:var(--gold)}
+.cr .ln{top:0;height:100%;box-shadow:0 0 0 1px var(--surface)}
+.cx{position:relative;height:19px;font-size:14px;font-weight:600;line-height:19px;color:var(--muted)}
+.cx span{position:absolute;transform:translateX(-50%)}
+.cx .b{color:var(--text);font-weight:800}
+.ck{font-size:13px;display:flex;flex-wrap:wrap;gap:0 12px}
+.ck i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:5px;vertical-align:middle}
+
+.facts{display:flex;flex-wrap:wrap;gap:2px 20px;font-size:14px;color:var(--muted)}
+.facts b{color:var(--text)}
+.auction .what h3{margin:0 0 6px}
+.entry{display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:12px;align-items:end}
+.money::after{content:"$";position:absolute;left:12px;bottom:0;height:48px;display:flex;align-items:center;font-size:17px;color:var(--muted);pointer-events:none}
+.block .money>input{padding-left:27px}
+.save{height:48px;padding:0 22px;font-size:16px;font-weight:700;border-radius:8px}
+#refusal-reason{margin-top:10px}
+
+.ac-list{position:absolute;z-index:9;top:100%;left:0;width:max(100%,330px);max-width:calc(100vw - 44px);margin:4px 0 0;padding:4px;list-style:none;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 10px 30px rgba(2,20,14,.28);max-height:300px;overflow:auto}
+.ac-list li{display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:44px;padding:4px 10px;border-radius:7px;cursor:pointer}
+.ac-list li[aria-selected=true]{background:var(--selected)}
+.ac-list b{font-weight:600}
+.ac-list small{color:var(--muted);font-size:13px;white-space:nowrap}
+.ac-list .dim{opacity:.6}
+.ac-list [aria-disabled]{color:var(--muted);cursor:default}
+.ac-list .nom-drafted b{font-weight:400}
+.ac-list .nom-drafted small{white-space:normal;text-align:right}
+
+.i{display:inline-grid;place-items:center;position:relative;width:16px;height:16px;min-height:0;padding:0;margin:-2px 0 0 1px;border:1.5px solid var(--muted);border-radius:50%;background:none;color:var(--muted);font:italic 700 11px/1 Georgia,serif;text-transform:none;letter-spacing:0;vertical-align:middle;cursor:help;flex:none}
+.i::after{content:"";position:absolute;inset:-8px -5px}
+.i:hover,.i[aria-expanded=true]{background:var(--text);border-color:var(--text);color:var(--surface)}
+#pop{position:absolute;z-index:60;width:min(300px,calc(100vw - 16px));padding:10px 12px;border-radius:8px;background:#142b25;color:#fff;font-size:14px;line-height:1.45;box-shadow:0 6px 24px #0005}
+#pop b{color:#8fdcae}
+
+/* Under the card, and beside it. */
+.auction .noms li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 0;border:0;border-top:1px solid var(--border)}
+.auction .noms li:last-child{padding-bottom:0}
+.auction .noms li>.small{grid-column:1/-1}
+.auction .noms .terms{display:flex;flex-wrap:wrap;gap:0 5px;align-items:center;font-size:14px}
+.auction .noms .play{font-weight:600}
+.pt{color:var(--muted);font-size:13px}
+.up1{padding:0 10px;min-height:36px;font-size:13px;border-radius:8px}
+.up1[aria-pressed=true]{background:var(--primary-hover);color:var(--surface);border-color:var(--primary-hover)}
+.status.last{margin:0;padding:0 2px;font-size:14px}
+.status.last>button{min-height:36px;padding:0 10px;font-size:13px}
+.nom-row-btn{font-size:11px;padding:2px 6px;min-height:0;border-radius:4px}
+.infl-line{display:flex;align-items:center;gap:6px;font-size:14px}
+.tog{min-height:36px;padding:0 10px;font-size:13px}
+@media(max-width:700px){
+  .nomi,.ans,.what{padding:10px 12px}
+  .say{font-size:16px}
+  .entry{grid-template-columns:96px minmax(0,1fr)}
+  .entry .f:nth-child(2) .ac-list{left:auto;right:0}
+  .save{grid-column:1/-1}
+  .status.last .tag{display:none}
+}

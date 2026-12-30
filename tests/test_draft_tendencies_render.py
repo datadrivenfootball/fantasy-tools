@@ -74,9 +74,9 @@ class TendenciesPage(unittest.TestCase):
         page.keyboard.press("/")
         page.keyboard.type(name)
         page.keyboard.press("Enter")
-        page.keyboard.type(str(price))
-        page.keyboard.press("s")
-        page.keyboard.press(team_letter.lower())
+        # S + team-letter removed in JEG-2291; use DraftApp API
+        team_idx = ord(team_letter.lower()) - ord("a")
+        page.evaluate("function(args){ DraftApp.setBid(String(args[0])); DraftApp.sell(args[1]); }", [price, team_idx])
         page.wait_for_function("(k) => DraftApp.app.calc.derived.sold[k]", arg=key)
         return key
 
