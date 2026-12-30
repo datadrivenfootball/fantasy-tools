@@ -252,8 +252,11 @@ class RostersPage(unittest.TestCase):
 
     def test_a_snake_draft_has_no_rosters_screen(self):
         page = self.rosters()
+        tabs = lambda: page.evaluate("[...document.querySelectorAll('nav [data-view]')].filter(b => !b.hidden).map(b => b.dataset.view)")
+        self.assertEqual(tabs(), ["board", "sold", "rosters", "roster", "setup", "values"])
         snake = state([["RB Player 01", 0, 0]], snake={"draftType": "snake", "draftOrder": [0, 1, 2, 3], "thirdRoundReversal": False})
         page.evaluate("async s => DraftApp.openLink('#s=' + await DraftCore.encodeState(s))", snake)
+        self.assertEqual(tabs(), ["board", "roster", "sold", "setup", "values"])
         self.assertEqual((page.get_attribute("#app", "data-view"), page.is_visible("[data-view=rosters]")), ("board", False))
         page.keyboard.press("t")
         self.assertEqual(page.get_attribute("#app", "data-view"), "board")

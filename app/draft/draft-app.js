@@ -1619,6 +1619,10 @@
   function drawHeader() {
     var snake = isSnakeDraft(), up = $("up-now-hdr"), pick = $("pick-count");
     doc.body.classList.toggle("auction", !snake);
+    // My roster: last of the four in an auction, right after Board in a snake
+    // draft. Moved in the page itself so Tab follows what is on screen.
+    var mine = doc.querySelector('nav [data-view="roster"]'), before = doc.querySelector('nav [data-view="' + (snake ? "board" : "rosters") + '"]');
+    if (mine && before && before.nextElementSibling !== mine) before.after(mine);
     if (!up || !pick) return;
     up.hidden = pick.hidden = snake;
     doc.querySelector("nav.tabs [data-view=rosters]").hidden = snake;
