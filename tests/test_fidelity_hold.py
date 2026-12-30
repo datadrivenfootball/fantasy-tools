@@ -27,9 +27,11 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipelines"))
 sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
+sys.path.insert(0, str(ROOT / "tests"))
 
 import fidelity_hold as fh  # noqa: E402
 import fidelity_pulse as fp  # noqa: E402
+from _razzball_hold import hold_on  # noqa: E402
 import value_check as vc  # noqa: E402
 from tests import test_fidelity_pulse as T  # noqa: E402
 
@@ -963,6 +965,7 @@ class RebuiltSinceTheMeasurement(unittest.TestCase):
     DDF Value for everyone. A rebuilt section is now checked itself, by the pulse's own stored_vs_chart stage."""
 
     def setUp(self):
+        self.enterContext(hold_on())   # these files are from 2026-12-24, when the 60% hold was on (JEG-2190)
         load = lambda name: json.loads((ROOT / "tests" / "fixtures" / name).read_text(encoding="utf-8"))  # noqa: E731
         self.real, lag = load("jeg2152_rebuilt_razzball.json"), load("jeg2150_guard_lag.json")
         self.live = lag["charts"]["before"]["sources"]["razzball"]
