@@ -28,13 +28,16 @@ const E = require(path.join(ROOT, "app", "draft", "draft-engine.js"));
 const C = require(path.join(ROOT, "app", "draft", "draft-core.js"));
 
 const POOL = 230; // the prototype plans over the top 230 players by any price
-const FLEX_OK = { RB: true, WR: true, TE: true };
 const INFEASIBLE = -1e6;
 
-export function planSlot(open, pos) {
+// The open slot a player at pos uses up. team.starts (leagues with RB/WR or
+// WR/TE slots) says he starts once a WR moves over: that takes the WR's new slot.
+const FLEXES = ["RBWR", "WRTE", "FLEX"];
+const takes = (slot, pos) => slot === pos || (E.FLEX_ELIGIBLE[slot] || []).includes(pos);
+export function planSlot({ open, starts }, pos) {
   if (open[pos] > 0) return pos;
-  if (FLEX_OK[pos] && open.FLEX > 0) return "FLEX";
-  return open.BN > 0 ? "BN" : null;
+  return FLEXES.find(s => open[s] > 0 && takes(s, pos)) || (starts && starts[pos] && FLEXES.find(s => open[s] > 0))
+    || (open.BN > 0 ? "BN" : null);
 }
 const slotsLeft = open => Object.values(open).reduce((a, n) => a + Math.max(0, n), 0);
 
@@ -63,8 +66,14 @@ export function bestPlan(pool, open, budget, exclude, benchWeight) {
       // Nobody left in the pool for a slot: a $1 player from outside it, worth nothing to us.
       if (left > 0) { spent += left; short += left; }
     };
-    ["QB", "RB", "WR", "TE"].forEach(p => take(starters, p, open[p] || 0, 1, q => q === p));
-    take(starters, "FLEX", open.FLEX || 0, 1, q => q !== "QB");
+    if (E.hasNarrowFlex(open)) {
+      // The flexes overlap, so take the best lineup whole, then count what it left empty.
+      const at = E.fillLineup({ ...open, SUPERFLEX: 0 }, starters.map(k => pos[k])).slots;
+      ["QB", "RB", "WR", "TE", ...FLEXES].forEach(s => { const his = starters.filter((_, i) => at[i] === s); take(his, s, open[s] || 0, 1, () => true); });
+    } else {
+      ["QB", "RB", "WR", "TE"].forEach(p => take(starters, p, open[p] || 0, 1, q => q === p));
+      take(starters, "FLEX", open.FLEX || 0, 1, q => q !== "QB");
+    }
     take(bench, "BN", open.BN || 0, benchWeight, () => true);
     return { picks, spent, value, short, fits: spent <= budget };
   };
@@ -85,7 +94,7 @@ export function bestPlan(pool, open, budget, exclude, benchWeight) {
         for (let k = 0; k < n; k += 1) {
           if (used[k] || k === exclude) continue;
           const q = pos[k];
-          if (!(pk.slot === "BN" || pk.slot === q || (pk.slot === "FLEX" && q !== "QB"))) continue;
+          if (!(pk.slot === "BN" || takes(pk.slot, q))) continue;
           const dc = cost[k] - pk.c, dv = w * val[k] - pk.v;
           if (dv > 0.05 && dc <= left && (!best || dv - 0.001 * dc > bestScore)) { best = { i, k, dc, dv, w }; bestScore = dv - 0.001 * dc; }
         }
@@ -136,7 +145,7 @@ export function createPlanner(prices, pos, { benchWeight = 1 } = {}) {
     },
     // The bid: 0 when he adds nothing at $1, so we let him go.
     breakeven(state, k, cache) {
-      const me = state.teams.find(t => t.id === state.me), slot = planSlot(me.open, pos[k]);
+      const me = state.teams.find(t => t.id === state.me), slot = planSlot(me, pos[k]);
       if (!slot) return 0;
       const pool = plan(state, cache), at = pool.keys.indexOf(k);
       const without = bestPlan(pool, me.open, me.budgetLeft, at, benchWeight).value;

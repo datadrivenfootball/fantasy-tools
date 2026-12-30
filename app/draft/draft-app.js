@@ -473,7 +473,7 @@
   // the card (the pick count is in the header); the rest sits under it.
   function statusHtml() {
     if (!isSnakeDraft()) { var stale = staleTagHtml(); return stale ? '<div class="status">' + stale + "</div>" : ""; }
-    var total = app.model.league.teams * C.SLOT_KEYS.reduce(function (t, k) { return t + app.state.league.slots[k]; }, 0);
+    var total = app.model.league.teams * C.SLOT_KEYS.reduce(function (t, k) { return t + (app.state.league.slots[k] || 0); }, 0);
     return '<div class="status">' + snakeStatusTags(total) + dataTagsHtml() + staleTagHtml() + timerTagHtml() + "</div>";
   }
   // Under the auction card: the last sale with its Undo, then the data dates.
@@ -540,7 +540,7 @@
     var meTotal = meTeam ? meTeam.roster.length : 0;
     var league = app.state.league || {};
     var slots = league.slots || {};
-    var totalSlots = ["QB","RB","WR","TE","FLEX","SUPERFLEX","K","DST","BN"].reduce(function(n,k){return n+(Math.floor(Number(slots[k])||0));},0);
+    var totalSlots = C.SLOT_KEYS.reduce(function(n,k){return n+(Math.floor(Number(slots[k])||0));},0);
     var reason;
     if (meTotal >= totalSlots && totalSlots > 0) {
       reason = "Your roster is full.";
@@ -556,10 +556,14 @@
       reason = "He would start for you at K.";
     } else if ((meOpen["DST"] || 0) > 0 && r.pos === "DST") {
       reason = "He would start for you at DST.";
+    } else if (["RBWR", "WRTE"].some(function (k) { return meOpen[k] > 0 && C.posInSlot(r.pos, k); })) {
+      reason = "He would fill your " + (meOpen.RBWR > 0 && C.posInSlot(r.pos, "RBWR") ? "RB/WR" : "WR/TE") + " spot.";
     } else if ((meOpen["SUPERFLEX"] || 0) > 0 && (r.pos === "QB" || r.pos === "RB" || r.pos === "WR" || r.pos === "TE")) {
       reason = "He would fill your superflex spot.";
     } else if ((meOpen["FLEX"] || 0) > 0 && (r.pos === "RB" || r.pos === "WR" || r.pos === "TE")) {
       reason = "He would fill your flex spot.";
+    } else if (meTeam && meTeam.starts && meTeam.starts[r.pos]) {
+      reason = "He would start for you: a starter you have can move to your open " + (meOpen.WRTE > 0 ? "WR/TE" : "RB/WR") + " spot.";
     } else if (r.pos === "RB" || r.pos === "WR") {
       reason = "Your " + r.pos + " starters are set, so he would sit on your bench.";
     } else {
@@ -943,7 +947,7 @@
       '<label><span>Minimum bid' + settingSourceTag(lg, "minBid") + '</span><input type="number" min="1" data-lg="minBid" value="' + lg.minBid + '"></label>') +
       '<label>My team<select data-lg="me">' + lg.teams.map(function (_t, i) { return '<option value="' + i + '"' + (i === s.me ? " selected" : "") + ">" + esc(C.teamLabel(lg, i)) + "</option>"; }).join("") + "</select></label></div>" +
       '<h3 style="margin-top:6px">Roster slots per team</h3><div class="form">' +
-      C.SLOT_KEYS.map(function (k) { return "<label><span>" + k + settingSourceTag(lg, "slot." + k) + '</span><input type="number" min="0" max="30" data-slot="' + k + '" value="' + lg.slots[k] + '"></label>'; }).join("") + "</div>" +
+      C.SLOT_KEYS.map(function (k) { return "<label><span>" + k + settingSourceTag(lg, "slot." + k) + '</span><input type="number" min="0" max="30" data-slot="' + k + '" value="' + (lg.slots[k] || 0) + '"></label>'; }).join("") + "</div>" +
       '<h3 style="margin-top:6px">Scoring (points) · ' + esc(C.scoringLabel(lg.scoring)) + '</h3><div class="form">' +
       SCORING_FIELDS.map(function (f) { return "<label><span>" + f[1] + settingSourceTag(lg, "scoring." + f[0]) + '</span><input type="number" step="any" data-score="' + f[0] + '" value="' + lg.scoring[f[0]] + '"></label>'; }).join("") +
       '<label><span>TE premium (extra per TE catch)' + settingSourceTag(lg, "scoring." + C.TE_PREMIUM_KEY) + '</span><input type="number" step="any" min="-10" max="10" data-score="' + C.TE_PREMIUM_KEY + '" value="' + (lg.scoring[C.TE_PREMIUM_KEY] || 0) + '"></label>' + "</div>" +
@@ -963,7 +967,7 @@
     });
     h += '</tbody></table></div><p class="small muted">A green border marks a budget changed from the league default (traded draft dollars, for example).</p>' +
       '<div class="kpis"><div class="kpi"><span>Room total</span><b class="big" id="room-total">$' + room + '</b></div><div class="kpi"><span>Roster spots</span><b class="big">' +
-      lg.teams.length * C.SLOT_KEYS.reduce(function (t, k) { return t + lg.slots[k]; }, 0) + "</b></div></div></div>";
+      lg.teams.length * C.SLOT_KEYS.reduce(function (t, k) { return t + (lg.slots[k] || 0); }, 0) + "</b></div></div></div>";
     }
 
     h += Ke.html();
@@ -1348,7 +1352,7 @@
       teams: derived.teams.map(function (t) {
         var bench = {};
         t.roster.forEach(function (r) { var ps = app.model.pos[r.key]; if (r.slot === "BN" && ps) bench[ps] = (bench[ps] || 0) + 1; });
-        return { id: t.id, open: t.open, bench: bench };
+        return Object.assign({ id: t.id, open: t.open, bench: bench }, t.starts && { starts: t.starts });
       }),
       players: DS.playersFromModel(app.model, derived.available)
     });
@@ -1360,8 +1364,8 @@
     var sc = app.snakeCalc;
     if (!sc || !sc.rec || !key || app.calc.derived.sold[key] || app.model.pos[key] == null) return;
     if (sc.done) { app.toast = "Every pick is made."; return drawBlock(); }
-    var team = sc.order[sc.now - 1], pos = app.model.pos[key], open = app.calc.derived.teams[team].open;
-    var fits = C.SLOT_KEYS.some(function (slot) { return open[slot] > 0 && C.posInSlot(pos, slot); });
+    var team = sc.order[sc.now - 1], pos = app.model.pos[key];
+    var fits = C.hasSpot(app.calc.derived.teams[team], pos);
     app.state.picks.push([key, team, 0]);
     app.q = ""; app.sel = null; // back to the best player left
     return commit(pickLabel(sc.now) + ": " + player(key).name + " to " + snakeTeam(team) + "." + (fits ? "" : " No open slot for a " + pos + "."));
@@ -1742,7 +1746,7 @@
     if (!up || !pick) return;
     up.hidden = pick.hidden = snake;
     if (snake) { up.textContent = pick.textContent = ""; return; }
-    var total = app.model.league.teams * C.SLOT_KEYS.reduce(function (t, k) { return t + app.state.league.slots[k]; }, 0);
+    var total = app.model.league.teams * C.SLOT_KEYS.reduce(function (t, k) { return t + (app.state.league.slots[k] || 0); }, 0);
     var kept = app.state.picks.filter(C.isKeeper).length; // their spots are not auctioned
     pick.textContent = "Pick " + (app.state.picks.length - kept + 1) + " of " + (total - kept);
     var row = app.sel ? app.calc.rows[app.sel] : null;

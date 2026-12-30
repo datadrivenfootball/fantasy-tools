@@ -39,7 +39,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { buildPrices, ecrRanks, espnTable } from "./draft_backtest.mjs";
 import { realizedPoints } from "./draft_outcome.mjs";
-import { createPlanner } from "./draft_planner.mjs";
+import { createPlanner, planSlot } from "./draft_planner.mjs";
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -207,15 +207,13 @@ export function rivalReserve(u, { reserve, varied }) {
   return varied ? -reserve * Math.log(1 - u) : reserve;
 }
 
-function slotFor(open, pos) {
-  if ((open[pos] || 0) > 0) return pos;
-  if (["RB", "WR", "TE"].includes(pos) && (open.FLEX || 0) > 0) return "FLEX";
-  if ((open.BN || 0) > 0) return "BN";
-  return null;
-}
-
-// Best lineup value of a roster under one value map.
-export function starterValue(roster, pos, val) {
+// Best lineup value of a roster under one value map. slots: only for a league
+// with RB/WR or WR/TE slots; every other one uses STARTERS.
+export function starterValue(roster, pos, val, slots) {
+  if (slots) {
+    const list = roster.slice().sort((a, b) => (val[b] || 0) - (val[a] || 0)), at = E.fillLineup(slots, list.map(k => pos[k])).slots;
+    return list.reduce((t, k, i) => t + (at[i] ? val[k] || 0 : 0), 0);
+  }
   const byPos = { QB: [], RB: [], WR: [], TE: [] };
   roster.forEach(k => byPos[pos[k]] && byPos[pos[k]].push(k));
   Object.values(byPos).forEach(l => l.sort((a, b) => (val[b] || 0) - (val[a] || 0)));
@@ -236,6 +234,8 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
   const policy = pol.rule;
   const simLeague = { teams, budget: league.budget - (league.slots.K + league.slots.DST) * league.minBid,
     minBid: league.minBid, slots: { QB: 1, RB: 2, WR: league.slots.WR, TE: 1, FLEX: 1, BN: league.slots.BN } };
+  const narrow = E.hasNarrowFlex(league.slots);
+  if (narrow) Object.assign(simLeague.slots, { FLEX: league.slots.FLEX || 0, RBWR: league.slots.RBWR || 0, WRTE: league.slots.WRTE || 0 });
   const totalOurSlots = Object.values(simLeague.slots).reduce((a, b) => a + b, 0);
   const pos = Object.fromEntries(Object.entries(prices.players).map(([k, p]) => [k, p.pos]));
   const me = Math.floor(uniform(seed, draft, "me") * teams);
@@ -258,16 +258,27 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
   const maxBids = {};
   const planner = policy === "plan" ? createPlanner(prices, pos, { benchWeight: pol.benchWeight }) : null;
   const reserves = state.teams.map(t => rivalReserve(uniform(seed, draft, t.id, "reserve"), rivalBids));
+  // One more player for a team, already on its roster.
+  const fill = (t, slot) => {
+    if (!narrow) { t.open[slot] -= 1; return; }
+    const has = rosters[t.id].slice().sort((a, b) => (prices.ours[b] || 0) - (prices.ours[a] || 0)).map(k => pos[k]);
+    const line = E.fillLineup(simLeague.slots, has);
+    Object.keys(t.open).forEach(s => { t.open[s] = simLeague.slots[s] - line.slots.filter(x => x === s).length; });
+    t.open.BN -= line.slots.filter(x => !x).length;
+    t.starts = line.starts;
+  };
+  if (narrow) state.teams.forEach(t => { t.starts = E.fillLineup(simLeague.slots, []).starts; });
   let nominator = Math.floor(uniform(seed, draft, "first") * teams);
   const openTotal = t => Object.values(t.open).reduce((a, b) => a + b, 0);
   // A team that still has open slots but no player left who fits them can
   // neither nominate nor buy (a real league fills it from waivers).
-  const canStillBuy = t => openTotal(t) > 0 && state.available.some(k => slotFor(t.open, pos[k]));
+  const canStillBuy = t => openTotal(t) > 0 && state.available.some(k => planSlot(t, pos[k]));
   keepers.forEach(k => {
     const t = state.teams[(k.team + draft) % teams];
-    t.open[slotFor(t.open, pos[k.key])] -= 1;
+    const slot = planSlot(t, pos[k.key]);
     t.budgetLeft -= k.price;
     rosters[t.id].push(k.key);
+    fill(t, slot);
     state.available = state.available.filter(x => x !== k.key);
   });
   let guard = 0;
@@ -284,7 +295,7 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
       key = plays.length ? plays[0].key : null;
     }
     if (!key) {
-      const can = rivalOrder(state.available.filter(k => slotFor(nomTeam.open, pos[k])), prices);
+      const can = rivalOrder(state.available.filter(k => planSlot(nomTeam, pos[k])), prices);
       const h = uniform(seed, draft, guard, "nom-mix") < NOM_DRAW.w ? NOM_DRAW.short : NOM_DRAW.long;
       key = can[rankDraw(can.length, uniform(seed, draft, guard, "nom"), h)];
     }
@@ -293,10 +304,10 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
       platform: E.inflation(state, state.prices.platform) };
     const model = E.opponentModel(state, key, { cache });
     const bids = [];
-    const nRivals = state.teams.filter(t => t.id !== me && openTotal(t) > 0 && slotFor(t.open, pos[key])).length;
+    const nRivals = state.teams.filter(t => t.id !== me && openTotal(t) > 0 && planSlot(t, pos[key])).length;
     const shift = runnerUpShift(nRivals);
     state.teams.forEach(t => {
-      if (openTotal(t) === 0 || !slotFor(t.open, pos[key])) return;
+      if (openTotal(t) === 0 || !planSlot(t, pos[key])) return;
       const mb = E.maxBid(t, simLeague);
       if (mb < simLeague.minBid) return;
       let limit;
@@ -349,11 +360,11 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
     const second = live.length > 1 ? live[1].limit : 0;
     const price = Math.max(simLeague.minBid, Math.min(win.limit, second + simLeague.minBid));
     const team = state.teams[win.id];
-    const slot = slotFor(team.open, pos[key]);
+    const slot = planSlot(team, pos[key]);
     if (planner) planner.record(state, key, price, cache);
-    team.open[slot] -= 1;
     team.budgetLeft -= price;
     rosters[win.id].push(key);
+    fill(team, slot);
     sales.push({ key, band: bandOf(realPrices.market[key]), price, ours: win.id === me });
     state.available = state.available.filter(k => k !== key);
     if (win.id !== me && live.length > 1 && live[1].id === me) {
@@ -373,7 +384,7 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
     nominator = (nominator + 1) % teams;
   }
   const roster = rosters[me];
-  const vals = prices.values;
+  const vals = prices.values, startSlots = narrow ? simLeague.slots : undefined;
   // Independent judges: market dollars, and DDF Value with hidden noise.
   const marketVals = prices.market;
   const truthVals = prices.truth || {};
@@ -382,14 +393,14 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
   // summed over the whole roster, so bench depth counts as well as starters.
   const realVals = prices.realized || {};
   return {
-    starterValue: starterValue(roster, pos, vals),
-    starterMarket: starterValue(roster, pos, marketVals),
-    starterTruth: starterValue(roster, pos, truthVals),
+    starterValue: starterValue(roster, pos, vals, startSlots),
+    starterMarket: starterValue(roster, pos, marketVals, startSlots),
+    starterTruth: starterValue(roster, pos, truthVals, startSlots),
     rosterRealized: roster.reduce((t, k) => t + (realVals[k] || 0), 0),
-    starterRealized: starterValue(roster, pos, realVals),
+    starterRealized: starterValue(roster, pos, realVals, startSlots),
     rosterMarket: roster.reduce((t, k) => t + (marketVals[k] || 0), 0),
     rosterValue: roster.reduce((t, k) => t + (vals[k] || 0), 0),
-    starterDollars: starterValue(roster, pos, prices.ours),
+    starterDollars: starterValue(roster, pos, prices.ours, startSlots),
     unspent: state.teams[me].budgetLeft - Object.values(state.teams[me].open).reduce((a, b) => a + b, 0) * simLeague.minBid,
     pushWins: ours.pushWins,
     aboveValue: ours.aboveValue,
@@ -402,8 +413,8 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
     // Every team's starters under each judge, for our rank in the room (JEG-2284).
     // rosters: every team's players, for the season judge (JEG-2288).
     rosters,
-    me, room: rosters.map(x => ({ ours: starterValue(x, pos, vals), market: starterValue(x, pos, marketVals),
-      truth: starterValue(x, pos, truthVals), realized: starterValue(x, pos, realVals) })),
+    me, room: rosters.map(x => ({ ours: starterValue(x, pos, vals, startSlots), market: starterValue(x, pos, marketVals, startSlots),
+      truth: starterValue(x, pos, truthVals, startSlots), realized: starterValue(x, pos, realVals, startSlots) })),
     maxBids, saleLog: sales.map(({ key, price, ours: mine }) => ({ key, price, mine })),
     sales: guard, poolLeft: state.available.length,
     // Cheap-end diagnostics by real market band: players sold, dollars paid,

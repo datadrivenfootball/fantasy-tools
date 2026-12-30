@@ -47,6 +47,62 @@
   };
   var STAT_KEYS = Object.keys(SCORING_BASE);
 
+  // ----------------------------------------------------------- roster slots
+  // Who each shared starting slot takes, in the order they fill. RBWR and WRTE
+  // (JEG-2305) overlap at WR, so filling slots one at a time can leave out a
+  // better lineup; every "can he start" question goes through lineupFits.
+  var FLEX_ELIGIBLE = { RBWR: ["RB", "WR"], WRTE: ["WR", "TE"], FLEX: ["RB", "WR", "TE"], SUPERFLEX: SKILL_POSITIONS };
+  var FLEX_SLOTS = Object.keys(FLEX_ELIGIBLE);
+  var ROSTER_SLOTS = SKILL_POSITIONS.concat(MIN_BID_POSITIONS, FLEX_SLOTS, ["BN"]);
+  var STARTING_SLOTS = SKILL_POSITIONS.concat(FLEX_SLOTS);
+  function slotN(slots, k) { return Math.max(0, Math.floor(Number(slots && slots[k]) || 0)); }
+  function hasNarrowFlex(slots) { return slotN(slots, "RBWR") + slotN(slots, "WRTE") > 0; }
+
+  // Can n = {QB, RB, WR, TE} players all start at once? Each position fills its
+  // own slots first; the rest fit when no group of positions has more players
+  // left over than there are flex slots that take any of them (Hall's theorem).
+  function lineupFits(slots, n) {
+    for (var group = 1; group < 1 << SKILL_POSITIONS.length; group += 1) {
+      var inGroup = function (pos) { return group & 1 << SKILL_POSITIONS.indexOf(pos); };
+      var over = SKILL_POSITIONS.reduce(function (t, pos) {
+        return t + (inGroup(pos) ? Math.max(0, (n[pos] || 0) - slotN(slots, pos)) : 0);
+      }, 0);
+      if (over && over > FLEX_SLOTS.reduce(function (t, s) { return t + (FLEX_ELIGIBLE[s].some(inGroup) ? slotN(slots, s) : 0); }, 0)) return false;
+    }
+    return true;
+  }
+  function startsToo(slots, n, pos) {
+    var more = Object.assign({}, n);
+    more[pos] = (more[pos] || 0) + 1;
+    return lineupFits(slots, more);
+  }
+
+  // The best lineup from positions listed best player first. Taking each player
+  // who still fits beside the ones already taken gives the highest total there
+  // is. -> {slots: [slot name, or null when he does not start], starts: {pos:
+  // true when one more player there would start, moving others if needed}}
+  function fillLineup(slots, positions) {
+    var n = {}, left = {}, out = positions.map(function () { return null; }), chosen = [];
+    positions.forEach(function (pos, i) {
+      if (SKILL_POSITIONS.indexOf(pos) === -1 || !startsToo(slots, n, pos)) return;
+      n[pos] = (n[pos] || 0) + 1; chosen.push(i);
+    });
+    STARTING_SLOTS.forEach(function (s) { left[s] = slotN(slots, s); });
+    var place = function (slot, takes) {
+      chosen.forEach(function (i) {
+        if (out[i] || left[slot] <= 0 || takes.indexOf(positions[i]) === -1) return;
+        out[i] = slot; left[slot] -= 1;
+      });
+    };
+    SKILL_POSITIONS.forEach(function (pos) { place(pos, [pos]); });
+    // RB and TE have one narrow slot each and WR has both, so WR goes last.
+    place("RBWR", ["RB"]); place("WRTE", ["TE"]);
+    FLEX_SLOTS.forEach(function (s) { place(s, FLEX_ELIGIBLE[s]); });
+    var starts = {};
+    SKILL_POSITIONS.forEach(function (pos) { starts[pos] = startsToo(slots, n, pos); });
+    return { slots: out, starts: starts };
+  }
+
   function scoringRules(scoring) {
     if (typeof scoring === "string") {
       if (!SCORING_PRESETS[scoring]) throw new Error("unknown scoring preset " + scoring);
@@ -116,11 +172,12 @@
 
   // ----------------------------------------------------------------- league
   // league = {teams, budget, minBid?, scoring, slots: {QB, RB, WR, TE, FLEX,
-  // SUPERFLEX, K, DST, BN}}. IR slots are filled after the draft and ignored.
+  // SUPERFLEX, K, DST, BN, and RBWR, WRTE when it has them}}. IR slots are
+  // filled after the draft and ignored.
   function leagueShape(league) {
     var s = league.slots || {};
-    var n = function (k) { return Math.max(0, Math.floor(Number(s[k]) || 0)); };
-    var rosterSize = SKILL_POSITIONS.concat(MIN_BID_POSITIONS, ["FLEX", "SUPERFLEX", "BN"])
+    var n = function (k) { return slotN(s, k); };
+    var rosterSize = ROSTER_SLOTS
       .reduce(function (t, k) { return t + n(k); }, 0);
     var minBidSlots = n("K") + n("DST");
     return {
@@ -131,7 +188,7 @@
       minBidSlotsPerTeam: minBidSlots,
       valuedSlotsPerTeam: rosterSize - minBidSlots,
       slots: { QB: n("QB"), RB: n("RB"), WR: n("WR"), TE: n("TE"), FLEX: n("FLEX"),
-        SUPERFLEX: n("SUPERFLEX"), K: n("K"), DST: n("DST"), BN: n("BN") }
+        SUPERFLEX: n("SUPERFLEX"), RBWR: n("RBWR"), WRTE: n("WRTE"), K: n("K"), DST: n("DST"), BN: n("BN") }
     };
   }
 
@@ -141,10 +198,90 @@
     return {
       teams: sh.teams,
       slots: { QB: sh.slots.QB, RB: sh.slots.RB, WR: sh.slots.WR, TE: sh.slots.TE },
-      flex: sh.slots.FLEX,
+      flex: sh.slots.FLEX + sh.slots.RBWR + sh.slots.WRTE, // who may fill the narrow ones: narrowFlexMix
       superflex: sh.slots.SUPERFLEX,
       bench_per_team: sh.slots.BN
     };
+  }
+
+  // League-wide seats with RBWR or WRTE slots. The value build knows one flex
+  // type, so this hands it the finished seat counts (its seatAllocation input)
+  // and it does everything after that: replacement lines, bench share, values.
+  // Same steps and same functions as its own vpAllocationMix, which this matches
+  // when every flex slot takes RB, WR and TE (tests/test_draft_league_settings.py);
+  // the one difference is that RBs can't sit in WR/TE slots, nor TEs in RB/WR.
+  // -> [[weight, {pos: seats}]]
+  function narrowFlexMix(ppg, players, setting, sh, sources) {
+    var F = ValueModel.seatFunctions, ORDER = ValueModel.POSITION_ORDER, teams = sh.teams;
+    // Own slots and superflex: the value build's own rule (superflex before flex).
+    var base = ValueModel.runValuePipeline({ setting: Object.assign({}, setting, { flex: 0, bench_per_team: 0, seat_sigma: 0 }),
+      players: players, sources: sources }).allocation;
+    var order = {};
+    ORDER.forEach(function (pos) {
+      order[pos] = Object.keys(ppg).filter(function (k) { return players[k].pos === pos; }).sort(function (a, b) { return ppg[b] - ppg[a]; });
+    });
+    var after = function (pos, seats) { return order[pos].slice(seats); };
+    var items = [];
+    FLEX_ELIGIBLE.FLEX.forEach(function (pos) {
+      after(pos, base[pos].dedicated + base[pos].superflex).forEach(function (k) { items.push([pos, ppg[k], F.SEAT_SIGMA]); });
+    });
+    // Most seats RBs, or TEs, can hold. They can't both be over: together they
+    // would need more than every flex seat. WR can sit in any of them.
+    var seats = teams * setting.flex, cap = { RB: seats - teams * sh.slots.WRTE, TE: seats - teams * sh.slots.RBWR };
+    var flex = F.softSelect(items, seats);
+    ["RB", "TE"].forEach(function (pos) {
+      if (!(flex[pos] > cap[pos])) return;
+      flex = F.softSelect(items.filter(function (x) { return x[0] !== pos; }), seats - cap[pos]);
+      flex[pos] = cap[pos];
+    });
+    var out = [];
+    F.decompose(flex).forEach(function (fv) {
+      var starters = {}, bench = [], benchSeats = {};
+      ORDER.forEach(function (pos) { starters[pos] = base[pos].dedicated + base[pos].superflex + fv[1][pos]; });
+      var usage = F.vorpBenchDiscount(starters, teams);
+      ORDER.forEach(function (pos) {
+        after(pos, starters[pos]).forEach(function (k, i) {
+          var u = usage(pos, i), worth = Math.max(0, ppg[k]) * u;
+          if (worth > 0 && u > 0) bench.push([pos, worth, F.SEAT_SIGMA * u]);
+        });
+      });
+      benchSeats = F.softSelect(bench, Math.min(Math.floor(teams * setting.bench_per_team + 0.5), bench.length));
+      F.decompose(benchSeats).forEach(function (bv) {
+        var alloc = {};
+        ORDER.forEach(function (pos) {
+          alloc[pos] = { dedicated: base[pos].dedicated, superflex: base[pos].superflex, flex: fv[1][pos], bench: bv[1][pos],
+            starters: starters[pos], rostered: starters[pos] + bv[1][pos] };
+        });
+        out.push([fv[0] * bv[0], alloc]);
+      });
+    });
+    var top = Math.max.apply(null, out.map(function (x) { return x[0]; }));
+    var kept = out.filter(function (x) { return x[0] >= Math.min(top, F.SEAT_PRUNE); });
+    var total = kept.reduce(function (t, x) { return t + x[0]; }, 0);
+    return kept.map(function (x) { return [x[0] / total, x[1]]; });
+  }
+
+  // DDF Values from season points per game. viaSeats: take the narrow-flex route
+  // whatever the slots (its test). -> {values, pipeline}
+  function valueBuild(ppg, players, league, lineup, viaSeats) {
+    var sh = leagueShape(league), setting = pipelineSetting(league);
+    var input = { setting: setting, players: players, lineup: lineup,
+      sources: { draft: { family: "projection", status: "included", values: ppg, label: "draft" } } };
+    var narrow = (viaSeats || hasNarrowFlex(sh.slots)) && Object.keys(ppg).length > 0;
+    var mix = narrow ? narrowFlexMix(ppg, players, setting, sh, input.sources) : [[1, null]];
+    var runs = mix.map(function (m) { return ValueModel.runValuePipeline(m[1] ? Object.assign({}, input, { seatAllocation: m[1] }) : input); });
+    var values = {}, heavy = 0;
+    mix.forEach(function (m, i) { if (m[0] > mix[heavy][0]) heavy = i; });
+    Object.keys(runs[heavy].rows || {}).forEach(function (k) {
+      var sum = 0, weight = 0;
+      runs.forEach(function (run, i) {
+        var entry = run.rows[k] && run.rows[k].ddfByVersion && run.rows[k].ddfByVersion.projections, v = entry ? entry.value : null;
+        if (typeof v === "number" && isFinite(v)) { sum += mix[i][0] * v; weight += mix[i][0]; }
+      });
+      if (weight > 0) values[k] = sum / weight;
+    });
+    var pipeline = narrow ? Object.assign({}, runs[heavy], { allocationMix: mix.map(function (m) { return { weight: m[0], allocation: m[1] }; }) }) : runs[0];
+    return { values: values, pipeline: pipeline };
   }
 
   // Preseason expected-starts parameters: the live page's lineup config with
@@ -344,18 +481,8 @@
     });
     var players = {};
     Object.keys(ppg).forEach(function (k) { players[k] = skill[k]; });
-    var pipeline = ValueModel.runValuePipeline({
-      setting: pipelineSetting(league),
-      players: players,
-      sources: { draft: { family: "projection", status: "included", values: ppg, label: "draft" } },
-      lineup: preseasonLineup(input.lineupConfig, input.contentWeek)
-    });
-    var values = {};
-    Object.keys(pipeline.rows || {}).forEach(function (k) {
-      var entry = pipeline.rows[k].ddfByVersion && pipeline.rows[k].ddfByVersion.projections;
-      var v = entry ? entry.value : null;
-      if (typeof v === "number" && isFinite(v)) values[k] = v;
-    });
+    var built = valueBuild(ppg, players, league, preseasonLineup(input.lineupConfig, input.contentWeek));
+    var values = built.values, pipeline = built.pipeline;
     // Market fallback: players with no projection and no usable props.
     // Market values are dollars; the dollars above the minimum bid are mapped
     // into DDF units with the ratio of DDF Value to market surplus over the
@@ -493,11 +620,12 @@
   // --------------------------------------------------------- live auction
   // state = {league, me: teamId, teams: [{id, budgetLeft, open}], available:
   //   [playerKey], pos: {playerKey: pos}, prices: {ours, market, platform}}
-  // open is per-slot counts {QB, RB, WR, TE, FLEX, SUPERFLEX, K, DST, BN}
+  // open is per-slot counts {QB, RB, WR, TE, RBWR, WRTE, FLEX, SUPERFLEX, K, DST, BN}
   // (a plain count cannot tell K/DST slots from valued ones, so it is
   // refused). Any other key (IR, taxi) is not a draft slot and is ignored.
-  // prices are pre-draft league dollars.
-  var ROSTER_SLOTS = SKILL_POSITIONS.concat(MIN_BID_POSITIONS, ["FLEX", "SUPERFLEX", "BN"]);
+  // prices are pre-draft league dollars. With RBWR or WRTE slots a team also
+  // carries starts (fillLineup): its open slots alone can't say who still starts,
+  // because a WR it already has may be able to move.
   function openSlots(open) {
     if (!open || typeof open !== "object") throw new Error("open must be per-slot counts, e.g. {QB: 1, BN: 3}");
     return open;
@@ -509,13 +637,16 @@
   function openCount(open) { return slotCount(open, ROSTER_SLOTS); }
   function openMinBidSlots(open) { return slotCount(open, MIN_BID_POSITIONS); }
 
-  function canRoster(team, pos) {
+  // Would a player at pos start for this team?
+  function wouldStart(team, pos) {
     var o = openSlots(team.open);
     var has = function (k) { return (Number(o[k]) || 0) > 0; };
-    if (has(pos) || has("BN")) return true;
-    if (["RB", "WR", "TE"].indexOf(pos) !== -1 && has("FLEX")) return true;
-    return SKILL_POSITIONS.indexOf(pos) !== -1 && has("SUPERFLEX");
+    if (has(pos)) return true;
+    if (team.starts && SKILL_POSITIONS.indexOf(pos) !== -1) return !!team.starts[pos];
+    return FLEX_SLOTS.some(function (s) { return FLEX_ELIGIBLE[s].indexOf(pos) !== -1 && has(s); });
   }
+
+  function canRoster(team, pos) { return wouldStart(team, pos) || slotCount(team.open, ["BN"]) > 0; }
 
   // Most a team can bid and still fill every other open slot at the minimum.
   function maxBid(team, league) {
@@ -572,7 +703,6 @@
   //   budgetRule: "need"    the personal factor plans bench slots at the bench
   //     share the buy limit really pays, starting slots at starter value.
   //   benchWeight: number   the bench share itself (default benchStuckFactor).
-  var STARTING_SLOTS = SKILL_POSITIONS.concat(["FLEX", "SUPERFLEX"]);
   function benchWeightOf(state) {
     return state.benchWeight == null ? OPPONENT_DEFAULTS.benchStuckFactor : state.benchWeight;
   }
@@ -591,18 +721,11 @@
 
   // Best-lineup total of [{pos, price}] in the league's starting slots.
   function lineupTotal(players, slots) {
-    var left = players.slice().sort(function (a, b) { return b.price - a.price; }), total = 0;
-    var fill = function (slot, fits) {
-      var n = Math.max(0, Math.floor(Number(slots[slot]) || 0));
-      left = left.filter(function (p) {
-        if (n <= 0 || !fits(p.pos)) return true;
-        n -= 1; total += p.price; return false;
-      });
-    };
-    SKILL_POSITIONS.forEach(function (s) { fill(s, function (p) { return p === s; }); });
-    fill("FLEX", function (p) { return ["RB", "WR", "TE"].indexOf(p) !== -1; });
-    fill("SUPERFLEX", function (p) { return SKILL_POSITIONS.indexOf(p) !== -1; });
-    return total;
+    var list = players.slice().sort(function (a, b) { return b.price - a.price; });
+    var at = fillLineup(slots, list.map(function (p) { return p.pos; })).slots;
+    return STARTING_SLOTS.reduce(function (total, slot) {
+      return list.reduce(function (t, p, i) { return at[i] === slot ? t + p.price : t; }, total);
+    }, 0);
   }
 
   // What a player at this inflated price is worth to our roster: all of it in
@@ -734,16 +857,11 @@
     stuckAllowance: 1      // most expected $ loss we accept on one push (candidate C)
   };
 
-  // 1 when a starting slot (his position, FLEX, SUPERFLEX) is open for him,
+  // 1 when a starting slot (his position or a flex slot) is open for him,
   // benchNeed when only the bench fits, 0 when nothing does.
   function needFactor(team, pos, opts) {
-    var o = openSlots(team.open);
-    var has = function (k) { return (Number(o[k]) || 0) > 0; };
-    if (has(pos)) return 1;
-    if (["RB", "WR", "TE"].indexOf(pos) !== -1 && has("FLEX")) return 1;
-    if (SKILL_POSITIONS.indexOf(pos) !== -1 && has("SUPERFLEX")) return 1;
-    if (has("BN")) return (opts || OPPONENT_DEFAULTS).benchNeed;
-    return 0;
+    if (wouldStart(team, pos)) return 1;
+    return slotCount(team.open, ["BN"]) > 0 ? (opts || OPPONENT_DEFAULTS).benchNeed : 0;
   }
 
   function normCdf(z) { return 0.5 * (1 + ValueModel.esErf(z / Math.SQRT2)); }
@@ -992,6 +1110,11 @@
     fantasyPoints: fantasyPoints,
     tePremiumPoints: tePremiumPoints,
     TE_PREMIUM_KEY: TE_PREMIUM_KEY,
+    FLEX_ELIGIBLE: FLEX_ELIGIBLE,
+    STARTING_SLOTS: STARTING_SLOTS,
+    hasNarrowFlex: hasNarrowFlex,
+    fillLineup: fillLineup,
+    _valueBuild: valueBuild,
     vegasStatLine: vegasStatLine,
     leagueShape: leagueShape,
     pipelineSetting: pipelineSetting,

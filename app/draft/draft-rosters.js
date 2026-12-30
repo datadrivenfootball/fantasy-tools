@@ -7,7 +7,7 @@
 (function (root) {
   "use strict";
 
-  var SHORT = { SUPERFLEX: "S-FLEX", OVER: "Extra" };
+  var SHORT = { RBWR: "RB/WR", WRTE: "WR/TE", SUPERFLEX: "S-FLEX", OVER: "Extra" };
   function slotName(slot) { return SHORT[slot] || slot; }
   function sum(list, f) { return list.reduce(function (n, x) { return n + f(x); }, 0); }
   function ordinal(n) {
@@ -76,7 +76,7 @@
     // all print these numbers, so they cannot disagree.
     function measure(d) {
       var state = app.state, derived = app.calc.derived;
-      var size = sum(C.SLOT_KEYS, function (k) { return state.league.slots[k]; });
+      var size = sum(C.SLOT_KEYS, function (k) { return state.league.slots[k] || 0; });
       return derived.teams.map(function (t, at) {
         var list = C.rosterSummary(Object.assign({}, state, { me: at }), app.model, derived), bench = {}, byPos = {}, nPos = {};
         // A snake pick has no price to sort a position's players by: earliest pick first.
@@ -206,7 +206,7 @@
       return '<div id="mine"><button type="button" class="what-all" data-info="paid|vs-ours|vs-cons" aria-expanded="false"><span class="i" aria-hidden="true">i</span> What these numbers mean</button><div class="card"><h3>Starters and bench <span class="s">' + esc(app.state.league.teams[t.at].name) + "</span></h3>" +
         '<div class="mr hh"><span></span><span></span><span>Paid ' + i("paid") + "</span><span>Ours " + i("vs-ours") + "</span><span>Cons. " + i("vs-cons") + '</span></div><div id="r-slots">' + l.slots.map(mineRow).join("") + "</div></div>" +
         '<div class="side-cards"><div class="card"><h3>Money</h3><dl class="kv" id="r-money">' + pair("Left", money(t.left), "r-left", "r-left") + pair("Most you can bid", money(t.bid), "r-max", "r-bid") +
-        pair("Open spots", t.openAll, "r-spots") + pair("Starters still open", t.openText || "None", "r-open", "r-open") + pair("Average per open spot", t.openAll ? money(Math.round(t.left / t.openAll)) : "\u2013", "r-average") +
+        pair("Open spots", t.openAll, "r-spots") + pair("Starters still open", t.openText || "None", "r-open", "r-open") + (app.state.league.slots.IR ? pair("IR spots (not drafted)", app.state.league.slots.IR, "r-ir") : "") + pair("Average per open spot", t.openAll ? money(Math.round(t.left / t.openAll)) : "\u2013", "r-average") +
         pair("Spent on starters", money(l.starterDollars) + " of " + money(t.spent), "r-spent") + "</dl></div>" +
         '<div class="card"><h3>Value gained</h3><dl class="kv">' + pair("By our prices", Dr.gapHtml(t.ours), "r-ours", "r-ours") + pair("By consensus", Dr.gapHtml(t.cons), "r-cons", "r-cons") + "</dl>" + (t.out ? '<p class="s" id="r-out">' + t.out + "</p>" : "") + "</div>" +
         '<div class="card"><h3>Bye weeks</h3><div id="r-byes">' + (l.byeCollisions.length ? l.byeCollisions.map(function (c) {

@@ -80,9 +80,9 @@
     function full(r, team) { var open = r.derived.teams[team].open; return !C.SLOT_KEYS.some(function (k) { return open[k] > 0; }); }
     // Why he doesn't fit the team's open spots, or "".
     function noSpot(r, key, team) {
-      var open = r.derived.teams[team].open, name = teamName(team), pos = app.model.pos[key];
+      var name = teamName(team), pos = app.model.pos[key];
       if (full(r, team)) return (name === "You" ? "Your" : name + "\u2019s") + " roster is full.";
-      return C.SLOT_KEYS.some(function (k) { return open[k] > 0 && C.posInSlot(pos, k); }) ? "" : name + (name === "You" ? " have" : " has") + " no open spot for a " + pos + ".";
+      return C.hasSpot(r.derived.teams[team], pos) ? "" : name + (name === "You" ? " have" : " has") + " no open spot for a " + pos + ".";
     }
     // The typed price, or null with the reason in msg.
     function readPrice(text) {

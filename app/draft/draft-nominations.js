@@ -29,7 +29,7 @@
   if (!E && typeof require === "function") E = require("./draft-engine.js");
 
   var SKILL = ["QB", "RB", "WR", "TE"];
-  var STARTING_SLOTS = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX"];
+  var STARTING_SLOTS = E.STARTING_SLOTS;
   var EPS = 1e-9;
   var DEFAULTS = {
     limit: 3,
