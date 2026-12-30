@@ -93,6 +93,9 @@
         }
       }
 
+      // A keeper went where his team kept him, not where anyone drafted him: nothing to score.
+      if (snake && keeps(p)) vsAdp = vsOurRank = null;
+
       rows.push({
         pickNum: pickNum,
         label: label,
@@ -140,7 +143,7 @@
 
     // Note about value source.
     var vsWhat = fmt ? "vs\u00a0ADP" : "vs\u00a0our\u00a0rank";
-    var note = "Values are pre-draft (before any pick); they do not change as the draft goes on. Positive " + vsWhat + " means he went later than expected\u2014good value.";
+    var note = "Values are pre-draft (before any pick); they do not change as the draft goes on. Positive " + vsWhat + " means he went later than expected\u2014good value." + (allRows.some(function (r) { return r.keeper; }) ? " Keepers aren\u2019t scored." : "");
 
     var h = "<div>";
     h += '<p class="small muted" style="margin-bottom:8px" id="sold-note">' + esc(note) + "</p>";

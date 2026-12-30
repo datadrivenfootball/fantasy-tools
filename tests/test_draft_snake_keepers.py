@@ -594,6 +594,9 @@ class SnakeKeepers(unittest.TestCase):
         page = self.open(state=make(4, [(RB[0], 1, 1), (RB[1], 0, 9)], live=3))
         page.click("nav [data-view=sold]")
         rows = page.evaluate("[...document.querySelectorAll('#sold-table tbody tr')].map(r => [r.children[0].textContent, /Keeper/.test(r.textContent)])")
+        score = page.evaluate("[...document.querySelectorAll('#sold-table tbody tr')].filter(r => /Keeper/.test(r.textContent)).map(r => r.lastElementChild.textContent)")
+        self.assertTrue(score and set(score) == {"\u2013"}, score)  # a keeper was not drafted, so he has no Vs rank
+        self.assertIn("Keepers aren\u2019t scored.", page.inner_text("#sold-note"))
         self.assertEqual(rows, [["1.04", False], ["1.03", False], ["1.01", False], ["9.01", True], ["1.02", True]])
         page.click("nav [data-view=values]")
         page.fill("#vq", NAME[RB[1]])

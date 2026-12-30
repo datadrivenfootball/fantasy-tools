@@ -59,7 +59,7 @@ round, and the draft skips it.
   pick (only a hand-made link has that) are treated the same.
 - **Auction to snake or back** clears keepers with the rest and says so: a price
   is not a round. Loading a league clears them too.
-- **Drafted** lists keepers before the picks made here.
+- **Drafted** lists keepers before the picks made here, with a dash for Vs rank or Vs ADP: nobody drafted them.
 - **A page from before this** opens such a link without breaking, but reads
   keepers as the first picks: usually the "picks do not match the draft order"
   notice. Reloading the page fixes it.

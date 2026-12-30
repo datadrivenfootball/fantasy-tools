@@ -194,7 +194,7 @@
         if (!mine.length) return "";
         return '<div class="kp-team"><b>' + esc(S.teamName(t)) + '</b><span class="muted">' + c.total(mine) + "</span></div>" + mine.map(function (p) {
           var k = esc(p[0]), pl = player(p[0]), name = esc(pl.name);
-          return '<div class="kp-row" data-key="' + k + '"><span>' + name + ' <small class="muted">' + esc(pl.pos + (pl.team ? " " + pl.team : "") + (seats && seats.no[p[0]] ? " \u00b7 pick\u00a0" + host.pickLabel(seats.no[p[0]]) : "")) + "</small></span>" +
+          return '<div class="kp-row" data-key="' + k + '"><span>' + name + ' <small class="muted">' + esc(pl.pos + (pl.team ? " " + pl.team : "") + (seats && seats.no[p[0]] ? ", pick\u00a0" + host.pickLabel(seats.no[p[0]]) : "")) + "</small></span>" +
             '<input type="text" id="kpc-' + k + '" data-kprice="' + k + '" inputmode="numeric" autocomplete="off" aria-label="' + c.aria(name) + '" value="' + c.show(p[2]) + '">' +
             '<button type="button" class="x" id="kpx-' + k + '" data-kdel="' + k + '" aria-label="Delete ' + name + '">\u00d7</button>' +
             (seats && seats.loose.indexOf(p) !== -1 ? '<p class="warn small kp-loose">' + (p[2] > seats.rounds ? "The draft has " + seats.rounds + " rounds" : "Another keeper has that pick") + ", so he uses up no pick. Change his round.</p>" : "") + "</div>";
@@ -210,7 +210,7 @@
         '<div class="' + c.cls + '"><label for="' + c.id + '">' + c.label + '</label><input type="text" id="' + c.id + '" inputmode="numeric" autocomplete="off" value="' + esc(form.price) + '"></div>' +
         '<button type="button" class="primary save" id="kp-save">Add keeper</button></div>' +
         (wrong ? '<p class="warn small" id="kp-wrong" role="status">' + esc(wrong) + "</p>" : "") + pasteHtml() +
-        (gone ? '<div class="dmsg" role="status"><span>Deleted ' + esc( player(gone.pick[0]).name + ", " + c.said(gone.pick[2]) + ", " + S.teamName(gone.pick[1])) + '.</span><button type="button" id="kp-undelete">Undo</button></div>' : "") +
+        (gone ? '<div class="dmsg" role="status"><span>Deleted ' + esc(player(gone.pick[0]).name + ", " + c.said(gone.pick[2]) + ", " + S.teamName(gone.pick[1])) + '.</span><button type="button" id="kp-undelete">Undo</button></div>' : "") +
         listHtml() + "</div>";
     }
 
