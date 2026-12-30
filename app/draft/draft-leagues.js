@@ -20,6 +20,7 @@
   var OPEN_KEY = "ddf:draft:open", KEPT_KEY = "ddf:draft:unsaved:";
   var RETRY_MS = 20000, RECHECK_MS = 30000, TIMEOUT_MS = 20000;
   var NEW_NAME = "New league";
+  var STAYS = "This draft is not saved to your account and this browser could not keep a copy, so it stays open. Use Copy link to keep it, then try again.";
 
   // host: {app, esc, player, plural, preview(), latest(): the newest link save,
   //   replace(state): put another draft on the page, render, setView, beta(), setBeta(text), address()}
@@ -165,6 +166,7 @@
       if (r.ok) {
         d.base = canon(r.league.state); d.version = r.league.version; d.error = null;
         listed(r.league, d.userId);
+        if (d === cur && note && note.text === STAYS) note = null; // it is saved now
         // Left behind while its last save was still running.
         if (d !== cur && d.base === d.left) drop(KEPT_KEY + d.key);
       }
@@ -341,7 +343,7 @@
     function become(next, state, said) {
       var was = cur, name = app.state.league.name, kind = dirty() ? (was.id ? "league" : "draft") : null;
       if (kind && !was.kept) {
-        note = { bad: true, text: "This draft is not saved to your account and this browser could not keep a copy, so it stays open. Use Copy link to keep it, then try again." };
+        note = { bad: true, text: STAYS };
         return false;
       }
       was.left = canon(app.state);
@@ -501,7 +503,16 @@
 
     // ----------------------------------------------- what the page tells us
     // A link is opened over the draft on this page.
-    function linkOpened(state) { if (on() && cur) { persist(); cur.left = canon(app.state); cur = draft({ userId: userId(), base: canon(state) }); gone = null; note = null; } }
+    // -> why it can not be: the draft on the page would be lost. Otherwise "".
+    function linkOpened(state) {
+      if (!on() || !cur) return "";
+      persist();
+      if (dirty() && !cur.kept) return STAYS;
+      cur.left = canon(app.state);
+      cur = draft({ userId: userId(), base: canon(state) });
+      gone = null; note = null;
+      return "";
+    }
     // Text to confirm before an import replaces a saved league with another one.
     function importWarning(league) {
       if (!cur || !cur.id) return "";

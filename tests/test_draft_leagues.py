@@ -926,6 +926,27 @@ class Leagues(board.SnakeBoardPage):
         page.wait_for_selector("#lg-note")
         self.assertIn("so it stays open", page.inner_text("#lg-note"))
         self.assertEqual((self.name(page), self.picks(page)), ("Home", [sale(0)]))
+        # A link does not replace it either, from the address bar or from the box.
+        mine, linked = page.evaluate("DraftApp.app.token"), self.token(state("Linked", [sale(4)]))
+        page.click("nav [data-view=board]")
+        page.evaluate("t => { location.hash = '#s=' + t }", linked)
+        page.wait_for_selector("text=so it stays open")
+        self.assertIn(mine, page.url)
+        page.click("nav [data-view=setup]")
+        page.fill("#open-link", "#s=" + linked)
+        page.press("#open-link", "Enter")
+        page.wait_for_timeout(300)
+        self.assertEqual((self.name(page), self.picks(page)), ("Home", [sale(0)]))
+        self.assertEqual(page.evaluate("DraftApp.app.token"), mine)
+        # Once the account has it, the same link opens.
+        self.server.fail = {}
+        page.click("[data-league=retry]")
+        page.wait_for_function("document.querySelector('#lg-state').innerText === 'Home: Saved to your account.'")
+        self.assertNotIn("so it stays open", self.card(page))
+        page.fill("#open-link", "#s=" + linked)
+        page.press("#open-link", "Enter")
+        page.wait_for_function("DraftApp.app.state.league.name === 'Linked'")
+        self.assertEqual(self.server.row("Home")["state"]["picks"], [sale(0)])
 
     def test_the_board_is_not_redrawn_by_a_save(self):
         self.server.add(ME, "Home")

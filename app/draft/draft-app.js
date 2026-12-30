@@ -1873,9 +1873,14 @@
         app.setup.linkMsg = !st ? "No saved draft found in that text." : st.error === "checksum" ? "That link is cut off or mistyped (its check does not match). Copy it again." : "That link could not be read.";
         app.setup.linkOk = false; render(); return null;
       }
+      var stays = Le.linkOpened(st);
+      if (stays) {
+        app.setup.linkMsg = stays; app.setup.linkOk = false;
+        if (app.token) root.history.replaceState(null, "", linkUrl()); // the address may already hold the other link
+        setView("setup"); render(); return null;
+      }
       var beta = F ? F.betaFromLink(text) : null;
       if (F && !(keepFlags && beta === null)) app.flags = F.fromQuery(beta);
-      Le.linkOpened(st);
       app.state = st; setUp(null); app.linkError = null;
       app.leagueDraft = null; app.snakeMsg = null; // both were about the draft this one replaces
       app.setup.linkMsg = "Draft restored: " + (st.snake ? recorded("pick") : plural(st.picks.length, "sale")) + "."; app.setup.linkOk = true; app.setup.link = "";
