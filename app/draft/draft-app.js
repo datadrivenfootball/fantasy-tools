@@ -20,6 +20,7 @@
   // (JEG-1676). With the flag off nothing below draws or computes.
   var F = root.DraftFlags, N = root.DraftNominations, So = root.DraftSold;
   var Dr = null; // the auction's Drafted screen (draft-drafted.js), made in init()
+  var Ro = null; // the auction's Rosters and My roster (draft-rosters.js), made in init()
   var doc = root.document;
   var ROW_LIMIT = 150;
   var POSITIONS = ["ALL", "QB", "RB", "WR", "TE", "K", "DST"];
@@ -169,6 +170,7 @@
   }
 
   function rebuild() {
+    root.DraftCard.closeInfo();
     if (Dr) { Dr.reset(); if (!isSnakeDraft()) app.soldTeam = "ALL"; }
     app.buyer = null; app.refusal = null; // a team picked for the old league may be another team in the new one, or none
     if (app.bundle && app.bundle.keyAliases && app.state) {
@@ -393,6 +395,7 @@
 
   function setView(view) {
     Dr.leave();
+    root.DraftCard.closeInfo();
     app.view = view; app.snakeMsg = null; app.snakeAsk = null;
     render();
   }
@@ -837,20 +840,18 @@
   }
 
   // ----------------------------------------------------------------- roster
+  // A snake draft's My roster; the auction's is in draft-rosters.js.
   function rosterHtml() {
     var s = app.state, me = app.calc.derived.teams[s.me], sum = C.rosterSummary(s, app.model, app.calc.derived);
-    var snake = isSnakeDraft();
     var h = '<div class="status"><span class="tag">' + esc(me.name) + "</span>";
-    if (snake) h += '<span class="tag" id="r-picks">' + me.roster.length + " player" + (me.roster.length === 1 ? "" : "s") + " drafted</span></div>";
-    else h += '<span class="tag" id="r-money">$' + sum.spent + " spent · $" + sum.budgetLeft + ' left</span><span class="tag" id="r-max">My max bid $' +
-      Math.max(0, app.calc.board.maxBids[s.me]) + "</span></div>";
+    h += '<span class="tag" id="r-picks">' + me.roster.length + " player" + (me.roster.length === 1 ? "" : "s") + " drafted</span></div>";
     h += '<div class="grid2"><div class="card"><h3>Starters and bench</h3><div id="r-slots">';
     sum.slots.forEach(function (x) {
       if (!x.key) h += '<div class="slot open" data-slot="' + x.slot + '"><span class="pos">' + x.slot + "</span><span>Open</span><span></span><span></span></div>";
       else {
         h += '<div class="slot" data-slot="' + x.slot + '" data-key="' + esc(x.key) + '"><span class="pos">' + (x.slot === "OVER" ? "NO SLOT" : x.slot) + "</span><span>" + esc(x.name) +
           ' <span class="muted small">' + esc(x.pos) + (x.bye ? " · bye " + x.bye : "") + '</span></span><span class="num muted small">' + (x.value == null ? "" : "DDF " + x.value.toFixed(1) + "\u202FDD") +
-          '</span><span class="num">' + (snake ? esc(snakePickOf(x.key)) : "$" + x.price) + "</span></div>";
+          '</span><span class="num">' + esc(snakePickOf(x.key)) + "</span></div>";
       }
     });
     h += "</div></div><div class=\"stack\">";
@@ -869,7 +870,7 @@
       '<div class="kpi"><span>DDF Value, starters</span><b class="big" id="r-starter-value">' + sum.starterValue.toFixed(1) + '<small style="font-size:0.55em;opacity:0.72">\u202FDD</small></b></div>' +
       '<div class="kpi"><span>DDF Value, roster</span><b class="big" id="r-roster-value">' + sum.rosterValue.toFixed(1) + '<small style="font-size:0.55em;opacity:0.72">\u202FDD</small></b></div>' +
       '<div class="kpi"><span>Share that starts</span><b class="big" id="r-share">' + (share == null ? "–" : Math.round(share * 100) + "%") + "</b></div></div>" +
-      '<p class="small muted" style="margin-top:8px">' + (snake ? "" : "Dollars: $" + sum.starterDollars + " of $" + sum.rosterDollars + " spent sit in starters. ") + "Value on the bench cannot be started every week.</p></div>";
+      '<p class="small muted" style="margin-top:8px">Value on the bench cannot be started every week.</p></div>';
     h += "</div></div>";
     return h;
   }
@@ -1620,6 +1621,7 @@
     doc.body.classList.toggle("auction", !snake);
     if (!up || !pick) return;
     up.hidden = pick.hidden = snake;
+    doc.querySelector("nav.tabs [data-view=rosters]").hidden = snake;
     if (snake) { up.textContent = pick.textContent = ""; return; }
     var total = app.model.league.teams * C.SLOT_KEYS.reduce(function (t, k) { return t + app.state.league.slots[k]; }, 0);
     var kept = app.state.picks.filter(C.isKeeper).length; // their spots are not auctioned
@@ -1632,6 +1634,7 @@
     var main = $("app");
     if (!main) return;
     if (!app.state) return; // still loading; loading message stays in DOM (JEG-2039)
+    if (app.view === "rosters" && isSnakeDraft()) app.view = "board"; // auction only
     var focusId = doc.activeElement && doc.activeElement.id;
     var tabs = doc.querySelectorAll("nav.tabs button");
     for (var i = 0; i < tabs.length; i += 1) tabs[i].setAttribute("aria-pressed", String(tabs[i].getAttribute("data-view") === app.view));
@@ -1641,10 +1644,12 @@
       (app.linkError === "checksum" ? "it is cut off or mistyped" : esc(app.linkError)) + "). Showing " +
       (app.state.picks.length ? "the last draft in this tab" : "a new draft") + " instead.</p>" : "";
     app.drawing = true; // a cell taken off the page may still report its typed text: not an edit
-    main.innerHTML = linkError + (app.view === "values" ? valuesHtml() : app.view === "roster" ? rosterHtml() : app.view === "setup" ? setupHtml() : app.view === "sold" ? (!isSnakeDraft() ? Dr.html() : So ? So.soldHtml(app.state, app.model, { pos: app.soldPos, team: app.soldTeam, newest: app.soldNewest }, snakeAdp()) : "") : boardHtml());
+    main.innerHTML = linkError + (app.view === "values" ? valuesHtml() : app.view === "rosters" ? Ro.html() : app.view === "roster" ? (isSnakeDraft() ? rosterHtml() : Ro.mineHtml()) : app.view === "setup" ? setupHtml() : app.view === "sold" ? (!isSnakeDraft() ? Dr.html() : So ? So.soldHtml(app.state, app.model, { pos: app.soldPos, team: app.soldTeam, newest: app.soldNewest }, snakeAdp()) : "") : boardHtml());
     app.drawing = false;
     if (focusId && /^snake-/.test(focusId) && $(focusId)) $(focusId).focus();
     drawSnakeFrame();
+    var nav = doc.querySelector("nav.tabs"), tab = nav && nav.querySelector("[aria-pressed=true]");
+    if (tab && !isSnakeDraft()) nav.scrollLeft = tab.offsetLeft - nav.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2; // a phone too narrow for every tab
     if (focusId && (focusId === "q" || focusId === "vq") && $(focusId)) {
       var el = $(focusId); el.focus(); el.setSelectionRange(el.value.length, el.value.length);
     }
@@ -1924,6 +1929,7 @@
     if (lower === "v") return setView("values");
     if (lower === "r") return setView("roster");
     if (lower === "z") return setView("sold");
+    if (lower === "t" && !snake) return setView("rosters");
     if (lower === "l") return setView("setup");
     if (app.view !== "board") return;
     if (k === "ArrowDown") { e.preventDefault(); return move(1); }
@@ -1943,6 +1949,7 @@
     app.bound = true;
     if (root.DraftCard) { root.DraftCard.initInfoPop(doc); root.DraftCard.initFields(doc, Object.assign({}, FIELDS, Dr.fields)); }
     Dr.bind();
+    Ro.bind();
     doc.addEventListener("click", onClick);
     doc.addEventListener("input", onInput);
     doc.addEventListener("change", onChange);
@@ -1963,6 +1970,7 @@
     app.now = o.now == null ? null : o.now;
     app.preview = !!o.preview;
     if (!Dr) Dr = root.DraftDrafted.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems });
+    if (!Ro) Ro = root.DraftRosters.create({ app: app, esc: esc, player: player, render: render });
     // Flags in the fragment (a preview link) win over ?beta=.
     var fragBeta = F && root.location ? F.betaFromLink(root.location.hash) : null;
     app.flags = F && root.location ? F.fromQuery(fragBeta !== null ? fragBeta : new URLSearchParams(root.location.search).get("beta")) : null;
