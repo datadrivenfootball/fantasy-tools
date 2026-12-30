@@ -12,7 +12,9 @@
 //     Rows within each entry are sorted ascending by snapshotDate.
 //
 //   checkInjuryChange(rows, pricingDate)
-//     -> {result, before, after, changeDate}
+//     -> {result, before, after, changeDate, asOf}
+//     asOf        - date of the player's latest row (null when there is none), so
+//                   the page can say how fresh the answer is
 //     rows        - the array from the Map entry above (or [] / null for no data)
 //     pricingDate - ISO date string "YYYY-MM-DD" (or falsy -> result: "unknown")
 //     result values:
@@ -21,7 +23,9 @@
 //       "unchanged" - his latest status is the one he had on pricingDate, even
 //                     if it moved and came back in between
 //       "unknown"   - no rows for this player, OR pricingDate is earlier than the
-//                     player's first row (history does not cover the pricing date)
+//                     player's first row, OR his latest row is older than pricingDate (the
+//                     daily job stalled or he left the feed): no status known
+//                     for the pricing date
 //     Same-day policy: a row dated the same day as pricingDate is treated as
 //       BEFORE (not after). The pricing inputs were pulled on that day; a status
 //       captured the same day is considered part of that pricing snapshot.
@@ -79,6 +83,7 @@
   function buildMap(rows) {
     var map = new Map();
     rows.forEach(function (r) {
+      if (r.player_key === null || r.player_key === undefined) return; // Number(null) is 0
       var key = Number(r.player_key);
       if (!isFinite(key)) return;
       var entry = map.get(key);
@@ -105,9 +110,8 @@
   // pricingDate: "YYYY-MM-DD" or falsy -> unknown.
   // rows: array of {snapshotDate, injuryStatus} sorted ascending, or null/[].
   function checkInjuryChange(rows, pricingDate) {
-    var EMPTY = { result: "unknown", before: null, after: null, changeDate: null };
+    var EMPTY = { result: "unknown", before: null, after: null, changeDate: null, asOf: null };
 
-    if (!pricingDate) return EMPTY;
     if (!rows || rows.length === 0) return EMPTY;
 
     // Sort defensively (should already be sorted).
@@ -116,11 +120,17 @@
     });
 
     var firstDate = sorted[0].snapshotDate;
+    var asOf = sorted[sorted.length - 1].snapshotDate;
+    EMPTY.asOf = asOf;
+    if (!pricingDate) return EMPTY;
 
     // pricingDate is before the player's first row: history does not cover
     // the pricing date, so we cannot prove a change occurred after pricing.
     // Return unknown (not "new") per spec.
     if (pricingDate < firstDate) return EMPTY;
+
+    // The history stops before the pricing date: "unchanged" would be a guess.
+    if (asOf < pricingDate) return EMPTY;
 
     // Find the status as of pricingDate (last row with snapshotDate <= pricingDate).
     // Same-day rows count as "before" (pricing inputs and history captured on the
@@ -141,11 +151,11 @@
     var last = sorted.length - 1;
     var now = sorted[last].injuryStatus;
     if (now === statusAtPricing) {
-      return { result: "unchanged", before: statusAtPricing, after: now, changeDate: null };
+      return { result: "unchanged", before: statusAtPricing, after: now, changeDate: null, asOf: asOf };
     }
     // Walk back to the day the latest status began.
     while (last > 0 && sorted[last - 1].injuryStatus === now) last--;
-    return { result: "changed", before: statusAtPricing, after: now, changeDate: sorted[last].snapshotDate };
+    return { result: "changed", before: statusAtPricing, after: now, changeDate: sorted[last].snapshotDate, asOf: asOf };
   }
 
   var DraftNews = {

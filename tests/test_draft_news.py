@@ -8,6 +8,7 @@ Node subprocess, and the loader with a fake fetch. Network is never hit.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import unittest
@@ -199,6 +200,20 @@ class Loader(unittest.TestCase):
         """)
         self.assertEqual(r, {"size": 1001, "calls": 2})
 
+    def test_asks_the_view_for_three_columns_in_order_with_the_key(self):
+        r = _run("""
+          const fetch = (u, o) => { const x = new URL(u);
+            process.stdout.write(JSON.stringify({host: x.host, path: x.pathname,
+              q: Object.fromEntries(x.searchParams), key: o.headers.apikey}));
+            return Promise.resolve({ok: true, json: () => Promise.resolve([])}); };
+          DN.loadInjuryStatus({fetch});
+        """)
+        self.assertEqual(r["host"], "iskiybsimubiujwuchsl.supabase.co")
+        self.assertEqual(r["path"], "/rest/v1/draft_injury_status")
+        self.assertEqual(r["q"], {"select": "player_key,snapshot_date,injury_status",
+                                  "order": "player_key,snapshot_date", "limit": "1000", "offset": "0"})
+        self.assertTrue(r["key"].startswith("sb_publishable_"))
+
     def test_http_error_rejects(self):
         r = _run("""
           DN.loadInjuryStatus({fetch: () => Promise.resolve({ok: false, status: 401})})
@@ -215,7 +230,16 @@ class MigrationAccess(unittest.TestCase):
         grant = "grant select on public.draft_injury_status to anon, authenticated;"
         self.assertIn(revoke, sql)
         self.assertLess(sql.index(revoke), sql.index(grant))
-        self.assertEqual(sql.count("\ngrant "), 1)
+        code = re.sub(r"--[^\n]*", "", sql)
+        self.assertEqual(len(re.findall(r"\bgrant\b", code, re.I)), 1)
+
+    def test_the_view_has_three_columns_and_keeps_its_filters(self):
+        """Text checks only: no database runs here."""
+        sql = (ROOT / "supabase/migrations/draft_injury_status_20261229.sql").read_text()
+        code = " ".join(re.sub(r"--[^\n]*", "", sql).lower().split())
+        self.assertIn("where player_key is not null order by player_key, snapshot_date, sleeper_id", code)
+        self.assertIn(") select player_key, snapshot_date, injury_status from lagged where rn_asc = 1 or rn_desc = 1 "
+                      "or injury_status is distinct from prev_status order by player_key, snapshot_date;", code)
 
 
 # ---------------------------------------------------------------------------
@@ -241,12 +265,21 @@ class CheckInjuryChangeUnchanged(unittest.TestCase):
         self.assertIsNone(r["before"])
         self.assertIsNone(r["after"])
 
-    def test_no_rows_after_pricing(self):
-        # Only rows before/on pricingDate, nothing after.
+    def test_history_that_stops_before_pricing_is_unknown(self):
+        # Stalled job, or he left the feed: his status on pricingDate is not known.
         rows = '[{"snapshotDate":"2026-10-10","injuryStatus":"Out"},' \
                '{"snapshotDate":"2026-10-14","injuryStatus":"Out"}]'
         r = _check(rows, "2026-10-15")
-        self.assertEqual(r["result"], "unchanged")
+        self.assertEqual(r, {"result": "unknown", "before": None, "after": None, "changeDate": None,
+                             "asOf": "2026-10-14"})
+
+    def test_as_of_is_the_latest_row(self):
+        rows = '[{"snapshotDate":"2026-10-10","injuryStatus":null},' \
+               '{"snapshotDate":"2026-10-20","injuryStatus":"Out"}]'
+        for pricing in ("2026-10-15", "2026-10-20", "2026-09-11"):
+            with self.subTest(pricing=pricing):
+                self.assertEqual(_check(rows, pricing)["asOf"], "2026-10-20")
+        self.assertIsNone(_check("[]", "2026-10-15")["asOf"])
 
     def test_all_rows_on_pricing_date_unchanged(self):
         rows = '[{"snapshotDate":"2026-10-15","injuryStatus":"Out"}]'
@@ -300,8 +333,7 @@ class BuildMap(unittest.TestCase):
             {"player_key": 10,   "snapshot_date": "2026-10-10", "injury_status": None},
         ])
         out = self._build(rows)
-        self.assertNotIn("null", out)
-        self.assertIn("10", out)
+        self.assertEqual(["10"], list(out))   # Number(null) is 0, so a bad guard makes a player 0
 
     def test_injury_status_null_preserved(self):
         # null injury_status must be kept, not dropped.

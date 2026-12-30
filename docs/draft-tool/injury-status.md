@@ -40,13 +40,14 @@ each entry has `{key, rows}` and rows are sorted ascending by `snapshotDate`.
 Pure; no network. `rows` is an entry's `.rows` array (or `null` / `[]`).
 `pricingDate` is `"YYYY-MM-DD"`.
 
-Returns `{result, before, after, changeDate}`:
+Returns `{result, before, after, changeDate, asOf}`; `asOf` is the date of his
+latest row, or null with no rows:
 
 | result      | meaning |
 |-------------|---------|
 | `changed`   | His latest status differs from his status on `pricingDate`; `after` is the latest status and `changeDate` the day it began |
 | `unchanged` | His latest status is the one he had on `pricingDate`, even if it moved and came back |
-| `unknown`   | No rows for this player, or `pricingDate` is earlier than the player's first row |
+| `unknown`   | No rows for this player, `pricingDate` is earlier than the player's first row, or his latest row is older than `pricingDate` (stalled job, or he left the feed) |
 
 **Same-day policy.** A row dated the same day as `pricingDate` is treated as
 "before" (part of the pricing snapshot, not after it).
@@ -58,9 +59,22 @@ Returns `{result, before, after, changeDate}`:
 Any pricing date before a player's first row returns `"unknown"` — the history
 does not cover the pricing window, so a change cannot be asserted.
 
+## Security approval
+
+The view runs with its owner's rights, so `monitoring_security_posture()` lists
+it. `config/security_approvals.json` names it as approved by Jeremy, with a hash
+of the migration and the rollback. Editing either file voids the whole list
+until the view is reviewed again and the entry updated.
+
+## Notes for part 2
+
+- Pass `pricingDate` as a Chicago calendar date.
+- Catch a rejected `loadInjuryStatus()` and show no flag.
+- Escape `injury_status` before it goes into HTML.
+
 ## Tests
 
-`tests/test_draft_news.py` — 24 tests (no network).
+`tests/test_draft_news.py` (no network).
 Registry: `tests/registry/draft_news.txt`, shard 3.
 
 Run: `python3 -m unittest tests.test_draft_news`
