@@ -246,8 +246,11 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
     available: Object.keys(prices.players),
     pos, prices: { ours: prices.ours, market: prices.market, platform: prices.platform, source: prices.source },
     ourFactor: pol.factor,
+    // Buy-limit options under test (JEG-2287); undefined = the board's rules.
+    upgradeRule: pol.upgradeRule, budgetRule: pol.budgetRule, benchWeight: pol.benchWeight,
   };
   const rosters = Array.from({ length: teams }, () => []);
+  state.myRoster = rosters[me];
   const ours = { buys: [], pushWins: 0, aboveValue: 0, aboveValueDollars: 0, aboveWalkAway: 0, drained: 0 };
   const rivalSales = [];
   const sales = [];

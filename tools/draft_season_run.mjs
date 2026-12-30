@@ -5,6 +5,7 @@
 //   node tools/draft_season_run.mjs status    chunks done; never shows a score
 //   node tools/draft_season_run.mjs summary   the verdict; refuses until every chunk is in
 //   node tools/draft_season_run.mjs time --world wrong --arm buy --drafts 3    speed of ONE arm
+//   DRAFT_SEASON_TEST=upgrade node tools/draft_season_run.mjs start    the JEG-2287 test instead of the planner's
 //   DRAFT_SEASON_SMOKE=1 node tools/draft_season_run.mjs start    proves start, stop and resume; saves no scores
 //   node tools/draft_season_run.mjs repeat --seed 2 --from 0    buy limit against round 1's saved drafts
 // Stop with Ctrl-C and start again: finished chunks are kept. At most 2
@@ -18,14 +19,29 @@ import { DEFAULT_RIVALS, RIVAL_BID_MODELS, simulate, truthWorld, uniform } from 
 import { claimOrder, inputProblems, LEAGUE, madeUpSeason, market, priceErrors, PRIVATE, REAL, realSeason, ROOT, sha256, worldPoints } from "./draft_season_data.mjs";
 import { playSeason, prepareSeason } from "./draft_season_judge.mjs";
 
-export const SEEDS = [228801, 228802];
-export const ARMS = {
-  buy: { name: "Buy limit", rule: "B", factor: "personal" },
-  set: { name: "Planner, set bench (0.35)", rule: "plan", factor: "personal", benchWeight: 0.35 },
-  built: { name: "Planner as built", rule: "plan", factor: "personal", benchWeight: 1 },
-  half: { name: "Planner, half bench", rule: "plan", factor: "personal", benchWeight: 0.5 },
+// Two tests share this judge. DRAFT_SEASON_TEST picks one; each has its own
+// arms, never-used seeds, pass bar and run folder. "key" is the only arm that
+// can pass. The upgrade test's plan is in
+// docs/draft-tool/learnings/2026-12-29-jeg-2287-season-retest.md.
+export const TESTS = {
+  planner: { seeds: [228801, 228802], gain: 1, perSeed: 300, maxPerSeed: 600, key: "set", runs: "runs", arms: {
+    buy: { name: "Buy limit", rule: "B", factor: "personal" },
+    set: { name: "Planner, set bench (0.35)", rule: "plan", factor: "personal", benchWeight: 0.35 },
+    built: { name: "Planner as built", rule: "plan", factor: "personal", benchWeight: 1 },
+    half: { name: "Planner, half bench", rule: "plan", factor: "personal", benchWeight: 0.5 },
+  } },
+  upgrade: { seeds: [228701, 228702], gain: 0.25, perSeed: 600, maxPerSeed: 1200, key: "up", runs: "runs_upgrade", arms: {
+    buy: { name: "Buy limit", rule: "B", factor: "personal" },
+    up: { name: "Upgrades priced at what they add", rule: "B", factor: "personal", upgradeRule: true },
+    buy120: { name: "Buy limit x1.2", rule: "B", factor: "personal", scale: 1.2 },
+    up120: { name: "Upgrades, x1.2", rule: "B", factor: "personal", upgradeRule: true, scale: 1.2 },
+  } },
 };
-export const PLAN = { gain: 1, seasons: 10, chunk: 25, perSeed: 300, perReal: 150, oldPerSeed: 150, maxPerSeed: 600, spreadAfter: 50, spreadCap: 7.5,
+const TEST = TESTS[process.env.DRAFT_SEASON_TEST || "planner"];
+if (!TEST) throw new Error(`DRAFT_SEASON_TEST must be one of ${Object.keys(TESTS).join(", ")}`);
+export const SEEDS = TEST.seeds, ARMS = TEST.arms;
+const KEY = TEST.key, OTHERS = Object.keys(ARMS).filter(a => a !== "buy");
+export const PLAN = { gain: TEST.gain, seasons: 10, chunk: 25, perSeed: TEST.perSeed, perReal: 150, oldPerSeed: 150, maxPerSeed: TEST.maxPerSeed, spreadAfter: 50, spreadCap: 7.5,
   claims: [1, 0, 2], maxLoad: 30, processes: 2 };
 // DRAFT_SEASON_DRY=<spread> tests the scheduler: made-up scores, no drafts, its
 // own folder, no waiting on load.
@@ -33,7 +49,7 @@ const DRY = Number(process.env.DRAFT_SEASON_DRY || 0);
 // DRAFT_SEASON_SMOKE=1 runs a few real drafts of the buy limit alone, on seeds
 // that are not in the test, and saves only that the rosters were filled.
 const SMOKE = !!process.env.DRAFT_SEASON_SMOKE;
-const RUNS = path.join(PRIVATE, SMOKE ? "smoke" : DRY ? "dry" : "runs"), SELF = new URL(import.meta.url).pathname;
+const RUNS = path.join(PRIVATE, SMOKE ? "smoke" : DRY ? "dry" : TEST.runs), SELF = new URL(import.meta.url).pathname;
 const CODE = ["tools/draft_season_run.mjs", "tools/draft_season_data.mjs", "tools/draft_season_judge.mjs", "tools/draft_sim.mjs", "tools/draft_planner.mjs",
   "app/draft/draft-engine.js", "app/draft/draft-core.js", "config/lineup_parameters.json", "data/inputs/weekly_projections_sleeper.csv.gz",
   "data/inputs/weekly_actuals_nflverse_2015_2025.csv.gz", "data/inputs/weekly_actuals_2024_2026.csv", "data/inputs/espn_weekly_projections_2026.csv",
@@ -49,7 +65,7 @@ function codeHash() {
 // ------------------------------------------------------------------- chunks
 export function chunkList(perSeed = PLAN.perSeed) {
   const out = [], add = (world, seed, n, half) => {
-    for (let from = 0; from < n; from += PLAN.chunk) out.push({ id: `${world}_${seed}_${from}`, world, seed, from, arms: from < half ? Object.keys(ARMS) : ["buy", "set"] });
+    for (let from = 0; from < n; from += PLAN.chunk) out.push({ id: `${world}_${seed}_${from}`, world, seed, from, arms: from < half ? Object.keys(ARMS) : ["buy", KEY] });
   };
   SEEDS.forEach(s => add("wrong", s, perSeed, PLAN.perSeed / 2));
   SEEDS.forEach(s => add("right", s, PLAN.perSeed, PLAN.perSeed / 2));
@@ -173,7 +189,7 @@ function spreadCheck() {
   if (SMOKE) return;
   const first = chunkList().filter(early);
   if (fs.existsSync(sizeFile) || !first.every(have)) return;
-  const { sd } = stats(first.flatMap(c => load(c).rows.map(r => r.set.claims1 - r.buy.claims1)));
+  const { sd } = stats(first.flatMap(c => load(c).rows.map(r => r[KEY].claims1 - r.buy.claims1)));
   save(sizeFile, { spread: sd, perSeed: sizeFor(sd) });
   console.log(`Spread after ${first.length * PLAN.chunk} drafts: ${sd.toFixed(1)} points a week. Values-wrong drafts per seed: ${sizeFor(sd)}.`);
 }
@@ -236,16 +252,16 @@ function summary() {
   const f = x => (x >= 0 ? "+" : "") + x.toFixed(2), show = s => `${f(s.mean)} +/- ${s.se.toFixed(2)} (${s.n})`;
   const worlds = [["wrong", "Values wrong"], ["right", "Values right"], ...REAL.map(y => [`real${y}`, String(y)]), ["real2026", "2026 (reported only)"], ["old", "Values wrong, older rivals"]];
   if (DRY) console.log("DRY RUN: made-up scores, not a result.");
-  console.log("\nPoints a week minus the buy limit, +/- 1 SE (drafts). Only the set bench can pass.\n");
-  console.log(`| World | ${["set", "built", "half"].map(a => ARMS[a].name).join(" | ")} |\n| --- | --- | --- | --- |`);
-  worlds.forEach(([w, name]) => console.log(`| ${name} | ${["set", "built", "half"].map(a => { const s = diff(rows(w), a); return s.n ? show(s) : "not run"; }).join(" | ")} |`));
+  console.log(`\nPoints a week minus the buy limit, +/- 1 SE (drafts). Only "${ARMS[KEY].name}" can pass.\n`);
+  console.log(`| World | ${OTHERS.map(a => ARMS[a].name).join(" | ")} |\n| --- | --- | --- | --- |`);
+  worlds.forEach(([w, name]) => console.log(`| ${name} | ${OTHERS.map(a => { const s = diff(rows(w), a); return s.n ? show(s) : "not run"; }).join(" | ")} |`));
   console.log("\n| World | Arm | Points a week | Average finish | Pickup starts a week, points each | Rosters not filled |\n| --- | --- | --- | --- | --- | --- |");
   worlds.forEach(([w, name]) => Object.keys(ARMS).forEach(a => {
     const r = rows(w).filter(x => x[a]).map(x => x[a]), mean = k => stats(r.map(x => x[k])).mean;
     if (r.length) console.log(`| ${name} | ${ARMS[a].name} | ${mean("claims1").toFixed(1)} | ${mean("finish").toFixed(1)} | ${mean("pickupStarts").toFixed(2)}, ${(mean("pickupPoints") / mean("pickupStarts")).toFixed(1)} | ${r.filter(x => !x.filled).length} |`);
   }));
-  const d = { wrong: diff(rows("wrong"), "set"), seeds: SEEDS.map(s => diff(rows("wrong", s), "set").mean), right: diff(rows("right"), "set"),
-    real: REAL.map(y => diff(rows(`real${y}`), "set").mean), claims0: diff(rows("wrong"), "set", 0).mean, claims2: diff(rows("wrong"), "set", 2).mean, old: diff(rows("old"), "set").mean };
+  const d = { wrong: diff(rows("wrong"), KEY), seeds: SEEDS.map(s => diff(rows("wrong", s), KEY).mean), right: diff(rows("right"), KEY),
+    real: REAL.map(y => diff(rows(`real${y}`), KEY).mean), claims0: diff(rows("wrong"), KEY, 0).mean, claims2: diff(rows("wrong"), KEY, 2).mean, old: diff(rows("old"), KEY).mean };
   const v = verdict(d), yes = x => (x ? "yes" : "no");
   console.log(`\n(a) values wrong at least +${PLAN.gain}, over 2 SE, above 0 on each seed (${d.seeds.map(f).join(", ")}): ${yes(v.pass.a)}`);
   console.log(`(b) values right not below 0 by over 2 SE: ${yes(v.pass.b)}`);
@@ -254,7 +270,7 @@ function summary() {
   console.log(`Older rivals keep the gain's sign (${f(d.old)}): ${yes(v.pass.rivals)}`);
   console.log(`Fail rules met: ${Object.entries(v.fail).filter(([, x]) => x).map(([k]) => ({ small: "gain too small to matter", right: "clearly worse when our values are right", real: "clearly worse in real seasons" }[k])).join("; ") || "none"}`);
   console.log(`\nVERDICT: ${v.result}`);
-  const other = (w, key) => show(stats(rows(w).map(r => r.set[key] - r.buy[key])));
+  const other = (w, key) => show(stats(rows(w).map(r => r[KEY][key] - r.buy[key])));
   console.log("\nSensitivity, not part of the verdict:");
   [["noBreakouts", "The setting before amendment 1, no breakouts"], ["noPlayedLevel", "Everything except step 4, the points-when-playing curve"]]
     .forEach(([key, name]) => console.log(`  ${name}: values wrong ${other("wrong", key)}, values right ${other("right", key)}`));

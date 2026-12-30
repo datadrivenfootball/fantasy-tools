@@ -72,6 +72,11 @@ const ALL = [
   { name: "A", rule: "A", factor: "personal" },
   { name: "planner", rule: "plan", factor: "personal", benchWeight: 1, named: true },
   { name: "planner half-bench", rule: "plan", factor: "personal", benchWeight: 0.5, named: true },
+  // JEG-2287 candidates: no bid scale, only how the buy limit values our roster.
+  { name: "B need-budget", rule: "B", factor: "personal", budgetRule: "need" },
+  { name: "B upgrade", rule: "B", factor: "personal", upgradeRule: true },
+  { name: "B upgrade+need", rule: "B", factor: "personal", upgradeRule: true, budgetRule: "need" },
+  { name: "B upgrade+need bench 0.25", rule: "B", factor: "personal", upgradeRule: true, budgetRule: "need", benchWeight: 0.25 },
 ];
 const want = a.variants ? a.variants.split(",") : null;
 const variants = ALL.filter(v => (want ? want.includes(v.name) : !v.named));
