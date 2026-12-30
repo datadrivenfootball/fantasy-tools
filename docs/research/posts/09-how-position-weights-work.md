@@ -486,7 +486,8 @@ chart.
 7. **The position-shares slider.** Readers can override the computed weights
    with manual position shares (VP-4.4, BE-2/MR-16). When set, the override
    rescales the computed starter and bench weights at that position to hit
-   the user's target share. This is a power-user feature; the defaults use
+   the user's target share. The projections have their own split, so there it
+   scales that split by the same change instead (JEG-1616). This is a power-user feature; the defaults use
    the computed weights.
 
 8. **The numbers move every week, and with pending method work.** They are

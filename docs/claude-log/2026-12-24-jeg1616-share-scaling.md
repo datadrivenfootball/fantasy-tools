@@ -13,6 +13,8 @@ ticket (Jeremy, 2026-12-24). Default values do not change.
 - `tests.test_jeg1616_share_scaling` on the pinned snapshot; the same module fails on the old rule (independent review of
   `a73bffba3`, which also checked partial, zero and extreme shares, 2-QB, and chart-only and projection-only mixes).
 - Default values: identical in 24 settings on 2026-12-24 live data, and in 36 snapshot settings (same review).
+- 2026-12-30: main merged with no conflicts. The values explainer covers default weights only, so its text still holds;
+  marked reviewed. The position-weights research post now says how the projections are scaled.
 
 ### Claimed, not confirmed
 - The rule on the published site: not merged yet.
