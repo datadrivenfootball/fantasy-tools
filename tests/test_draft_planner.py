@@ -30,6 +30,8 @@ const open = { QB: 1, RB: 1, WR: 1, TE: 0, FLEX: 1, BN: 1 };
 const plans = [60, 80, 200].map(b => { const x = bestPlan(small, open, b, -1, 1);
   return { budget: b, spent: x.spent, value: x.value, n: x.picks.length, best: brute(small, ['QB', 'RB', 'WR', 'FLEX', 'BN'], b, 1) }; });
 const broke = bestPlan(small, open, 4, -1, 1).fits;
+// One RB and no WR in the pool: the WR seat costs $1 and is worth nothing.
+const lone = pool([['RB', 50, 1]]), thin = [10, 2, 1].map(b => { const x = bestPlan(lone, { RB: 1, WR: 1 }, b, -1, 1); return [x.fits, x.spent, x.fits ? x.value : null]; });
 
 const players = {}, ours = {}, market = {}, platform = {}, values = {};
 let n = 0;
@@ -55,7 +57,7 @@ for (const benchWeight of [1, 0.5]) for (const truth of [false, true]) for (cons
   const mine = r.saleLog.filter(s => s.mine);
   drafts.push({ filled: r.filled, players: mine.length, spent: mine.reduce((t, s) => t + s.price, 0), least: Math.min(...mine.map(s => s.price)) });
 }
-process.stdout.write(JSON.stringify({ plans, broke, before, after: [heat.heat('RB', 1), heat.heat('WR', 1)], drafts,
+process.stdout.write(JSON.stringify({ plans, broke, thin, before, after: [heat.heat('RB', 1), heat.heat('WR', 1)], drafts,
   policies: POLICIES.map(p => p.rule) }));
 """
 
@@ -77,6 +79,7 @@ class RosterPlanner(unittest.TestCase):
                 self.assertLessEqual(p["value"], p["best"] + 1e-9)
                 self.assertGreaterEqual(p["value"], 0.9 * p["best"])
         self.assertFalse(self.d["broke"])  # $4 cannot fill five slots
+        self.assertEqual(self.d["thin"], [[True, 2, 50], [True, 2, 50], [False, 2, None]])
 
     def test_room_heat_follows_what_the_room_pays_at_that_position(self):
         self.assertEqual(self.d["before"], 1)

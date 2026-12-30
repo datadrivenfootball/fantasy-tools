@@ -49,7 +49,7 @@ export function bestPlan(pool, open, budget, exclude, benchWeight) {
   };
   const fill = lam => {
     const used = new Uint8Array(n), picks = [];
-    let spent = 0, value = 0;
+    let spent = 0, value = 0, short = 0;
     const starters = order(1, lam), bench = benchWeight === 1 ? starters : order(benchWeight, lam);
     const take = (list, slot, want, w, ok) => {
       let left = want;
@@ -60,11 +60,13 @@ export function bestPlan(pool, open, budget, exclude, benchWeight) {
         picks.push({ k, slot, v: w * val[k], c: cost[k] });
         spent += cost[k]; value += w * val[k];
       }
+      // Nobody left in the pool for a slot: a $1 player from outside it, worth nothing to us.
+      if (left > 0) { spent += left; short += left; }
     };
     ["QB", "RB", "WR", "TE"].forEach(p => take(starters, p, open[p] || 0, 1, q => q === p));
     take(starters, "FLEX", open.FLEX || 0, 1, q => q !== "QB");
     take(bench, "BN", open.BN || 0, benchWeight, () => true);
-    return { picks, spent, value, fits: spent <= budget };
+    return { picks, spent, value, short, fits: spent <= budget };
   };
   let plan = fill(0);
   if (!plan.fits) {
