@@ -266,6 +266,7 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
     Object.keys(t.open).forEach(s => { t.open[s] = simLeague.slots[s] - line.slots.filter(x => x === s).length; });
     t.open.BN -= line.slots.filter(x => !x).length;
     t.starts = line.starts;
+    t.starting = has.filter((_, i) => line.slots[i]);
   };
   if (narrow) state.teams.forEach(t => { t.starts = E.fillLineup(simLeague.slots, []).starts; });
   let nominator = Math.floor(uniform(seed, draft, "first") * teams);

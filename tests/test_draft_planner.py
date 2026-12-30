@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 JS = """
 import { simulate, POLICIES } from './tools/draft_sim.mjs';
 import { createRequire } from 'node:module';
-import { bestPlan, createPlanner } from './tools/draft_planner.mjs';
+import { bestPlan, createPlanner, openings } from './tools/draft_planner.mjs';
 const pool = rows => ({ n: rows.length, pos: rows.map(r => r[0]), val: rows.map(r => r[1]), cost: rows.map(r => r[2]) });
 // Every way to fill the slots within budget, for a small pool.
 function brute(p, slots, budget, w) {
@@ -45,6 +45,17 @@ for (const [pos, count, top] of [['QB', 30, 40], ['RB', 70, 60], ['WR', 90, 58],
 }
 const pos = Object.fromEntries(Object.entries(players).map(([k, p]) => [k, p.pos]));
 const prices = { players, ours, market, platform, values, source: Object.fromEntries(Object.keys(ours).map(k => [k, 'proj'])) };
+// RB/WR and WR/TE slots. Nobody is bought yet, then a WR is: he can sit in either, so an RB or a TE can still start.
+const two = { RBWR: 1, WRTE: 1 }, key = o => [o.RBWR, o.WRTE, o.FLEX].join('');
+const seats = [[], ['WR'], ['RB'], ['TE'], ['WR', 'RB'], ['RB', 'RB']].map(s => openings(two, s).map(key).sort());
+const three = openings({ RB: 1, RBWR: 1, WRTE: 1, FLEX: 1 }, ['RB', 'RB', 'WR']).map(key).sort();
+const flexBid = (vals, k, starting, slotsOpen) => {
+  const at = { w: 'WR', r: 'RB', t: 'TE', w2: 'WR' }, only = Object.fromEntries(Object.keys(vals).map(x => [x, at[x]]));
+  const px = { players: Object.fromEntries(Object.entries(only).map(([x, p]) => [x, { pos: p, name: x }])), ours: vals, market: vals, platform: vals, values: vals, source: Object.fromEntries(Object.keys(vals).map(x => [x, 'proj'])) };
+  return createPlanner(px, only).breakeven({ league: { teams: 2, budget: 200, minBid: 1, slots: two }, me: 0, pos: only, prices: px, available: Object.keys(vals),
+    teams: [{ id: 0, budgetLeft: 200, open: slotsOpen, starting, starts: { RB: true, WR: true, TE: true } }, { id: 1, budgetLeft: 60, open: { ...two }, starts: { RB: true, WR: true, TE: true } }] }, k);
+};
+const flex = { seats, three, wr: flexBid({ w: 30, r: 50, t: 1 }, 'w', [], { ...two }), second: flexBid({ r: 50, w2: 20, t: 1 }, 'w2', ['WR'], { RBWR: 0, WRTE: 1 }) };
 const heat = createPlanner(prices, pos);
 const before = heat.heat('RB', 1);
 const slots = { QB: 1, RB: 2, WR: 3, TE: 1, FLEX: 1, BN: 5 };
@@ -61,7 +72,7 @@ for (const benchWeight of [1, 0.5]) for (const truth of [false, true]) for (cons
   const mine = r.saleLog.filter(s => s.mine);
   drafts.push({ filled: r.filled, players: mine.length, spent: mine.reduce((t, s) => t + s.price, 0), least: Math.min(...mine.map(s => s.price)) });
 }
-process.stdout.write(JSON.stringify({ plans, broke, thin, before, after: [heat.heat('RB', 1), heat.heat('WR', 1)], drafts, told: [...told],
+process.stdout.write(JSON.stringify({ flex, plans, broke, thin, before, after: [heat.heat('RB', 1), heat.heat('WR', 1)], drafts, told: [...told],
   policies: POLICIES.map(p => p.rule) }));
 """
 
@@ -84,6 +95,13 @@ class RosterPlanner(unittest.TestCase):
                 self.assertGreaterEqual(p["value"], 0.9 * p["best"])
         self.assertFalse(self.d["broke"])  # $4 cannot fill five slots
         self.assertEqual(self.d["thin"], [[True, 2, 50], [True, 2, 50], [False, 2, None]])
+
+    def test_rb_wr_and_wr_te_slots_are_tried_every_way(self):
+        f = self.d["flex"]
+        self.assertEqual(f["seats"], [["110"], ["010", "100"], ["010"], ["100"], ["000"], []])
+        self.assertEqual(f["three"], ["001", "010", "100"])
+        self.assertEqual(f["wr"], 60)  # to the rival's limit: the RB can still start beside him. Once $0
+        self.assertEqual(f["second"], 0)  # the WR already bought moves over, so the last seat is for the better RB. Once $60
 
     def test_room_heat_follows_what_the_room_pays_at_that_position(self):
         self.assertEqual(self.d["before"], 1)
