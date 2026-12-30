@@ -200,12 +200,12 @@ footer.credits{max-width:1320px;margin:auto;padding-block:0 24px;padding-left:ma
   .auction .header-right{flex:1 1 0;justify-content:flex-end}
   .auction .header-right .up-now-hdr{min-height:36px;padding:0 8px;font-size:13px}
   .auction .hdr-pick{font-size:13px}
-  .auction nav.tabs{order:3;flex:1 0 100%;gap:2px;overflow-x:auto;scrollbar-width:none}
+  .auction nav.tabs{order:3;flex:1 0 100%;gap:2px;flex-wrap:wrap} /* a wide font takes a second row, never off the edge */
   .auction nav.tabs button{padding:0 9px;font-size:14px;min-height:44px;flex:none}
-  .auction .tabs-setup{border:0;gap:2px}
+  .auction .tabs-setup{display:contents}
 }
 @media(max-width:700px){.auction main{padding:10px 10px 60px}}
-@media(max-width:360px){.auction nav.tabs{gap:0}.auction .tabs-setup{gap:0}.auction nav.tabs button{padding:0 6px;font-size:13px}.auction .header-right{display:contents}.auction .header-right .up-now-hdr{margin-left:auto}.auction .hdr-pick{order:2}.auction .tag{white-space:normal}}
+@media(max-width:360px){.auction nav.tabs{gap:0}.auction nav.tabs button{padding:0 6px;font-size:13px}.auction .header-right{display:contents}.auction .header-right .up-now-hdr{margin-left:auto}.auction .hdr-pick{order:2}.auction .tag{white-space:normal}}
 
 /* The card. A rival line shorter than the scale still shows as a 3px stub. */
 .auction .block{background:var(--surface);border:1px solid var(--border);padding:0;font-variant-numeric:tabular-nums}
