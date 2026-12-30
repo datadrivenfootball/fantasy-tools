@@ -40,7 +40,7 @@
 //   - The season projections were pulled 2026-09-11, before the history starts
 //     (first row: 2026-10-09). pricingDate before the player's first row ->
 //     result "unknown" (not "new"; we cannot prove a change, only an absence).
-//   - The page does NOT load this module yet (part 1 of 2).
+//   - Loaded in index.html as of JEG-1675 part 2 (2026-12-30).
 (function (root) {
   "use strict";
 

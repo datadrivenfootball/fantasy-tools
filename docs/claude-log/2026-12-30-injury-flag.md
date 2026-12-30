@@ -1,0 +1,54 @@
+# JEG-1675 Part 2: injury flag display on the draft board
+
+Date: 2026-12-30
+
+## What was built
+
+Display-only injury flag in the draft board. Gated by `?beta=news` (off by
+default). No prices, rankings, bids, or saved state were changed.
+
+## Files changed
+
+- `app/draft/index.html` — added `<script src="draft-news.js">` before draft-flags.js
+- `pipelines/build_draft_page.py` — added `draft-news.js` to PAGE_FILES
+- `app/draft/draft-flags.js` — updated stale comment on the `news` flag
+- `app/draft/draft-news.js` — updated stale comment (module is now wired in)
+- `app/draft/draft-app.js` — added `pricingDateFor`, `fmtMonthDay`, `injuryFlagHtml`
+  helpers; flag in board row, nominations, snake row, snake recs, auction card,
+  values table; non-blocking `loadInjuryStatus()` call in `init()`
+- `app/draft/draft.css` — `.inj-flag { vertical-align: middle; margin-left: 3px }`
+- `docs/draft-tool/injury-status.md` — added Part 2 sections
+- `tests/test_draft_news.py` — 5 new pure-logic tests for display readiness
+- `tests/test_draft_injury_flag_render.py` — new headless browser test module (9 tests)
+- `tests/registry/draft_injury_flag_render.txt` — shard 5 registry entry
+
+## Key decisions
+
+**Pricing date per source.** `pricingDateFor(key)` maps `prices.source[key]`
+to `asOf.vegas`, `asOf.projections`, or `asOf.pullDate`. Manual overrides and
+analyst paste signals don't change pricing date; they adjust DDF Value or
+target/fade only.
+
+**Non-numeric keys skipped.** Keys like `fp:xxx` or `espn:xxx` are not in the
+injury DB (bigint), so `injuryFlagHtml` returns `""` for them.
+
+**Non-blocking load.** The load fires in `init()` after the board is ready,
+errors are caught with `console.warn`, and the re-render after load restores
+`sold-price` focus and cursor position.
+
+**Test bundle fix.** The initial bundle used for headless tests had only 2
+players and no projections for key 9001. With a tiny dataset the engine's
+market ranking logic does not assign a source, so `pricingDateFor` returned
+null and no flag appeared. Fixed by adding a projection to key 9001 and
+setting `asOf.projections = "2026-11-01"` (inside history), giving both
+players `source="proj"` and a valid pricing date.
+
+## Tests run
+
+- `tests.test_draft_news` (32 tests): OK
+- `tests.test_draft_injury_flag_render` (9 tests): OK
+- `tests.test_draft_flags` (12 tests): OK
+- `tests.test_draft_app_render`: OK
+- `tests.test_draft_nominations_render`: OK
+- `tests.test_draft_opponent_flags_render`: OK
+- `tests.test_draft_card`: OK

@@ -27,7 +27,8 @@ picks the smallest `sleeper_id` on ties so the selection is deterministic.
 
 ## JS module: `app/draft/draft-news.js`
 
-Not wired to the page yet (part 2 wires it in).
+Loaded in `app/draft/index.html` (added in JEG-1675 part 2, 2026-12-30).
+Also listed in `pipelines/build_draft_page.py` PAGE_FILES before `draft-flags.js`.
 
 ### `loadInjuryStatus({fetch})`
 
@@ -66,15 +67,47 @@ it. `config/security_approvals.json` names it as approved by Jeremy, with a hash
 of the migration and the rollback. Editing either file voids the whole list
 until the view is reviewed again and the entry updated.
 
-## Notes for part 2
+## Pricing date per player (part 2)
 
-- Pass `pricingDate` as a Chicago calendar date.
-- Catch a rejected `loadInjuryStatus()` and show no flag.
-- Escape `injury_status` before it goes into HTML.
+`pricingDateFor(key)` in `draft-app.js` resolves the pricing date from the
+model's source field for each player key:
+
+| `prices.source[key]` | pricing date used |
+|----------------------|-------------------|
+| `"vegas"` or `"vegas+proj"` | `bundle.asOf.vegas` |
+| `"proj"` | `bundle.asOf.projections` |
+| `"market"` | `bundle.asOf.pullDate` |
+| anything else / null | `null` → `"unknown"` |
+
+Non-numeric player keys (e.g. `fp:xxx`, `espn:xxx`) are skipped because the
+injury DB uses bigint.
+
+## Flag display (part 2)
+
+`injuryFlagHtml(key)` returns a `<span class="tag warn inj-flag">` only when
+`checkInjuryChange` returns `result: "changed"`.
+
+- **Changed status** (e.g. healthy → Out): label = `"<after> since <date>"`
+- **Recovery** (Out → null): label = `"Off IR since <date>"`
+- **Unknown or unchanged**: returns `""` (no DOM element added)
+
+The flag is placed inline after the player name in every rendering surface
+(board row, nomination list, snake row, snake recommendations, auction card,
+values table). Load is non-blocking: `board` is usable before data arrives;
+a failed or slow load leaves the board working with no flags and no uncaught
+error. The re-render after load preserves `sold-price` input focus and value.
 
 ## Tests
 
 `tests/test_draft_news.py` (no network).
 Registry: `tests/registry/draft_news.txt`, shard 3.
-
 Run: `python3 -m unittest tests.test_draft_news`
+
+`tests/test_draft_injury_flag_render.py` (headless browser, Playwright).
+Registry: `tests/registry/draft_injury_flag_render.txt`, shard 5.
+Run: `python3 -m unittest tests.test_draft_injury_flag_render`
+
+Covers: flag off (no request, identical output), changed + recovery flags,
+unknown/unchanged → no flag, HTTP 500 → board still works, XSS escaping,
+prices unchanged with flag on/off, sold-price focus preserved on re-render,
+no horizontal overflow at 320 px.
