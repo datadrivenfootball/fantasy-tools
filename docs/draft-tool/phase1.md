@@ -146,6 +146,15 @@ Undo and "Clear all sales" leave keepers alone; each goes with its own ×. Keepe
 
 Tests: `tests/test_draft_keepers.py`, `tests/test_draft_snake_keepers.py` (shard 4).
 
+### Rosters (JEG-2289)
+
+`draft-rosters.js` draws every team: a sortable table with our team on top, and a card per team whose total is the table's
+row. `measure()` makes both. In an auction, value gained is a player's pre-draft value minus the price paid; in a snake
+draft it is his value minus what his pick is worth, and Total value takes the place of Left and Can bid
+([snake.md](snake.md), "Rosters"). The auction's My roster is drawn here too; a snake draft has its own.
+
+Tests: `tests/test_draft_rosters.py`, `tests/test_draft_snake_rosters.py` (shard 4).
+
 ### League tendencies
 
 Past auction pastes (Yahoo, ESPN, Sleeper result pages) set a starting room
