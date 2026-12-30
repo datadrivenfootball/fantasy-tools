@@ -94,7 +94,8 @@ injury DB uses bigint.
 
 The flag is placed inline after the player name in every rendering surface
 (board row, nomination list, snake row, snake recommendations, auction card,
-values table). Load is non-blocking: `board` is usable before data arrives;
+values table). It follows the page's current flags, so a saved link can turn it
+on or off; the history loads once per page. Load is non-blocking: `board` is usable before data arrives;
 a failed or slow load leaves the board working with no flags and no uncaught
 error. The re-render after load preserves `sold-price` input focus and value.
 If another field has focus when the data arrives, there is no re-render, so

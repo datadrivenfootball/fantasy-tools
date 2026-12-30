@@ -19,7 +19,7 @@ default). No prices, rankings, bids, or saved state were changed.
 - `app/draft/draft.css` — `.inj-flag { vertical-align: middle; margin-left: 3px }`
 - `docs/draft-tool/injury-status.md` — added Part 2 sections
 - `tests/test_draft_news.py` — 5 new pure-logic tests for display readiness
-- `tests/test_draft_injury_flag_render.py` — new headless browser test module (11 tests)
+- `tests/test_draft_injury_flag_render.py` — new headless browser test module (12 tests)
 - `tests/registry/draft_injury_flag_render.txt` — shard 5 registry entry
 
 ## Key decisions
@@ -46,7 +46,7 @@ players `source="proj"` and a valid pricing date.
 ## Tests run
 
 - `tests.test_draft_news` (32 tests): OK
-- `tests.test_draft_injury_flag_render` (11 tests): OK
+- `tests.test_draft_injury_flag_render` (12 tests): OK
 - `tests.test_draft_flags` (12 tests): OK
 - `tests.test_draft_app_render`: OK
 - `tests.test_draft_nominations_render`: OK
@@ -65,3 +65,10 @@ players `source="proj"` and a valid pricing date.
   longer see the day before.
 
 Each has a test that fails on the version before this change.
+- **Saved links (Codex finding on `25de8b141`):** opening a saved link swaps the
+  page's flags without a reload. The flag now follows the current setting, and
+  the history loads the first time it is on.
+- **`tests/test_draft_values_flow.js`** failed on GitHub at `25de8b141`: it runs
+  `valuesHtml` on its own and had no stand-in for `injuryFlagHtml`. Added one; no
+  assertion changed.
+- All 53 draft suites in `tests/registry/draft_*.txt` pass after these changes.

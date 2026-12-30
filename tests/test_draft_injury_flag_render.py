@@ -376,6 +376,37 @@ class InjuryFlagRender(unittest.TestCase):
                 page.wait_for_selector("tr[data-key='9001'] .inj-flag")
                 self.assertEqual(self.errors, [])
 
+    # ------------------------------------------------------------------ 9b
+    def test_a_restored_link_turns_the_flags_on_and_off(self):
+        """Opening a saved link on Setup swaps the page's flags without a
+        reload: the injury flags must follow it both ways."""
+        def restore(page, link):
+            page.click("nav.tabs button[data-view='setup']")
+            page.fill("#open-link", link)
+            page.click("[data-act=open-link]")
+            page.wait_for_function("() => /Draft restored/.test(DraftApp.app.setup.linkMsg || '')")
+            page.click("nav.tabs button[data-view='board']")
+
+        calls = []
+
+        def handler(route):
+            calls.append(route.request.url)
+            _inj_route_ok(_ROWS_CHANGED)(route)
+
+        page = self._open(beta="", routes={"**/draft_injury_status**": handler})
+        page.wait_for_function("() => DraftApp.app.token")
+        token = page.evaluate("DraftApp.app.token")
+        self.assertEqual(calls, [])
+        restore(page, "https://example.com/draft/?beta=news#s=" + token)
+        page.wait_for_selector("tr[data-key='9001'] .inj-flag")
+        restore(page, "https://example.com/draft/#s=" + token)
+        page.wait_for_selector("tr[data-key='9001']")
+        self.assertEqual(page.query_selector_all(".inj-flag"), [])
+        restore(page, "https://example.com/draft/?beta=news#s=" + token)
+        page.wait_for_selector("tr[data-key='9001'] .inj-flag")
+        self.assertEqual(len(calls), 1, "the history is asked for once per page")
+        self.assertEqual(self.errors, [])
+
     # ------------------------------------------------------------------ 10
     def test_date_is_the_stored_day_in_every_time_zone(self):
         """A reader in Auckland sees the same day as one in Chicago."""

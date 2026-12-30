@@ -37,6 +37,7 @@
     seats: null, // snake: which pick each player holds (DraftCore.snakeSeats)
     snakeCalc: null, snakeMsg: null, snakeAsk: null, leagueDraft: null, inflOpen: null,
     buyer: null, // buyer: team index chosen in "Sold to", before the sale is saved
+    injuryAsked: false, // the injury history is asked for once per page
     injuryStatus: null }; // Map<number, entry> from DraftNews.loadInjuryStatus, or null until loaded
 
   // Rank delta that marks a player target or fade (JEG-1678, 2026-12-10: A).
@@ -1286,12 +1287,37 @@
     return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   }
 
+  function newsOn() { return !!(app.flags && app.flags.isOn("news") && root.DraftNews); }
+
+  // Loads the injury history once, the first time the page is drawn with the
+  // news flag on: at start, or when a saved link turns it on. A failed or slow
+  // load leaves the board working with no flags and no uncaught error.
+  // Redraws once on arrival, unless someone is typing in a field a redraw would
+  // clear: the flags then show with the next redraw.
+  function loadInjuries() {
+    if (app.injuryAsked || !newsOn()) return;
+    app.injuryAsked = true;
+    root.DraftNews.loadInjuryStatus().then(function (map) {
+      app.injuryStatus = map;
+      var active = doc.activeElement, focusedId = active && active.id;
+      if (active && focusedId !== "sold-price" && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
+      render();
+      // restore sold-price focus and cursor (render() does not handle it)
+      if (focusedId === "sold-price") {
+        var el = $("sold-price");
+        if (el) { el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); }
+      }
+    }).catch(function (err) {
+      if (root.console) root.console.warn("[draft-news] injury load failed:", err);
+    });
+  }
+
   // Returns the HTML fragment for the injury flag (or "" when nothing to show).
   // Only "changed" results show; "unknown" and "unchanged" return "".
   // Keys that are not pure integers (fp:xxx, espn:xxx) can't match the injury
   // DB (bigint player_key) and also return "".
   function injuryFlagHtml(key) {
-    if (!app.injuryStatus || !root.DraftNews) return "";
+    if (!app.injuryStatus || !newsOn()) return "";
     var numKey = Number(key);
     if (!isFinite(numKey) || String(numKey) !== String(key)) return "";
     var entry = app.injuryStatus.get(numKey);
@@ -1887,6 +1913,7 @@
       credits.textContent = [(app.bundle.season ? app.bundle.season + " data." : "")].concat(app.bundle.credits || [])
         .concat(app.fixedModel ? [] : ["Projections: FantasyPros (fantasypros.com)", "Season props: DraftKings and FanDuel lines"]).filter(Boolean).join(" · ");
     }
+    loadInjuries();
   }
 
   function fatal(err) {
@@ -2254,26 +2281,6 @@
       Le.begin(token);
       rebuild();
       render();
-      // Injury flags (JEG-1675 part 2): load after the board is ready.
-      // Gated by ?beta=news. A failed or slow load leaves the board working
-      // with no flags and no uncaught error. Re-renders once on arrival, unless
-      // someone is typing in a field a redraw would clear: the flags then show
-      // with the next redraw.
-      if (app.flags && app.flags.isOn("news") && root.DraftNews) {
-        root.DraftNews.loadInjuryStatus().then(function (map) {
-          app.injuryStatus = map;
-          var active = doc.activeElement, focusedId = active && active.id;
-          if (active && focusedId !== "sold-price" && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
-          render();
-          // restore sold-price focus and cursor (render() does not handle it)
-          if (focusedId === "sold-price") {
-            var el = $("sold-price");
-            if (el) { el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); }
-          }
-        }).catch(function (err) {
-          if (root.console) root.console.warn("[draft-news] injury load failed:", err);
-        });
-      }
       return saveLink();
     }).then(function () { Le.start(); return app; }, fatal);
     DraftApp.ready = app.ready;
