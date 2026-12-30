@@ -506,12 +506,18 @@ class Leagues(board.SnakeBoardPage):
         self.server.touch(row, picks=[sale(1)])
         page.reload()
         page.wait_for_function(board.READY)
-        page.wait_for_function("document.querySelector('#league-bar').className === 'bad'")
-        self.assertEqual(self.picks(page), [sale(0)])
-        self.assertEqual(row["state"]["picks"], [sale(1)])
+        # Nothing here that the account has not had: the newer copy opens, and says so.
+        page.wait_for_function("document.querySelector('#lg-bar-state').textContent === 'Opened the newer copy from your account.'")
+        self.assertEqual(self.picks(page), [sale(1)])
+        self.assertEqual((row["version"], row["state"]["picks"]), (2, [sale(1)]))  # opened, not sent back
+        self.assertEqual(self.drafts_here(page), [])
         page.click("#lg-bar-go")
-        self.assertTrue(page.is_visible("#lg-choice"))
+        self.assertFalse(page.is_visible("#lg-choice"))
         self.assertEqual(page.evaluate("document.activeElement.id"), "lg-title")
+        self.sell(page, 2)  # and the next change saves on top of it
+        self.idle(page)
+        self.assertEqual(row["state"]["picks"], [sale(1), sale(2)])
+        self.assertEqual(self.bar(page), "Saved to your account.")
 
     def test_coming_back_to_the_page_looks_for_a_newer_copy_before_a_change(self):
         row = self.server.add(ME, "Home", [sale(0)])
@@ -520,8 +526,26 @@ class Leagues(board.SnakeBoardPage):
         page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
         self.assertEqual(self.bar(page), "Saved to your account.")  # looked a moment ago
         page.evaluate("() => { const now = Date.now; Date.now = () => now() + 60000; document.dispatchEvent(new Event('visibilitychange')); }")
+        page.wait_for_function("DraftApp.app.state.picks[0][0] === '%s'" % KEYS[1])
+        self.assertFalse(page.is_visible("#lg-choice"))
+        self.assertIn("Opened the newer copy from your account", self.card(page))
+        self.assertEqual(row["state"]["picks"], [sale(1)])
+
+    def test_a_change_made_while_looking_is_asked_about(self):
+        row = self.server.add(ME, "Home", [sale(0)])
+        page = self.signed_in(open_="Home")
+        self.server.touch(row, picks=[sale(1)])
+        # The answer waits until a sale has been made here.
+        page.evaluate("""() => { const f = window.fetch, now = Date.now; Date.now = () => now() + 60000;
+          window.fetch = (u, i) => /id=eq/.test(u) && !window.go ? new Promise(r => { window.go = () => r(f(u, i)); }) : f(u, i);
+          document.dispatchEvent(new Event('visibilitychange')); }""")
+        page.wait_for_function("!!window.go")
+        self.sell(page, 5)
+        page.evaluate("window.go()")
         page.wait_for_selector("#lg-choice")
-        self.assertEqual(self.picks(page), [sale(0)])
+        self.assertEqual(self.picks(page), [sale(0), sale(5)])
+        self.assertEqual(row["state"]["picks"], [sale(1)])
+        self.assertEqual(self.drafts_here(page), [["Home", [KEYS[0], KEYS[5]]]])
 
     def test_two_tabs_with_two_leagues_never_cross(self):
         self.server.add(ME, "Home", [sale(0)])

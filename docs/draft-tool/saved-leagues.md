@@ -117,7 +117,8 @@ Neither is written for someone who never signed in.
 
 | Case | What happens |
 | --- | --- |
-| Newer version in the account (another device or tab), found on a save, on load, or on coming back to the page after 30 seconds | "This page" or "Your account", each with its count and last player. The one not chosen is listed under "Only in this browser" |
+| Newer version in the account (another device or tab), and nothing here that is not saved | Does not ask. The newer copy opens, and the page says so |
+| Newer version in the account, and changes here that are not saved, found on a save, on load, or on coming back to the page after 30 seconds | "This page" or "Your account", each with its count and last player. The one not chosen is listed under "Only in this browser" |
 | Changed while signed out | The same question. By then the page may hold another league, so it is never sent unasked |
 | Changed, then the sign-in ran out | Sent after the next sign-in if the version is the same |
 | A draft from before signing in, or from a link | "Save it as a league". Opening a league first keeps it in the list |

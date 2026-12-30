@@ -126,7 +126,7 @@
       // Changed while signed out: not the same as a draft that only loads then.
       var now = canon(app.state);
       if (cur.id && !userId() && cur.last !== null && now !== cur.last) cur.out = true;
-      if (cur.last !== null && now !== cur.last && !gone) note = null; // about the draft before this change
+      if (cur.last !== null && now !== cur.last) { cur.fresh = false; if (!gone) note = null; } // about the draft before this change
       cur.last = now;
       persist();
       sync();
@@ -185,6 +185,10 @@
         }
         var known = version(d);
         if (canon(r.league.state) === canon(app.state)) attach(d, r.league);
+        // Nothing here that the account has not had: the newer copy opens by itself.
+        else if (r.league.version > known && d.base === canon(app.state) && !d.out && !busy) {
+          return become(Object.assign(savedDraft(r.league), { fresh: true }), r.league.state, "Opened the newer copy from your account. It was changed on another device or in another tab.");
+        }
         else if (r.league.version !== known || d.out) { d.checked = true; d.error = null; d.choice = { current: r.league, out: r.league.version === known }; }
         else { attach(d, r.league); persist(); return sync(); }
         persist();
@@ -509,7 +513,7 @@
       if (cur.choice) return { bad: true, text: cur.choice.out ? "Changed here while you were signed out. Choose which copy to keep." : "Changed on another device or in another tab. Choose which copy to keep." };
       if (cur.error) return { bad: true, text: (dirty() ? "Not saved to your account. " : "Your account could not be checked. ") + why(cur.error) };
       if (cur.checking && !cur.checked) return { text: "Checking your account\u2026" };
-      return dirty() ? { text: "Saving\u2026" } : { text: "Saved to your account." };
+      return dirty() ? { text: "Saving\u2026" } : { text: cur.fresh ? "Opened the newer copy from your account." : "Saved to your account." };
     }
 
     // ----------------------------------------------------------------- card
