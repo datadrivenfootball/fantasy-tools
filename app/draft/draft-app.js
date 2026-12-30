@@ -926,7 +926,7 @@
     if (su.url) {
       h += '<p class="small" id="paste-steps">Open <a href="' + esc(su.url) + '" target="_blank" rel="noopener" id="settings-link">your league\'s settings page</a>, select all, copy, and paste it here.</p>';
     } else h += '<p class="small muted">Yahoo, or a private league: open the league\'s settings page, select all, copy, and paste it here.</p>';
-    h += '<div class="pastes"><div><label for="league-paste">1. Settings page</label><textarea id="league-paste" aria-label="League settings page text" placeholder="Paste the league settings page here">' + esc(su.paste) + "</textarea>" +
+    h += '<div class="pastes"><div><label for="league-paste">Settings page</label><textarea id="league-paste" aria-label="League settings page text" placeholder="Paste the league settings page here">' + esc(su.paste) + "</textarea>" +
       '<button type="button" data-act="read-paste">Read settings</button></div>' + teamsPasteHtml() + "</div>" + teamsReadHtml();
     if (su.read) {
       h += '<div id="paste-read"><p class="small"><b>What we read</b> (' + esc(su.read.platform || "unknown site") + ")</p><div class=\"row\">" +
@@ -1016,7 +1016,7 @@
   // app.setup.teams: {text, error, read: {before, after, note}}, for this visit only.
   function teamsPasteHtml() {
     var tp = app.setup.teams || {};
-    return '<div><label for="teams-paste">2. Teams or managers page</label><textarea id="teams-paste" placeholder="Paste the page that lists every team and its manager">' + esc(tp.text) + "</textarea>" +
+    return '<div><label for="teams-paste">Teams or managers page</label><textarea id="teams-paste" placeholder="Paste the page that lists every team and its manager">' + esc(tp.text) + "</textarea>" +
       '<button type="button" id="teams-read" data-act="read-teams">Read teams</button></div>';
   }
   function namesOf(teams) { return teams.map(function (t) { return t.manager ? { name: t.name, manager: t.manager } : { name: t.name }; }); }
