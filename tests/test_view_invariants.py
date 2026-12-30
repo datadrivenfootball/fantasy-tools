@@ -32,7 +32,9 @@ starter slice at the bench rate must fail.
 from __future__ import annotations
 
 import json
+import sys
 import unittest
+from unittest import mock
 
 from tests.test_published_league_settings_render import APP, _server
 from tests import _render_env  # noqa: E402
@@ -96,65 +98,98 @@ def _label(scoring, teams, roster, share):
     return f"{scoring}/{teams}" + ("/custom" if roster else "") + (f"/bench{share}pct" if share is not None else "")
 
 
+def _read_setting(browser, url, setting, overrides, views, errors):
+    """{label: {view: READ result}} for one setting, plus its lagging charts under "_lagging"."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+    scoring, teams, roster, share = setting
+    label, out = _label(*setting), {}
+    page = browser.new_page()
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    for pattern, body in (overrides or {}).items():
+        page.route(pattern, _serve(body))
+    page.goto(url, wait_until="networkidle")
+    try:
+        page.wait_for_function("() => window.TradeValueCurveHarness && window.TradeValueCurveDiagnostics", timeout=30000)
+    except PlaywrightTimeout as exc:
+        status = page.locator("#curve-status").text_content(timeout=2000) or ""
+        if "unavailable" not in status:
+            raise PlaywrightTimeout(f"chart never finished ({status[:160]})") from exc
+        errors.append(f"{label}: chart never finished ({status[:160]})")  # the page answered: it refused to draw
+        page.close()
+        return {"_lagging": {}}
+    page.evaluate("([s, t]) => { const c = window.TradeValueCurveControls; c.setScoring(s); c.setTeams(t); }",
+                  [scoring, teams])
+    for key, value in (roster or {}).items():
+        page.evaluate("""([k, v]) => { const i = document.querySelector(`[data-roster-key="${k}"]`);
+                          i.value = v; i.dispatchEvent(new Event('change')); }""", [key, value])
+    if share is not None:
+        page.evaluate("(s) => window.TradeValueCurveControls.setBenchShare(s)", share)
+
+    def read_views(keys=None):
+        got = {}
+        for view in views:
+            page.locator(f'#viewModeTabs [data-view-mode="{view}"]').click()
+            res = page.evaluate(READ)
+            if keys is not None:
+                res["maps"] = {k: m for k, m in res["maps"].items() if k.replace("_vorp", "") in keys}
+            got[view] = res
+        return got
+
+    out[label] = read_views()
+    # JEG-1176 / JEG-1614: a chart serving an older week is left out
+    # of the default week view. Read it in its own week's view
+    # (tests/_week_view.py); with no view for its week it is lagging.
+    vorp_maps = out[label].get("vorp", next(iter(out[label].values())))["maps"]
+    absent = [k for k in PUBLISHED + PROJECTIONS
+              if not vorp_maps.get(k) and not vorp_maps.get(f"{k}_vorp")]
+    own = own_week_reads(page, absent, read_views, label, "view invariants not checked in the browser")
+    for week, got in own["reads"].items():
+        out[f"{label}/week{week}"] = got
+    out["_lagging"] = {label: set(own["lagging"])}
+    page.close()
+    return out
+
+
 def _sweep(settings, overrides=None, views=("indexed", "vorp", "adj")):
-    """{label: {view: READ result}} for each setting."""
+    """{label: {view: READ result}} for each setting.
+
+    JEG-2310: on a busy Mac the browser can stop drawing, and a click then never returns although a view change takes
+    0.2 s. A setting that times out is read once more in a new browser. Only a timeout is: what a page draws is judged
+    in verify(), on the read that finished. Once a setting times out twice the page itself is broken, so the settings
+    after it get one try."""
     try:
         from playwright.sync_api import Error as PlaywrightError
+        from playwright.sync_api import TimeoutError as PlaywrightTimeout
         from playwright.sync_api import sync_playwright
     except Exception as exc:
         raise _render_env.unavailable(f"Playwright is not available: {exc}") from exc
-    out, errors = {}, []
+    out, errors = {"_lagging": {}}, []
     with _server() as url, sync_playwright() as playwright:
-        try:
-            browser = playwright.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_chromium(playwright))
-        except PlaywrightError as exc:
-            raise _render_env.unavailable(f"Chromium is not available: {exc}") from exc
-        try:
-            for scoring, teams, roster, share in settings:
-                page = browser.new_page()
-                page.on("pageerror", lambda e: errors.append(str(e)))
-                for pattern, body in (overrides or {}).items():
-                    page.route(pattern, _serve(body))
-                page.goto(url, wait_until="networkidle")
-                try:
-                    page.wait_for_function("() => window.TradeValueCurveHarness && window.TradeValueCurveDiagnostics",
-                                           timeout=30000)
-                except PlaywrightError:
-                    status = page.evaluate("() => document.querySelector('#curve-status')?.textContent || ''")
-                    errors.append(f"{_label(scoring, teams, roster, share)}: chart never finished ({status[:160]})")
-                    page.close()
-                    continue
-                page.evaluate("([s, t]) => { const c = window.TradeValueCurveControls; c.setScoring(s); c.setTeams(t); }",
-                              [scoring, teams])
-                for key, value in (roster or {}).items():
-                    page.evaluate("""([k, v]) => { const i = document.querySelector(`[data-roster-key="${k}"]`);
-                                      i.value = v; i.dispatchEvent(new Event('change')); }""", [key, value])
-                if share is not None:
-                    page.evaluate("(s) => window.TradeValueCurveControls.setBenchShare(s)", share)
-                label = _label(scoring, teams, roster, share)
+        def launch():
+            try:
+                return playwright.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_chromium(playwright))
+            except PlaywrightError as exc:
+                raise _render_env.unavailable(f"Chromium is not available: {exc}") from exc
 
-                def read_views(keys=None):
-                    got = {}
-                    for view in views:
-                        page.locator(f'#viewModeTabs [data-view-mode="{view}"]').click()
-                        res = page.evaluate(READ)
-                        if keys is not None:
-                            res["maps"] = {k: m for k, m in res["maps"].items() if k.replace("_vorp", "") in keys}
-                        got[view] = res
-                    return got
-
-                out[label] = read_views()
-                # JEG-1176 / JEG-1614: a chart serving an older week is left out
-                # of the default week view. Read it in its own week's view
-                # (tests/_week_view.py); with no view for its week it is lagging.
-                vorp_maps = out[label].get("vorp", next(iter(out[label].values())))["maps"]
-                absent = [k for k in PUBLISHED + PROJECTIONS
-                          if not vorp_maps.get(k) and not vorp_maps.get(f"{k}_vorp")]
-                own = own_week_reads(page, absent, read_views, label, "view invariants not checked in the browser")
-                for week, got in own["reads"].items():
-                    out[f"{label}/week{week}"] = got
-                out.setdefault("_lagging", {})[label] = set(own["lagging"])
-                page.close()
+        browser, retry = launch(), True
+        try:
+            for setting in settings:
+                for last in ((False, True) if retry else (True,)):
+                    try:
+                        got = _read_setting(browser, url, setting, overrides, views, errors)
+                        break
+                    except PlaywrightTimeout as exc:
+                        why = str(exc).splitlines()[0]
+                        browser.close()
+                        browser = launch()
+                        if last:
+                            retry, got = False, {"_lagging": {}}
+                            errors.append(f"{_label(*setting)}: timed out: {why}")
+                        else:
+                            print(f"{_label(*setting)}: {why}; reading it again in a new browser", file=sys.stderr)
+                out["_lagging"].update(got.pop("_lagging"))
+                out.update(got)
         finally:
             browser.close()
     out["_errors"] = errors
@@ -260,6 +295,31 @@ class ViewInvariants(unittest.TestCase):
             live = lambda keys: sum(1 for k in keys if k.replace("_vorp", "") not in skip)
             expected += live(PUBLISHED) * 3 + live(RAW_VORP) + live(PROJECTIONS)
         self.assertGreaterEqual(len(self.measured), expected)
+
+    def test_a_stalled_browser_gets_one_more_try(self):
+        from playwright.sync_api import Locator
+        from playwright.sync_api import TimeoutError as PlaywrightTimeout
+        stall, click, setting = PlaywrightTimeout("Locator.click: Timeout 30000ms exceeded."), Locator.click, SETTINGS[0]
+        clicks = []
+
+        def stalls_once(locator, *args, **kwargs):
+            clicks.append(locator)
+            if len(clicks) == 2:  # part way through the setting
+                raise stall
+            return click(locator, *args, **kwargs)
+
+        with mock.patch.object(Locator, "click", stalls_once):
+            swept = _sweep([setting])
+        self.assertEqual(swept["_errors"], [])
+        self.assertEqual(swept[_label(*setting)], self.swept[_label(*setting)])
+        # Two stalls fail the setting, and the settings after it get one try each.
+        a, b, c = (_label(*s) for s in SETTINGS[:3])
+        reads = mock.Mock(side_effect=[stall, stall, stall, {c: {}, "_lagging": {}}])
+        with mock.patch(f"{__name__}._read_setting", reads):
+            swept = _sweep(SETTINGS[:3])
+        self.assertEqual(swept["_errors"], [f"{label}: timed out: {stall}" for label in (a, b)])
+        self.assertEqual((reads.call_count, c in swept), (4, True))
+        self.assertEqual(len(verify({"_errors": swept["_errors"]})[0]), 2)
 
     def test_guard_fails_on_broken_engines(self):
         from tests.test_published_league_settings_render import APP as _APP
