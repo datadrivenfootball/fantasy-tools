@@ -20,6 +20,7 @@
   // (JEG-1676). With the flag off nothing below draws or computes.
   var F = root.DraftFlags, N = root.DraftNominations, So = root.DraftSold;
   var Dr = null; // the auction's Drafted screen (draft-drafted.js), made in init()
+  var Ke = null; // the Keepers card on Setup (draft-keepers.js), made in init()
   var Ro = null; // the auction's Rosters and My roster (draft-rosters.js), made in init()
   var doc = root.document;
   var ROW_LIMIT = 150;
@@ -172,6 +173,7 @@
   function rebuild() {
     root.DraftCard.closeInfo();
     if (Dr) { Dr.reset(); if (!isSnakeDraft()) app.soldTeam = "ALL"; }
+    if (Ke) Ke.reset();
     app.buyer = null; app.refusal = null; // a team picked for the old league may be another team in the new one, or none
     if (app.bundle && app.bundle.keyAliases && app.state) {
       migrateStateKeys(app.state, app.bundle.keyAliases);
@@ -945,6 +947,8 @@
       '<div class="kpis"><div class="kpi"><span>Room total</span><b class="big" id="room-total">$' + room + '</b></div><div class="kpi"><span>Roster spots</span><b class="big">' +
       lg.teams.length * C.SLOT_KEYS.reduce(function (t, k) { return t + lg.slots[k]; }, 0) + "</b></div></div></div>";
     }
+
+    if (!snake) h += Ke.html();
 
     h += '<div class="card stack"><h2>4. Save and reopen</h2><p class="small muted">The whole draft is in the link: league, ' + (snake ? "draft order, every pick" : "budgets, every sale") + ' and every override. Copy it any time; opening it restores this exact state. Nothing is stored on a server.</p>' +
       '<div class="row"><button type="button" class="primary" data-act="copy-link">Copy link</button><button type="button" data-act="reset-draft">Clear all ' + (snake ? "picks" : "sales") + '</button></div>' +
@@ -1955,8 +1959,9 @@
   function bind() {
     if (app.bound) return;
     app.bound = true;
-    if (root.DraftCard) { root.DraftCard.initInfoPop(doc); root.DraftCard.initFields(doc, Object.assign({}, FIELDS, Dr.fields)); }
+    if (root.DraftCard) { root.DraftCard.initInfoPop(doc); root.DraftCard.initFields(doc, Object.assign({}, FIELDS, Dr.fields, Ke.fields)); }
     Dr.bind();
+    Ke.bind();
     Ro.bind();
     doc.addEventListener("click", onClick);
     doc.addEventListener("input", onInput);
@@ -1978,6 +1983,7 @@
     app.now = o.now == null ? null : o.now;
     app.preview = !!o.preview;
     if (!Dr) Dr = root.DraftDrafted.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems });
+    if (!Ke) Ke = root.DraftKeepers.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems });
     if (!Ro) Ro = root.DraftRosters.create({ app: app, esc: esc, player: player, render: render });
     // Flags in the fragment (a preview link) win over ?beta=.
     var fragBeta = F && root.location ? F.betaFromLink(root.location.hash) : null;

@@ -134,6 +134,23 @@ nothing. `TE Premium (PPR)` rows (ambiguous total vs bonus) are skipped.
 Import sources: Sleeper `bonus_rec_te` key, ESPN stat 53 slot-6 override
 (TE rate less base rate), Yahoo/Sleeper paste TE premium reception rows.
 
+### Keepers (JEG-2296)
+
+Setup section between 3 (draft capital) and 4 (save/reopen), auction only.
+`draft-keepers.js` (DraftKeepers) adds an entry row (Player, Team, Price)
+that always produces a keeper pick (flag 2). No checkbox, no K hint; button
+always reads "Add keeper". Team stays filled after each add; focus returns to
+Player. Below the entry row: keepers grouped by team, each with an in-place
+price field and a × that uses the shared `#del` popup from index.html plus
+Undo. Paste-several textarea accepts one line per "Player, Team, Price"
+(comma or tab, optional $); "me"/"you"/"us" maps to our team. Same-name
+players are reported, never guessed. Bad lines stay in the box with a reason.
+Board Undo (U key) passes over keepers; `lastSaleAt()` already skips flag-2/3
+picks. The note in `draft-league.js` that said "enter kept players as sales"
+now reads "open the Keepers card on Setup to add them".
+
+Tests: `tests/test_draft_keepers.py` (shard 4).
+
 ### League tendencies
 
 Past auction pastes (Yahoo, ESPN, Sleeper result pages) set a starting room
