@@ -42,7 +42,6 @@ import sys
 import tempfile
 import urllib.request
 from collections import Counter, defaultdict
-from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -52,6 +51,7 @@ import bake_players  # noqa: E402
 bake_players.RZ_OUTLIER_RATIO = 0.60   # the hold these numbers are about; off in the bake since JEG-2190
 import cbsros_games  # noqa: E402
 from games_remaining import canonical_team, load_byes  # noqa: E402
+from timestamps import parse_iso_timestamp  # noqa: E402
 
 PLAYERS = "data/fixtures/current/players.json"
 SCORINGS = ("standard", "half_ppr", "ppr")
@@ -82,7 +82,7 @@ def rest(table, query):
 
 
 def when(text):
-    return datetime.fromisoformat(text.replace("Z", "+00:00"))
+    return parse_iso_timestamp(text)
 
 
 def num(v):
