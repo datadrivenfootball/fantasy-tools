@@ -198,9 +198,9 @@ const fs = require('fs');
 const src = fs.readFileSync('app/draft/draft-app.js', 'utf8');
 const start = src.indexOf('  function settingSourceTag(');
 const end = src.indexOf('  // ----------------------------------------------------------------- render', start);
-const render = new Function('app', 'C', 'SCORING_FIELDS', 'esc', 'Ke', src.slice(start, end) + '\\nreturn setupHtml();');
+const render = new Function('app', 'C', 'esc', 'Ke', src.slice(start, end) + '\\nreturn setupHtml();');
 const draw = (league, model, fixed) => render({ state: C.newState(league), model, fixedModel: !!fixed, setup: {},
-  calc: { derived: { teams: [] }, board: { maxBids: [] } } }, C, [['rec', 'Receptions']], String, { html: () => '' });
+  calc: { derived: { teams: [] }, board: { maxBids: [] } } }, C, String, { html: () => '' });
 const lg = C.normalizeLeague(Object.assign(C.defaultLeague(), { scoring: Object.assign({}, C.defaultLeague().scoring, { bonus_rec_te: 0.5 }),
   provenance: { 'scoring.bonus_rec_te': 'imported' } }));
 const applied = { tePremiumMissed: {} };
@@ -216,7 +216,7 @@ return { applied: draw(lg, applied), stale: draw(lg, { }), fixed: draw(lg, appli
 
     def test_field_with_imported_tag(self):
         html = self.out["applied"]
-        self.assertIn('TE premium (extra per TE catch) <span class="small muted" data-setting-source="imported">(imported)</span>', html)
+        self.assertIn('Extra per TE catch <span class="small muted" data-setting-source="imported">(imported)</span>', html)
         self.assertIn('data-score="bonus_rec_te" value="0.5"', html)
         self.assertNotIn("not in values yet", html)
 

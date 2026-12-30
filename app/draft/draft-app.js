@@ -25,8 +25,6 @@
   var doc = root.document;
   var ROW_LIMIT = 150;
   var POSITIONS = ["ALL", "QB", "RB", "WR", "TE", "K", "DST"];
-  var SCORING_FIELDS = [["rec", "Reception"], ["pass_yds", "Pass yard"], ["pass_tds", "Pass TD"], ["ints", "Interception"],
-    ["rush_yds", "Rush yard"], ["rush_tds", "Rush TD"], ["rec_yds", "Rec yard"], ["rec_tds", "Rec TD"], ["fum_lost", "Fumble lost"]];
   var STORE_KEY = "ddf:draft";
 
   var app = { bundle: null, lineup: null, model: null, fixedModel: false, state: null, calc: null, sel: null, bid: "",
@@ -437,7 +435,7 @@
     lg.teamsAs = old.teamsAs;
     app.state = C.normalizeState(app.state);
   }
-  function editLeague(change) {
+  function editLeague(change, later) {
     var league = app.state.league, before = C.normalizeLeague(league);
     change(league);
     var after = C.normalizeLeague(league);
@@ -446,10 +444,12 @@
     }
     ["name", "budget", "minBid"].forEach(function (k) { mark(k, before[k], after[k]); });
     mark("teams", before.teams.length, after.teams.length);
-    C.SLOT_KEYS.forEach(function (k) { mark("slot." + k, before.slots[k], after.slots[k]); });
-    C.SCORING_KEYS.forEach(function (k) { mark("scoring." + k, before.scoring[k], after.scoring[k]); });
-    mark("scoring." + C.TE_PREMIUM_KEY, before.scoring[C.TE_PREMIUM_KEY] || 0, after.scoring[C.TE_PREMIUM_KEY] || 0);
+    // A setting the league doesn't have is left out of it, and reads as 0.
+    C.SLOT_KEYS.concat(["IR"]).forEach(function (k) { mark("slot." + k, before.slots[k] || 0, after.slots[k] || 0); });
+    C.SCORING_KEYS.concat([C.TE_PREMIUM_KEY], C.EXTRA_SCORING).forEach(function (k) { mark("scoring." + k, before.scoring[k] || 0, after.scoring[k] || 0); });
     app.state = C.normalizeState(app.state);
+    // later: drawn once the focus, or the press that took it, has landed.
+    if (later) return Dr.shared.saveSoon(rebuild);
     rebuild();
     return commit();
   }
@@ -852,7 +852,8 @@
         '<td class="r num" data-f="ours"><b>' + money1(ours) + '</b></td><td class="r num" data-f="market">' + money1(mkt) + '</td><td class="r num" data-f="platform">' + money1(plat) + "</td>" +
         '<td class="r num ' + (spread == null ? "" : spread >= 0.5 ? "up" : spread <= -0.5 ? "dn" : "") + '" data-f="spread">' + (spread == null ? "–" : (spread >= 0 ? "+" : "−") + Math.abs(spread).toFixed(1)) + "</td>" +
         "<td>" + (m.tiers[k] ? '<span class="tier">T' + m.tiers[k] + "</span>" : "") + '</td><td class="src" data-f="source">' + esc(m.prices.source[k] || "unpriced") +
-          (m.tePremiumMissed && m.tePremiumMissed[k] ? ' <span class="small" data-te-premium="missed" title="No projected receptions, so this price is the market price without the TE premium">· TE premium not in this price</span>' : "") + "</td>" +
+          (m.tePremiumMissed && m.tePremiumMissed[k] ? ' <span class="small" data-te-premium="missed" title="No projected receptions, so this price is the market price without the TE premium">· TE premium not in this price</span>' : "") +
+          (m.carryMissed && m.carryMissed[k] && m.noCarries.indexOf(m.pos[k]) === -1 ? ' <span class="small" data-carries="missed" title="No projected carries for him, so this price leaves points per carry out">· points per carry not in this price</span>' : "") + "</td>" +
         '<td><span class="stepper' + (ovr ? " ovr" : "") + '"><button type="button" data-ovr="-1" aria-label="Lower DDF Value">−</button>' +
         '<input data-ovr-input inputmode="decimal" aria-label="DDF Value for ' + esc(p.name) + '" value="' + (val == null ? "" : (Math.round(val * 10) / 10).toFixed(1)) + '">' +
         '<button type="button" data-ovr="1" aria-label="Raise DDF Value">+</button></span>' +
@@ -911,13 +912,55 @@
     return tag + notInValuesTag(league, key);
   }
 
-  // A setting that is set but that the values on screen were built without
-  // (a fixed model, or a build from before the setting existed). Only TE
-  // premium can be in that state: the build marks it applied with tePremiumMissed.
+  // A setting that is set but that no value on screen has in it: one of
+  // NOT_IN_VALUES, or TE premium or points per carry when the values are fixed
+  // or were built without it (the build marks each applied with its own list).
   function notInValuesTag(league, key) {
-    if (key !== "scoring." + C.TE_PREMIUM_KEY || !league.scoring[C.TE_PREMIUM_KEY]) return "";
-    if (app.model && !app.fixedModel && app.model.tePremiumMissed) return "";
-    return ' <span class="small" style="color:var(--attention-text);font-weight:600" data-setting-source="not-in-values">(not in values yet)</span>';
+    var k = key.replace("scoring.", ""), m = app.model, built = m && !app.fixedModel, text = "";
+    if (key === k || !league.scoring[k]) return "";
+    if (C.NOT_IN_VALUES.indexOf(k) !== -1) text = "not in our values yet";
+    else if (k === C.TE_PREMIUM_KEY && !(built && m.tePremiumMissed)) text = "not in values yet";
+    else if (k === C.EXTRA_SCORING[0] && !(built && m.carryMissed && m.noCarries.length < 4)) text = "not in our values yet";
+    return text && ' <span class="small" style="color:var(--attention-text);font-weight:600" data-setting-source="not-in-values">(' + text + ")</span>";
+  }
+
+  // The settings card's fields, in Jeremy's approved groups (JEG-2305, mockup 17).
+  // A yards field shows yards per point; the league keeps points per yard.
+  var SLOT_FIELDS = [["QB", "QB"], ["RB", "RB"], ["WR", "WR"], ["TE", "TE"], ["FLEX", "Flex: RB, WR, TE"], ["SUPERFLEX", "Superflex"],
+    ["RBWR", "Flex: RB, WR"], ["WRTE", "Flex: WR, TE"], ["K", "K"], ["DST", "DST"], ["BN", "Bench"], ["IR", "IR"]];
+  var SCORING_GROUPS = [
+    ["Passing points", [["pass_yds", "Yards per point"], ["pass_tds", "Touchdown"], ["ints", "Interception"], ["pass_fd", "First down"], ["pass_300", "300-yard game"]]],
+    ["Rushing points", [["rush_yds", "Yards per point"], ["rush_tds", "Touchdown"], ["rush_att", "Carry"], ["rush_fd", "First down"], ["rush_100", "100-yard game"]]],
+    ["Receiving points", [["rec", "Catch"], ["bonus_rec_te", "Extra per TE catch"], ["rec_yds", "Yards per point"], ["rec_tds", "Touchdown"], ["rec_fd", "First down"], ["rec_100", "100-yard game"]]],
+    ["Other points", [["fum_lost", "Fumble lost"], ["two_pt", "2-point play"]]]
+  ];
+  // Points per yard <-> yards per point; 0 (yards don't score) is 0 both ways.
+  function perPoint(n) { return n ? Number((1 / n).toPrecision(6)) : 0; }
+
+  function settingsFieldsHtml(lg) {
+    var field = function (label, key, attrs, value) {
+      return "<label><span>" + label + settingSourceTag(lg, key) + "</span><input " + attrs + ' value="' + value + '"></label>';
+    };
+    var h = '<h3>Starting spots</h3><div class="form">' + SLOT_FIELDS.map(function (f) {
+      return field(f[1], "slot." + f[0], 'type="number" min="0" max="30" id="set-' + f[0] + '" data-slot="' + f[0] + '"', lg.slots[f[0]] || 0);
+    }).join("") + "</div>" + (lg.slots.IR ? '<p class="small muted" id="ir-note">IR spots are filled after the draft. They never count as spots to draft.</p>' : "");
+    SCORING_GROUPS.forEach(function (g) {
+      h += "<h3>" + g[0] + '</h3><div class="form">' + g[1].map(function (f) {
+        var yards = f[1] === "Yards per point", n = lg.scoring[f[0]] || 0, most = C.SCORING_KEYS.indexOf(f[0]) !== -1 ? 0 : f[0] === C.TE_PREMIUM_KEY ? 10 : C.extraLimit(f[0]);
+        return field(f[1], "scoring." + f[0], 'type="number" step="any" id="set-' + f[0] + '" ' + (most ? 'min="-' + most + '" max="' + most + '" ' : "") +
+          (yards ? "data-yards" : "data-score") + '="' + f[0] + '"', yards ? perPoint(n) : n);
+      }).join("") + "</div>";
+      if (g[0] === "Rushing points") h += carryNoteHtml(lg);
+    });
+    return h;
+  }
+  // Whose carries nobody projects, when the league scores them.
+  function carryNoteHtml(lg) {
+    var none = !app.fixedModel && app.model && app.model.noCarries;
+    if (!none || !none.length || !lg.scoring[C.EXTRA_SCORING[0]]) return "";
+    var names = { QB: "quarterbacks", RB: "running backs", WR: "wide receivers", TE: "tight ends" };
+    return '<p class="warn" id="carry-note">' + (none.length === 4 ? "Our projections don\u2019t list carries yet, so points per carry changes no value."
+      : "Our projections have no carries for " + none.map(function (ps) { return names[ps]; }).join(" or ") + ", so their values leave points per carry out.") + "</p>";
   }
 
   function setupHtml() {
@@ -940,17 +983,13 @@
     }
     h += "</div>";
 
-    h += '<div class="card stack"><h2>2. Settings</h2><div class="form">' +
+    h += '<div class="card stack" id="settings"><h2>2. Settings</h2><h3>League</h3><div class="form">' +
       '<label><span>League name' + settingSourceTag(lg, "name") + '</span><input type="text" data-lg="name" value="' + esc(lg.name) + '"></label>' +
       '<label><span>Teams' + settingSourceTag(lg, "teams") + '</span><input type="number" min="2" max="32" data-lg="teamCount" value="' + lg.teams.length + '"></label>' +
-      (snake ? "" : '<label><span>Budget per team' + settingSourceTag(lg, "budget") + '</span><input type="number" min="1" data-lg="budget" value="' + lg.budget + '"></label>' +
-      '<label><span>Minimum bid' + settingSourceTag(lg, "minBid") + '</span><input type="number" min="1" data-lg="minBid" value="' + lg.minBid + '"></label>') +
+      (snake ? "" : '<label><span>Budget' + settingSourceTag(lg, "budget") + '</span><input type="number" min="1" data-lg="budget" value="' + lg.budget + '"></label>' +
+      '<label><span>Smallest bid' + settingSourceTag(lg, "minBid") + '</span><input type="number" min="1" data-lg="minBid" value="' + lg.minBid + '"></label>') +
       '<label>My team<select data-lg="me">' + lg.teams.map(function (_t, i) { return '<option value="' + i + '"' + (i === s.me ? " selected" : "") + ">" + esc(C.teamLabel(lg, i)) + "</option>"; }).join("") + "</select></label></div>" +
-      '<h3 style="margin-top:6px">Roster slots per team</h3><div class="form">' +
-      C.SLOT_KEYS.map(function (k) { return "<label><span>" + k + settingSourceTag(lg, "slot." + k) + '</span><input type="number" min="0" max="30" data-slot="' + k + '" value="' + (lg.slots[k] || 0) + '"></label>'; }).join("") + "</div>" +
-      '<h3 style="margin-top:6px">Scoring (points) · ' + esc(C.scoringLabel(lg.scoring)) + '</h3><div class="form">' +
-      SCORING_FIELDS.map(function (f) { return "<label><span>" + f[1] + settingSourceTag(lg, "scoring." + f[0]) + '</span><input type="number" step="any" data-score="' + f[0] + '" value="' + lg.scoring[f[0]] + '"></label>'; }).join("") +
-      '<label><span>TE premium (extra per TE catch)' + settingSourceTag(lg, "scoring." + C.TE_PREMIUM_KEY) + '</span><input type="number" step="any" min="-10" max="10" data-score="' + C.TE_PREMIUM_KEY + '" value="' + (lg.scoring[C.TE_PREMIUM_KEY] || 0) + '"></label>' + "</div>" +
+      settingsFieldsHtml(lg) +
       (lg.notes.length ? '<p class="warn" id="league-notes">Not applied to values: ' + esc(lg.notes.join("; ")) + ".</p>" : "") + "</div>";
     h += "</div><div class=\"stack\">";
 
@@ -1781,6 +1820,7 @@
     if (focusId && app.view === "setup" && /^kp[cx]?-/.test(focusId) && $(focusId)) {
       if (focusId === "kp-paste") $(focusId).focus({ preventScroll: true }); else root.DraftCard.focusQuietly($(focusId));
     }
+    if (focusId && app.view === "setup" && /^set-/.test(focusId) && $(focusId)) root.DraftCard.focusQuietly($(focusId));
     if (focusId && app.view === "setup" && /^(t[ngb]-|teams-)/.test(focusId)) {
       var back = $(focusId) || (/^teams-(undo|read|ask)/.test(focusId) ? $("teams-read") : null);
       if (back && back.type === "text") root.DraftCard.focusQuietly(back); else if (back) back.focus({ preventScroll: true });
@@ -2012,14 +2052,18 @@
       return teamTyped();
     }
     if (t.id === "teams-as") { app.state.league.teamsAs = v; app.state = C.normalizeState(app.state); return commit(); }
-    if (t.hasAttribute("data-slot")) return editLeague(function (lg) { lg.slots[t.getAttribute("data-slot")] = Number(v); });
+    if (t.hasAttribute("data-slot")) return editLeague(function (lg) { lg.slots[t.getAttribute("data-slot")] = Number(v); }, true);
+    if (t.hasAttribute("data-yards")) return editLeague(function (lg) {
+      if (isFinite(Number(v)) && v !== "") lg.scoring[t.getAttribute("data-yards")] = Number(v) ? 1 / Number(v) : 0;
+    }, true);
     if (t.hasAttribute("data-score")) return editLeague(function (lg) {
       if (!isFinite(Number(v)) || v === "") return;
       var key = t.getAttribute("data-score");
-      // TE premium is held to -10..10 here, as normalizeLeague would otherwise drop it.
-      lg.scoring[key] = key === C.TE_PREMIUM_KEY ? Math.max(-10, Math.min(10, Number(v))) : Number(v);
+      // The settings only some leagues have are held to their limit here, as normalizeLeague would otherwise drop them.
+      var most = key === C.TE_PREMIUM_KEY ? 10 : C.EXTRA_SCORING.indexOf(key) !== -1 ? C.extraLimit(key) : Infinity;
+      lg.scoring[key] = Math.max(-most, Math.min(most, Number(v)));
       lg.scoringLabel = C.scoringLabel(lg.scoring);
-    });
+    }, true);
     var f = t.getAttribute("data-lg");
     if (f === "name") return editLeague(function (lg) { lg.name = v; });
     if (f === "minBid") return editLeague(function (lg) { lg.minBid = Number(v); });

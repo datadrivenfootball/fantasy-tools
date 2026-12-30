@@ -429,11 +429,11 @@ class FromEspn(unittest.TestCase):
         self.assertEqual(r["scoringLabel"], "PPR")
 
     def test_flex_slot_ids(self):
-        # 3 RB/WR, 5 WR/TE and 23 RB/WR/TE are FLEX; 24 (IDP), 25 (Rookie) and 21 (IR) are not counted.
+        # 3 RB/WR, 5 WR/TE and 23 RB/WR/TE each have their own slot; 24 (IDP) and 25 (Rookie) are not counted.
         f = {"settings": {"rosterSettings": {"lineupSlotCounts":
              {"0": 1, "2": 2, "3": 1, "4": 2, "5": 1, "6": 1, "21": 1, "23": 1, "24": 2, "25": 1}}}}
         r = self._convert_obj(f)
-        self.assertEqual(r["slots"]["FLEX"], 3)
+        self.assertEqual([r["slots"].get(k) for k in ("FLEX", "RBWR", "WRTE", "IR")], [1, 1, 1, 1])
         self.assertEqual(r["slots"]["RB"], 2)
         self.assertEqual(r["slots"]["WR"], 2)
 
@@ -953,11 +953,11 @@ process.stdout.write(JSON.stringify(out));""")
         uso = json.loads((ROOT / "tools" / "draft_leagues" / "uso-season-xviii-2026.json").read_text())
         self.assertEqual({k: v for k, v in lg["slots"].items() if v}, uso["slots"])
         self.assertEqual(lg["scoring"], {"pass_yds": 0.04, "pass_tds": 4, "ints": -1, "rush_yds": 0.1, "rush_tds": 6,
-                                         "rec": 0.5, "rec_yds": 0.1, "rec_tds": 6, "fum_lost": -2})
+                                         "rec": 0.5, "rec_yds": 0.1, "rec_tds": 6, "fum_lost": -2, "two_pt": 2})
         self.assertEqual(lg["scoringLabel"], "Half PPR")
         self.assertEqual(r["missing"], [])
-        # offense rows with no engine stat are listed, not applied; kicker and defense rows are not player scoring
-        self.assertEqual(r["unread"], ["Return Touchdowns 6", "2-Point Conversions 2", "Offensive Fumble Return TD 6"])
+        # offense rows with no field here are listed, not applied; kicker and defense rows are not player scoring
+        self.assertEqual(r["unread"], ["Return Touchdowns 6", "Offensive Fumble Return TD 6"])
 
     def test_espn_keeper_league(self):
         r = self.out["espn"]
@@ -965,10 +965,10 @@ process.stdout.write(JSON.stringify(out));""")
         self.assertTrue(r["ok"])
         self.assertEqual(r["platform"], "espn")
         self.assertEqual((lg["name"], len(lg["teams"]), lg["budget"]), ("Ross 2015 Skeeper League", 12, 200))
-        self.assertEqual(lg["slots"], {"QB": 1, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1, "SUPERFLEX": 0, "K": 1, "DST": 1, "BN": 5})
+        self.assertEqual(lg["slots"], {"QB": 1, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1, "SUPERFLEX": 0, "K": 1, "DST": 1, "BN": 5, "IR": 1})
         # no reception line on the page = no points per reception; the defense's "Each Interception 2" is not the passer's
         self.assertEqual(lg["scoring"], {"pass_yds": 0.04, "pass_tds": 4, "ints": -2, "rush_yds": 0.1, "rush_tds": 6,
-                                         "rec": 0, "rec_yds": 0.1, "rec_tds": 6, "fum_lost": -2})
+                                         "rec": 0, "rec_yds": 0.1, "rec_tds": 6, "fum_lost": -2, "two_pt": 2})
         self.assertEqual(lg["scoringLabel"], "Standard")
         self.assertEqual(r["missing"], [])
         names = [t["name"] for t in lg["teams"]]
@@ -976,7 +976,7 @@ process.stdout.write(JSON.stringify(out));""")
         self.assertNotIn("Dalton Memorial Division", names)   # a division heading, not a team
         self.assertEqual(names[r["me"]], "Luther Burstyn")    # the one team not listed under Opposing Teams
         self.assertEqual([n for n in lg["notes"] if n.startswith("Keepers")], ["Keepers: up to 10 per team (2026); add them on the Keepers card"])
-        self.assertIn("2pt Passing Conversion 2", r["unread"])
+        self.assertFalse(any("2pt" in u for u in r["unread"]), r["unread"])  # all three kinds score 2: the 2-point field has them
         self.assertFalse(any("Sack" in u or "points allowed" in u for u in r["unread"]))
 
 
@@ -1108,7 +1108,7 @@ class UnappliedScoringIsListed(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         lg = json.loads((FIX / "sleeper_league.json").read_text())
-        lg = dict(lg, scoring_settings=dict(lg["scoring_settings"], bonus_rec_te=0.5, bonus_rush_yd_100=3,
+        lg = dict(lg, scoring_settings=dict(lg["scoring_settings"], bonus_rec_te=0.5, bonus_rush_yd_100=3, bonus_rush_yd_200=5,
                                             def_td=6, idp_tkl=1, rec_fd=0))
         espn = json.loads((FIX / "espn_league.json").read_text())
         items = espn["settings"]["scoringSettings"]["scoringItems"]
@@ -1116,6 +1116,7 @@ class UnappliedScoringIsListed(unittest.TestCase):
             if item["statId"] == 53:
                 item["pointsOverrides"] = {"6": 1.5}
         items.append({"statId": 17, "points": 2, "isReversal": False, "pointsOverrides": {}})   # an offense bonus
+        items.append({"statId": 18, "points": 3, "isReversal": False, "pointsOverrides": {}})   # 400+ yards: no field for it
         items.append({"statId": 99, "points": 1, "isReversal": False, "pointsOverrides": {}})   # defense, not listed
         cls.out = _run(
             f"const lg={json.dumps(lg)};const es={json.dumps(espn)};"
@@ -1125,8 +1126,9 @@ class UnappliedScoringIsListed(unittest.TestCase):
         notes = self.out["sleeper"]["notes"]
         self.assertFalse([n for n in notes if n.startswith("bonus_rec_te")], notes)
         self.assertEqual(self.out["sleeper"]["scoring"]["bonus_rec_te"], 0.5)
-        self.assertEqual(self.out["sleeper"]["provenance"], {"scoring.bonus_rec_te": "imported"})
-        self.assertIn("bonus_rush_yd_100 3 (read, not applied)", notes)
+        self.assertEqual(self.out["sleeper"]["provenance"], {"scoring.bonus_rec_te": "imported", "scoring.rush_100": "imported"})
+        self.assertEqual(self.out["sleeper"]["scoring"]["rush_100"], 3)
+        self.assertIn("bonus_rush_yd_200 5 (read, not applied)", notes)
         self.assertFalse([n for n in notes if n.startswith(("def_", "idp_", "rec_fd"))], notes)
         self.assertEqual(self.out["sleeper"]["scoring"]["rec"], 1.0)  # the base rate is unchanged
 
@@ -1134,8 +1136,9 @@ class UnappliedScoringIsListed(unittest.TestCase):
         notes = self.out["espn"]["notes"]
         self.assertFalse([n for n in notes if "for TE" in n], notes)
         self.assertEqual(self.out["espn"]["scoring"]["bonus_rec_te"], 1.0)  # TE rate 1.5 less base 0.5
-        self.assertEqual(self.out["espn"]["provenance"], {"scoring.bonus_rec_te": "imported"})
-        self.assertIn("ESPN stat 17 2 (read, not applied)", notes)
+        self.assertEqual(self.out["espn"]["provenance"], {"scoring.bonus_rec_te": "imported", "scoring.pass_300": "imported"})
+        self.assertEqual(self.out["espn"]["scoring"]["pass_300"], 2)
+        self.assertIn("ESPN stat 18 3 (read, not applied)", notes)
         self.assertFalse([n for n in notes if "stat 99" in n], notes)
         self.assertEqual(self.out["espn"]["scoring"]["rec"], 0.5)
 
@@ -1280,13 +1283,13 @@ class EspnPasteValueFormatsAndGuard(unittest.TestCase):
         self.assertTrue(any("2pt" in u for u in r["unread"]), r["unread"])
         self.assertTrue(any("2pt" in n for n in r["league"]["notes"]), r["league"]["notes"])
 
-    def test_espn_en_dash_2pt_label_goes_to_notes_and_unread(self):
+    def test_espn_en_dash_2pt_label_is_read(self):
         # En dash (U+2013) in "2–Point" must be caught by the Unicode-safe predicate.
         line = "2–Point Conversion\t2 pts"
         text = self.text.rstrip() + "\n" + line + "\n"
         r = self._parse(text)
-        self.assertTrue(any("–" in u for u in r["unread"]), r["unread"])
-        self.assertTrue(any("–" in n for n in r["league"]["notes"]), r["league"]["notes"])
+        self.assertEqual(r["league"]["scoring"]["two_pt"], 2)
+        self.assertFalse(any("–" in u for u in r["unread"]), r["unread"])
 
     def test_espn_two_point_label_goes_to_notes_and_unread(self):
         # "Two-Point (2PC)" must be caught as a 2-point label.
