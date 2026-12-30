@@ -580,10 +580,11 @@ def normalize_served_weeks(hist_index, fixture):
 
 def held_players() -> dict:
     """{projection: players it prices but we hold back} for this week, from the published players themselves. None =
-    not known (no player carries rz_held), and then nobody missing from it counts 0."""
+    not known (no player carries the field; null = not held, JEG-2190), and then nobody missing from it counts 0."""
     html = (DIST / "index.html").read_text(encoding="utf-8")
     players = json.loads(re.search(r'id="players-data"[^>]*>([\s\S]*?)</script>', html).group(1))["players"]
-    return {"espn": [], "cbsros": [], "razzball": [p["player_key"] for p in players if p.get("rz_held")] or None}
+    held = [p["player_key"] for p in players if p.get("rz_held")] if any("rz_held" in p for p in players) else None
+    return {"espn": [], "cbsros": [], "razzball": held}
 
 
 def prior_week_with_every_chart() -> dict:
