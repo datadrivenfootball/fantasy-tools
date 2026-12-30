@@ -19,6 +19,7 @@
   // Phase 2 flags (JEG-1958): ?beta=nominations shows the nomination panel
   // (JEG-1676). With the flag off nothing below draws or computes.
   var F = root.DraftFlags, N = root.DraftNominations, So = root.DraftSold;
+  var Dr = null; // the auction's Drafted screen (draft-drafted.js), made in init()
   var doc = root.document;
   var ROW_LIMIT = 150;
   var POSITIONS = ["ALL", "QB", "RB", "WR", "TE", "K", "DST"];
@@ -120,7 +121,7 @@
     if (!keyAliases || !state) return;
     var aliases = keyAliases; // { oldKey -> newKey }
 
-    // picks: [[key, team, price, ?keeper], ...]
+    // picks: [[key, team, price, ?mark], ...] (DraftCore.makePick)
     // Replace old keys; if the new key is already present, drop the old entry.
     var seenPick = Object.create(null);
     state.picks.forEach(function (p) { seenPick[p[0]] = true; });
@@ -168,6 +169,7 @@
   }
 
   function rebuild() {
+    if (Dr) { Dr.reset(); if (!isSnakeDraft()) app.soldTeam = "ALL"; }
     app.buyer = null; app.refusal = null; // a team picked for the old league may be another team in the new one, or none
     if (app.bundle && app.bundle.keyAliases && app.state) {
       migrateStateKeys(app.state, app.bundle.keyAliases);
@@ -218,7 +220,8 @@
     if (snake) app.calc.derived.available.sort(snakeListOrder());
     app.snakeCalc = snake && snakeOn() ? snakeRecompute() : null;
     var avail = app.calc.derived.available;
-    if (!app.sel || app.calc.derived.sold[app.sel] || app.model.pos[app.sel] == null) setUp(visibleKeys()[0] || avail[0] || null);
+    // Snake marks the next player on the list. In an auction nobody is up until someone is nominated.
+    if (!app.sel || app.calc.derived.sold[app.sel] || app.model.pos[app.sel] == null) setUp(snake ? visibleKeys()[0] || avail[0] || null : null);
     app.analystSignals = computeAnalystSignals();
   }
 
@@ -370,25 +373,26 @@
     var name = player(app.sel).name;
     var pick = isOverride ? [app.sel, teamIndex, price, true] : [app.sel, teamIndex, price];
     app.state.picks.push(pick);
-    var next = nextAfter(app.sel);
-    app.bid = ""; app.q = ""; app.buyer = null; app.sel = next;
+    app.q = ""; setUp(null);
     return commit((teamIndex === app.state.me ? "Bought " : "Sold ") + name + " for $" + price +
       (teamIndex === app.state.me ? "." : " to " + app.calc.derived.teams[teamIndex].name + ".") +
       (isOverride ? " (override)" : ""));
   }
-  function nextAfter(key) {
-    var keys = visibleKeys(), i = keys.indexOf(key);
-    return i === -1 ? null : (keys[i + 1] || keys[i - 1] || null);
+  // The last sale: keepers were not sold here, so Undo and "Last sale" pass over them.
+  function lastSaleAt() {
+    for (var i = app.state.picks.length - 1; i >= 0; i -= 1) if (!C.isKeeper(app.state.picks[i])) return i;
+    return -1;
   }
   function undo() {
-    var last = app.state.picks.pop();
+    var last = app.state.picks.splice(lastSaleAt(), lastSaleAt() < 0 ? 0 : 1)[0];
     if (!last) { app.toast = "Nothing to undo."; drawBlock(); return; }
     if (isSnakeDraft()) return snakeUndone(last);
-    app.sel = last[0]; app.bid = String(last[2]); app.buyer = null; app.q = ""; app.refusal = null;
+    setUp(last[0]); app.bid = String(last[2]); app.q = "";
     return commit("Undid " + player(last[0]).name + " for $" + last[2] + ".");
   }
 
   function setView(view) {
+    Dr.leave();
     app.view = view; app.snakeMsg = null; app.snakeAsk = null;
     render();
   }
@@ -408,7 +412,7 @@
     if (tend) app.state.tend = tend; // league history stays with a new league (JEG-1838)
     app.leagueDraft = league.draft ? { draft: league.draft, names: teamNames(app.state.league) } : null;
     if (old.snake) snakeAfterLeague(old);
-    app.sel = null;
+    setUp(null);
     rebuild();
     return commit(message);
   }
@@ -453,7 +457,7 @@
   }
   // Under the auction card: the last sale with its Undo, then the data dates.
   function lastSaleHtml() {
-    var last = app.state.picks[app.state.picks.length - 1];
+    var last = app.state.picks[lastSaleAt()];
     if (!last) return "";
     return '<div class="status last"><span id="last-sale">Last sale: <b>' + esc(player(last[0]).name) + "</b> $" + last[2] + " \u00b7 " + esc(app.state.league.teams[last[1]].name) + "</span>" +
       '<button type="button" data-act="undo">Undo <kbd>U</kbd></button>' + dataTagsHtml() + timerTagHtml() + "</div>";
@@ -568,16 +572,17 @@
   // ---- the two type-to-find fields. The list opens only while its field has focus.
   function buyerName() { return app.buyer == null ? "" : app.state.league.teams[app.buyer].name; }
   function has(text, q) { return String(text || "").toLowerCase().indexOf(q) !== -1; }
-  function nomItems(q) {
+  // own: a key whose own sale is being retyped, so it is neither free nor taken.
+  function nomItems(q, own) {
     var avail = app.calc.derived.available, live = [], gone = [], i, k;
-    if (q) app.state.picks.forEach(function (pk) { if (has(player(pk[0]).name, q)) gone.push(pk); });
+    if (q) app.state.picks.forEach(function (pk) { if (pk[0] !== own && has(player(pk[0]).name, q)) gone.push(pk); });
     var room = gone.length ? Math.max(4, 6 - gone.length) : 7;
     for (i = 0; i < avail.length && live.length < room; i += 1) {
       k = avail[i];
       if (!q || has(player(k).name, q)) live.push({ value: k, name: player(k).name, note: player(k).pos + " " + (player(k).team || "") + " \u00b7 bid to $" + app.calc.rows[k].buyLimit });
     }
     return live.concat(gone.slice(0, Math.max(0, 6 - live.length)).map(function (pk) {
-      return { gone: true, name: player(pk[0]).name, note: player(pk[0]).pos + " " + (player(pk[0]).team || "") + " \u00b7 drafted by " + (pk[1] === app.state.me ? "you" : app.state.league.teams[pk[1]].name) + ", $" + pk[2] };
+      return { gone: true, name: player(pk[0]).name, note: player(pk[0]).pos + " " + (player(pk[0]).team || "") + " \u00b7 " + (C.isKeeper(pk) ? "kept" : "drafted") + " by " + (pk[1] === app.state.me ? "you" : app.state.league.teams[pk[1]].name) + ", $" + pk[2] };
     }));
   }
   function buyerItems(q) {
@@ -598,7 +603,7 @@
   }
   function focusField(id) { var el = $(id); if (el) { el.focus({ preventScroll: true }); if (el.select) el.select(); } }
   var FIELDS = {
-    "nom-pl": { items: nomItems,
+    "nom-pl": { items: function (q) { return nomItems(q); },
       pick: function (key) {
         if (key === app.sel) drawBlock(); else select(key, false);
         if (root.innerWidth > 700) focusField("sold-price"); else doc.activeElement.blur(); // no keyboard over the card on a phone
@@ -739,7 +744,7 @@
       h += '<div id="sales">';
       s.picks.slice(-8).reverse().forEach(function (p) {
         h += '<div class="row between small"><span>' + esc(player(p[0]).name) + ' <span class="muted">' + esc(s.league.teams[p[1]].name) + '</span>' +
-          (p[3] ? ' <span class="warn small">override</span>' : '') + '</span><span class="num">$' + p[2] + "</span></div>";
+          (C.isOverride(p) ? ' <span class="warn small">override</span>' : '') + (C.isKeeper(p) ? ' <span class="muted">keeper</span>' : '') + '</span><span class="num">$' + p[2] + "</span></div>";
       });
       h += "</div>";
     }
@@ -1590,18 +1595,16 @@
   var auctionFrame = null;
   function drawSnakeFrame() {
     snakeScrollGrid();
-    var snake = isSnakeDraft(), brand = doc.querySelector(".brand small"), help = $("help"), soldTab = doc.querySelector(".tabs [data-view=sold]");
+    var snake = isSnakeDraft(), brand = doc.querySelector(".brand small"), help = $("help");
     if (snake === !!auctionFrame || !brand || !help) return;
     var keys = help.querySelector(".keys"), note = help.querySelector("p");
     if (!snake) {
       doc.title = auctionFrame.title; brand.textContent = auctionFrame.brand; keys.innerHTML = auctionFrame.keys; note.textContent = auctionFrame.note;
-      if (soldTab) soldTab.textContent = "Sold";
       auctionFrame = null;
       return;
     }
     auctionFrame = { title: doc.title, brand: brand.textContent, keys: keys.innerHTML, note: note.textContent };
     doc.title = "DDF · Snake draft"; brand.textContent = "SNAKE DRAFT";
-    if (soldTab) soldTab.textContent = "Drafted";
     keys.innerHTML = [["<kbd>↑</kbd> <kbd>↓</kbd>", "Move through players (<kbd>PgUp</kbd> <kbd>PgDn</kbd> by ten)"],
       ["<kbd>/</kbd>", "Search by name; <kbd>Enter</kbd> selects the first match, <kbd>Esc</kbd> clears"],
       ["<kbd>Enter</kbd>", "Pick the selected player for the team on the clock"], ["<kbd>U</kbd>", "Undo the last pick"],
@@ -1619,7 +1622,8 @@
     up.hidden = pick.hidden = snake;
     if (snake) { up.textContent = pick.textContent = ""; return; }
     var total = app.model.league.teams * C.SLOT_KEYS.reduce(function (t, k) { return t + app.state.league.slots[k]; }, 0);
-    pick.textContent = "Pick " + (app.state.picks.length + 1) + " of " + total;
+    var kept = app.state.picks.filter(C.isKeeper).length; // their spots are not auctioned
+    pick.textContent = "Pick " + (app.state.picks.length - kept + 1) + " of " + (total - kept);
     var row = app.sel ? app.calc.rows[app.sel] : null;
     up.classList.toggle("none", !row);
     up.textContent = row ? "Up now: " + player(app.sel).name + " \u00b7 bid to $" + row.buyLimit : "No one is up";
@@ -1636,13 +1640,16 @@
     var linkError = app.linkError ? '<p class="warn" id="link-error" style="margin-bottom:12px">That link could not be read (' +
       (app.linkError === "checksum" ? "it is cut off or mistyped" : esc(app.linkError)) + "). Showing " +
       (app.state.picks.length ? "the last draft in this tab" : "a new draft") + " instead.</p>" : "";
-    main.innerHTML = linkError + (app.view === "values" ? valuesHtml() : app.view === "roster" ? rosterHtml() : app.view === "setup" ? setupHtml() : app.view === "sold" ? (So ? So.soldHtml(app.state, app.model, { pos: app.soldPos, team: app.soldTeam, newest: app.soldNewest }, snakeAdp()) : "") : boardHtml());
+    app.drawing = true; // a cell taken off the page may still report its typed text: not an edit
+    main.innerHTML = linkError + (app.view === "values" ? valuesHtml() : app.view === "roster" ? rosterHtml() : app.view === "setup" ? setupHtml() : app.view === "sold" ? (!isSnakeDraft() ? Dr.html() : So ? So.soldHtml(app.state, app.model, { pos: app.soldPos, team: app.soldTeam, newest: app.soldNewest }, snakeAdp()) : "") : boardHtml());
+    app.drawing = false;
     if (focusId && /^snake-/.test(focusId) && $(focusId)) $(focusId).focus();
     drawSnakeFrame();
     if (focusId && (focusId === "q" || focusId === "vq") && $(focusId)) {
       var el = $(focusId); el.focus(); el.setSelectionRange(el.value.length, el.value.length);
     }
     if (focusId === "sold-team-sel" && $(focusId)) $(focusId).focus();
+    if (focusId && app.view === "sold" && !isSnakeDraft() && $(focusId)) root.DraftCard.focusQuietly($(focusId));
     var credits = $("credits");
     if (credits) {
       credits.textContent = [(app.bundle.season ? app.bundle.season + " data." : "")].concat(app.bundle.credits || [])
@@ -1686,7 +1693,7 @@
       }
       var beta = F ? F.betaFromLink(text) : null;
       if (F && !(keepFlags && beta === null)) app.flags = F.fromQuery(beta);
-      app.state = st; app.sel = null; app.bid = ""; app.linkError = null;
+      app.state = st; setUp(null); app.linkError = null;
       app.leagueDraft = null; app.snakeMsg = null; // both were about the draft this one replaces
       app.setup.linkMsg = "Draft restored: " + st.picks.length + (st.snake ? " pick" : " sale") + (st.picks.length === 1 ? "" : "s") + "."; app.setup.linkOk = true; app.setup.link = "";
       rebuild();
@@ -1788,7 +1795,7 @@
     if (act === "tend-read") return tendRead();
     if (t.hasAttribute("data-tend-drop")) return tendDrop(Number(t.getAttribute("data-tend-drop")));
     if (act === "reset-draft") {
-      if (!app.state.picks.length || confirmed("reset", "This clears all " + app.state.picks.length + (isSnakeDraft() ? " picks." : " sales."))) { app.state.picks = []; app.sel = null; app.setup.msg = null; return commit(isSnakeDraft() ? "Picks cleared." : "Sales cleared."); }
+      if (!app.state.picks.length || confirmed("reset", "This clears all " + app.state.picks.length + (isSnakeDraft() ? " picks." : " sales."))) { app.state.picks = []; setUp(null); app.setup.msg = null; return commit(isSnakeDraft() ? "Picks cleared." : "Sales cleared."); }
       return;
     }
     if (act === "analyst-clear") { app.state.analystRanksPaste = ""; return commit(); }
@@ -1893,11 +1900,11 @@
   function onKey(e) {
     var t = e.target, tag = t && t.tagName;
     var help = $("help");
-    if (help && help.open) return;
+    if (doc.querySelector("dialog[open]")) return;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
       if (t.id === "q") {
         if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); move(e.key === "ArrowDown" ? 1 : -1); }
-        else if (e.key === "Enter") { e.preventDefault(); var first = visibleKeys()[0]; if (first) { app.sel = null; select(first, true); } t.blur(); }
+        else if (e.key === "Enter") { e.preventDefault(); var first = visibleKeys()[0]; if (first) { setUp(null); select(first, true); } t.blur(); }
         else if (e.key === "Escape") { e.preventDefault(); app.q = ""; t.blur(); recompute(); render(); }
       } else if (t.id === "sold-price") {
         if (e.key === "Enter") { e.preventDefault(); if (e.repeat) return; if (app.buyer == null) focusField("sold-tm"); else saveSale(); }
@@ -1934,7 +1941,8 @@
   function bind() {
     if (app.bound) return;
     app.bound = true;
-    if (root.DraftCard) { root.DraftCard.initInfoPop(doc); root.DraftCard.initFields(doc, FIELDS); }
+    if (root.DraftCard) { root.DraftCard.initInfoPop(doc); root.DraftCard.initFields(doc, Object.assign({}, FIELDS, Dr.fields)); }
+    Dr.bind();
     doc.addEventListener("click", onClick);
     doc.addEventListener("input", onInput);
     doc.addEventListener("change", onChange);
@@ -1954,6 +1962,7 @@
     var o = opts || root.DRAFT_PREVIEW || {};
     app.now = o.now == null ? null : o.now;
     app.preview = !!o.preview;
+    if (!Dr) Dr = root.DraftDrafted.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems });
     // Flags in the fragment (a preview link) win over ?beta=.
     var fragBeta = F && root.location ? F.betaFromLink(root.location.hash) : null;
     app.flags = F && root.location ? F.fromQuery(fragBeta !== null ? fragBeta : new URLSearchParams(root.location.search).get("beta")) : null;

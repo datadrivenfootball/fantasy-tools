@@ -21,6 +21,13 @@
     platform: ["Platform", "The price your draft site shows for him, adjusted for the money left in the room. Rivals often follow it, so a gap from Market tells you which way they may lean."],
     infl:     ["Inflation", "Your spare money against your share of the value still on the board. Above 0% you can pay more than the pre-draft price; below 0% you should pay less. Our prices already include it."],
     mb:       ["Max bid", "The most a team can bid and still fill its other open spots at $1 each. An orange bar can\u2019t reach this player\u2019s market price, so don\u2019t expect that team to chase him."],
+    // The Drafted screen: values set before the draft, against the price paid.
+    paid:       ["Paid", "The price he sold for, or what it cost to keep him."],
+    "ours-pre": ["Ours", "Our own value for him, set before the draft started. It does not change as the draft goes on."],
+    "cons-pre": ["Consensus", "What expert rankings said he was worth in dollars for your league, before the draft started."],
+    "vs-ours":  ["Vs ours", "Our value minus the price paid. Green means the buyer paid less than we think he is worth."],
+    "vs-cons":  ["Vs consensus", "The consensus value minus the price paid. Green means the buyer paid less than consensus."],
+    "vs-site":  ["Vs draft site", "The price your draft site showed before the draft, minus the price paid. Green means the buyer paid less."],
     // Nomination plays, keyed "nom-" + the play id from draft-nominations.js.
     "nom-drain":       ["Drain", "At least two rivals who need a starter look willing to pay more than Your max. Nominate him so they spend their money, and stop bidding at the stop price."],
     "nom-discovery":   ["Price discovery", "A mid-priced player you don\u2019t need, at a position two or more rivals must fill. His price shows how freely the room is spending before your targets come up."],
@@ -119,11 +126,21 @@
   }
 
   // ---- Type-to-find fields ----
-  // fields: {inputId: {items(query) -> [{value, name, note, dim, gone}],
-  // pick(value), leave(input)}}. The list is added when its field gets focus or
+  // fields: {inputId or data-field: {items(query, input) -> [{value, name,
+  // note, dim, gone}], pick(value, input), leave(input), start(items, input) ->
+  // the choice marked before anything is typed (default the first)}}. The list is added when its field gets focus or
   // text and removed when it loses either, so a redraw never opens one.
+  var quiet = false;
+  // Put the focus back after a redraw without opening the field's list.
+  function focusQuietly(el) {
+    quiet = true;
+    el.focus({ preventScroll: true });
+    quiet = false;
+    if (el.select) el.select();
+  }
   function initFields(doc, fields) {
     var open = null; // {el, list, items, at}
+    function fieldOf(el) { return fields[(el.getAttribute && el.getAttribute("data-field")) || el.id]; }
 
     function close() {
       if (!open) return; // also when a redraw already dropped the list with its field
@@ -149,35 +166,35 @@
     }
     function show(el, query) {
       close();
-      var items = fields[el.id].items(query.trim().toLowerCase()), list = doc.createElement("ul");
+      var field = fieldOf(el), typed = query.trim().toLowerCase(), items = field.items(typed, el), list = doc.createElement("ul");
       list.className = "ac-list"; list.id = el.id + "-list"; list.setAttribute("role", "listbox");
-      open = { el: el, list: list, items: items, at: items.length && !items[0].gone ? 0 : -1 };
+      open = { el: el, list: list, items: items, at: !items.length || items[0].gone ? -1 : !typed && field.start ? field.start(items, el) : 0 };
       paint();
       el.parentNode.appendChild(list);
       el.setAttribute("aria-expanded", "true");
       el.setAttribute("aria-controls", list.id);
     }
     function pick(n) {
-      var o = open.items[n], field = fields[open.el.id];
+      var o = open.items[n], el = open.el;
       if (!o || o.gone) return;
       close();
-      field.pick(o.value);
+      fieldOf(el).pick(o.value, el);
     }
 
     doc.addEventListener("focusin", function (e) {
-      if (fields[e.target.id]) { e.target.select(); show(e.target, ""); } else close();
+      if (fieldOf(e.target)) { e.target.select(); if (quiet) close(); else show(e.target, ""); } else close();
     });
     doc.addEventListener("focusout", function (e) {
       var el = e.target;
-      if (!fields[el.id]) return;
+      if (!fieldOf(el)) return;
       // After this turn: a redraw also takes the focus, from a field that is then gone.
       root.setTimeout(function () {
         if (!el.isConnected || doc.activeElement === el) return;
         if (open && open.el === el) close();
-        fields[el.id].leave(el);
+        fieldOf(el).leave(el);
       }, 0);
     });
-    doc.addEventListener("input", function (e) { if (fields[e.target.id]) show(e.target, e.target.value); });
+    doc.addEventListener("input", function (e) { if (fieldOf(e.target)) show(e.target, e.target.value); });
     doc.addEventListener("pointerdown", function (e) { // keep the focus in the field while its list is tapped
       if (open && open.list.contains(e.target)) e.preventDefault();
     });
@@ -186,17 +203,17 @@
     });
     doc.addEventListener("click", function (e) {
       if (open && open.list.contains(e.target)) { var li = e.target.closest("[data-n]"); if (li) pick(Number(li.getAttribute("data-n"))); }
-      else if (fields[e.target.id] && !open) show(e.target, "");
+      else if (fieldOf(e.target) && !open) show(e.target, "");
     });
     doc.addEventListener("keydown", function (e) {
       var el = e.target;
-      if (!fields[el.id]) return;
+      if (!fieldOf(el)) return;
       if (e.key === "Escape") { e.preventDefault(); if (open) close(); else el.blur(); return; }
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         if (!open) return show(el, "");
         var live = open.items.filter(function (o) { return !o.gone; }).length;
-        if (live) { open.at = (open.at + (e.key === "ArrowDown" ? 1 : -1) + live) % live; paint(); }
+        if (live) { open.at = open.at < 0 && e.key === "ArrowUp" ? live - 1 : (open.at + (e.key === "ArrowDown" ? 1 : -1) + live) % live; paint(); }
         return;
       }
       if (!open || open.at < 0) return;
@@ -214,13 +231,12 @@
 
     function show(btn) {
       if (openBtn && openBtn !== btn) hide();
-      var key = btn.getAttribute("data-info");
-      var t = TEXTS[key];
-      if (!t) return;
+      var keys = btn.getAttribute("data-info").split("|").filter(function (k) { return TEXTS[k]; });
+      if (!keys.length) return;
       openBtn = btn;
       btn.setAttribute("aria-expanded", "true");
       btn.setAttribute("aria-describedby", "pop");
-      pop.innerHTML = "<b>" + esc(t[0]) + "</b> " + esc(t[1]);
+      pop.innerHTML = keys.map(function (k) { return "<p><b>" + esc(TEXTS[k][0]) + "</b> " + esc(TEXTS[k][1]) + "</p>"; }).join("");
       pop.hidden = false;
       var r = btn.getBoundingClientRect();
       var w = pop.offsetWidth, h = pop.offsetHeight;
@@ -244,18 +260,18 @@
     doc.addEventListener("pointerdown", function (e) {
       var path = e.composedPath ? e.composedPath() : [e.target];
       var x = path[0];
-      var ib = x && x.closest && x.closest(".i");
+      var ib = x && x.closest && x.closest("[data-info]");
       wasOpen = ib && openBtn === ib ? ib : null;
       if (!ib && !pop.contains(x)) hide();
     });
 
     doc.addEventListener("focusin", function (e) {
-      var x = e.target && e.target.closest && e.target.closest(".i");
+      var x = e.target && e.target.closest && e.target.closest("[data-info]");
       if (x) show(x);
     });
 
     doc.addEventListener("click", function (e) {
-      var x = e.target && e.target.closest && e.target.closest(".i");
+      var x = e.target && e.target.closest && e.target.closest("[data-info]");
       if (!x) return;
       if (wasOpen === x) { wasOpen = null; hide(); }
       else show(x);
@@ -275,6 +291,7 @@
     rivalsHtml: rivalsHtml,
     initInfoPop: initInfoPop,
     initFields: initFields,
+    focusQuietly: focusQuietly,
     TEXTS: TEXTS
   };
 

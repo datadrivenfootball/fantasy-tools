@@ -412,7 +412,7 @@ class NewCardPage(unittest.TestCase):
     def test_save_is_on_the_first_screen_in_one_row(self):
         for w, h in ((1300, 900), (1040, 800)):
             for page in (self.mid_draft(width=w, height=h), self.room([150, 20, 20, 90, 60, 14], self.ROOM_SALES, width=w, height=h)):
-                page.evaluate("() => scrollTo(0, 0)")
+                page.evaluate("() => { DraftApp.select(DraftApp.app.calc.derived.available[0]); scrollTo(0, 0); }")
                 box = page.evaluate("""() => ['#sold-price', '#sold-tm', '[data-act=save-sale]'].map(s => { const r = document.querySelector(s).getBoundingClientRect();
                   return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; })""")
                 self.assertLessEqual(box[2]["bottom"], h, (w, h))
@@ -447,6 +447,7 @@ class NewCardPage(unittest.TestCase):
 
     def test_card_is_plain_and_names_him_once(self):
         page = self.mid_draft()
+        page.click("#rows tr:nth-child(1) .nom-row-btn")
         look = page.evaluate("""() => { const b = document.querySelector('#block'), c = getComputedStyle(b), d = getComputedStyle(document.querySelector('.side .card'));
           const name = DraftApp.app.model.players[DraftApp.app.sel].name;
           return { same: [c.backgroundColor === d.backgroundColor, c.borderTopColor === d.borderTopColor, c.borderTopWidth === d.borderTopWidth],

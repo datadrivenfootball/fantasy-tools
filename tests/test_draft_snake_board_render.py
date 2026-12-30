@@ -148,7 +148,7 @@ class SnakeBoardPage(unittest.TestCase):
             self.assertNotIn("nake", a["setup"])
             for page in (off, on, bare):
                 # S + team-letter removed in JEG-2291; use DraftApp API
-                page.evaluate("() => { DraftApp.setBid('7'); DraftApp.sell(1); }")
+                page.evaluate("() => { DraftApp.select(DraftApp.app.calc.derived.available[0]); DraftApp.setBid('7'); DraftApp.sell(1); }")
             self.assertEqual(len(self.picks(off)), 41 + page_round)
 
     # -------------------------------------------------------------------- 2
@@ -242,7 +242,7 @@ class SnakeBoardPage(unittest.TestCase):
         self.assertEqual(page.title(), "DDF · Auction draft")
         page.keyboard.press("b")  # the auction board works again
         # M shortcut removed in JEG-2291; use DraftApp API
-        page.evaluate("() => { DraftApp.setBid('9'); DraftApp.sell(DraftApp.app.state.me); }")
+        page.evaluate("() => { DraftApp.select(DraftApp.app.calc.derived.available[0]); DraftApp.setBid('9'); DraftApp.sell(DraftApp.app.state.me); }")
         self.assertEqual([p[1:] for p in self.picks(page)], [[0, 9]])
         # and auction sales are confirmed on the way to snake
         page.keyboard.press("l")

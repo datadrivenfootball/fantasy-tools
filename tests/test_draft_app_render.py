@@ -105,12 +105,13 @@ class DraftPage(unittest.TestCase):
             slot = next(s for s in want_order if team["open"][s] > 0)
             fits = {"FLEX": ("RB", "WR", "TE"), "SUPERFLEX": ("QB", "RB", "WR", "TE"), "BN": ("QB", "RB", "WR", "TE")}.get(slot, (slot,))
             target = next(p for p in st["avail"] if p["pos"] in fits)
-            # pick the player: arrows when he is near the selection, "/" search otherwise
+            # pick the player: arrows when he is near the top, "/" search otherwise
             vis = st["visible"]
-            if target["k"] in vis and st["sel"] in vis and abs(vis.index(target["k"]) - vis.index(st["sel"])) <= 6:
-                step = vis.index(target["k"]) - vis.index(st["sel"])
-                for _ in range(abs(step)):
-                    kb.press("ArrowDown" if step > 0 else "ArrowUp")
+            self.assertIsNone(st["sel"])  # nobody is up after a sale; the first arrow marks the top row
+            if target["k"] in vis and vis.index(target["k"]) <= 6:
+                step = vis.index(target["k"]) + 1
+                for _ in range(step):
+                    kb.press("ArrowDown")
                 used["arrow"] += 1
             else:
                 kb.press("/")
