@@ -176,6 +176,35 @@ class TeamsPaste(unittest.TestCase):
                         self.assertIn("8 teams, and this league has 4", page.inner_text("#teams-msg"))
                         self.assertEqual(page.input_value("#teams-paste"), bare)
 
+    def test_short_names_in_capitals_are_not_codes(self):
+        page = self.open(state=auction())
+        read = lambda text, want: page.evaluate(READ, [text, want, None])
+        want = {"teams": [{"name": "DOGS", "manager": "Alex"}, {"name": "CATS", "manager": "Blair"}]}
+        for text in ("Team\nManager\nDOGS\nAlex\nCATS\nBlair", "Team\tManager\nDOGS\tAlex\nCATS\tBlair", "DOGS\tAlex\nCATS\tBlair", "1. DOGS\tAlex\n2. CATS\tBlair", "DOGS (Alex)\nCATS (Blair)"):
+            with self.subTest(text):
+                self.assertEqual(read(text, 2), want)
+        capitals = {"teams": [{"name": "DOGS", "manager": "ALEX"}, {"name": "CATS", "manager": "BLAIR"}]}
+        for text in ("Team\nManager\nDOGS\nALEX\nCATS\nBLAIR", "DOGS\tALEX\nCATS\tBLAIR", "DOGS (ALEX)\nCATS (BLAIR)"):
+            with self.subTest(text):
+                self.assertEqual(read(text, 2), capitals)
+        self.assertEqual(read("Manager\nTeam\nALEX\nThe Dogs\nBLAIR\nThe Cats", 2)["teams"][0], {"name": "The Dogs", "manager": "ALEX"})
+        for text in ("DOG\tThe Dogs\nCAT\tThe Cats", "The Dogs (DOG)\nThe Cats (CAT)"):  # these are codes
+            with self.subTest(text):
+                self.assertEqual(read(text, 2)["teams"][0], {"name": "The Dogs", "manager": ""})
+
+    def test_pairs_are_never_read_in_threes(self):
+        page = self.open(state=auction())
+        for head in ("Team\nManager\n", ""):
+            for names in ("Alpha Wolves\nAlex\nBeta Bears\nBlair\nGamma Goats\nCasey", "DOGS\nALEX\nCATS\nBLAIR\nGOATS\nCASEY"):
+                self.assertIn("error", page.evaluate(READ, [head + names, 2, None]))
+
+    def test_managers_are_never_read_as_more_teams(self):
+        page = self.open(state=auction())
+        for text in ("Team\nManager\nOX\nTaylor\nHawks\nDrew", "Wolves\nMorgan\nx@example.com\nRams\nJo\ny@example.com", "The Dogs\nDOG\nJAMIE\nThe Cats\nCAT\nREESE"):
+            with self.subTest(text):
+                self.assertIn("error", page.evaluate(READ, [text, 6 if "DOG" in text else 4, None]))
+                self.assertEqual(len(page.evaluate(READ, [text, 2, None])["teams"]), 2)
+
     def test_the_league_tells_which_line_is_the_team(self):
         page = self.open(state=auction())
         text = "\n".join("%s\n%s" % (m, t) for t, m in PAIRS)

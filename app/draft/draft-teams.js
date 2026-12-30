@@ -117,12 +117,32 @@
     });
   }
 
+  // A team can be called DOGS and its manager ALEX, so being short and in capitals
+  // is not enough to be a team's code. With two names a row it must also be made of
+  // the other name's letters, in order, for most teams, and the page must not have
+  // headed those two names Team and Manager.
+  function isCodeOf(code, name) {
+    var at = 0, n = name.toUpperCase();
+    return code.length <= name.length && code.replace(/[^A-Z0-9]/g, "").split("").every(function (ch) { at = n.indexOf(ch, at) + 1; return at > 0; });
+  }
+  function areCodes(pairs) { return count(pairs, function (p) { return isCodeOf(p[0], p[1]); }) > pairs.length / 2; }
+  function codeColumn(rows, headed) {
+    var at = [0, 1].filter(function (c) { return rows.every(function (r) { return r.length > 1 && ABBR.test(r[c] || ""); }); });
+    if (!at.length) return -1;
+    if (rows.every(function (r) { return r.length > 2; })) { // code, team and manager: the shorter of two such columns is the code
+      var size = function (c) { return rows.reduce(function (n, r) { return n + r[c].length; }, 0); };
+      return at.length === 2 && size(1) < size(0) ? 1 : at[0];
+    }
+    if (headed) return -1;
+    at = at.filter(function (c) { return areCodes(rows.map(function (r) { return [r[c], r[1 - c]]; })); });
+    return at.length === 1 ? at[0] : -1;
+  }
+
   // Rows of names -> teams. managerFirst: what the headings said, or null.
   function toTeams(rows, managerFirst, known) {
     if (!rows.length || rows.some(function (r) { return !r.length; })) return [];
-    for (var c = 0; c < 2; c += 1) { // the short code beside each team
-      if (rows.every(function (r) { return r.length > 1 && ABBR.test(r[c] || ""); })) { rows = rows.map(function (r) { return r.filter(function (_, n) { return n !== c; }); }); break; }
-    }
+    var code = codeColumn(rows, managerFirst !== null);
+    if (code !== -1) rows = rows.map(function (r) { return r.filter(function (_, n) { return n !== code; }); });
     if (rows.every(function (r) { return r.length === 1; })) rows = splitNames(rows.map(function (r) { return r[0]; }));
     var fits = function (at) {
       return count(rows, function (r) { return known.some(function (t) { return r[at] && (key(t.name) === key(r[at]) || (at ? key(t.manager) === key(r[0]) : false)); }); });
@@ -134,7 +154,10 @@
   function splitNames(list) {
     var by = function (test) { var got = list.map(function (l) { return test.exec(l); }); return got.every(Boolean) ? got : null; };
     var paren = by(/^(.+?) ?\(([^()]+)\)$/), dash = by(/^((?:(?!\s[-\u2013\u2014]\s).)+)\s[-\u2013\u2014]\s((?:(?!\s[-\u2013\u2014]\s).)+)$/);
-    if (paren) return paren.map(function (m) { return ABBR.test(m[2]) ? [m[1]] : [m[1], m[2]]; });
+    if (paren) {
+      var codes = paren.every(function (m) { return ABBR.test(m[2]); }) && areCodes(paren.map(function (m) { return [m[2], m[1]]; }));
+      return paren.map(function (m) { return codes ? [m[1]] : [m[1], m[2]]; });
+    }
     return dash ? dash.map(function (m) { return [m[1], m[2]]; }) : list.map(function (l) { return [l]; });
   }
   // Which of the two headings comes first, or null when the page has not both.
@@ -156,9 +179,13 @@
       function () { return toTeams(wide.filter(function (r) { return r.length > 1; }), order, known); },
       function () { if (!all) return [];
         // A code on every third line means team, code, manager, however many teams that makes.
-        var coded = single.length % 3 === 0 && [0, 1].some(function (c) { return rows(3).every(function (r) { return ABBR.test(r[c]); }); });
-        if (coded || single.length === 3 * want && order !== null) return toTeams(rows(3), order, known);
-        if (single.length !== 2 * want) return toTeams(rows(1), order, known);
+        var coded = single.length % 3 === 0 && [0, 1].some(function (c) {
+          return rows(3).every(function (r) { return ABBR.test(r[c]); }) && areCodes(rows(3).map(function (r) { return [r[c], r[1 - c]]; }));
+        });
+        if (coded) return toTeams(rows(3), order, known);
+        var emails = (String(text).match(EMAIL) || []).length;
+        // Pairs, by the page's own headings or its emails, are never a longer list of teams.
+        if (single.length !== 2 * want) return toTeams(rows(order !== null || emails && emails * 2 === single.length ? 2 : 1), order, known);
         // Twice as many names as teams is not enough: it may be a bigger league with no managers.
         if (o.pairs) return toTeams(rows(2), o.pairs === "mt", known);
         if (paired()) return toTeams(rows(2), order, known);
