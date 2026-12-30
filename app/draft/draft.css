@@ -529,3 +529,6 @@ body:has(main[data-view=setup]) #league-bar{display:none} /* the card says it th
 :root[data-theme="dark"] :is(#del-yes,#lg-ask-yes){background:#f08b7e;color:#1d0906}
 :is(#del-yes,#lg-ask-yes) kbd{background:none;border:1px solid currentColor;color:inherit;margin-left:6px}
 @media(hover:none){:is(#del-yes,#lg-ask-yes) kbd{display:none}}
+/* Injury flag (JEG-1675): .tag.warn, but it wraps, so a long one never widens the name column */
+.inj-flag{vertical-align:middle;margin-left:3px;white-space:normal;border-radius:8px;padding:2px 6px}
+.inj-line{margin:0 0 8px}.inj-line:not(:has(.inj-flag)){display:none}

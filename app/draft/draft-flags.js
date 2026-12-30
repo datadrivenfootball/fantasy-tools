@@ -29,7 +29,7 @@
 
   // Features that are on by default for the current milestone (JEG-1960).
   // Snake, opponents and nominations are finished and on by default.
-  // news is not built and stays off.
+  // news: injury flag display (JEG-1675 part 2). Built; starts off by default.
   var DEFAULT_ON = ['opponents', 'nominations', 'snake'];
   // Fast lookup set for encode().
   var DEFAULT_ON_SET = new Set(DEFAULT_ON);

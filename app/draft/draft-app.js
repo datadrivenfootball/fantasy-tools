@@ -36,7 +36,9 @@
     tend: { paste: "", label: "", read: null }, heat: null, flags: null, noms: null, opp: null,
     seats: null, // snake: which pick each player holds (DraftCore.snakeSeats)
     snakeCalc: null, snakeMsg: null, snakeAsk: null, leagueDraft: null, inflOpen: null,
-    buyer: null }; // buyer: team index chosen in "Sold to", before the sale is saved
+    buyer: null, // buyer: team index chosen in "Sold to", before the sale is saved
+    injuryAsked: false, // the injury history is asked for once per page
+    injuryStatus: null }; // Map<number, entry> from DraftNews.loadInjuryStatus, or null until loaded
 
   // Rank delta that marks a player target or fade (JEG-1678, 2026-12-10: A).
   var ANALYST_THRESHOLD = 20;
@@ -523,7 +525,9 @@
     var myMaxBid = Math.max(0, Math.round(app.calc.board.maxBids[app.state.me]));
 
     // The field above already shows his name; this heading is for screen readers.
-    h += '<div class="ans"><h2 class="sr" id="block-name">' + esc(p.name) + "</h2>";
+    var injCard = injuryFlagHtml(app.sel);
+    h += '<div class="ans"><h2 class="sr" id="block-name">' + esc(p.name) + "</h2>" +
+      (injCard ? '<p class="inj-line">' + injCard + "</p>" : "");
 
     // Line 1, the verdict: Bid to against Should sell.
     var verdict;
@@ -687,7 +691,7 @@
         : sig === "fade" ? '<span class="tf-f" title="Fade: we rank them lower">▼F</span>' : "";
       h += '<tr data-key="' + esc(k) + '" aria-selected="' + (k === app.sel) + '">' +
         '<td><button type="button" class="nom-row-btn" data-nom="' + esc(k) + '" title="Nominate ' + esc(p.name) + '">\u25b6</button></td>' +
-        '<td class="nm"><b>' + esc(p.name) + '</b> <span class="pos">' + esc(r.pos) + '</span> <span class="src">' + esc(p.team || "") + "</span>" + (withOpp ? oppPhoneBadges(k) : "") + "</td>" +
+        '<td class="nm"><b>' + esc(p.name) + '</b>' + injuryFlagHtml(k) + ' <span class="pos">' + esc(r.pos) + '</span> <span class="src">' + esc(p.team || "") + "</span>" + (withOpp ? oppPhoneBadges(k) : "") + "</td>" +
         '<td class="r walk" data-f="walk">' + bidCell(r.buyLimit) + "</td>" +
         '<td class="r num" data-f="push">' + bidCell(r.pushFloor) + "</td>" +
         '<td class="r num wide" data-f="ours">' + money(priceNow(r.oursInflated)) + "</td>" +
@@ -852,7 +856,7 @@
       var spread = ours != null && mkt != null ? ours - mkt : null;
       var ovr = s.overrides[k] != null, sold = app.calc.derived.sold[k];
       var val = m.values[k];
-      h += '<tr data-key="' + esc(k) + '"><td class="num muted">' + (i + 1) + '</td><td class="nm"><b>' + esc(p.name) + '</b> <span class="pos">' + esc(m.pos[k]) + '</span> <span class="src">' + esc(p.team || "") +
+      h += '<tr data-key="' + esc(k) + '"><td class="num muted">' + (i + 1) + '</td><td class="nm"><b>' + esc(p.name) + '</b>' + injuryFlagHtml(k) + ' <span class="pos">' + esc(m.pos[k]) + '</span> <span class="src">' + esc(p.team || "") +
         (!sold ? "" : s.snake ? " · " + (isKept(k) ? "kept " : "drafted ") + esc(snakePickOf(k)) + " by " + esc(teamLabel(sold[0])) : " · sold $" + sold[1]) + "</span></td>" +
         '<td class="r num" data-f="ours"><b>' + money1(ours) + '</b></td><td class="r num" data-f="market">' + money1(mkt) + '</td><td class="r num" data-f="platform">' + money1(plat) + "</td>" +
         '<td class="r num ' + (spread == null ? "" : spread >= 0.5 ? "up" : spread <= -0.5 ? "dn" : "") + '" data-f="spread">' + (spread == null ? "–" : (spread >= 0 ? "+" : "−") + Math.abs(spread).toFixed(1)) + "</td>" +
@@ -1256,6 +1260,75 @@
   }
   function E() { return root.DraftEngine; }
 
+  // -------------------------------------- injury flag (JEG-1675, Part 2)
+  // Gated by ?beta=news. Display only; never touches prices, state or engine.
+
+  // Returns the pricing date (YYYY-MM-DD) for a player's ours source.
+  // Source order mirrors the engine: Vegas > projections > market.
+  // Manual overrides adjust the DDF Value but not the data source, so the
+  // same date applies. Pasted analyst signals affect target/fade, not ours
+  // price, so the same date applies. Returns null when the source is unknown
+  // or the player is unpriced (no flag will show).
+  function pricingDateFor(key) {
+    var src = app.model && app.model.prices && app.model.prices.source && app.model.prices.source[key];
+    var asOf = (app.bundle && app.bundle.asOf) || {};
+    if (src === "vegas") return asOf.vegas || null;
+    // Two inputs price him: the older one decides, as in D.staleness().
+    if (src === "vegas+proj") return asOf.vegas && asOf.projections ? (asOf.vegas < asOf.projections ? asOf.vegas : asOf.projections) : null;
+    if (src === "proj") return asOf.projections || null;
+    if (src === "market") return asOf.pullDate || null;
+    return null;
+  }
+
+  // "YYYY-MM-DD" -> "Dec 28". Read and shown as UTC, so every reader sees the
+  // stored day whatever their own time zone.
+  function fmtMonthDay(iso) {
+    if (!iso || typeof iso !== "string") return "";
+    var d = new Date(iso + "T12:00:00Z");
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  }
+
+  function newsOn() { return !!(app.flags && app.flags.isOn("news") && root.DraftNews); }
+
+  // Loads the injury history once, the first time the page is drawn with the
+  // news flag on: at start, or when a saved link turns it on. A failed or slow
+  // load leaves the board working with no flags and no uncaught error.
+  // On arrival it fills the places injuryFlagHtml() held open instead of
+  // redrawing, so typed text, focus and scroll stay as they are.
+  function loadInjuries() {
+    if (app.injuryAsked || !newsOn()) return;
+    app.injuryAsked = true;
+    root.DraftNews.loadInjuryStatus().then(function (map) {
+      app.injuryStatus = map;
+      Array.prototype.forEach.call(doc.querySelectorAll("[data-inj]"), function (el) {
+        el.outerHTML = injuryFlagHtml(el.getAttribute("data-inj"));
+      });
+    }).catch(function (err) {
+      if (root.console) root.console.warn("[draft-news] injury load failed:", err);
+    });
+  }
+
+  // Returns the HTML fragment for the injury flag (or "" when nothing to show).
+  // Only "changed" results show; "unknown" and "unchanged" return "".
+  // Keys that are not pure integers (fp:xxx, espn:xxx) can't match the injury
+  // DB (bigint player_key) and also return "".
+  function injuryFlagHtml(key) {
+    if (!newsOn()) return "";
+    var numKey = Number(key);
+    if (!isFinite(numKey) || String(numKey) !== String(key)) return "";
+    if (!app.injuryStatus) return '<span data-inj="' + numKey + '"></span>'; // filled by loadInjuries()
+    var entry = app.injuryStatus.get(numKey);
+    var rows = entry ? entry.rows : null;
+    var pd = pricingDateFor(key);
+    var chk = root.DraftNews.checkInjuryChange(rows, pd);
+    if (chk.result !== "changed") return "";
+    // A cleared status names the old one: most players who come back were
+    // Questionable or Out, not on IR.
+    var label = (chk.after === null ? "No longer " + chk.before : chk.after) + " since " + fmtMonthDay(chk.changeDate);
+    return ' <span class="tag warn inj-flag">' + esc(label) + "</span>";
+  }
+
   // -------------------------------------- nominations (JEG-1676, Phase 2)
   // Top three nomination suggestions, each labeled with its play
   // (draft-nominations.js). Only with ?beta=nominations.
@@ -1275,7 +1348,7 @@
     h += '<ol class="noms">';
     r.suggestions.forEach(function (x) {
       var up = x.key === app.sel, p = player(x.key);
-      h += '<li data-play="' + x.play + '"><div><b>' + esc(p.name) + '</b> <span class="pt">' + esc(x.pos + (p.team ? " " + p.team : "")) + "</span>" +
+      h += '<li data-play="' + x.play + '"><div><b>' + esc(p.name) + '</b>' + injuryFlagHtml(x.key) + ' <span class="pt">' + esc(x.pos + (p.team ? " " + p.team : "")) + "</span>" +
         '<div class="terms"><span class="play">' + esc(x.label) + "</span>" + iBtn3("nom-" + x.play) + " open " + money(x.open) + " \u00b7 stop " + money(x.stopAt) + "</div></div>" +
         '<button type="button" class="up1" data-nom="' + esc(x.key) + '"' + (up ? ' aria-pressed="true"' : "") + ">" + (up ? "Up now" : "Nominate") + "</button>" +
         '<div class="small muted">' + esc(x.reason) + "</div></li>";
@@ -1585,7 +1658,9 @@
         : rec.ourPick ? "We pick at " + pickLabel(rec.ourPick) + ", after " + plural(rec.picksBefore, "more pick") + "." : "We have no picks left.") + "</span></span></div>";
     if (!app.sel) return h + '<p class="muted">No players left on the board.</p><div class="snake-act">' + undoBtn + "</div>" + snakeToast();
     var p = player(app.sel), rank = snakeRank(app.sel), ours = app.model.prices.ours[app.sel], tier = app.model.tiers[app.sel];
-    h += '<div class="row between"><div><div class="name" id="block-name">' + esc(p.name) + '</div><div class="small muted"><span class="pos">' + esc(app.model.pos[app.sel]) + "</span> " +
+    h += '<div class="row between"><div><div class="name" id="block-name">' + esc(p.name) + '</div>' +
+      injuryFlagHtml(app.sel) +
+      '<div class="small muted"><span class="pos">' + esc(app.model.pos[app.sel]) + "</span> " +
       esc(p.team || "") + (p.bye ? " · bye " + p.bye : "") + " · ours <b id=\"block-ours\">" + money1(ours) + "</b>" + (rank == null ? "" : " · market rank " + rank) + "</div></div>" +
       (tier ? '<span class="tier">T' + tier + "</span>" : "") + "</div>";
     return h + '<div class="snake-act"><button type="button" class="primary" id="snake-pick" data-pick="' + esc(app.sel) + '">Pick for ' + esc(snakeTeam(team)) + "<kbd>Enter</kbd></button>" + undoBtn + "</div>" + snakeToast();
@@ -1598,7 +1673,7 @@
     var gone = {};
     if (!rec.onClock) rec.rows.forEach(function (r) { gone[r.key] = r.pGone; });
     rec.recs.forEach(function (r) {
-      h += '<li><button type="button" class="nom" data-nom="' + esc(r.key) + '"><b>' + esc(player(r.key).name) + '</b> <span class="pos">' + esc(r.pos) + '</span> <span class="num">' + money1(app.model.prices.ours[r.key]) + "</span></button>" +
+      h += '<li><button type="button" class="nom" data-nom="' + esc(r.key) + '"><b>' + esc(player(r.key).name) + '</b>' + injuryFlagHtml(r.key) + ' <span class="pos">' + esc(r.pos) + '</span> <span class="num">' + money1(app.model.prices.ours[r.key]) + "</span></button>" +
         '<p class="small muted">' + (r.value > 0 ? esc(r.reason) : "No draft value of ours. Market rank " + r.rank + ".") + (rec.onClock ? "" : " " + Math.round(gone[r.key] * 100) + "% chance he goes before " + pickLabel(rec.ourPick) + ".") + "</p></li>";
     });
     return h + "</ol>" + (rec.onClock ? "" : '<p class="small muted">These can change before our pick.</p>') + "</div>";
@@ -1623,7 +1698,7 @@
     return keys.map(function (k) {
       var p = player(k), r = byKey[k], tier = app.model.tiers[k], rank = snakeRank(k), sig = app.analystSignals[k];
       return '<tr data-key="' + esc(k) + '" aria-selected="' + (k === app.sel) + '">' +
-        '<td class="nm"><b>' + esc(p.name) + '</b> <span class="pos">' + esc(app.model.pos[k]) + '</span> <span class="src">' + esc(p.team || "") + "</span>" +
+        '<td class="nm"><b>' + esc(p.name) + '</b>' + injuryFlagHtml(k) + ' <span class="pos">' + esc(app.model.pos[k]) + '</span> <span class="src">' + esc(p.team || "") + "</span>" +
         (sig === "target" ? ' <span class="tf-t" title="Target: we rank them higher">▲T</span>' : sig === "fade" ? ' <span class="tf-f" title="Fade: we rank them lower">▼F</span>' : "") + "</td>" +
         '<td class="r num" data-f="ours">' + money1(app.model.prices.ours[k]) + "</td>" +
         '<td class="r num wide" data-f="rank">' + (rank == null ? "–" : rank) + "</td>" +
@@ -1836,6 +1911,7 @@
       credits.textContent = [(app.bundle.season ? app.bundle.season + " data." : "")].concat(app.bundle.credits || [])
         .concat(app.fixedModel ? [] : ["Projections: FantasyPros (fantasypros.com)", "Season props: DraftKings and FanDuel lines"]).filter(Boolean).join(" · ");
     }
+    loadInjuries();
   }
 
   function fatal(err) {
