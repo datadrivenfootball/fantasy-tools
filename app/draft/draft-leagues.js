@@ -151,7 +151,7 @@
     function result(d, r) {
       if (r.ok) {
         d.base = canon(r.league.state); d.version = r.league.version; d.error = null;
-        listed(r.league);
+        listed(r.league, d.userId);
         // Left behind while its last save was still running.
         if (d !== cur && d.base === d.left) drop(KEPT_KEY + d.key);
       }
@@ -247,8 +247,9 @@
         return userId() === seen ? paint() : session_changed();
       });
     }
-    function listed(league) {
-      if (!list) return;
+    // who: the person the request was for. Another one may be signed in by now.
+    function listed(league, who) {
+      if (!list || who !== seen || who !== userId()) return;
       var row = { id: league.id, name: league.name, updatedAt: league.updatedAt }, at = list.map(function (l) { return l.id; }).indexOf(league.id);
       if (at === -1) list.unshift(row); else list[at] = row;
     }
@@ -339,10 +340,10 @@
     // get() -> an account result with a league. Then this draft is saved, and
     // the page moves to that one.
     function moveTo(get, said) {
-      var from = cur;
+      var from = cur, who = userId();
       return get().then(function (r) {
         if (!r.ok) return bad(r);
-        listed(r.league);
+        listed(r.league, who);
         return settle().then(function () {
           if (cur !== from || seen !== userId()) return paint(); // another draft was opened meanwhile
           return become(savedDraft(r.league), r.league.state, said(r.league.name));
@@ -368,11 +369,12 @@
       }).then(function () { focus(form ? "lg-name" : cur.id ? "lg-open-" + cur.id : "lg-new"); });
     }
     function saveAsLeague() {
-      var d = cur;
+      var d = cur, who = userId();
       return act(function () {
-        return host.latest().then(function () { return account.add(app.state); }).then(function (r) {
+        return host.latest().then(function () { return d === cur && who === userId() ? account.add(app.state) : null; }).then(function (r) {
+          if (!r) return undefined; // someone else signed in meanwhile
           if (!r.ok) return bad(r);
-          listed(r.league);
+          listed(r.league, who);
           if (d !== cur) return undefined;
           attach(d, r.league);
           d.userId = userId();

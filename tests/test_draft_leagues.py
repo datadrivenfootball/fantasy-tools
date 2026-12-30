@@ -42,7 +42,7 @@ class Server:
         self.users, self.rows, self.calls, self.tokens, self.n = {}, [], [], {}, 0
         self.down = False       # no answer at all
         self.fail = {}          # (method, path end) -> (status, body), until removed
-        self.held = None        # a list: PATCH answers wait there until released
+        self.held = None        # a list: answers to a save or an add wait there until released
 
     def user(self, email):
         return self.users.setdefault(email, str(uuid.uuid5(uuid.NAMESPACE_DNS, email)))
@@ -121,7 +121,7 @@ class Server:
             return route.abort()
         status, out = self.answer(rq.method, rq.url, rq.headers, body)
         send = lambda: route.fulfill(status=status, headers={"access-control-allow-origin": "*"}, content_type="application/json", body="" if out is None else json.dumps(out))
-        if self.held is not None and rq.method == "PATCH":
+        if self.held is not None and rq.method in ("PATCH", "POST") and "draft_leagues" in rq.url:
             return self.held.append(send)
         return send()
 
@@ -703,6 +703,38 @@ class Leagues(board.SnakeBoardPage):
         mine.wait_for_function("DraftApp.app.state.picks.length === 2")
         self.idle(mine)
         self.assertEqual(row["state"]["picks"], [sale(0), sale(1)])
+
+    def test_a_late_answer_is_not_listed_for_the_next_account(self):
+        for what in ("save", "add", "new"):
+            with self.subTest(what):
+                self.server = Server()
+                self.server.add(ME, "Home", [sale(0)])
+                self.server.add(OTHER, "Theirs", [sale(3)])
+                ctx = self.device()
+                page = self.signed_in(ctx, stored=state("Loose", [sale(4)]) if what == "add" else None, open_=None if what == "add" else "Home")
+                self.server.held = []
+                if what == "save":
+                    self.sell(page, 1)
+                elif what == "add":
+                    page.click("[data-league=save]")
+                else:
+                    page.click("[data-league=new]")
+                    page.fill("#lg-name", "Second")
+                    page.click("[data-league=submit]")
+                for _ in range(100):
+                    if self.server.held:
+                        break
+                    page.wait_for_timeout(50)
+                self.assertEqual(len(self.server.held), 1)
+                other = self.signed_in(ctx, OTHER)
+                page.wait_for_selector("#leagues-card [data-league=open]:text-is('Theirs')")
+                held, self.server.held = self.server.held, None
+                for send in held:
+                    send()
+                self.idle(page)
+                page.wait_for_timeout(300)
+                for tab in (page, other):
+                    self.assertEqual(tab.locator("#leagues-card [data-league=open]").all_inner_texts(), ["Theirs"])
 
     def test_opening_a_link_never_touches_the_open_league(self):
         row = self.server.add(ME, "Home", [sale(0)])
