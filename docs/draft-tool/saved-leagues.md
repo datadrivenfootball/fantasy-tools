@@ -80,7 +80,7 @@ not listed.
 
 | Copied | Cleared |
 | --- | --- |
-| Teams and their budgets, my team, budget, minimum bid, slots, scoring and its label, import notes, where each setting came from, platform | `picks` (sales, snake picks, keepers entered as sales) |
+| Teams with their managers and budgets, how teams are shown, my team, budget, minimum bid, slots, scoring and its label, import notes, where each setting came from, platform | `picks` (sales, snake picks, keepers entered as sales) |
 | Value overrides and their unit, inflation choice, pasted analyst rankings, manual targets and fades | `league.leagueId`: it names the original league on its site |
 | Past auctions (`tend`), including the keepers listed in them | |
 | Snake draft type, round-1 order, third-round reversal | |

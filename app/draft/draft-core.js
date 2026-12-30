@@ -64,7 +64,11 @@
     l = l || {};
     var budget = int(l.budget, 1, 100000, d.budget);
     var teams = (Array.isArray(l.teams) && l.teams.length >= 2 && l.teams.length <= 32 ? l.teams : d.teams).map(function (t, i) {
-      return { name: String((t && t.name) || "Team " + (i + 1)).slice(0, 40), budget: int(t && t.budget, 0, 100000, budget) };
+      var out = { name: String((t && t.name) || "Team " + (i + 1)).slice(0, 40), budget: int(t && t.budget, 0, 100000, budget) };
+      // Kept only when there is one, so a league without managers is what it was. Never an email.
+      var manager = String((t && t.manager) || "").replace(/\S+@\S+\.\S+/g, "").replace(/\s+/g, " ").trim().slice(0, 40);
+      if (manager) out.manager = manager;
+      return out;
     });
     var slots = {};
     SLOT_KEYS.forEach(function (k) { slots[k] = int(l.slots && l.slots[k], 0, 30, l.slots ? 0 : d.slots[k]); });
@@ -86,8 +90,22 @@
       slots: slots, scoring: scoring, scoringLabel: String(l.scoringLabel || scoringLabel(scoring)),
       notes: capNotes((Array.isArray(l.notes) ? l.notes : []).map(String)) };
     if (Object.keys(p).length) result.provenance = p;
+    if (TEAMS_AS[l.teamsAs]) result.teamsAs = l.teamsAs; // the team name alone is the default, and is not kept
     return result;
   }
+
+  // How every screen shows a team (JEG-2305): tm "Team \u2013 Manager", mt the other
+  // way round, m the manager, else the team name. A team with no manager shows its
+  // name. Where one name alone would be the same for two teams, both names show.
+  var TEAMS_AS = { tm: 1, mt: 1, m: 1 };
+  function teamLabel(league, i) {
+    var t = league.teams[i], as = league.teamsAs;
+    if (!t.manager || same(t.manager, t.name)) return t.name;
+    var one = function (x) { return as === "m" && x.manager ? x.manager : x.name; };
+    if (as !== "tm" && as !== "mt" && !league.teams.some(function (x, j) { return j !== i && same(one(x), one(t)); })) return one(t);
+    return as === "m" || as === "mt" ? t.manager + " \u2013 " + t.name : t.name + " \u2013 " + t.manager;
+  }
+  function same(a, b) { return String(a).trim().toLowerCase() === String(b).trim().toLowerCase(); }
 
   // At most 20 notes; past that, 19 and a count of the rest, so none drop without a word.
   function capNotes(notes) {
@@ -356,7 +374,7 @@
     var teams = state.league.teams.map(function (t, i) {
       var a = assignSlots(state.league.slots, owned[i], model.pos, rank);
       var spent = owned[i].reduce(function (s, o) { return s + o.price; }, 0);
-      return { id: i, name: t.name, budget: t.budget, spent: spent, budgetLeft: t.budget - spent,
+      return { id: i, name: teamLabel(state.league, i), budget: t.budget, spent: spent, budgetLeft: t.budget - spent,
         open: a.open, roster: a.assigned, overflow: a.overflow };
     });
     return { teams: teams, sold: sold, available: model.order.filter(function (k) { return !sold[k]; }) };
@@ -530,7 +548,7 @@
   var DraftCore = {
     SLOT_KEYS: SLOT_KEYS, STARTER_SLOTS: STARTER_SLOTS, SCORING_KEYS: SCORING_KEYS, TE_PREMIUM_KEY: TE_PREMIUM_KEY,
     TIER_GAP_DOLLARS: TIER_GAP_DOLLARS, TIER_GAP_SHARE: TIER_GAP_SHARE,
-    defaultLeague: defaultLeague, normalizeLeague: normalizeLeague, scoringLabel: scoringLabel,
+    defaultLeague: defaultLeague, normalizeLeague: normalizeLeague, teamLabel: teamLabel, scoringLabel: scoringLabel,
     engineLeague: engineLeague, ecrFormat: ecrFormat, espnFormat: espnFormat,
     buildModel: buildModel, tiersOf: tiersOf,
     posInSlot: posInSlot, checkSale: checkSale, makePick: makePick, isOverride: isOverride, isKeeper: isKeeper,

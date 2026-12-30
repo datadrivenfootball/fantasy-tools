@@ -58,6 +58,8 @@
   }
   function $(id) { return doc.getElementById(id); }
   function player(key) { return app.model.players[key] || { name: key, pos: app.model.pos[key], team: "" }; }
+  function teamLabel(i) { return C.teamLabel(app.state.league, i); }
+  function bothClass() { return /^(tm|mt)$/.test(app.state.league.teamsAs) ? ' class="both"' : ""; }
   function minBid() { return app.state.league.minBid; }
   // The last link, kept on this device only, so a reload mid-draft loses nothing.
   function store(fn) { try { return fn(root.localStorage); } catch (e) { return null; } }
@@ -175,6 +177,7 @@
     root.DraftCard.closeInfo();
     if (Dr) { Dr.reset(); if (!isSnakeDraft()) app.soldTeam = "ALL"; }
     if (Ke) Ke.reset();
+    if (app.setup.teams) app.setup.teams.error = app.setup.teams.undone = null;
     app.buyer = null; app.refusal = null; // a team picked for the old league may be another team in the new one, or none
     if (app.bundle && app.bundle.keyAliases && app.state) {
       migrateStateKeys(app.state, app.bundle.keyAliases);
@@ -416,12 +419,23 @@
     var overrides = app.state.overrides, tend = app.state.tend, old = app.state;
     app.state = C.newState(league);
     app.state.overrides = overrides;
+    keepManagers(old.league);
     if (tend) app.state.tend = tend; // league history stays with a new league (JEG-1838)
     app.leagueDraft = league.draft ? { draft: league.draft, names: teamNames(app.state.league) } : null;
     if (old.snake) snakeAfterLeague(old);
     setUp(null);
     rebuild();
     return commit(message);
+  }
+  // A settings page has no managers, so the same teams keep the ones they had, and how they are shown.
+  function keepManagers(old) {
+    var key = function (t) { return t.name.trim().toLowerCase(); }, lg = app.state.league;
+    lg.teams.forEach(function (t) {
+      var was = old.teams.filter(function (o) { return key(o) === key(t); });
+      if (!t.manager && was.length === 1 && lg.teams.filter(function (o) { return key(o) === key(t); }).length === 1 && !/^team \d+$/.test(key(t))) t.manager = was[0].manager;
+    });
+    lg.teamsAs = old.teamsAs;
+    app.state = C.normalizeState(app.state);
   }
   function editLeague(change) {
     var league = app.state.league, before = C.normalizeLeague(league);
@@ -466,7 +480,7 @@
   function lastSaleHtml() {
     var last = app.state.picks[lastSaleAt()];
     if (!last) return "";
-    return '<div class="status last"><span id="last-sale">Last sale: <b>' + esc(player(last[0]).name) + "</b> $" + last[2] + " \u00b7 " + esc(app.state.league.teams[last[1]].name) + "</span>" +
+    return '<div class="status last"><span id="last-sale">Last sale: <b>' + esc(player(last[0]).name) + "</b> $" + last[2] + " \u00b7 " + esc(teamLabel(last[1])) + "</span>" +
       '<button type="button" data-act="undo">Undo <kbd>U</kbd></button>' + dataTagsHtml() + timerTagHtml() + "</div>";
   }
 
@@ -581,7 +595,7 @@
   function toastHtml() { return app.toast ? '<p class="note toast" id="toast" role="status">' + esc(app.toast) + "</p>" : ""; }
 
   // ---- the two type-to-find fields. The list opens only while its field has focus.
-  function buyerName() { return app.buyer == null ? "" : app.state.league.teams[app.buyer].name; }
+  function buyerName() { return app.buyer == null ? "" : teamLabel(app.buyer); }
   function has(text, q) { return String(text || "").toLowerCase().indexOf(q) !== -1; }
   // own: a key whose own sale is being retyped, so it is neither free nor taken.
   function nomItems(q, own) {
@@ -594,25 +608,26 @@
       if (!q || has(player(k).name, q)) live.push({ value: k, name: player(k).name, note: player(k).pos + " " + (player(k).team || "") + (snake ? "" : " \u00b7 bid to $" + app.calc.rows[k].buyLimit) });
     }
     return live.concat(gone.slice(0, Math.max(0, 6 - live.length)).map(function (pk) {
-      return { gone: true, name: player(pk[0]).name, note: player(pk[0]).pos + " " + (player(pk[0]).team || "") + " \u00b7 " + (C.isKeeper(pk) ? "kept" : "drafted") + " by " + (pk[1] === app.state.me ? "you" : app.state.league.teams[pk[1]].name) + (snake ? (snakePickOf(pk[0]) ? " at " + snakePickOf(pk[0]) : "") : ", $" + pk[2]) };
+      return { gone: true, name: player(pk[0]).name, note: player(pk[0]).pos + " " + (player(pk[0]).team || "") + " \u00b7 " + (C.isKeeper(pk) ? "kept" : "drafted") + " by " + (pk[1] === app.state.me ? "you" : teamLabel(pk[1])) + (snake ? (snakePickOf(pk[0]) ? " at " + snakePickOf(pk[0]) : "") : ", $" + pk[2]) };
     }));
   }
   function buyerItems(q) {
     var bid = Number(app.bid) || 0, maxBids = app.calc.board.maxBids;
-    return app.calc.derived.teams.map(function (t, i) {
+    return root.DraftTeams.choices(app.state.league, app.state.me, q, app.calc.derived.teams.map(function (t, i) {
       var mb = Math.max(0, maxBids[t.id]);
       return { value: i, name: t.name + (i === app.state.me ? " (me)" : ""), note: "can bid $" + mb, dim: mb < bid };
-    }).filter(function (o) { return !q || has(o.name, q); }).sort(function (a, b) { return (a.dim ? 1 : 0) - (b.dim ? 1 : 0); });
+    }));
   }
-  // Text left in "Sold to" counts when it can only mean one team.
+  // Text left in "Sold to" counts when it can only mean one team, by its name or its manager's.
   function settleBuyer(text) {
-    var q = String(text || "").trim().toLowerCase(), names = app.state.league.teams.map(function (t) { return t.name.toLowerCase(); });
-    if (q === buyerName().toLowerCase()) return;
-    var hits = [];
-    names.forEach(function (n, i) { if (q && has(n, q)) hits.push(i); });
+    var q = String(text || "").trim().toLowerCase();
+    if (q === buyerName().toLowerCase()) return; // also keeps buyerWhy: the field is emptied before Save is pressed
+    var hits = root.DraftTeams.find(app.state.league, app.state.me, q).hits(1);
     app.refusal = null;
-    app.buyer = !q ? null : names.indexOf(q) !== -1 ? names.indexOf(q) : hits.length === 1 ? hits[0] : null;
+    app.buyer = hits.length === 1 ? hits[0] : null;
+    buyerWhy = hits.length > 1 ? { sel: app.sel, text: root.DraftTeams.fitsMany(text, hits.length) } : null;
   }
+  var buyerWhy = null; // why the text typed for this player's buyer was not taken
   function focusField(id) { var el = $(id); if (el) { el.focus({ preventScroll: true }); if (el.select) el.select(); } }
   var FIELDS = {
     "nom-pl": { items: function (q) { return nomItems(q); },
@@ -624,7 +639,7 @@
     "sold-tm": { items: buyerItems,
       pick: function (i) {
         if (i !== app.buyer) app.refusal = null;
-        app.buyer = i;
+        app.buyer = i; buyerWhy = null;
         $("sold-tm").value = buyerName();
         if (app.bid) saveSale(); else { drawBlock(); focusField("sold-price"); }
       },
@@ -635,7 +650,7 @@
     var tm = $("sold-tm");
     if (tm) settleBuyer(tm.value); // typed, and Save pressed before the field settled
     if (bidPrice() === null) return focusField("sold-price");
-    if (app.buyer == null) { app.toast = "Pick the team that bought him."; drawBlock(); return focusField("sold-tm"); }
+    if (app.buyer == null) { app.toast = (buyerWhy && buyerWhy.sel === app.sel ? buyerWhy.text + " " : "") + "Pick the team that bought him."; drawBlock(); return focusField("sold-tm"); }
     app.toast = null;
     var done = sell(app.buyer);
     if (app.refusal) focusField("sold-price");
@@ -727,7 +742,7 @@
     if (myMaxBid !== null) {
       h += '<p class="small muted" style="margin-top:4px">You $' + myMaxBid + ' · best rival $' + rivalMax + "</p>";
     }
-    h += '<div id="maxbids">';
+    h += '<div id="maxbids"' + bothClass() + '>';
     teams.slice().sort(function (a, b) { return maxBids[b.id] - maxBids[a.id] || a.id - b.id; }).forEach(function (t) {
       var mb = Math.max(0, maxBids[t.id]);
       var low = reach != null && mb < reach;
@@ -755,7 +770,7 @@
     else {
       h += '<div id="sales">';
       s.picks.slice(-8).reverse().forEach(function (p) {
-        h += '<div class="row between small"><span>' + esc(player(p[0]).name) + ' <span class="muted">' + esc(s.league.teams[p[1]].name) + '</span>' +
+        h += '<div class="row between small"><span>' + esc(player(p[0]).name) + ' <span class="muted">' + esc(teamLabel(p[1])) + '</span>' +
           (C.isOverride(p) ? ' <span class="warn small">override</span>' : '') + (C.isKeeper(p) ? ' <span class="muted">keeper</span>' : '') + '</span><span class="num">$' + p[2] + "</span></div>";
       });
       h += "</div>";
@@ -829,7 +844,7 @@
       var ovr = s.overrides[k] != null, sold = app.calc.derived.sold[k];
       var val = m.values[k];
       h += '<tr data-key="' + esc(k) + '"><td class="num muted">' + (i + 1) + '</td><td class="nm"><b>' + esc(p.name) + '</b> <span class="pos">' + esc(m.pos[k]) + '</span> <span class="src">' + esc(p.team || "") +
-        (!sold ? "" : s.snake ? " · " + (isKept(k) ? "kept " : "drafted ") + esc(snakePickOf(k)) + " by " + esc(s.league.teams[sold[0]].name) : " · sold $" + sold[1]) + "</span></td>" +
+        (!sold ? "" : s.snake ? " · " + (isKept(k) ? "kept " : "drafted ") + esc(snakePickOf(k)) + " by " + esc(teamLabel(sold[0])) : " · sold $" + sold[1]) + "</span></td>" +
         '<td class="r num" data-f="ours"><b>' + money1(ours) + '</b></td><td class="r num" data-f="market">' + money1(mkt) + '</td><td class="r num" data-f="platform">' + money1(plat) + "</td>" +
         '<td class="r num ' + (spread == null ? "" : spread >= 0.5 ? "up" : spread <= -0.5 ? "dn" : "") + '" data-f="spread">' + (spread == null ? "–" : (spread >= 0 ? "+" : "−") + Math.abs(spread).toFixed(1)) + "</td>" +
         "<td>" + (m.tiers[k] ? '<span class="tier">T' + m.tiers[k] + "</span>" : "") + '</td><td class="src" data-f="source">' + esc(m.prices.source[k] || "unpriced") +
@@ -911,8 +926,8 @@
     if (su.url) {
       h += '<p class="small" id="paste-steps">Open <a href="' + esc(su.url) + '" target="_blank" rel="noopener" id="settings-link">your league\'s settings page</a>, select all, copy, and paste it here.</p>';
     } else h += '<p class="small muted">Yahoo, or a private league: open the league\'s settings page, select all, copy, and paste it here.</p>';
-    h += '<textarea id="league-paste" aria-label="League settings page text" placeholder="Paste the league settings page here">' + esc(su.paste) + "</textarea>" +
-      '<div class="row"><button type="button" data-act="read-paste">Read settings</button></div>';
+    h += '<div class="pastes"><div><label for="league-paste">1. Settings page</label><textarea id="league-paste" aria-label="League settings page text" placeholder="Paste the league settings page here">' + esc(su.paste) + "</textarea>" +
+      '<button type="button" data-act="read-paste">Read settings</button></div>' + teamsPasteHtml() + "</div>" + teamsReadHtml();
     if (su.read) {
       h += '<div id="paste-read"><p class="small"><b>What we read</b> (' + esc(su.read.platform || "unknown site") + ")</p><div class=\"row\">" +
         su.read.found.map(function (f) { return '<span class="chip on">' + esc(f) + "</span>"; }).join("") + "</div>" +
@@ -926,7 +941,7 @@
       '<label><span>Teams' + settingSourceTag(lg, "teams") + '</span><input type="number" min="2" max="32" data-lg="teamCount" value="' + lg.teams.length + '"></label>' +
       (snake ? "" : '<label><span>Budget per team' + settingSourceTag(lg, "budget") + '</span><input type="number" min="1" data-lg="budget" value="' + lg.budget + '"></label>' +
       '<label><span>Minimum bid' + settingSourceTag(lg, "minBid") + '</span><input type="number" min="1" data-lg="minBid" value="' + lg.minBid + '"></label>') +
-      '<label>My team<select data-lg="me">' + lg.teams.map(function (t, i) { return '<option value="' + i + '"' + (i === s.me ? " selected" : "") + ">" + esc(t.name) + "</option>"; }).join("") + "</select></label></div>" +
+      '<label>My team<select data-lg="me">' + lg.teams.map(function (_t, i) { return '<option value="' + i + '"' + (i === s.me ? " selected" : "") + ">" + esc(C.teamLabel(lg, i)) + "</option>"; }).join("") + "</select></label></div>" +
       '<h3 style="margin-top:6px">Roster slots per team</h3><div class="form">' +
       C.SLOT_KEYS.map(function (k) { return "<label><span>" + k + settingSourceTag(lg, "slot." + k) + '</span><input type="number" min="0" max="30" data-slot="' + k + '" value="' + lg.slots[k] + '"></label>'; }).join("") + "</div>" +
       '<h3 style="margin-top:6px">Scoring (points) · ' + esc(C.scoringLabel(lg.scoring)) + '</h3><div class="form">' +
@@ -938,12 +953,12 @@
     var room = lg.teams.reduce(function (t, x) { return t + x.budget; }, 0);
     if (snake) h += snakeTeamsHtml();
     else {
-    h += '<div class="card stack"><h2>3. Draft capital by team</h2><div class="tw"><table><thead><tr><th>Team</th><th class="r">Budget</th><th class="r">Spent</th><th class="r">Open</th><th class="r">Max bid</th></tr></thead><tbody id="team-rows">';
+    h += '<div class="card stack"><h2>3. Draft capital by team</h2>' + teamsAsHtml() + '<div class="tw"><table><thead><tr><th>Team</th><th class="r">Budget</th><th class="r">Spent</th><th class="r">Open</th><th class="r">Max bid</th></tr></thead><tbody id="team-rows">';
     teams.forEach(function (t, i) {
       var open = C.SLOT_KEYS.reduce(function (n, k) { return n + t.open[k]; }, 0);
-      h += '<tr data-team="' + i + '"><td><input type="text" data-team-name aria-label="Team ' + (i + 1) + ' name" value="' + esc(t.name) + '" style="width:100%;min-width:110px"></td>' +
-        '<td class="r"><span class="stepper' + (t.budget !== lg.budget ? " ovr" : "") + '"><button type="button" data-budget="-1" aria-label="Budget down">−</button>' +
-        '<input data-budget-input inputmode="numeric" aria-label="Budget for ' + esc(t.name) + '" value="' + t.budget + '"><button type="button" data-budget="1" aria-label="Budget up">+</button></span></td>' +
+      h += '<tr data-team="' + i + '"><td>' + teamInputsHtml(i) + "</td>" +
+        '<td class="r"><span class="stepper' + (t.budget !== lg.budget ? " ovr" : "") + '"><button type="button" id="tb-dn-' + i + '" data-budget="-1" aria-label="Budget down">−</button>' +
+        '<input id="tb-in-' + i + '" data-budget-input inputmode="numeric" aria-label="Budget for ' + esc(t.name) + '" value="' + t.budget + '"><button type="button" id="tb-up-' + i + '" data-budget="1" aria-label="Budget up">+</button></span></td>' +
         '<td class="r num">$' + t.spent + '</td><td class="r num">' + open + '</td><td class="r num">$' + Math.max(0, app.calc.board.maxBids[i]) + "</td></tr>";
     });
     h += '</tbody></table></div><p class="small muted">A green border marks a budget changed from the league default (traded draft dollars, for example).</p>' +
@@ -995,6 +1010,75 @@
     if (!snake) h += tendHtml(); // league history compares past auction prices
     h += "</div></div>";
     return h;
+  }
+
+  // ------------------------------------------------------- teams (JEG-2305)
+  // app.setup.teams: {text, error, read: {before, after, note}}, for this visit only.
+  function teamsPasteHtml() {
+    var tp = app.setup.teams || {};
+    return '<div><label for="teams-paste">2. Teams or managers page</label><textarea id="teams-paste" placeholder="Paste the page that lists every team and its manager">' + esc(tp.text) + "</textarea>" +
+      '<button type="button" id="teams-read" data-act="read-teams">Read teams</button></div>';
+  }
+  function namesOf(teams) { return teams.map(function (t) { return t.manager ? { name: t.name, manager: t.manager } : { name: t.name }; }); }
+  // What was read stays up, with its Undo, until a name changes some other way.
+  function teamsReadHtml() {
+    var tp = app.setup.teams || {}, lg = app.state.league;
+    if (tp.error) return '<p class="warn" id="teams-msg" role="status">' + esc(tp.error) + "</p>";
+    if (!tp.read || JSON.stringify(namesOf(lg.teams)) !== tp.read.after) return tp.undone ? '<p class="note" id="teams-msg" role="status">The team names are back as they were.</p>' : "";
+    return '<div class="note" id="teams-msg"><div class="row between"><span role="status">' + esc(tp.read.note) + '</span><button type="button" id="teams-undo" data-act="undo-teams">Undo</button></div><ol id="teams-got">' +
+      lg.teams.map(function (t) { return "<li>" + esc(t.name) + (t.manager ? ' <span class="muted">' + esc(t.manager) + "</span>" : "") + "</li>"; }).join("") + "</ol></div>";
+  }
+  function teamsAsHtml() {
+    var as = app.state.league.teamsAs || "t";
+    return '<div class="form"><label>Show teams as<select id="teams-as">' + [["tm", "Team name \u2013 Manager"], ["mt", "Manager \u2013 Team name"], ["t", "Team name only"], ["m", "Manager only"]].map(function (o) {
+      return '<option value="' + o[0] + '"' + (o[0] === as ? " selected" : "") + ">" + o[1] + "</option>";
+    }).join("") + "</select></label></div>";
+  }
+  function teamInputsHtml(i) {
+    var t = app.state.league.teams[i], n = "Team " + (i + 1);
+    return '<div class="team-names"><input type="text" id="tn-' + i + '" data-team-name maxlength="40" aria-label="' + n + ' name" value="' + esc(t.name) + '">' +
+      '<input type="text" id="tg-' + i + '" data-team-manager maxlength="40" aria-label="' + n + ' manager" placeholder="Manager" value="' + esc(t.manager) + '"></div>';
+  }
+  function readTeams() {
+    var DT = root.DraftTeams, tp = app.setup.teams = { text: $("teams-paste") ? $("teams-paste").value : "" }, lg = app.state.league, snake = isSnakeDraft();
+    var got = DT.read(tp.text, lg.teams.length, { rows: pasteRows(), known: lg.teams });
+    if (got.error) { tp.error = got.error + " Nothing changed."; return render(); }
+    var has = lg.teams.map(function (_t, i) { return app.state.picks.some(function (p) { return p[1] === i; }); });
+    // An order set for named teams belongs to those teams.
+    var ordered = snake && app.state.snake.draftOrder.some(function (t, i) { return t !== i; });
+    var put = DT.place(lg, lg.teams.map(function (t, i) { return has[i] || !snake && t.budget !== lg.budget || ordered && !DT.isPlaceholder(t.name); }), got.teams);
+    if (put.stuck) {
+      var who = put.stuck.map(teamLabel), some = who.length > 3 ? who.slice(0, 3).concat(plural(who.length - 3, "other")) : who;
+      tp.error = (some.length > 1 ? some.slice(0, -1).join(", ") + " and " + some[some.length - 1] + " have" : some[0] + " has") + (put.stuck.every(function (i) { return has[i]; }) ? " players already" : snake ? " a place in the draft order" : " players or a changed budget already") +
+        ", and it is not clear which team on that page " + (who.length > 1 ? "each one is" : "it is") + ". Nothing changed. Type " + (who.length > 1 ? "their names" : "its name") + " below, then read the page again.";
+      return render();
+    }
+    var before = namesOf(lg.teams), managers = put.teams.filter(function (t) { return t.manager; }).length, n = lg.teams.length;
+    setTeamNames(put.teams, !put.moved.length);
+    tp.read = { before: before, after: JSON.stringify(namesOf(app.state.league.teams)), same: !put.moved.length,
+      note: "Read " + n + " teams" + (managers === n ? " and their managers" : managers ? " and " + plural(managers, "manager") : "; the page has no managers") + "." +
+        (put.moved.indexOf(app.state.me) !== -1 ? " Now choose My team in Settings" + (snake ? ", and check the draft order" : "") + "." : "") };
+    tp.text = ""; // it can hold emails
+    return commit();
+  }
+  function teamTyped() {
+    app.state = C.normalizeState(app.state);
+    if (app.setup.teams) app.setup.teams.error = app.setup.teams.undone = null;
+    Dr.shared.saveSoon();
+  }
+  function undoTeams() {
+    var tp = app.setup.teams;
+    if (!tp || !tp.read || tp.read.before.length !== app.state.league.teams.length) return;
+    setTeamNames(tp.read.before, tp.read.same);
+    app.setup.teams = { text: "", undone: true };
+    return commit();
+  }
+  // same: they are the same teams, so an order that came with the league still fits.
+  function setTeamNames(teams, same) {
+    var fits = same && app.leagueDraft && app.leagueDraft.names === teamNames(app.state.league);
+    app.state.league.teams.forEach(function (t, i) { t.name = teams[i].name; t.manager = teams[i].manager; });
+    app.state = C.normalizeState(app.state);
+    if (fits) app.leagueDraft.names = teamNames(app.state.league);
   }
 
   // ------------------------------------------------- tendencies (JEG-1838)
@@ -1228,7 +1312,7 @@
     var no = app.seats && app.seats.no[key];
     return no ? pickLabel(no) : "";
   }
-  function snakeTeam(i) { return i === app.state.me ? "us" : app.state.league.teams[i].name; }
+  function snakeTeam(i) { return i === app.state.me ? "us" : teamLabel(i); }
 
   function snakeRank(key) {
     var fmt = app.model.formats && app.model.formats.ecr, e = (player(key).ecr || {})[fmt];
@@ -1362,7 +1446,7 @@
   // team's round, so he stays unless his team goes.
   function snakeTeamCount(n) {
     var made = app.seats.live.length, sn = app.state.snake, lost = keepers().filter(function (p) { return p[1] >= n; });
-    var names = lost.map(function (p) { return player(p[0]).name + " (" + app.state.league.teams[p[1]].name + ")"; }).join(", ");
+    var names = lost.map(function (p) { return player(p[0]).name + " (" + teamLabel(p[1]) + ")"; }).join(", ");
     var also = lost.length ? plural(lost.length, "keeper") + " of the teams removed: " + names : "";
     if ((made || also) && !confirmed("teams" + n, (made ? "Changing the number of teams changes the draft order, so it clears the " + plural(made, "pick") + " recorded so far." + (also ? " It also clears " + also + "." : "")
       : "Removing teams clears " + also + "."), "Enter the number again to confirm.")) return;
@@ -1514,10 +1598,10 @@
   // Rounds down, teams across in round-1 order, so each team keeps its column.
   function snakeGridHtml(sc) {
     var n = sc.teams, first = app.state.snake.draftOrder, reversal = app.state.snake.thirdRoundReversal, me = app.state.me;
-    var h = '<div class="card"><h3>Draft board</h3><div class="snake-grid-wrap" id="snake-grid" tabindex="0" role="region" aria-label="Draft board"><table class="snake-grid" style="min-width:' + (44 + n * 92) + 'px"><thead><tr><th scope="col" class="sg-round">Rd</th>';
+    var h = '<div class="card"><h3>Draft board</h3><div class="snake-grid-wrap" id="snake-grid" tabindex="0" role="region" aria-label="Draft board"><table class="snake-grid" style="min-width:' + (44 + n * 92) + 'px"><thead' + bothClass() + '><tr><th scope="col" class="sg-round">Rd</th>';
     first.forEach(function (t) {
-      var name = app.state.league.teams[t].name;
-      h += '<th scope="col"' + (t === me ? ' class="sg-me"' : "") + ' title="' + esc(name) + '">' + esc(name) + (t === me ? " (us)" : "") + "</th>";
+      var name = teamLabel(t);
+      h += '<th scope="col"' + (t === me ? ' class="sg-me"' : "") + ' title="' + esc(name) + '">' + (bothClass() ? '<span class="who">' : "") + esc(name) + (t === me ? " (us)" : "") + (bothClass() ? "</span>" : "") + "</th>";
     });
     h += "</tr></thead><tbody>";
     for (var r = 0; r * n < sc.order.length; r += 1) {
@@ -1554,7 +1638,7 @@
   // A link can hold picks that its own order gives to other teams. Show what
   // was recorded and let the user choose; suggest nothing until it is settled.
   function snakeClashHtml(sc) {
-    var name = function (i) { return esc(app.state.league.teams[i].name); };
+    var name = function (i) { return esc(teamLabel(i)); };
     var live = app.seats.live, numbers = app.seats.open, at = numbers[sc.clash] - 1, pick = live[sc.clash];
     return '<div class="card stack" id="snake-clash"><h2>The picks do not match the draft order</h2>' +
       '<p class="warn">Pick ' + pickLabel(at + 1) + ", " + esc(player(pick[0]).name) + ", is recorded for " + name(pick[1]) + ", but the draft order gives that pick to " + name(sc.order[at]) + ".</p>" +
@@ -1603,17 +1687,17 @@
       '<p class="small muted">On: round 3 runs the same way as round 2, then the rounds alternate again.</p>' +
       '<h3>Round 1 order</h3><div class="snake-order">' + sn.draftOrder.map(function (team, i) {
         return '<div><span class="num">' + pickLabel(i + 1) + '</span><select id="snake-at-' + i + '" data-snake-at="' + i + '" aria-label="Team picking ' + pickLabel(i + 1) + '">' +
-          teams.map(function (t, j) { return '<option value="' + j + '"' + (j === team ? " selected" : "") + ">" + esc(t.name) + (j === me ? " (us)" : "") + "</option>"; }).join("") + "</select>" +
-          (i ? '<button type="button" id="snake-up-' + i + '" data-act="snake-up" data-slot-no="' + i + '" aria-label="Move ' + esc(teams[team].name) + ' up to ' + pickLabel(i) + '">↑</button>' : "") + "</div>";
+          teams.map(function (_t, j) { return '<option value="' + j + '"' + (j === team ? " selected" : "") + ">" + esc(teamLabel(j)) + (j === me ? " (us)" : "") + "</option>"; }).join("") + "</select>" +
+          (i ? '<button type="button" id="snake-up-' + i + '" data-act="snake-up" data-slot-no="' + i + '" aria-label="Move ' + esc(teamLabel(team)) + ' up to ' + pickLabel(i) + '">↑</button>' : "") + "</div>";
       }).join("") + "</div>" +
       '<p class="small muted">Go from the top. The team you choose swaps places with the one shown; the arrow moves a team up one.</p>';
     return h + "</div>";
   }
   function snakeTeamsHtml() {
     var sn = app.state.snake;
-    return '<div class="card stack"><h2>3. Teams</h2><div class="tw"><table><thead><tr><th>Team</th><th class="r">Slot</th><th class="r">Drafted</th></tr></thead><tbody id="team-rows">' +
+    return '<div class="card stack"><h2>3. Teams</h2>' + teamsAsHtml() + '<div class="tw"><table><thead><tr><th>Team</th><th class="r">Slot</th><th class="r">Drafted</th></tr></thead><tbody id="team-rows">' +
       app.calc.derived.teams.map(function (t, i) {
-        return '<tr data-team="' + i + '"><td><input type="text" data-team-name aria-label="Team ' + (i + 1) + ' name" value="' + esc(t.name) + '" style="width:100%;min-width:110px"></td><td class="r num">' +
+        return '<tr data-team="' + i + '"><td>' + teamInputsHtml(i) + '</td><td class="r num">' +
           (sn.draftOrder.indexOf(i) + 1) + '</td><td class="r num">' + t.roster.length + " of " + app.seats.rounds + "</td></tr>";
       }).join("") + "</tbody></table></div></div>";
   }
@@ -1689,6 +1773,10 @@
     if (focusId && app.view === "setup" && /^kp[cx]?-/.test(focusId) && $(focusId)) {
       if (focusId === "kp-paste") $(focusId).focus({ preventScroll: true }); else root.DraftCard.focusQuietly($(focusId));
     }
+    if (focusId && app.view === "setup" && /^(t[ngb]-|teams-)/.test(focusId)) {
+      var back = $(focusId) || (focusId === "teams-undo" || focusId === "teams-read" ? $("teams-read") : null);
+      if (back && back.type === "text") root.DraftCard.focusQuietly(back); else if (back) back.focus({ preventScroll: true });
+    }
     var credits = $("credits");
     if (credits) {
       credits.textContent = [(app.bundle.season ? app.bundle.season + " data." : "")].concat(app.bundle.credits || [])
@@ -1763,11 +1851,11 @@
     });
   }
 
+  function pasteRows() { return app.bundle.players.map(function (p) { return { player_key: p.key, name: p.name, pos: p.pos === "DST" ? "DEF" : p.pos, team: p.team }; }); }
   function readPaste() {
     var L = root.DraftLeague, su = app.setup;
     su.paste = $("league-paste") ? $("league-paste").value : su.paste;
-    var rows = app.bundle.players.map(function (p) { return { player_key: p.key, name: p.name, pos: p.pos === "DST" ? "DEF" : p.pos, team: p.team }; });
-    var res = L ? L.parsePaste(su.paste, { rows: rows }) : { ok: false };
+    var res = L ? L.parsePaste(su.paste, { rows: pasteRows() }) : { ok: false };
     if (!res.ok) { su.read = null; su.ok = false; su.msg = "No league settings were found in that text. Copy the whole settings page (select all, then copy) and paste it again."; render(); return; }
     su.read = { platform: res.platform, found: res.found || [], missing: res.missing || [], unread: res.unread || [] };
     su.ok = true;
@@ -1829,6 +1917,8 @@
     if (act === "reset-overrides") { app.state.overrides = {}; rebuild(); return commit(); }
     if (act === "fetch-league") return fetchLeague();
     if (act === "read-paste") return readPaste();
+    if (act === "read-teams") return readTeams();
+    if (act === "undo-teams") return undoTeams();
     if (act === "copy-link") return copyLink();
     if (act === "open-link") return openLink($("open-link").value);
     if (act === "tend-read") return tendRead();
@@ -1879,6 +1969,7 @@
     }
     else if (t.id === "league-ref") app.setup.ref = t.value;
     else if (t.id === "league-paste") app.setup.paste = t.value;
+    else if (t.id === "teams-paste") (app.setup.teams = app.setup.teams || {}).text = t.value;
     else if (t.id === "open-link") app.setup.link = t.value;
     else if (t.id === "analyst-paste") { app.state.analystRanksPaste = t.value; app.analystSignals = computeAnalystSignals(); render(); }
     else if (t.id === "tend-paste") app.tend.paste = t.value;
@@ -1900,8 +1991,14 @@
     }
     if (t.hasAttribute("data-team-name")) {
       var tn = Number(t.closest("tr").getAttribute("data-team"));
-      return editLeague(function (lg) { if (v.trim()) lg.teams[tn].name = v.trim(); });
+      if (v.trim()) app.state.league.teams[tn].name = v.trim(); else t.value = app.state.league.teams[tn].name;
+      return teamTyped(); // drawn once the focus, or the press that took it, has landed
     }
+    if (t.hasAttribute("data-team-manager")) {
+      app.state.league.teams[Number(t.closest("tr").getAttribute("data-team"))].manager = v;
+      return teamTyped();
+    }
+    if (t.id === "teams-as") { app.state.league.teamsAs = v; app.state = C.normalizeState(app.state); return commit(); }
     if (t.hasAttribute("data-slot")) return editLeague(function (lg) { lg.slots[t.getAttribute("data-slot")] = Number(v); });
     if (t.hasAttribute("data-score")) return editLeague(function (lg) {
       if (!isFinite(Number(v)) || v === "") return;

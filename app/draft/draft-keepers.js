@@ -7,8 +7,6 @@
 (function (root) {
   "use strict";
 
-  var OURS = ["me", "you", "us", "my team"];
-
   // "3", "Rd 3", "round 3", "3rd" -> 3, else null.
   function readRound(text) {
     var m = /^\s*(?:r|rd\.?|round)?\s*(\d{1,3})(?:st|nd|rd|th)?\s*$/i.exec(String(text));
@@ -62,10 +60,10 @@
         return i === -1 ? S.noSpot(S.room(-1), key, team) : fixed(key);
       },
       teams: function (q) {
-        return app.state.league.teams.map(function (t, i) {
+        return S.teamChoices(q, function (i) {
           var kept = app.state.picks.filter(function (p) { return C.isKeeper(p) && p[1] === i; }).length;
-          return { value: i, name: S.teamName(i), find: (S.teamName(i) + " " + t.name).toLowerCase(), note: kept ? kept + " kept" : "" };
-        }).filter(function (o) { return o.find.indexOf(q) !== -1; });
+          return { note: kept ? kept + " kept" : "" };
+        });
       } };
     function cost() { return app.state.snake ? ROUND : PRICE; }
     // Snake: once the draft is past a kept pick, freeing it would hand every later pick to another team.
@@ -129,13 +127,9 @@
     }
 
     // ---- paste several: "Player, Team, Price" (or Round) a line
-    // A full name wins over a partial one, so "Team 1" is never confused with "Team 12".
+    // The team or its manager. A full name wins over a partial one, so "Team 1" is never confused with "Team 12".
     function readTeam(text) {
-      var q = text.trim().toLowerCase(), names = app.state.league.teams.map(function (t) { return String(t.name).trim().toLowerCase(); });
-      var find = function (test) { return names.map(function (n, i) { return test(n) ? i : -1; }).filter(function (i) { return i !== -1; }); };
-      var hits = q ? find(function (n) { return n === q; }) : [];
-      if (!hits.length && OURS.indexOf(q) !== -1) return { team: app.state.me };
-      if (!hits.length && q) hits = find(function (n) { return n.indexOf(q) === 0; });
+      var q = text.trim(), hits = root.DraftTeams.find(app.state.league, app.state.me, q).hits(2);
       if (hits.length === 1) return { team: hits[0] };
       return { error: !q ? "The team is missing." : hits.length ? "More than one team matches \u201c" + text.trim() + "\u201d." : "No team called \u201c" + text.trim() + "\u201d." };
     }

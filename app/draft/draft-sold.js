@@ -38,6 +38,7 @@
     return diff > 0 ? "up" : diff < 0 ? "dn" : "";
   }
 
+  function core() { return root.DraftCore || require("./draft-core.js"); }
   // Sanitize team filter: if the saved team index is out of range, fall back to ALL.
   function safeTeam(team, teams) {
     if (team === "ALL") return "ALL";
@@ -58,7 +59,7 @@
     var prices = model.prices || {};
     var rows = [];
     var keeps = function (p) { return p[3] === 2 || p[3] === 3; };
-    var seats = snake && picks.some(keeps) ? root.DraftCore.snakeSeats(state) : null;
+    var seats = snake && picks.some(keeps) ? core().snakeSeats(state) : null;
     if (seats) picks = seats.kept.slice().sort(function (a, b) { return (seats.no[a[0]] || Infinity) - (seats.no[b[0]] || Infinity) || 0; }).concat(seats.live);
 
     for (var i = 0; i < picks.length; i++) {
@@ -68,7 +69,7 @@
       var price = snake ? null : (p[2] != null ? p[2] : null);
       var pl = model.players[key] || {};
       var pos = model.pos[key] || pl.pos || "";
-      var teamName = (teams[teamIdx] && teams[teamIdx].name) ? teams[teamIdx].name : "Team " + (teamIdx + 1);
+      var teamName = (teams[teamIdx] && teams[teamIdx].name) ? core().teamLabel(state.league, teamIdx) : "Team " + (teamIdx + 1);
       var ours = prices.ours ? prices.ours[key] : undefined;
       var market = prices.market ? prices.market[key] : undefined;
       var platform = prices.platform ? prices.platform[key] : undefined;
@@ -162,8 +163,8 @@
     h += '<div class="filters" style="margin-top:4px;gap:8px" role="group" aria-label="Filter and sort">';
     h += '<select id="sold-team-sel" aria-label="Filter by team">';
     h += '<option value="ALL"' + (team === "ALL" ? " selected" : "") + ">All teams</option>";
-    teams.forEach(function (t, i) {
-      h += '<option value="' + i + '"' + (String(i) === team ? " selected" : "") + ">" + esc(t.name) + "</option>";
+    teams.forEach(function (_t, i) {
+      h += '<option value="' + i + '"' + (String(i) === team ? " selected" : "") + ">" + esc(core().teamLabel(state.league, i)) + "</option>";
     });
     h += "</select>";
     // Sort: plain button, no chip/pressed look.
