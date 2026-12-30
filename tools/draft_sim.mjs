@@ -32,11 +32,14 @@
 //   A         walk-away on targets and neutrals, push floor A on fades
 //   B         our roster value (buy limit) on everyone
 //   C         B on targets; B plus bounded overreach (push floor C) otherwise
+//   plan      the roster planner's breakeven (draft_planner.mjs, JEG-2288);
+//             our nominations stay the engine's, so only the bid differs
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { buildPrices, ecrRanks, espnTable } from "./draft_backtest.mjs";
 import { realizedPoints } from "./draft_outcome.mjs";
+import { createPlanner } from "./draft_planner.mjs";
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -164,7 +167,7 @@ function mulberry32(a) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const uniform = (...parts) => mulberry32(hash32(parts.join("|")))();
+export const uniform = (...parts) => mulberry32(hash32(parts.join("|")))();
 function gauss(...parts) {
   const u1 = Math.max(1e-12, uniform(...parts, "a")), u2 = uniform(...parts, "b");
   return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
@@ -243,12 +246,17 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
     available: Object.keys(prices.players),
     pos, prices: { ours: prices.ours, market: prices.market, platform: prices.platform, source: prices.source },
     ourFactor: pol.factor,
+    // Buy-limit options under test (JEG-2287); undefined = the board's rules.
+    // A planner's benchWeight is its own; the engine's stays at its default, or the prices it plans on would move.
+    upgradeRule: pol.upgradeRule, budgetRule: pol.budgetRule, benchWeight: policy === "plan" ? undefined : pol.benchWeight,
   };
   const rosters = Array.from({ length: teams }, () => []);
+  state.myRoster = rosters[me];
   const ours = { buys: [], pushWins: 0, aboveValue: 0, aboveValueDollars: 0, aboveWalkAway: 0, drained: 0 };
   const rivalSales = [];
   const sales = [];
   const maxBids = {};
+  const planner = policy === "plan" ? createPlanner(prices, pos, { benchWeight: pol.benchWeight }) : null;
   const reserves = state.teams.map(t => rivalReserve(uniform(seed, draft, t.id, "reserve"), rivalBids));
   let nominator = Math.floor(uniform(seed, draft, "first") * teams);
   const openTotal = t => Object.values(t.open).reduce((a, b) => a + b, 0);
@@ -308,6 +316,7 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
         if (policy === "walkaway") limit = row.walkAway;
         else if (policy === "A") { limit = pf.classification === "fade" ? (pf.pushFloor.A || 0) : row.walkAway; mode = pf.classification === "fade" ? "push" : "buy"; }
         else if (policy === "B") limit = pf.buyLimit;
+        else if (policy === "plan") limit = planner.breakeven(state, key, cache);
         else { limit = pf.classification === "target" ? pf.buyLimit : (pf.pushFloor.C || 0); mode = (pf.pushFloor.C || 0) > pf.buyLimit ? "push" : "buy"; }
         // Bid level (JEG-2284): our limit times pol.scale, never past our max bid.
         if (pol.scale != null && pol.scale !== 1) limit = Math.min(mb, Math.round((limit || 0) * pol.scale));
@@ -341,6 +350,7 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
     const price = Math.max(simLeague.minBid, Math.min(win.limit, second + simLeague.minBid));
     const team = state.teams[win.id];
     const slot = slotFor(team.open, pos[key]);
+    if (planner) planner.record(state, key, price, cache);
     team.open[slot] -= 1;
     team.budgetLeft -= price;
     rosters[win.id].push(key);
@@ -390,6 +400,8 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
     filled: openTotal(state.teams[me]) === 0,
     openLeft: Object.fromEntries(Object.entries(state.teams[me].open).filter(([, v]) => v > 0)),
     // Every team's starters under each judge, for our rank in the room (JEG-2284).
+    // rosters: every team's players, for the season judge (JEG-2288).
+    rosters,
     me, room: rosters.map(x => ({ ours: starterValue(x, pos, vals), market: starterValue(x, pos, marketVals),
       truth: starterValue(x, pos, truthVals), realized: starterValue(x, pos, realVals) })),
     maxBids, saleLog: sales.map(({ key, price, ours: mine }) => ({ key, price, mine })),
