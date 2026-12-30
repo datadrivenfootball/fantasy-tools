@@ -670,7 +670,7 @@ class SaverHookTests(unittest.TestCase):
                 snap_path.write_text(json.dumps(snap))
                 if weekly is not None:
                     (Path(t) / "weekly_snapshot.json").write_text(json.dumps(weekly))
-                sc.save_captures(snap_path, "2026-10-27")
+                sc.save_captures(snap_path, "2026-10-27", sunday_copy=True)  # any day this test runs
         finally:
             sc._sb, sc.fetch_players = saved[0], saved[1]
             pc.MIN_ROWS.clear(); pc.MIN_ROWS.update(saved[2])
@@ -706,8 +706,8 @@ class SundayCaptureOnlyTests(unittest.TestCase):
                  sc.save_captures, sr.save_captures)
         sc.upsert_rows = sr.upsert_rows = sc.delete_rows = boom
         sr.build_razzball_rows = lambda path: ([{"player_key": 1}], [], "2026-11-01")
-        sc.save_captures = lambda path, vintage: calls.append(("cbs", vintage))
-        sr.save_captures = lambda clean, vintage: calls.append(("razzball", vintage))
+        sc.save_captures = lambda path, vintage, *, sunday_copy: calls.append(("cbs", vintage, sunday_copy))
+        sr.save_captures = lambda clean, vintage, *, sunday_copy: calls.append(("razzball", vintage, sunday_copy))
         try:
             with tempfile.TemporaryDirectory() as t:
                 cbs, rz = Path(t) / "cbs", Path(t) / "rz"
@@ -719,7 +719,7 @@ class SundayCaptureOnlyTests(unittest.TestCase):
             (sc.upsert_rows, sr.upsert_rows, sc.delete_rows, sr.build_razzball_rows,
              sc.save_captures, sr.save_captures) = saved
         self.assertEqual(rc, 0)
-        self.assertEqual(calls, [("cbs", "2026-11-01"), ("razzball", "2026-11-01")])
+        self.assertEqual(calls, [("cbs", "2026-11-01", True), ("razzball", "2026-11-01", True)])
 
     def test_workflow_runs_the_capture_only_script_and_no_saver(self):
         wf = (ROOT / ".github/workflows/projection-capture-sunday.yml").read_text()

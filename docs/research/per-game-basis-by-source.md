@@ -14,8 +14,8 @@
 >   Razzball. D2 and D4 are settled.
 > - **The options.** None of A, B or C was taken as written. CBS was put on the team's games directly from its own
 >   total ("Spread CBS's total over all the remaining weeks, as we do for ESPN", JEG-2192). Razzball stays as published.
-> - **The 60% rule** compares Razzball with the mean of ESPN per game played through Week 18 (`espn_hold_ppg`) and the
->   CBS rate in the table.
+> - **The 60% rule** compares Razzball with the mean of the ESPN and CBS rates in the table (Jeremy, 2026-12-29,
+>   JEG-2098; before that, ESPN per game played through Week 18).
 > - **Final values** stop at the first Week 17 kickoff, 2026-12-31 19:15 Central, for all three (JEG-2109, "B").
 > - **Tests:** `tests/test_jeg1830_source_basis.py`, one per source plus the 60% rule. They replace the list under
 >   "Tests that would pin each basis". Line numbers below are those of 2026-12-17.

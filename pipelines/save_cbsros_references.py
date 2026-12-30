@@ -263,19 +263,22 @@ def capture_calendar(now: datetime) -> tuple[int, int]:
     return season_for_vintage(today), current_nfl_week(today)
 
 
-def save_captures(snapshot_path: Path, vintage: str) -> None:
+def save_captures(snapshot_path: Path, vintage: str, *, sunday_copy: bool = False) -> None:
     """JEG-944: append CBS's ROS rows and per-week rows to source_projection_captures.
-    Never raises and never changes cbs_ros_projections (see pc.save_capture_or_flag)."""
+    Never raises and never changes cbs_ros_projections (see pc.save_capture_or_flag).
+    Saves nothing on a Sunday unless sunday_copy (see pc.skips_sunday)."""
     if upsert_rows is not _default_upsert:
         return  # the writer is stubbed (tests): never open a live client from here
     try:
+        now = datetime.now(timezone.utc)
+        phase = pc.capture_phase(now)
+        if pc.skips_sunday(phase, sunday_copy, "cbs"):
+            return
         snap = json.loads(snapshot_path.read_text(encoding="utf-8"))
         weekly_path = snapshot_path.with_name("weekly_snapshot.json")
         weekly = json.loads(weekly_path.read_text(encoding="utf-8")) if weekly_path.exists() else None
         registry = build_registry(fetch_players())
-        now = datetime.now(timezone.utc)
         season, source_week = capture_calendar(now)
-        phase = pc.capture_phase(now)
         rows, rep = capture_rows(
             snap.get("rows", []), weekly, registry,
             season=season, source_week=source_week, capture_at=utc_now(),

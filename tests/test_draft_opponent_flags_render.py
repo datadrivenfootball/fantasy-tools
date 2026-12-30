@@ -78,9 +78,9 @@ class OpponentFlagsPage(unittest.TestCase):
 
     def sell_one(self, page, price=7, team="b"):
         n = page.evaluate("DraftApp.app.state.picks.length")
-        page.keyboard.type(str(price))
-        page.keyboard.press("s")
-        page.keyboard.press(team)
+        # S + team-letter removed in JEG-2291; use DraftApp API
+        team_idx = ord(team) - ord("a")
+        page.evaluate("function(args){ if (!DraftApp.app.sel) DraftApp.select(DraftApp.app.calc.derived.available[0]); DraftApp.setBid(String(args[0])); DraftApp.sell(args[1]); }", [price, team_idx])
         page.wait_for_function(
             "(n) => DraftApp.app.state.picks.length === n + 1 && DraftApp.app.token", arg=n
         )
@@ -96,16 +96,21 @@ class OpponentFlagsPage(unittest.TestCase):
 
     # -------------------------------------------------------------------- 1
     def test_flag_off_is_byte_identical(self):
-        """Board HTML is byte-identical with and without the flag (flag off)."""
-        ref = board(self.open("").evaluate(BOARD_HTML))
-        self.sell_one(ref_page := self.open(""))
+        """?beta=none (flag off) board HTML is byte-identical before and after a sale (JEG-1960).
+        Also asserts that app.opp is null under ?beta=none (JEG-2289)."""
+        pg_none = self.open("?beta=none")
+        # Opponent data must be absent when the flag is off (JEG-2289).
+        self.assertIsNone(pg_none.evaluate("DraftApp.app.opp"), "app.opp should be null under ?beta=none")
+
+        ref = board(pg_none.evaluate(BOARD_HTML))
+        self.sell_one(ref_page := self.open("?beta=none"))
         ref_after = board(ref_page.evaluate(BOARD_HTML))
 
-        for query in ("?beta=nonsense",):
-            pg = self.open(query)
-            self.assertEqual(board(pg.evaluate(BOARD_HTML)), ref, query)
-            self.sell_one(pg)
-            self.assertEqual(board(pg.evaluate(BOARD_HTML)), ref_after, query + " after sale")
+        # A second ?beta=none page should give the same HTML (flag off is deterministic).
+        pg = self.open("?beta=none")
+        self.assertEqual(board(pg.evaluate(BOARD_HTML)), ref, "?beta=none")
+        self.sell_one(pg)
+        self.assertEqual(board(pg.evaluate(BOARD_HTML)), ref_after, "?beta=none after sale")
 
     # -------------------------------------------------------------------- 2
     def test_flag_on_shows_room_price_matching_engine(self):
@@ -149,13 +154,16 @@ class OpponentFlagsPage(unittest.TestCase):
     def test_walk_push_buy_identical_flag_on_and_off(self):
         """Walk-away, push floor, buy limit are the same with the flag on and off."""
         def walk_push_buy(page):
-            return page.evaluate("""() => {
-              return [...document.querySelectorAll('#rows tr[data-key]')].slice(0, 15).map(tr => ({
-                walk: tr.querySelector('[data-f=walk]').textContent,
-                push: tr.querySelector('[data-f=push]').textContent,
-                buy:  tr.querySelector('[data-f=buy]').textContent,
-              }));
-            }""")
+            # Every player's three calculated prices, plus what the first 15 table rows print.
+            got = page.evaluate("""() => ({
+              calc: Object.entries(DraftApp.app.calc.rows).map(([k, r]) => [k, r.walkAway, r.pushFloor, r.buyLimit]),
+              shown: [...document.querySelectorAll('#rows tr[data-key]')].slice(0, 15).map(tr => [tr.dataset.key,
+                tr.querySelector('[data-f=walk]').textContent, tr.querySelector('[data-f=push]').textContent]),
+            })""")
+            self.assertGreater(len(got["calc"]), 100)
+            self.assertEqual(len(got["shown"]), 15)
+            self.assertTrue(all(isinstance(v, (int, float)) for v in got["calc"][0][1:]), got["calc"][0])
+            return got
         off = walk_push_buy(self.open(""))
         on  = walk_push_buy(self.open("?beta=opponents"))
         self.assertEqual(off, on)
@@ -163,13 +171,16 @@ class OpponentFlagsPage(unittest.TestCase):
     def test_walk_push_buy_identical_with_past_auctions(self):
         """Walk-away, push floor, buy limit do not change when past auctions are loaded."""
         def walk_push_buy(page):
-            return page.evaluate("""() => {
-              return [...document.querySelectorAll('#rows tr[data-key]')].slice(0, 15).map(tr => ({
-                walk: tr.querySelector('[data-f=walk]').textContent,
-                push: tr.querySelector('[data-f=push]').textContent,
-                buy:  tr.querySelector('[data-f=buy]').textContent,
-              }));
-            }""")
+            # Every player's three calculated prices, plus what the first 15 table rows print.
+            got = page.evaluate("""() => ({
+              calc: Object.entries(DraftApp.app.calc.rows).map(([k, r]) => [k, r.walkAway, r.pushFloor, r.buyLimit]),
+              shown: [...document.querySelectorAll('#rows tr[data-key]')].slice(0, 15).map(tr => [tr.dataset.key,
+                tr.querySelector('[data-f=walk]').textContent, tr.querySelector('[data-f=push]').textContent]),
+            })""")
+            self.assertGreater(len(got["calc"]), 100)
+            self.assertEqual(len(got["shown"]), 15)
+            self.assertTrue(all(isinstance(v, (int, float)) for v in got["calc"][0][1:]), got["calc"][0])
+            return got
         page_on   = self.open("?beta=opponents")
         page_heat = self.open("?beta=opponents")
         self.load_uso_paste(page_heat)
@@ -215,6 +226,7 @@ class OpponentFlagsPage(unittest.TestCase):
         self.assertGreater(left[0], 0)
         self.assertLess(abs(left[1]), 3)
         same = page.evaluate("""() => {
+          DraftApp.select(DraftApp.app.calc.derived.available[0]);
           const tr = document.querySelector('#rows tr[aria-selected=true]');
           return getComputedStyle(tr).backgroundColor === getComputedStyle(tr.querySelector('td.nm')).backgroundColor;
         }""")

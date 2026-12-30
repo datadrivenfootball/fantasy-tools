@@ -16,7 +16,7 @@
 //      wrapper and check; format version 2 = a draft-tool state).
 //
 // state = {v: 1, league, me: team index, picks: [[playerKey, teamIndex,
-//   price]], overrides: {playerKey: DDF Value}, pie: "per_team" (the unit the
+//   price, ?mark]] (see makePick), overrides: {playerKey: DDF Value}, pie: "per_team" (the unit the
 //   overrides are in, JEG-1745), ourFactor: "personal"|"room",
 //   tend (only when past auctions are loaded, JEG-1838): [{label, budget,
 //   QB, RB, WR, TE: [prices]}] (draft-tendencies.js),
@@ -222,6 +222,17 @@
     return ok ? order.slice() : list;
   }
 
+  // A pick is [playerKey, teamIndex, price], plus a mark when it has one:
+  // true = saved over the team's limit (as in every link so far), 2 = keeper,
+  // 3 = both. An older page reads 2 and 3 as a plain sale.
+  function isOverride(p) { return p[3] === true || p[3] === 1 || p[3] === 3; }
+  function isKeeper(p) { return p[3] === 2 || p[3] === 3; }
+  function makePick(key, team, price, override, keeper) {
+    var pick = [key, team, price];
+    if (override || keeper) pick.push(!keeper ? true : override ? 3 : 2);
+    return pick;
+  }
+
   function normalizeState(s) {
     var league = normalizeLeague(s && s.league);
     var seen = Object.create(null), picks = [];
@@ -229,8 +240,7 @@
       if (!Array.isArray(p) || p.length < 3) return;
       var key = String(p[0]), team = int(p[1], 0, league.teams.length - 1, -1), price = int(p[2], 0, 100000, -1);
       if (team < 0 || price < 0 || seen[key]) return;
-      var override = p[3] === true || p[3] === 1;
-      seen[key] = 1; picks.push(override ? [key, team, price, true] : [key, team, price]);
+      seen[key] = 1; picks.push(makePick(key, team, price, isOverride(p), isKeeper(p)));
     });
     var overrides = {}, scale = overrideScale(s, league);
     Object.keys((s && s.overrides) || {}).sort().forEach(function (k) {
@@ -485,7 +495,7 @@
     defaultLeague: defaultLeague, normalizeLeague: normalizeLeague, scoringLabel: scoringLabel,
     engineLeague: engineLeague, ecrFormat: ecrFormat, espnFormat: espnFormat,
     buildModel: buildModel, tiersOf: tiersOf,
-    posInSlot: posInSlot, checkSale: checkSale,
+    posInSlot: posInSlot, checkSale: checkSale, makePick: makePick, isOverride: isOverride, isKeeper: isKeeper,
     newState: newState, normalizeState: normalizeState, assignSlots: assignSlots, derive: derive,
     engineState: engineState, board: board, tierCliffs: tierCliffs, rosterSummary: rosterSummary,
     encodeState: encodeState, decodeLink: decodeLink, checkChars: checkChars, crc16: crc16,

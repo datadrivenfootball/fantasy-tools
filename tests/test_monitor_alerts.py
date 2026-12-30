@@ -260,6 +260,102 @@ class IssuesDisabledTest(unittest.TestCase):
         self.assertIn("Rebuild chain is failing", text)
 
 
+class HiddenIssuesTest(unittest.TestCase):
+    """JEG-2234: from 2026-11-29 to 12-11 GitHub's issue list answered 200 [] for this repo while the issues were open
+    (JEG-1772; the search still found them). Every run took that for "nothing is open": 632 issues opened, none closed."""
+
+    class Api:
+        def __init__(self, n_open, listed=True, search=True, fails_at=None, incomplete=False):
+            self.listed, self.search, self.calls, self.closed = listed, search, [], []
+            self.fails_at, self.incomplete = fails_at, incomplete
+            self.issues = [{"number": n, "title": "t", "state": "open", "body": f"<!-- ops-alert-key: old-{n} -->"}
+                           for n in range(2, n_open + 1)]
+            self.issues.insert(0, {"number": 1, "title": "t", "state": "open",
+                                   "body": "<!-- ops-alert-key: rebuild-chain-failing -->"})
+
+        def urlopen(self, req, timeout=None):
+            method, url = req.get_method(), urllib.parse.urlsplit(req.full_url)
+            query = dict(urllib.parse.parse_qsl(url.query))
+            self.calls.append((method, url.path))
+            newest_first = self.issues[::-1]
+            at = (int(query.get("page", 1)) - 1) * 100
+            if method == "GET" and "page" in query and (at // 100 + 1 == self.fails_at or url.path == "/search/issues" and at >= 1000):
+                raise urllib.error.HTTPError(req.full_url, 422, "Only the first 1000 search results are available", {}, None)
+            if url.path == "/search/issues":
+                if not self.search:
+                    raise urllib.error.HTTPError(req.full_url, 503, "down", {}, None)
+                assert query["q"] == "repo:o/r is:issue is:open label:ops-alert" and query["sort"] == "created", query
+                return FakeResponse({"total_count": len(newest_first), "incomplete_results": self.incomplete,
+                                     "items": [] if self.incomplete else newest_first[at:at + 100]})
+            if method == "GET" and url.path.endswith("/issues"):
+                return FakeResponse(newest_first[at:at + 100] if self.listed else [])
+            return FakeResponse({"number": 999, "has_issues": True})
+
+        def opened(self):
+            return self.calls.count(("POST", "/repos/o/r/issues"))
+
+    def reconcile(self, api, alerts):
+        out = []
+        with mock.patch.object(ma.urllib.request, "urlopen", api.urlopen), \
+                contextlib.redirect_stdout(io.StringIO()) as printed:
+            _, updated, closed = ma.reconcile(alerts, ma.GitHubIssues("o/r", "t"), NOW, log=out.append)
+        return [i["number"] for i, _ in updated], [i["number"] for i in closed], printed.getvalue()
+
+    def test_an_empty_list_is_checked_with_the_search_before_anything_opens(self):
+        api = self.Api(1, listed=False)
+        updated, _, printed = self.reconcile(api, chain_alert())
+        self.assertEqual((0, [1]), (api.opened(), updated))
+        self.assertIn("issue list is empty but the search finds 1", printed)
+        self.assertEqual([1], self.reconcile(self.Api(1, listed=False), [])[1], "and a cleared alert closes")
+
+    def test_a_failed_search_does_not_hold_the_alert_back(self):
+        api = self.Api(1, listed=False, search=False)
+        printed = self.reconcile(api, chain_alert())[2]
+        self.assertEqual(1, api.opened(), "a copy is better than an alert nobody gets")
+        self.assertIn("search failed", printed)
+
+    def test_an_incomplete_search_says_so(self):
+        api = self.Api(1, listed=False, incomplete=True)
+        self.assertIn("search was incomplete", self.reconcile(api, chain_alert())[2])
+        self.assertEqual(1, api.opened())
+
+    def test_a_cut_off_read_keeps_the_newest_and_touches_no_wrong_issue(self):
+        """GitHub's search ends at 1,000; a later page can fail; the list is read up to 5,000. Newest come first, so what
+        is missing is old. An alert whose only issue is missing opens again, once: then its issue is the newest."""
+        def alerts(*keys_):
+            return [ma.Alert(k, "t", "b") for k in keys_]
+        for name, n, options, oldest_read in (("search limit", 1200, {"listed": False}, 201),
+                                              ("search page 3 fails", 450, {"listed": False, "fails_at": 3}, 251),
+                                              ("list page 3 fails", 450, {"fails_at": 3}, 251),
+                                              ("list limit", 5100, {}, 101)):
+            with self.subTest(cut=name):
+                api = self.Api(n, **options)
+                copy_of_newest = f"<!-- ops-alert-key: old-{n} -->"
+                api.issues[oldest_read]["body"] = api.issues[1]["body"] = copy_of_newest   # older copies, read and not read
+                keep = [f"old-{i}" for i in range(oldest_read, n) if i != oldest_read + 1]
+                updated, closed, printed = self.reconcile(api, alerts(f"old-{n}", *keep))
+                self.assertEqual((n, 0, []), (updated[0], api.opened(), closed), "the newest copy is the one kept up to date")
+                self.assertIn("may open again", printed)
+                closed = self.reconcile(api, alerts(*keep))[1]
+                self.assertEqual([n], closed, "a cleared alert closes its newest copy and nothing else")
+                self.reconcile(api, alerts("old-3", f"old-{n}", *keep))
+                self.assertEqual(1, api.opened(), "an alert whose issue was not read still goes out")
+
+    def test_a_list_that_cannot_be_read_at_all_opens_nothing(self):
+        api = self.Api(1, fails_at=1)
+        with self.assertRaises(urllib.error.HTTPError):
+            self.reconcile(api, chain_alert())
+        self.assertEqual(0, api.opened())
+
+    def test_an_issue_past_the_first_page_is_found(self):
+        for n in (100, 101, 250):
+            with self.subTest(open=n):
+                api = self.Api(n)
+                self.assertEqual([1], self.reconcile(api, chain_alert())[0])
+                self.assertEqual(0, api.opened())
+                self.assertNotIn(("GET", "/search/issues"), api.calls)
+
+
 def pulse(**statuses):
     return {"checked_at": "2026-10-08T23:00:00Z", "sources": [
         {"source": s, "label": s.upper(), "status": st, "stored_week": 5, "chart_week": 5,

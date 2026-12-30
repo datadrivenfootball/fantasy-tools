@@ -1,12 +1,12 @@
 -- JEG-1603: prove that the draft pull ran (pg_cron draft-pull-daily and draft-pull-weekly).
 --
--- NOT APPLIED. Production write: Jeremy decides whether it runs on iskiybsimubiujwuchsl.
+-- Applied to iskiybsimubiujwuchsl 2026-12-29 (Jeremy, 2026-12-29: "A. Yes, apply it").
 -- Rollback: supabase/rollbacks/draft_pull_check_20261226.sql.
--- After it is applied, add to pg_cron_sql_jobs in config/monitoring_coverage.json:
+-- pg_cron_sql_jobs in config/monitoring_coverage.json has, since it was applied:
 --   {"jobname": "draft-pull-daily", "check_id": "draft_pull"},
 --   {"jobname": "draft-pull-weekly", "check_id": "draft_pull"},
 --   {"jobname": "draft-pull-check", "check_id": "draft_pull"}
--- Not before: the coverage audit fails on a check or job the database does not have.
+-- After a rollback, remove them: the coverage audit fails on a check or job the database does not have.
 --
 -- Why a new check: both jobs only queue an HTTP call, so "succeeded" in cron.job_run_details does not
 -- prove a pull, and tools/draft_pull_health.mjs runs by hand and records nothing.

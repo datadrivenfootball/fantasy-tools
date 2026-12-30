@@ -25,6 +25,7 @@ import unittest
 from pathlib import Path
 
 import pipelines.build_values_explainer as bve
+from pipelines import bake_players
 from tests import _render_env
 from tests._dist_server import DIST, serve
 from tests._served_weeks import DETAIL, INDEX, newest_served_week
@@ -427,6 +428,69 @@ class ValueLogicStates(unittest.TestCase):
             self.assertNotIn("Indexed charts match", dict(read["obs"])["Deploy gate on the pie holds"])
         everything = read["page"] + "".join(c["text"] for c in read["cards"].values()) + "".join(t["text"] for t in self.trace[state])
         self.assertNotRegex(everything, r"NaN|undefined|\b0 charts|\b0 ranked pairs|\(\s*\)")
+
+
+    # JEG-2110 Q2: the weights every projection is paid on have their own row whenever a trade chart is shown.
+    @each_state
+    def test_projections_own_average_row_in_weights(self, state, data, read):
+        rows = [r for r in read["weights"] if r[0].startswith("Projections' own average")]
+        if not STATES[state][0]:  # no chart: the DDF weights row already is the projections' average
+            self.assertEqual(rows, [])
+            return
+        self.assertEqual(len(rows), 1, [r[0] for r in read["weights"]])
+        want = self.paid_on(state, "espn")
+        self.assertEqual(len(rows[0]) - 1, len(GROUPS))
+        for group, cell in zip(GROUPS, rows[0][1:], strict=True):
+            self.assertAlmostEqual(number(cell.rstrip("%")), want[group] * 100, delta=0.051, msg=group)
+
+    # JEG-2110 Q3: DDF Value fallback text (no ticket numbers, correct new wording).
+    @each_state
+    def test_ddf_value_fallback_text(self, state, data, read):
+        step = read["steps"]["DDF Value"]
+        self.assertIn("fewer than two current trade charts, DDF Value is the average of the projections", step)
+        self.assertNotIn("JEG-2063", step)
+        self.assertNotIn("never a projection fallback", step)
+
+    # JEG-2110 Q4+Q5: Projection source step says ESPN/CBS/Razzball and 60% rule.
+    @each_state
+    def test_per_game_projection_step_descriptions(self, state, data, read):
+        for k in ("espn", "cbsros", "razzball"):
+            card_text = read["cards"][k]["text"]
+            self.assertIn("ESPN: the average of its weekly projections through Week 17", card_text,
+                          f"state {state}, source {k}")
+            self.assertIn("CBS: its rest-of-season total spread over all the games the team has left", card_text,
+                          f"state {state}, source {k}")
+            self.assertIn("Razzball: its own per-game number, which can include Week 18", card_text,
+                          f"state {state}, source {k}")
+            self.assertIn("under 60% of the average of the other projections", card_text,
+                          f"state {state}, source {k}")
+            self.assertIn("It is skipped, not counted as 0", card_text,
+                          f"state {state}, source {k}")
+            self.assertIn(f"average under {bake_players.RZ_OUTLIER_MIN_REF:g} points a game are exempt", card_text,
+                          f"state {state}, source {k}")
+
+    # JEG-2110 Q6: Fixed league pie step mentions DD and the dollar amount.
+    @each_state
+    def test_fixed_league_pie_step_mentions_dd(self, state, data, read):
+        pie_key = next((k for k in read["steps"] if k.startswith("Fixed league pie")), None)
+        self.assertIsNotNone(pie_key, f"state {state}: no Fixed league pie step found")
+        step = read["steps"][pie_key]
+        self.assertIn("Values are in DD: $200 per team, 2,400 in a 12-team league", step)
+
+
+class OpenMathReviewQuestions(unittest.TestCase):
+    """JEG-2110 Q7: the page lists only the questions the agenda's status table has not closed or decided."""
+
+    def test_only_open_questions_are_listed(self):
+        ids = {item["id"] for item in bve.math_review_items()}
+        self.assertTrue({"MR-20", "MR-26", "MR-27", "MR-28", "MR-31", "MR-32", "MR-34"} <= ids, ids)
+        self.assertFalse({f"MR-{n:02d}" for n in (*range(1, 20), 21, 22, 23, 24, 25, 29, 30)} & ids, ids)
+
+    def test_the_status_table_decides(self):
+        text = ("## Disposition of every item\n\n| Item | Disposition | Where |\n| --- | --- | --- |\n"
+                "| MR-01 to MR-03, MR-05 | Closed as questions | x |\n| MR-06 (a) | Decided 2026-10-16 | x |\n"
+                "| MR-07 | Carried | closed later, see MR-08 |\n\n## Next\n| MR-09 | Closed | x |\n")
+        self.assertEqual(bve.closed_math_review_ids(text), {"MR-01", "MR-02", "MR-03", "MR-05", "MR-06"})
 
 
 if __name__ == "__main__":

@@ -12,8 +12,10 @@ stops at a permission prompt, so it cannot finish in a scheduled run.
 | When | What | Who |
 | --- | --- | --- |
 | Jan 1 | The pull goes from daily to weekly, Mondays 11:15 UTC, by itself. Health limit 8 days | none |
+| Jan 15 | The scheduled lead goes from every 4 hours to weekly (Jeremy, 2026-12-29) | Claude |
 | Jan to May, weekly | Run the health check (below). Fix bugs as they come | Claude |
 | When a source moves to 2027 (date unknown) | Season rollover (below) | Claude, attended |
+| Jun 1 | The scheduled lead goes to daily (Jeremy, 2026-12-29) | Claude |
 | Jun 1 | The pull goes back to daily by itself. Health limit 36 hours; prices or ranks older than 7 days fail the check through July | none |
 | June, once FantasyPros posts 2027 projections | First projection load, then the tight end check (below) | Jeremy exports, Claude loads |
 | After the NFL schedule (May), then August | Paste the Vegas season lines | Jeremy pastes, Claude loads |
@@ -64,7 +66,7 @@ No job pulls them. The full FantasyPros table needs a sign-in, so the rows in
 
 - That table is outside `draft_`, so each load needs his yes.
 - After each load, check that no player's key belongs to a player at another
-  position. The 2026-09-11 snapshot had two (JEG-2112).
+  position. The 2026-09-11 snapshot had two, corrected on 2026-12-29 (JEG-2112).
 - A player who should have a projection and doesn't is a fetch or matching bug
   to chase.
 - After the first 2027 load, do JEG-1942: list every tight end whose price
@@ -100,8 +102,5 @@ rules are under "How to paste" in [data-sources.md](data-sources.md); use
 
 ## Waiting on Jeremy
 
-- How often the scheduled lead runs after 2027-01-14. It wakes every 4 hours now.
-- Whether data licensing or sign-ins change before the page is linked publicly
-  (JEG-1960).
 - The Yahoo app request ([yahoo-app-request.md](yahoo-app-request.md)). Until it
   is granted, Yahoo leagues are paste only.
