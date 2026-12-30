@@ -154,7 +154,9 @@ const yahoo = 'League Name:\tX\nSalary Cap Draft Budget:\t$200\nRoster Positions
   assert.deepEqual([copy.scoring, copy.slots], [st.league.scoring, st.league.slots]);
   const oldLink = 'QYVT32vCMBD-V-Ses9Ef6lwfZcrG3Oi6jg2kSGyjK6aJJKkgpf_7LqmyuYf60uv3fXeX8N2lgQNEPgHO6LZmEDWw59RspKoggoqKmnI4q08FRKLmnICgFebCy3FwqiNgGK00RMvmLKZIDHxU1nWxZQaiwPNacikH_XLYLw_75VG_PO6X7_rlSb983y_73hX9im_-f-OyC0igKsW0LNxkNZdG28G-TR1OMAQEPhOIQgLpzJHzxezL0e8f8SzpENLP7vvwnro4fYVo3GLHXKpSbN2yUK1XxwL7e7fekHTYWIygFPbgG-yqav19TvNP0GWNEbDc0iP39zcJ0TlnU1crLrWx3X4vsKBrxtGSR8o3gzhO0BMhDbNbmGGWtQut2Jf5zlJL8L0QNyogQz8jiHwPN8Qj4SRD9-SBKVUWtrhpbZH1es_Uyu41Npa1mtPcSNXRWgr3MCiGozYJFTsdU21sFdLdw0mpwomcOnbUnJ6OaH8A+hQ'; // written by the code before JEG-2305
   const opened = await C.decodeLink(oldLink);
-  assert.equal(await C.encodeState(opened), oldLink);
+  // The saved JSON, not the packed bytes: those can differ between versions of Node.
+  const saved = link => require('node:zlib').inflateRawSync(Buffer.from(link.split('+')[0], 'base64url').subarray(1)).toString();
+  assert.equal(saved(await C.encodeState(opened)), saved(oldLink));
   assert.deepEqual(Object.keys(opened.league.slots), ['QB', 'RB', 'WR', 'TE', 'FLEX', 'SUPERFLEX', 'K', 'DST', 'BN']);
   console.log('extra scoring ok');
 })().catch(e => { console.error(e); process.exit(1); });
