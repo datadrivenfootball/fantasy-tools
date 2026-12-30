@@ -329,7 +329,10 @@
   //   teams: [{id, open: per-slot counts, bench: {pos: n}}] (engine shape;
   //   optional), slots: the league's slots (with our bench counts, our later
   //   backups at a position lose need: ourNeedFactor),
-  //   players: [{key, pos, rank, sd, value}] still available, options}
+  //   players: [{key, pos, rank, sd, value}] still available, options,
+  //   numbers: with an explicit order that leaves picks out (keepers, JEG-2296),
+  //   the real number of each of its picks; now counts in the order given, and
+  //   every pick number that comes back is a real one}
   // -> {now, round, onClock, ourPick, afterPick, nextPick, picksBefore,
   //    window, rows: [{key, pos, rank, availRank, value, sigma, need, base,
   //    pGone, stillThere}] in market order, recs: top three, lambda, logLambda}
@@ -338,6 +341,7 @@
     var order = Array.isArray(input.order) ? input.order
       : pickOrder(input.order.teams, input.order.rounds, Object.assign({}, op, input.order));
     var tl = timeline(order, input.me, input.now);
+    if (input.numbers) ["now", "ourPick", "afterPick", "nextPick"].forEach(function (k) { if (tl[k] != null) tl[k] = input.numbers[tl[k] - 1]; });
     var teamsById = null;
     if (input.teams) { teamsById = {}; input.teams.forEach(function (t) { teamsById[t.id] = t; }); }
     var rows = marketOrder(input.players || []);

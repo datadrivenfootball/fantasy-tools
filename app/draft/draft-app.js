@@ -35,6 +35,7 @@
     setup: { ref: "", msg: null, url: null, paste: "", read: null, link: "" },
     token: null, now: null, bound: false, linkError: null, refusal: null, analystSignals: {},
     tend: { paste: "", label: "", read: null }, heat: null, flags: null, noms: null, opp: null,
+    seats: null, // snake: which pick each player holds (DraftCore.snakeSeats)
     snakeCalc: null, snakeMsg: null, snakeAsk: null, leagueDraft: null, inflOpen: null,
     buyer: null }; // buyer: team index chosen in "Sold to", before the sale is saved
 
@@ -218,6 +219,7 @@
     // League heat, nominations and opponent flags read auction sales, so none
     // of them runs on a snake draft (its picks have no price).
     var snake = isSnakeDraft();
+    app.seats = snake ? C.snakeSeats(app.state) : null;
     app.heat = snake ? null : tendHeat();
     app.noms = !snake && nominationsOn() ? nominations() : null;
     app.opp = !snake && opponentsOn() ? opponentBoardData() : null;
@@ -388,9 +390,9 @@
     return -1;
   }
   function undo() {
-    var last = app.state.picks.splice(lastSaleAt(), lastSaleAt() < 0 ? 0 : 1)[0];
+    var at = app.seats && app.seats.last, last = app.state.picks.splice(lastSaleAt(), lastSaleAt() < 0 ? 0 : 1)[0];
     if (!last) { app.toast = "Nothing to undo."; drawBlock(); return; }
-    if (isSnakeDraft()) return snakeUndone(last);
+    if (isSnakeDraft()) return snakeUndone(last, at);
     setUp(last[0]); app.bid = String(last[2]); app.q = "";
     return commit("Undid " + player(last[0]).name + " for $" + last[2] + ".");
   }
@@ -410,7 +412,7 @@
   }
 
   function applyLeague(league, message) {
-    if (app.state.picks.length && !confirmed("league", "Loading a league clears the " + app.state.picks.length + (isSnakeDraft() ? " picks" : " sales") + " recorded so far.")) return;
+    if (app.state.picks.length && !confirmed("league", "Loading a league clears the " + app.state.picks.length + (isSnakeDraft() ? " picks" : " sales") + (keepersToo() ? ", keepers included," : "") + " recorded so far.")) return;
     var overrides = app.state.overrides, tend = app.state.tend, old = app.state;
     app.state = C.newState(league);
     app.state.overrides = overrides;
@@ -584,14 +586,15 @@
   // own: a key whose own sale is being retyped, so it is neither free nor taken.
   function nomItems(q, own) {
     var avail = app.calc.derived.available, live = [], gone = [], i, k;
+    var snake = isSnakeDraft(); // no money there: the round he costs or the pick he went at
     if (q) app.state.picks.forEach(function (pk) { if (pk[0] !== own && has(player(pk[0]).name, q)) gone.push(pk); });
     var room = gone.length ? Math.max(4, 6 - gone.length) : 7;
     for (i = 0; i < avail.length && live.length < room; i += 1) {
       k = avail[i];
-      if (!q || has(player(k).name, q)) live.push({ value: k, name: player(k).name, note: player(k).pos + " " + (player(k).team || "") + " \u00b7 bid to $" + app.calc.rows[k].buyLimit });
+      if (!q || has(player(k).name, q)) live.push({ value: k, name: player(k).name, note: player(k).pos + " " + (player(k).team || "") + (snake ? "" : " \u00b7 bid to $" + app.calc.rows[k].buyLimit) });
     }
     return live.concat(gone.slice(0, Math.max(0, 6 - live.length)).map(function (pk) {
-      return { gone: true, name: player(pk[0]).name, note: player(pk[0]).pos + " " + (player(pk[0]).team || "") + " \u00b7 " + (C.isKeeper(pk) ? "kept" : "drafted") + " by " + (pk[1] === app.state.me ? "you" : app.state.league.teams[pk[1]].name) + ", $" + pk[2] };
+      return { gone: true, name: player(pk[0]).name, note: player(pk[0]).pos + " " + (player(pk[0]).team || "") + " \u00b7 " + (C.isKeeper(pk) ? "kept" : "drafted") + " by " + (pk[1] === app.state.me ? "you" : app.state.league.teams[pk[1]].name) + (snake ? (snakePickOf(pk[0]) ? " at " + snakePickOf(pk[0]) : "") : ", $" + pk[2]) };
     }));
   }
   function buyerItems(q) {
@@ -826,7 +829,7 @@
       var ovr = s.overrides[k] != null, sold = app.calc.derived.sold[k];
       var val = m.values[k];
       h += '<tr data-key="' + esc(k) + '"><td class="num muted">' + (i + 1) + '</td><td class="nm"><b>' + esc(p.name) + '</b> <span class="pos">' + esc(m.pos[k]) + '</span> <span class="src">' + esc(p.team || "") +
-        (!sold ? "" : s.snake ? " · drafted " + esc(snakePickOf(k)) + " by " + esc(s.league.teams[sold[0]].name) : " · sold $" + sold[1]) + "</span></td>" +
+        (!sold ? "" : s.snake ? " · " + (isKept(k) ? "kept " : "drafted ") + esc(snakePickOf(k)) + " by " + esc(s.league.teams[sold[0]].name) : " · sold $" + sold[1]) + "</span></td>" +
         '<td class="r num" data-f="ours"><b>' + money1(ours) + '</b></td><td class="r num" data-f="market">' + money1(mkt) + '</td><td class="r num" data-f="platform">' + money1(plat) + "</td>" +
         '<td class="r num ' + (spread == null ? "" : spread >= 0.5 ? "up" : spread <= -0.5 ? "dn" : "") + '" data-f="spread">' + (spread == null ? "–" : (spread >= 0 ? "+" : "−") + Math.abs(spread).toFixed(1)) + "</td>" +
         "<td>" + (m.tiers[k] ? '<span class="tier">T' + m.tiers[k] + "</span>" : "") + '</td><td class="src" data-f="source">' + esc(m.prices.source[k] || "unpriced") +
@@ -948,7 +951,7 @@
       lg.teams.length * C.SLOT_KEYS.reduce(function (t, k) { return t + lg.slots[k]; }, 0) + "</b></div></div></div>";
     }
 
-    if (!snake) h += Ke.html();
+    h += Ke.html();
     h += '<div class="card stack"><h2>4. Save and reopen</h2><p class="small muted">The whole draft is in the link: league, ' + (snake ? "draft order, every pick" : "budgets, every sale") + ' and every override. Copy it any time; opening it restores this exact state. Nothing is stored on a server.</p>' +
       '<div class="row"><button type="button" class="primary" data-act="copy-link">Copy link</button><button type="button" data-act="reset-draft">Clear all ' + (snake ? "picks" : "sales") + '</button></div>' +
       '<div class="row"><input type="text" id="open-link" placeholder="Paste a saved link" aria-label="Paste a saved link" style="flex:1 1 220px" value="' + esc(su.link) + '"><button type="button" data-act="open-link">Open</button></div>' +
@@ -1200,21 +1203,21 @@
   function isSnakeDraft() { return !!(app.state && app.state.snake); }
   function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
 
-  function snakeRounds() {
-    var slots = app.state.league.slots;
-    return C.SLOT_KEYS.reduce(function (t, k) { return t + (slots[k] || 0); }, 0);
-  }
-  // The team of every pick; long enough to cover the picks already recorded
-  // when slots were removed after they were made.
-  function snakeOrder(draftOrder, reversal) {
-    var n = draftOrder.length, rounds = Math.max(snakeRounds(), Math.ceil(app.state.picks.length / n));
-    return root.DraftSnake.pickOrder(n, rounds, { draftOrder: draftOrder, thirdRoundReversal: reversal });
-  }
-  // Index of the first recorded pick whose team is not the order's, or -1.
-  function snakeClash(order) {
-    var picks = app.state.picks;
-    for (var i = 0; i < picks.length; i += 1) if (picks[i][1] !== order[i]) return i;
+  // Which pick each player holds is DraftCore.snakeSeats: a keeper his team's
+  // pick in his round, the others what is left, in order (JEG-2296).
+  // Index (in seats.live) of the first recorded pick whose team is not the
+  // order's, or -1. A keeper moves with his team, so he never clashes.
+  function snakeClash(seats) {
+    for (var i = 0; i < seats.live.length; i += 1) if (seats.live[i][1] !== seats.order[seats.open[i] - 1]) return i;
     return -1;
+  }
+  function keepers() { return app.state.picks.filter(C.isKeeper); }
+  function keepersToo() { return isSnakeDraft() && keepers().length > 0; }
+  function isKept(key) { return keepers().some(function (p) { return p[0] === key; }); }
+  // "5 picks", "5 picks and 2 keepers", "2 keepers": what a change is about to clear.
+  function recorded(word) {
+    var kept = keepers().length, live = app.state.picks.length - kept;
+    return (live || !kept ? plural(live, word) : "") + (live && kept ? " and " : "") + (kept ? plural(kept, "keeper") : "");
   }
   // Overall pick -> "round.pick", as in 2.03.
   function pickLabel(n) {
@@ -1222,8 +1225,8 @@
     return Math.ceil(n / teams) + "." + (at < 10 ? "0" : "") + at;
   }
   function snakePickOf(key) {
-    for (var i = 0; i < app.state.picks.length; i += 1) if (app.state.picks[i][0] === key) return pickLabel(i + 1);
-    return "";
+    var no = app.seats && app.seats.no[key];
+    return no ? pickLabel(no) : "";
   }
   function snakeTeam(i) { return i === app.state.me ? "us" : app.state.league.teams[i].name; }
 
@@ -1239,16 +1242,20 @@
     return function (a, b) { return (ours[b] || 0) - (ours[a] || 0) || rank[a] - rank[b] || (a < b ? -1 : 1); };
   }
 
-  // -> {order, teams, total, now, done, clash, rec: DraftSnake.recompute's
-  // result (null when a recorded pick clashes with the order)}
+  // -> {order, teams, total, open: picks nobody was kept with, made: picks made
+  // here, now, done, clash, rec: DraftSnake.recompute's result (null when a
+  // recorded pick clashes with the order)}. The model runs on the order without
+  // the kept picks; the pick numbers it returns are the real ones.
   function snakeRecompute() {
     var DS = root.DraftSnake, sn = app.state.snake, lg = app.state.league, derived = app.calc.derived;
-    var n = lg.teams.length, rounds = snakeRounds(), made = app.state.picks.length;
-    var order = snakeOrder(sn.draftOrder, sn.thirdRoundReversal), clash = snakeClash(order);
-    var out = { order: order, teams: n, total: n * rounds, now: made + 1, done: made >= n * rounds, clash: clash, rec: null };
+    var n = lg.teams.length, seats = app.seats, made = seats.live.length, clash = snakeClash(seats), total = n * seats.rounds;
+    var out = { order: seats.order, teams: n, total: total, open: seats.openTotal, made: made, now: seats.now, done: made >= seats.openTotal, clash: clash, rec: null };
     if (clash !== -1) return out;
+    var numbers = seats.open.slice(0, seats.openTotal);
     out.rec = DS.recompute({
-      order: { teams: n, rounds: rounds, draftOrder: sn.draftOrder, thirdRoundReversal: sn.thirdRoundReversal },
+      order: seats.kept.length ? numbers.map(function (no) { return seats.order[no - 1]; })
+        : { teams: n, rounds: seats.rounds, draftOrder: sn.draftOrder, thirdRoundReversal: sn.thirdRoundReversal },
+      numbers: seats.kept.length ? numbers : null,
       me: app.state.me, now: made + 1, slots: lg.slots,
       teams: derived.teams.map(function (t) {
         var bench = {};
@@ -1271,10 +1278,10 @@
     app.q = ""; app.sel = null; // back to the best player left
     return commit(pickLabel(sc.now) + ": " + player(key).name + " to " + snakeTeam(team) + "." + (fits ? "" : " No open slot for a " + pos + "."));
   }
-  function snakeUndone(last) {
+  function snakeUndone(last, at) {
     app.sel = last[0]; app.bid = ""; app.q = "";
     if (app.pos !== "ALL" && app.model.pos[last[0]] !== app.pos) app.pos = "ALL";
-    return commit("Undid " + pickLabel(app.state.picks.length + 1) + ": " + player(last[0]).name + " to " + snakeTeam(last[1]) + ".");
+    return commit("Undid " + pickLabel(at) + ": " + player(last[0]).name + " to " + snakeTeam(last[1]) + ".");
   }
   function snakeKey(e, tag, lower) {
     if (!app.snakeCalc) return; // flag off: the board is a notice
@@ -1293,20 +1300,25 @@
   }
   function snakeStart() {
     if (isSnakeDraft()) return;
-    var n = app.state.picks.length;
-    if (n && !confirmed("snake-on", "Switching to snake clears the " + plural(n, "sale") + " recorded so far.", null, true)) return;
+    var n = app.state.picks.length, cleared = keepersCleared("round");
+    if (n && !confirmed("snake-on", "Switching to snake clears the " + recorded("sale") + " recorded so far.", null, true)) return;
     app.state.picks = [];
     var read = snakeLeagueOrder(), note = leagueDraftNote();
     app.state.snake = { draftType: "snake", draftOrder: read ? read.order : null, thirdRoundReversal: !!read && read.reversal }; // null: the team list's order
-    return snakeChanged("Snake draft. " + (read ? snakeReadText(read) + " Check my team." : "Set the round 1 order below.") + note);
+    return snakeChanged("Snake draft. " + (read ? snakeReadText(read) + " Check my team." : "Set the round 1 order below.") + note + cleared);
   }
   function snakeOff() {
     if (!isSnakeDraft()) return;
-    var n = app.state.picks.length;
-    if (n && !confirmed("snake-off", "Switching to auction clears the " + plural(n, "pick") + " recorded so far.", null, true)) return;
+    var n = app.state.picks.length, cleared = keepersCleared("price");
+    if (n && !confirmed("snake-off", "Switching to auction clears the " + recorded("pick") + " recorded so far.", null, true)) return;
     app.state.picks = [];
     delete app.state.snake;
-    return snakeChanged("Auction draft.");
+    return snakeChanged("Auction draft." + cleared);
+  }
+  // A price can't be turned into a round, or back, so a new draft type clears the keepers and says so.
+  function keepersCleared(needs) {
+    var n = keepers().length;
+    return n ? " " + plural(n, "keeper") + " cleared: add " + (n === 1 ? "him" : "them") + " again with a " + needs + "." : "";
   }
   // A new round-1 order or reversal. Picks stay when each one still belongs to
   // its team (reversal in rounds 1 and 2, say); otherwise the card asks, with
@@ -1315,9 +1327,9 @@
     var sn = app.state.snake;
     app.snakeAsk = app.snakeMsg = null;
     if (reversal === sn.thirdRoundReversal && draftOrder.join() === sn.draftOrder.join()) return render();
-    if (snakeClash(snakeOrder(draftOrder, reversal)) !== -1) {
+    if (snakeClash(C.snakeSeats(app.state, { draftOrder: draftOrder, thirdRoundReversal: reversal })) !== -1) {
       if (!sure) { app.snakeAsk = { order: draftOrder, reversal: reversal, message: message }; return render(); }
-      app.state.picks = [];
+      app.state.picks = keepers();
     }
     sn.draftOrder = draftOrder; sn.thirdRoundReversal = reversal;
     return snakeChanged(message);
@@ -1346,11 +1358,15 @@
     if (next) next.focus();
     return done;
   }
-  // Another number of teams moves every pick from round 1 on.
+  // Another number of teams moves every pick from round 1 on. A keeper holds his
+  // team's round, so he stays unless his team goes.
   function snakeTeamCount(n) {
-    var made = app.state.picks.length, sn = app.state.snake;
-    if (made && !confirmed("teams" + n, "Changing the number of teams changes the draft order, so it clears the " + plural(made, "pick") + " recorded so far.", "Enter the number again to confirm.")) return;
-    app.state.picks = []; app.setup.msg = null; app.sel = null;
+    var made = app.seats.live.length, sn = app.state.snake, lost = keepers().filter(function (p) { return p[1] >= n; });
+    var names = lost.map(function (p) { return player(p[0]).name + " (" + app.state.league.teams[p[1]].name + ")"; }).join(", ");
+    var also = lost.length ? plural(lost.length, "keeper") + " of the teams removed: " + names : "";
+    if ((made || also) && !confirmed("teams" + n, (made ? "Changing the number of teams changes the draft order, so it clears the " + plural(made, "pick") + " recorded so far." + (also ? " It also clears " + also + "." : "")
+      : "Removing teams clears " + also + "."), "Enter the number again to confirm.")) return;
+    app.state.picks = keepers().filter(function (p) { return p[1] < n; }); app.setup.msg = also ? "Cleared " + also + "." : null; app.setup.ok = true; app.sel = null;
     sn.draftOrder = sn.draftOrder.filter(function (t) { return t < n; });
     for (var i = app.state.league.teams.length; i < n; i += 1) sn.draftOrder.push(i);
     if (app.state.me >= n) app.state.me = 0;
@@ -1386,11 +1402,12 @@
   }
   // Drop the recorded picks from the first one that clashes with the order.
   function snakeTrim() {
-    var sc = app.snakeCalc, made = app.state.picks.length;
+    var sc = app.snakeCalc;
     if (!sc || sc.clash === -1) return;
-    if (!confirmed("snake-trim", "This clears " + plural(made - sc.clash, "pick") + ", from " + pickLabel(sc.clash + 1) + " on.")) return;
-    app.state.picks = app.state.picks.slice(0, sc.clash); app.setup.msg = null; app.sel = null;
-    return commit("Picks from " + pickLabel(sc.clash + 1) + " on cleared.");
+    var live = app.seats.live, from = pickLabel(app.seats.open[sc.clash]);
+    if (!confirmed("snake-trim", "This clears " + plural(live.length - sc.clash, "pick") + ", from " + from + " on." + (keepersToo() ? " Keepers stay." : ""))) return;
+    app.state.picks = keepers().concat(live.slice(0, sc.clash)); app.setup.msg = null; app.sel = null;
+    return commit("Picks from " + from + " on cleared.");
   }
   function snakeEnable() {
     if (!F) return;
@@ -1401,14 +1418,15 @@
   // ---- board
   function snakeFlagOffHtml() {
     return '<div class="card stack" id="snake-off" style="max-width:580px"><h2>This is a snake draft</h2>' +
-      "<p>The snake board is currently off. All " + plural(app.state.picks.length, "pick") + " in this link are kept.</p>" +
+      "<p>The snake board is currently off. All " + recorded("pick") + " in this link are kept.</p>" +
       '<div class="row"><button type="button" class="primary" data-act="snake-enable">Open the snake board</button></div>' +
       '<p class="small muted">For an auction instead, go to Setup and choose Auction.</p></div>';
   }
   function snakeStatusTags(total) {
-    var made = app.state.picks.length, last = app.state.picks[made - 1];
-    return '<span class="tag" id="pick-count">' + made + " of " + total + " picks made</span>" +
-      (last ? '<span class="tag" id="last-pick">Last pick: ' + pickLabel(made) + " " + esc(player(last[0]).name) + " · " + esc(snakeTeam(last[1])) + "</span>" : "");
+    var seats = app.seats, made = seats.live.length, last = seats.live[made - 1];
+    return '<span class="tag" id="pick-count">' + made + " of " + seats.openTotal + " picks made</span>" +
+      (seats.kept.length ? '<span class="tag" id="kept-count">' + plural(seats.kept.length, "keeper") + "</span>" : "") +
+      (last ? '<span class="tag" id="last-pick">Last pick: ' + pickLabel(seats.last) + " " + esc(player(last[0]).name) + " · " + esc(snakeTeam(last[1])) + "</span>" : "");
   }
   function snakeToast() { return app.toast ? '<p class="note toast" id="toast" role="status">' + esc(app.toast) + "</p>" : ""; }
 
@@ -1419,8 +1437,8 @@
     var undoBtn = '<button type="button" data-act="undo">Undo<kbd>U</kbd></button>';
     if (sc.clash !== -1) return snakeToast();
     if (sc.done) {
-      var extra = sc.now - 1 - sc.total;
-      return '<div class="snake-clock"><b class="snake-now" id="snake-now">Done</b><span id="snake-on">All ' + plural(sc.total, "pick") + " are made.</span></div>" +
+      var extra = sc.made - sc.open;
+      return '<div class="snake-clock"><b class="snake-now" id="snake-now">Done</b><span id="snake-on">All ' + plural(sc.open, "pick") + " are made.</span></div>" +
         (extra > 0 ? '<p class="warn" id="snake-extra">' + plural(extra, "pick") + " more than this league has roster slots for. Undo, or add slots in Setup.</p>" : "") +
         '<div class="snake-act">' + undoBtn + "</div>" + snakeToast();
     }
@@ -1506,10 +1524,10 @@
       var forward = root.DraftSnake.forward(r + 1, reversal);
       h += '<tr><th scope="row" class="sg-round" aria-label="Round ' + (r + 1) + (forward ? ", left to right" : ", right to left") + '">' + (r + 1) + ' <span class="sg-dir">' + (forward ? "→" : "←") + "</span></th>";
       for (var c = 0; c < n; c += 1) {
-        var no = r * n + (forward ? c : n - 1 - c) + 1, pick = app.state.picks[no - 1], clock = no === sc.now && !sc.done;
-        var cls = (first[c] === me ? "sg-me" : "") + (clock ? " sg-clock" : "");
+        var no = r * n + (forward ? c : n - 1 - c) + 1, pick = app.seats.at[no], kept = pick && C.isKeeper(pick), clock = no === sc.now && !sc.done;
+        var cls = (first[c] === me ? "sg-me" : "") + (clock ? " sg-clock" : "") + (kept ? " sg-kept" : "");
         h += '<td data-no="' + no + '"' + (cls ? ' class="' + cls.trim() + '"' : "") + (clock ? ' aria-current="true"' : "") + '><span class="sg-no"><b>' + pickLabel(no) + "</b> " + no + "</span>" +
-          (pick ? '<span class="sg-name" title="' + esc(player(pick[0]).name) + '">' + esc(player(pick[0]).name) + '</span><span class="sg-pos">' + esc(app.model.pos[pick[0]] || "") + "</span>"
+          (pick ? '<span class="sg-name" title="' + esc(player(pick[0]).name) + '">' + esc(player(pick[0]).name) + '</span><span class="sg-pos">' + esc(app.model.pos[pick[0]] || "") + "</span>" + (kept ? ' <span class="sg-keep">Keeper</span>' : "")
             : clock ? '<span class="sg-name">On the clock</span>' : "") + "</td>";
       }
       h += "</tr>";
@@ -1537,22 +1555,24 @@
   // was recorded and let the user choose; suggest nothing until it is settled.
   function snakeClashHtml(sc) {
     var name = function (i) { return esc(app.state.league.teams[i].name); };
-    var at = sc.clash, pick = app.state.picks[at];
+    var live = app.seats.live, numbers = app.seats.open, at = numbers[sc.clash] - 1, pick = live[sc.clash];
     return '<div class="card stack" id="snake-clash"><h2>The picks do not match the draft order</h2>' +
       '<p class="warn">Pick ' + pickLabel(at + 1) + ", " + esc(player(pick[0]).name) + ", is recorded for " + name(pick[1]) + ", but the draft order gives that pick to " + name(sc.order[at]) + ".</p>" +
-      "<p>Fix the round 1 order or the third-round reversal in Setup and the picks stay. Or clear the picks from " + pickLabel(at + 1) + " on.</p>" +
+      "<p>Fix the round 1 order or the third-round reversal in Setup and the picks stay. Or clear the picks from " + pickLabel(at + 1) + " on." + (keepersToo() ? " Keepers stay." : "") + "</p>" +
       '<div class="row"><button type="button" class="primary" data-view="setup">Go to Setup</button><button type="button" id="snake-trim" data-act="snake-trim">Clear from ' + pickLabel(at + 1) + " on</button></div>" +
       '<div id="block">' + snakeToast() + "</div>" +
       '<div class="tw"><table><thead><tr><th>Pick</th><th>Player</th><th>Recorded for</th><th>Order says</th></tr></thead><tbody>' +
-      app.state.picks.map(function (p, i) {
-        return "<tr><td class=\"num\">" + pickLabel(i + 1) + "</td><td>" + esc(player(p[0]).name) + "</td><td>" + name(p[1]) + "</td><td" + (p[1] === sc.order[i] ? "" : ' class="dn"') + ">" + name(sc.order[i]) + "</td></tr>";
+      live.map(function (p, i) {
+        var due = sc.order[numbers[i] - 1];
+        return "<tr><td class=\"num\">" + pickLabel(numbers[i]) + "</td><td>" + esc(player(p[0]).name) + "</td><td>" + name(p[1]) + "</td><td" + (p[1] === due ? "" : ' class="dn"') + ">" + name(due) + "</td></tr>";
       }).join("") + "</tbody></table></div></div>";
   }
 
   function snakeBoardHtml() {
     var sc = app.snakeCalc;
     if (sc.clash !== -1) return statusHtml() + snakeClashHtml(sc);
-    return statusHtml() + '<div class="snake-board"><div class="card block" id="block">' + blockHtml() + "</div>" + snakeRecsHtml(sc) +
+    var loose = app.seats.loose.map(function (p) { return player(p[0]).name; });
+    return statusHtml() + (loose.length ? '<p class="warn" id="snake-loose" style="margin-bottom:12px">' + (loose.length === 1 ? "This keeper uses" : "These keepers use") + " up no pick: " + esc(loose.join(", ")) + ". Change the round on Setup.</p>" : "") + '<div class="snake-board"><div class="card block" id="block">' + blockHtml() + "</div>" + snakeRecsHtml(sc) +
       '<div class="snake-wide">' + snakeGridHtml(sc) + "</div>" + snakeListHtml(sc) + snakeRosterHtml() + "</div>";
   }
 
@@ -1568,8 +1588,8 @@
     if (app.snakeMsg) h += '<p class="' + (app.snakeMsg.ok ? "note" : "warn") + '" id="snake-msg" role="status">' + esc(app.snakeMsg.text) + "</p>";
     if (!snake) return h + "</div>";
     if (app.snakeAsk) {
-      var made = plural(app.state.picks.length, "pick");
-      h += '<div class="warn" id="snake-ask" role="status"><p><b>Change to: ' + esc(app.snakeAsk.message) + '</b> That would change who made the picks recorded so far, so it clears all ' + made + ".</p>" +
+      var made = plural(app.seats.live.length, "pick");
+      h += '<div class="warn" id="snake-ask" role="status"><p><b>Change to: ' + esc(app.snakeAsk.message) + '</b> That would change who made the picks recorded so far, so it clears all ' + made + "." + (keepersToo() ? " Keepers stay." : "") + "</p>" +
         '<div class="row" style="margin-top:8px"><button type="button" id="snake-sure" data-act="snake-sure">Clear ' + made + ' and change it</button>' +
         '<button type="button" data-act="snake-keep">Keep the picks</button></div></div>';
     }
@@ -1594,7 +1614,7 @@
     return '<div class="card stack"><h2>3. Teams</h2><div class="tw"><table><thead><tr><th>Team</th><th class="r">Slot</th><th class="r">Drafted</th></tr></thead><tbody id="team-rows">' +
       app.calc.derived.teams.map(function (t, i) {
         return '<tr data-team="' + i + '"><td><input type="text" data-team-name aria-label="Team ' + (i + 1) + ' name" value="' + esc(t.name) + '" style="width:100%;min-width:110px"></td><td class="r num">' +
-          (sn.draftOrder.indexOf(i) + 1) + '</td><td class="r num">' + t.roster.length + " of " + snakeRounds() + "</td></tr>";
+          (sn.draftOrder.indexOf(i) + 1) + '</td><td class="r num">' + t.roster.length + " of " + app.seats.rounds + "</td></tr>";
       }).join("") + "</tbody></table></div></div>";
   }
 
@@ -1715,7 +1735,7 @@
       if (F && !(keepFlags && beta === null)) app.flags = F.fromQuery(beta);
       app.state = st; setUp(null); app.linkError = null;
       app.leagueDraft = null; app.snakeMsg = null; // both were about the draft this one replaces
-      app.setup.linkMsg = "Draft restored: " + st.picks.length + (st.snake ? " pick" : " sale") + (st.picks.length === 1 ? "" : "s") + "."; app.setup.linkOk = true; app.setup.link = "";
+      app.setup.linkMsg = "Draft restored: " + (st.snake ? recorded("pick") : plural(st.picks.length, "sale")) + "."; app.setup.linkOk = true; app.setup.link = "";
       rebuild();
       return commit();
     });
@@ -1988,7 +2008,7 @@
     app.now = o.now == null ? null : o.now;
     app.preview = !!o.preview;
     if (!Dr) Dr = root.DraftDrafted.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems });
-    if (!Ke) Ke = root.DraftKeepers.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems, shared: Dr.shared });
+    if (!Ke) Ke = root.DraftKeepers.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems, shared: Dr.shared, pickLabel: pickLabel });
     if (!Ro) Ro = root.DraftRosters.create({ app: app, esc: esc, player: player, render: render });
     // Flags in the fragment (a preview link) win over ?beta=.
     var fragBeta = F && root.location ? F.betaFromLink(root.location.hash) : null;

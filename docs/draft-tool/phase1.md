@@ -142,9 +142,9 @@ with the keeper mark (flag 2, or 3 when over the limit), so the money, roster sp
 delete popup and the team list come from `draft-drafted.js`, so both screens refuse the same things.
 
 Undo and "Clear all sales" leave keepers alone; each goes with its own ×. Keeper prices are typed, never calculated
-(Jeremy, 2026-12-29). Snake drafts don't have keepers yet.
+(Jeremy, 2026-12-29). In a snake draft the same card takes a round instead: [snake.md](snake.md), "Keepers".
 
-Tests: `tests/test_draft_keepers.py` (shard 4).
+Tests: `tests/test_draft_keepers.py`, `tests/test_draft_snake_keepers.py` (shard 4).
 
 ### League tendencies
 
