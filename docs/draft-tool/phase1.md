@@ -136,18 +136,13 @@ Import sources: Sleeper `bonus_rec_te` key, ESPN stat 53 slot-6 override
 
 ### Keepers (JEG-2296)
 
-Setup section between 3 (draft capital) and 4 (save/reopen), auction only.
-`draft-keepers.js` (DraftKeepers) adds an entry row (Player, Team, Price)
-that always produces a keeper pick (flag 2). No checkbox, no K hint; button
-always reads "Add keeper". Team stays filled after each add; focus returns to
-Player. Below the entry row: keepers grouped by team, each with an in-place
-price field and a × that uses the shared `#del` popup from index.html plus
-Undo. Paste-several textarea accepts one line per "Player, Team, Price"
-(comma or tab, optional $); "me"/"you"/"us" maps to our team. Same-name
-players are reported, never guessed. Bad lines stay in the box with a reason.
-Board Undo (U key) passes over keepers; `lastSaleAt()` already skips flag-2/3
-picks. The note in `draft-league.js` that said "enter kept players as sales"
-now reads "open the Keepers card on Setup to add them".
+The Keepers card on auction Setup (`draft-keepers.js`) takes a player, a team and a price, one at a time or pasted as
+"player, team, price" lines. A line that can't be read stays in the box with the reason; nothing is guessed. A keeper is a sale
+with the keeper mark (flag 2, or 3 when over the limit), so the money, roster spots, link and Drafted already know him. Limits, the
+delete popup and the team list come from `draft-drafted.js`, so both screens refuse the same things.
+
+Undo and "Clear all sales" leave keepers alone; each goes with its own ×. Keeper prices are typed, never calculated
+(Jeremy, 2026-12-29). Snake drafts don't have keepers yet.
 
 Tests: `tests/test_draft_keepers.py` (shard 4).
 

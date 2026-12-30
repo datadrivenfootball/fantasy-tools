@@ -599,7 +599,7 @@
       }
       if (/^\d{4} keepers per team$/.test(lower) && /^\d+$/.test(next(i)) && Number(next(i)) > 0) {
         if (!notes.some(function (n) { return n.indexOf("Keepers:") === 0; })) {
-          notes.push("Keepers: up to " + next(i) + " per team (" + line.slice(0, 4) + "); open the Keepers card on Setup to add them");
+          notes.push("Keepers: up to " + next(i) + " per team (" + line.slice(0, 4) + "); add them on the Keepers card");
         }
         i++; continue;
       }

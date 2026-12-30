@@ -949,7 +949,6 @@
     }
 
     if (!snake) h += Ke.html();
-
     h += '<div class="card stack"><h2>4. Save and reopen</h2><p class="small muted">The whole draft is in the link: league, ' + (snake ? "draft order, every pick" : "budgets, every sale") + ' and every override. Copy it any time; opening it restores this exact state. Nothing is stored on a server.</p>' +
       '<div class="row"><button type="button" class="primary" data-act="copy-link">Copy link</button><button type="button" data-act="reset-draft">Clear all ' + (snake ? "picks" : "sales") + '</button></div>' +
       '<div class="row"><input type="text" id="open-link" placeholder="Paste a saved link" aria-label="Paste a saved link" style="flex:1 1 220px" value="' + esc(su.link) + '"><button type="button" data-act="open-link">Open</button></div>' +
@@ -1812,7 +1811,9 @@
     if (act === "tend-read") return tendRead();
     if (t.hasAttribute("data-tend-drop")) return tendDrop(Number(t.getAttribute("data-tend-drop")));
     if (act === "reset-draft") {
-      if (!app.state.picks.length || confirmed("reset", "This clears all " + app.state.picks.length + (isSnakeDraft() ? " picks." : " sales."))) { app.state.picks = []; setUp(null); app.setup.msg = null; return commit(isSnakeDraft() ? "Picks cleared." : "Sales cleared."); }
+      // Keepers were not sold here: they stay, and go one at a time on the Keepers card.
+      var kept = app.state.picks.filter(C.isKeeper), sales = app.state.picks.length - kept.length, sn = isSnakeDraft();
+      if (!sales || confirmed("reset", "This clears all " + sales + (sn ? " picks." : " sales.") + (kept.length ? " Keepers stay." : ""))) { app.state.picks = kept; setUp(null); app.setup.msg = null; return commit(sn ? "Picks cleared." : "Sales cleared."); }
       return;
     }
     if (act === "analyst-clear") { app.state.analystRanksPaste = ""; return commit(); }
@@ -1983,7 +1984,7 @@
     app.now = o.now == null ? null : o.now;
     app.preview = !!o.preview;
     if (!Dr) Dr = root.DraftDrafted.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems });
-    if (!Ke) Ke = root.DraftKeepers.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems });
+    if (!Ke) Ke = root.DraftKeepers.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems, shared: Dr.shared });
     if (!Ro) Ro = root.DraftRosters.create({ app: app, esc: esc, player: player, render: render });
     // Flags in the fragment (a preview link) win over ?beta=.
     var fragBeta = F && root.location ? F.betaFromLink(root.location.hash) : null;

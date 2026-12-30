@@ -76,7 +76,7 @@ class KeepersCard(unittest.TestCase):
 
     def open_paste(self, page):
         """Open the 'Paste several' details element so the textarea is visible."""
-        page.evaluate("() => { const d = document.querySelector('.kp-paste-wrap'); if (d && !d.open) d.open = true; }")
+        page.evaluate("() => { const d = document.querySelector('#kp-more'); if (d && !d.open) d.open = true; }")
 
     # ------------------------------------------------------------------ 1
     def test_keyboard_add_three_keepers(self):
@@ -128,7 +128,7 @@ class KeepersCard(unittest.TestCase):
         page.focus("#kp-pl")
         page.fill("#kp-pl", "RB Player 02"); page.keyboard.press("Enter")
         page.click("#kp-save")
-        self.assertEqual(self.note(page), "Pick a team.")
+        self.assertEqual(self.note(page), "Pick his team.")
         self.assertEqual(self.focus(page), "kp-tm")
 
     def test_refusal_bad_price(self):
@@ -214,7 +214,7 @@ class KeepersCard(unittest.TestCase):
         page.fill("#kp-paste", "RB Player 02, Bravo, 0")
         page.click("#kp-paste-add")
         self.assertEqual(len(self.picks(page)), 0)
-        self.assertIn("not added", page.inner_text("#kp-paste-msg"))
+        self.assertIn("needs a fix", page.inner_text("#kp-paste-msg"))
         self.assertIn("RB Player 02, Bravo, 0", page.input_value("#kp-paste"))
 
     def test_paste_unknown_player_stays_in_box(self):
@@ -224,7 +224,7 @@ class KeepersCard(unittest.TestCase):
         page.click("#kp-paste-add")
         self.assertEqual(len(self.picks(page)), 0)
         errors = page.inner_text("#kp-paste-errors")
-        self.assertIn("Unknown player", errors)
+        self.assertIn("No player called", errors)
 
     def test_paste_unknown_team_stays_in_box(self):
         page = self.setup_page()
@@ -232,7 +232,7 @@ class KeepersCard(unittest.TestCase):
         page.fill("#kp-paste", "RB Player 02, NoTeam, 5")
         page.click("#kp-paste-add")
         self.assertEqual(len(self.picks(page)), 0)
-        self.assertIn("Unknown team", page.inner_text("#kp-paste-errors"))
+        self.assertIn("No team called", page.inner_text("#kp-paste-errors"))
 
     def test_paste_already_in_draft(self):
         page = self.setup_page([["RB Player 01", 1, 10]])
@@ -240,7 +240,7 @@ class KeepersCard(unittest.TestCase):
         page.fill("#kp-paste", "RB Player 01, Bravo, 5")
         page.click("#kp-paste-add")
         self.assertEqual(len(self.picks(page)), 1)
-        self.assertIn("already in the draft", page.inner_text("#kp-paste-errors"))
+        self.assertIn("already taken", page.inner_text("#kp-paste-errors"))
         self.assertIn("RB Player 01", page.input_value("#kp-paste"))
 
     def test_paste_same_name_player_not_guessed(self):
@@ -257,7 +257,7 @@ class KeepersCard(unittest.TestCase):
         page.fill("#kp-paste", "Josh Allen, Bravo, 10")
         page.click("#kp-paste-add")
         self.assertEqual(len(self.picks(page)), 0)
-        self.assertIn("Two players match", page.inner_text("#kp-paste-errors"))
+        self.assertIn("More than one player is called", page.inner_text("#kp-paste-errors"))
         self.assertIn("Josh Allen", page.input_value("#kp-paste"))
 
     def test_paste_dst_player(self):
@@ -276,14 +276,14 @@ class KeepersCard(unittest.TestCase):
         page.click("#kp-paste-add")
         self.assertEqual(len(self.picks(page)), 2)
         self.assertIn("2 keepers added", page.inner_text("#kp-paste-msg"))
-        self.assertIn("1 line not added", page.inner_text("#kp-paste-msg"))
+        self.assertIn("1 line needs a fix", page.inner_text("#kp-paste-msg"))
         self.assertIn("Nobody", page.input_value("#kp-paste"))
         self.assertNotIn("RB Player 02", page.input_value("#kp-paste"))
 
     # ------------------------------------------------------------------ 4
     def test_edit_price_in_place(self):
         page = self.setup_page([["RB Player 02", 1, 9, 2]])
-        page.click(".pd input >> nth=0")
+        page.click("#kpc-" + KEY["RB Player 02"])
         page.keyboard.press("ControlOrMeta+a"); page.keyboard.type("15")
         page.keyboard.press("Enter")
         self.assertEqual(self.picks(page)[0][2], 15)
@@ -329,6 +329,74 @@ class KeepersCard(unittest.TestCase):
         self.assertIn("RB Player 02", page.inner_text("#del-title"))
         page.keyboard.press("Enter")
         self.assertEqual(len(self.picks(page)), 0)
+
+    def test_backspace_edits_a_price_and_never_asks_to_delete(self):
+        page = self.setup_page([["RB Player 02", 1, 95, 2]])
+        page.click("#kpc-" + KEY["RB Player 02"])
+        page.keyboard.press("ArrowRight"); page.keyboard.press("Backspace")
+        self.assertFalse(page.evaluate("document.getElementById('del').open"))
+        page.keyboard.press("Enter")
+        self.assertEqual(self.picks(page)[0][2], 9)
+
+    def test_a_cancelled_delete_never_comes_back(self):
+        # Cancel a delete on Drafted, then delete a keeper on Setup: only the keeper goes. And the other way round.
+        page = self.setup_page([["RB Player 02", 1, 9, 2], ["WR Player 03", 2, 11], ["WR Player 04", 3, 4, 2]])
+        page.click("nav [data-view=sold]")
+        page.click("#dx-" + KEY["WR Player 03"]); page.keyboard.press("Escape")
+        page.click("nav [data-view=setup]")
+        page.click("#kpx-" + KEY["RB Player 02"]); page.click("#del-yes")
+        self.assertEqual([p[0] for p in self.picks(page)], [KEY["WR Player 03"], KEY["WR Player 04"]])
+        page.click("#kpx-" + KEY["WR Player 04"]); page.keyboard.press("Escape")
+        page.click("nav [data-view=sold]")
+        page.click("#dx-" + KEY["WR Player 03"]); page.click("#del-yes")
+        self.assertEqual([p[0] for p in self.picks(page)], [KEY["WR Player 04"]])
+
+    def test_price_typed_then_another_keepers_delete_clicked(self):
+        page = self.setup_page([["RB Player 02", 1, 9, 2], ["WR Player 03", 2, 11, 2]])
+        page.fill("#kpc-" + KEY["RB Player 02"], "15")
+        page.click("#kpx-" + KEY["WR Player 03"]); page.click("#del-yes")
+        self.assertEqual(self.picks(page), [[KEY["RB Player 02"], 1, 15, 2]])
+
+    def test_clear_all_sales_keeps_the_keepers(self):
+        page = self.setup_page([["RB Player 02", 1, 9, 2], ["WR Player 03", 2, 11]])
+        page.click("[data-act=reset-draft]")
+        self.assertIn("1 sales. Keepers stay.", page.evaluate("DraftApp.app.setup.msg"))
+        page.click("[data-act=reset-draft]")
+        self.assertEqual(self.picks(page), [[KEY["RB Player 02"], 1, 9, 2]])
+
+    def test_paste_reads_default_names_and_our_own(self):
+        # "Team 1" is also the start of Team 10, 11 and 12.
+        page = self.setup_page(names=["Team %d" % n for n in range(1, 13)])
+        self.open_paste(page)
+        page.fill("#kp-paste", "RB Player 02, Team 1, 9\nWR Player 03\tteam 12\t$11\nWR Player 04, Team, 3\nWR Player 05, , 3\nWR Player 05, Team 2,")
+        page.click("#kp-paste-add")
+        self.assertEqual([p[1:3] for p in self.picks(page)], [[0, 9], [11, 11]])
+        why = page.inner_text("#kp-paste-errors")
+        for text in ("More than one team matches", "The team is missing.", "Type the price."):
+            self.assertIn(text, why)
+        self.assertEqual(page.input_value("#kp-paste").count("\n"), 2)
+        page.keyboard.type("x")  # typing never wipes the lines left to fix
+        self.assertIn("WR Player 04, Team, 3", page.input_value("#kp-paste"))
+
+    def test_paste_over_the_limit_or_no_spot(self):
+        page = self.setup_page()
+        self.open_paste(page)
+        page.fill("#kp-paste", "RB Player 02, Bravo, 97\nRB Player 03, Delta, 5\nRB Player 04, Delta, 5\nRB Player 05, Delta, 5")
+        page.click("#kp-paste-add")
+        self.assertEqual([p[1] for p in self.picks(page)], [3, 3])
+        self.assertIn("Bravo can keep him for $96 at most.", page.inner_text("#kp-paste-errors"))
+        self.assertIn("Delta has no open spot for a RB.", page.inner_text("#kp-paste-errors"))
+
+    def test_fields_stay_inside_the_card(self):
+        # The "$" and position tags are placed against their own field, not the page.
+        for width in (1440, 390, 320):
+            page = self.setup_page([["RB Player 02", 1, 9, 2]], width=width, height=900)
+            page.fill("#kp-pl", "WR Player 03"); page.keyboard.press("Enter")
+            out = page.evaluate("""() => { const c = document.getElementById('keepers-card').getBoundingClientRect();
+              const bad = [...document.querySelectorAll('#keepers-card *')].filter(e => e.offsetParent && !e.closest('.ac-list')).filter(e => { const r = e.getBoundingClientRect(); return r.right > c.right + 1 || r.left < c.left - 1 || r.top < c.top - 1; }).map(e => e.id || e.className);
+              const m = document.querySelector('#kp-entry .money');
+              return { bad, own: getComputedStyle(m).position, wide: document.documentElement.scrollWidth > innerWidth }; }""")
+            self.assertEqual(out, {"bad": [], "own": "relative", "wide": False}, width)
 
     # ------------------------------------------------------------------ 6
     def test_link_round_trip(self):

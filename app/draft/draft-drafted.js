@@ -31,7 +31,7 @@
     var C = root.DraftCore, E = root.DraftEngine, So = root.DraftSold, DC = root.DraftCard, doc = root.document;
     var app = host.app, esc = host.esc, player = host.player;
     var form, msg = null, wrong = null, gone = null; // wrong: why the entry row was refused; gone: {pick, at}, the sale just deleted, for Undo
-    var unsaved = false, pressing = false, asking = null;
+    var unsaved = false, pressing = false, asking = null, afterDelete = null;
 
     function $(id) { return doc.getElementById(id); }
     // Another league, or its settings changed: whatever was half typed, asked or
@@ -79,10 +79,15 @@
     }
     // The typed price, or null with the reason in msg.
     function readPrice(text) {
+      var got = checkPrice(text);
+      if (got.error) msg = got.error;
+      return got.error ? null : got.price;
+    }
+    // -> {price} or {error: why it can't be one}
+    function checkPrice(text) {
       var price = dollars(text), least = Math.max(1, app.state.league.minBid);
-      if (price === null) msg = String(text).trim() ? "Whole dollars only." : "Type the price.";
-      else if (price < least) { msg = "The lowest price is $" + least + "."; price = null; }
-      return price;
+      if (price === null) return { error: String(text).trim() ? "Whole dollars only." : "Type the price." };
+      return price < least ? { error: "The lowest price is $" + least + "." } : { price: price };
     }
 
     // ---- changes
@@ -139,10 +144,11 @@
       save("add-pl");
       if (sayIfHidden(key, "Added " + player(key).name + ", " + teamName(team) + ", $" + price + ".")) focus("add-pl");
     }
-    function ask(key) {
+    // after(pick, index): what another screen does once he is deleted.
+    function ask(key, after) {
       var p = app.state.picks[indexOf(key)];
       if (!p) return;
-      asking = key;
+      asking = key; afterDelete = after || null;
       $("del-title").textContent = "Delete " + player(key).name + "?";
       $("del-text").textContent = (C.isKeeper(p) ? "Keeper, " : "") + teamName(p[1]) + ", $" + p[2] + ". He goes back to available, and the money goes back to " +
         (p[1] === app.state.me ? "you." : "the team.");
@@ -154,6 +160,7 @@
       var row = buttons.map(function (b) { return b.getAttribute("data-del"); }).indexOf(key);
       $("del").close();
       if (i === -1) return;
+      if (afterDelete) return afterDelete(app.state.picks.splice(i, 1)[0], i);
       clearNotes();
       gone = { pick: app.state.picks.splice(i, 1)[0], at: i };
       save();
@@ -330,7 +337,9 @@
     // Leaving the screen: a refusal nobody saw goes with them to the board.
     function leave() { if (unsaved && msg) app.toast = msg; msg = wrong = gone = null; }
 
-    return { html: html, fields: fields, bind: bind, reset: reset, leave: leave };
+    return { html: html, fields: fields, bind: bind, reset: reset, leave: leave,
+      // For the Keepers card on Setup (draft-keepers.js): one set of limits, one delete popup.
+      shared: { teamName: teamName, indexOf: indexOf, room: room, refusal: refusal, checkPrice: checkPrice, teamItems: teamItems, combo: combo, tag: tag, ask: ask, saveSoon: saveSoon, focus: focus } };
   }
 
   var DraftDrafted = { create: create, dollars: dollars, gap: gap, gapHtml: gapHtml, total: total, leftOut: leftOut };

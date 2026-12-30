@@ -975,7 +975,7 @@ process.stdout.write(JSON.stringify(out));""")
         self.assertEqual(names[0], "Cig Pope")
         self.assertNotIn("Dalton Memorial Division", names)   # a division heading, not a team
         self.assertEqual(names[r["me"]], "Luther Burstyn")    # the one team not listed under Opposing Teams
-        self.assertEqual([n for n in lg["notes"] if n.startswith("Keepers")], ["Keepers: up to 10 per team (2026); open the Keepers card on Setup to add them"])
+        self.assertEqual([n for n in lg["notes"] if n.startswith("Keepers")], ["Keepers: up to 10 per team (2026); add them on the Keepers card"])
         self.assertIn("2pt Passing Conversion 2", r["unread"])
         self.assertFalse(any("Sack" in u or "points allowed" in u for u in r["unread"]))
 
