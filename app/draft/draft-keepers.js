@@ -62,7 +62,8 @@
     }
     function undelete() {
       if (!gone || S.indexOf(gone.pick[0]) !== -1) return;
-      var pick = gone.pick;
+      var pick = gone.pick, why = C.isOverride(pick) ? "" : S.refusal(S.room(-1), pick[0], pick[1], pick[2], true);
+      if (why) { wrong = why + " " + player(pick[0]).name + " was not put back."; gone = null; return host.render(); }
       app.state.picks.splice(gone.at, 0, pick);
       gone = null;
       host.commit();
@@ -196,7 +197,10 @@
       });
     }
 
-    return { html: html, fields: fields, bind: bind, reset: reset };
+    // Undo belongs to the moment: sales made on another screen may have used his money or spot.
+    function leave() { wrong = gone = null; }
+
+    return { html: html, fields: fields, bind: bind, reset: reset, leave: leave };
   }
 
   root.DraftKeepers = { create: create };

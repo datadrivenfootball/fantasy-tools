@@ -357,6 +357,28 @@ class KeepersCard(unittest.TestCase):
         page.click("#kpx-" + KEY["WR Player 03"]); page.click("#del-yes")
         self.assertEqual(self.picks(page), [[KEY["RB Player 02"], 1, 15, 2]])
 
+    def test_undo_never_overspends_a_team(self):
+        page = self.setup_page([["RB Player 02", 1, 90, 2]])
+        page.click("#kpx-" + KEY["RB Player 02"]); page.click("#del-yes")
+        page.click("nav [data-view=board]"); page.click("nav [data-view=setup]")
+        self.assertEqual(page.locator("#kp-undelete").count(), 0)  # left the screen: too late to undo
+        page = self.setup_page([["RB Player 02", 1, 90, 2]])
+        page.click("#kpx-" + KEY["RB Player 02"]); page.click("#del-yes")
+        page.evaluate("DraftApp.app.state.picks.push(['%s', 1, 90])" % KEY["WR Player 03"])
+        page.click("#kp-undelete")
+        self.assertEqual(page.evaluate("DraftApp.app.state.picks.map(p => p[0])"), [KEY["WR Player 03"]])
+        self.assertIn("RB Player 02 was not put back.", self.note(page))
+
+    def test_leaving_a_price_by_keyboard_lands_on_the_next_control(self):
+        a, b = KEY["RB Player 02"], KEY["WR Player 03"]
+        for key, want in (("Tab", "kpx-" + a), ("ArrowDown", "kpc-" + b)):
+            page = self.setup_page([["RB Player 02", 1, 9, 2], ["WR Player 03", 1, 11, 2]])
+            page.click("#kpc-" + a); page.keyboard.type("15"); page.keyboard.press(key)
+            self.assertEqual(self.picks(page)[0][2], 15)
+            self.assertEqual(self.focus(page), want, key)
+        page.keyboard.type("12"); page.keyboard.press("Enter")
+        self.assertEqual(self.picks(page)[1][2], 12)
+
     def test_clear_all_sales_keeps_the_keepers(self):
         page = self.setup_page([["RB Player 02", 1, 9, 2], ["WR Player 03", 2, 11]])
         page.click("[data-act=reset-draft]")

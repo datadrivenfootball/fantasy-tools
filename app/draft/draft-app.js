@@ -396,7 +396,7 @@
   }
 
   function setView(view) {
-    Dr.leave();
+    Dr.leave(); Ke.leave();
     root.DraftCard.closeInfo();
     app.view = view; app.snakeMsg = null; app.snakeAsk = null;
     render();
@@ -1666,6 +1666,10 @@
     }
     if (focusId === "sold-team-sel" && $(focusId)) $(focusId).focus();
     if (focusId && app.view === "sold" && !isSnakeDraft() && $(focusId)) root.DraftCard.focusQuietly($(focusId));
+    // Tab or an arrow out of a keeper's price saves it, and must land where it was going.
+    if (focusId && app.view === "setup" && /^kp[cx]?-/.test(focusId) && $(focusId)) {
+      if (focusId === "kp-paste") $(focusId).focus({ preventScroll: true }); else root.DraftCard.focusQuietly($(focusId));
+    }
     var credits = $("credits");
     if (credits) {
       credits.textContent = [(app.bundle.season ? app.bundle.season + " data." : "")].concat(app.bundle.credits || [])
