@@ -22,6 +22,7 @@
   var Dr = null; // the auction's Drafted screen (draft-drafted.js), made in init()
   var Ke = null; // the Keepers card on Setup (draft-keepers.js), made in init()
   var Ro = null; // Rosters, and the auction's My roster (draft-rosters.js), made in init()
+  var Le = null; // Your leagues: sign-in and saved leagues (draft-leagues.js), made in init()
   var doc = root.document;
   var ROW_LIMIT = 150;
   var POSITIONS = ["ALL", "QB", "RB", "WR", "TE", "K", "DST"];
@@ -92,18 +93,20 @@
     ]).then(function (got) { app.bundle = got[0]; app.lineup = got[1]; });
   }
 
+  // -> the link token the draft came from, or null
   function loadState(opts) {
-    if (opts.state) { app.state = C.normalizeState(opts.state); return Promise.resolve(); }
+    if (opts.state) { app.state = C.normalizeState(opts.state); return Promise.resolve(null); }
     var stored = store(function (s) { return s.getItem(STORE_KEY); });
     return C.decodeLink(root.location.hash).then(function (fromLink) {
       if (fromLink && !fromLink.error) { app.state = fromLink; return null; }
       if (fromLink && fromLink.error) app.linkError = fromLink.error;
       return stored ? C.decodeLink(stored) : null;
     }).then(function (fromStore) {
-      if (app.state) return;
-      if (fromStore && !fromStore.error) { app.state = fromStore; return; }
+      if (app.state) return (/(?:^#|&)s=([^&]*)/.exec(root.location.hash) || [])[1];
+      if (fromStore && !fromStore.error) { app.state = fromStore; return stored; }
       app.state = C.newState(C.defaultLeague());
       app.view = "setup";
+      return null;
     });
   }
 
@@ -273,8 +276,9 @@
       app.token = token;
       try { root.history.replaceState(null, "", linkUrl()); } catch (e) { /* sandboxed frame */ }
       store(function (s) { s.setItem(STORE_KEY, token); });
+      Le.saved();
       return token;
-    }, function () { if (seq === saveSeq) app.token = null; return null; });
+    }, function () { if (seq === saveSeq) { app.token = null; Le.saved(); } return null; });
     return latestSave();
   }
 
@@ -413,7 +417,8 @@
   }
 
   function applyLeague(league, message) {
-    if (app.state.picks.length && !confirmed("league", "Loading a league clears the " + app.state.picks.length + (isSnakeDraft() ? " picks" : " sales") + (keepersToo() ? ", keepers included," : "") + " recorded so far.")) return;
+    var ask = [app.state.picks.length ? "Loading a league clears the " + app.state.picks.length + (isSnakeDraft() ? " picks" : " sales") + (keepersToo() ? ", keepers included," : "") + " recorded so far." : "", Le.importWarning(league)].filter(Boolean).join(" ");
+    if (ask && !confirmed("league", ask)) return;
     var overrides = app.state.overrides, tend = app.state.tend, old = app.state;
     app.state = C.newState(league);
     app.state.overrides = overrides;
@@ -965,7 +970,7 @@
 
   function setupHtml() {
     var s = app.state, lg = s.league, su = app.setup, teams = app.calc.derived.teams, snake = isSnakeDraft();
-    var h = '<div class="grid2 g-wide"><div class="stack">' + snakeSetupHtml();
+    var h = Le.html() + '<div class="grid2 g-wide"><div class="stack">' + snakeSetupHtml();
     h += '<div class="card stack"><h2>1. Your league</h2><p class="small muted">Paste a league link or ID from Sleeper or ESPN and the tool reads teams, ' + (snake ? "" : "budgets, ") + 'roster slots and scoring. Nothing is sent anywhere but the platform\'s own public address. It never asks for a password, cookie or token.</p>' +
       '<div class="row"><input type="text" id="league-ref" placeholder="League link or ID" aria-label="League link or ID" style="flex:1 1 220px" value="' + esc(su.ref) + '">' +
       '<button type="button" class="primary" data-act="fetch-league">Get league</button></div>';
@@ -1010,7 +1015,7 @@
     }
 
     h += Ke.html();
-    h += '<div class="card stack"><h2>4. Save and reopen</h2><p class="small muted">The whole draft is in the link: league, ' + (snake ? "draft order, every pick" : "budgets, every sale") + ' and every override. Copy it any time; opening it restores this exact state. Nothing is stored on a server.</p>' +
+    h += '<div class="card stack"><h2>4. Save and reopen</h2><p class="small muted">The whole draft is in the link: league, ' + (snake ? "draft order, every pick" : "budgets, every sale") + ' and every override. Copy it any time; opening it restores this exact state. ' + (Le.signedIn() ? "Leagues you save are also in your account." : "Nothing is stored on a server.") + '</p>' +
       '<div class="row"><button type="button" class="primary" data-act="copy-link">Copy link</button><button type="button" data-act="reset-draft">Clear all ' + (snake ? "picks" : "sales") + '</button></div>' +
       '<div class="row"><input type="text" id="open-link" placeholder="Paste a saved link" aria-label="Paste a saved link" style="flex:1 1 220px" value="' + esc(su.link) + '"><button type="button" data-act="open-link">Open</button></div>' +
       (su.linkMsg ? '<p class="' + (su.linkOk ? "note" : "warn") + '" id="link-msg" role="status">' + esc(su.linkMsg) + "</p>" : "") +
@@ -1820,6 +1825,7 @@
     if (focusId && app.view === "setup" && /^kp[cx]?-/.test(focusId) && $(focusId)) {
       if (focusId === "kp-paste") $(focusId).focus({ preventScroll: true }); else root.DraftCard.focusQuietly($(focusId));
     }
+    if (focusId && /^lg-/.test(focusId)) Le.focus(focusId);
     if (focusId && app.view === "setup" && /^set-/.test(focusId) && $(focusId)) root.DraftCard.focusQuietly($(focusId));
     if (focusId && app.view === "setup" && /^(t[ngb]-|teams-)/.test(focusId)) {
       var back = $(focusId) || (/^teams-(undo|read|ask)/.test(focusId) ? $("teams-read") : null);
@@ -1861,19 +1867,34 @@
   // The link's flags replace the page's; a link that cannot be read changes
   // nothing. keepFlags: a link without flags leaves the page's as they are.
   function openLink(text, keepFlags) {
-    return C.decodeLink(text).then(function (st) {
+    // The newest change to the draft being left is saved first.
+    return C.decodeLink(text).then(function (st) { return latestSave().then(function () { return st; }); }).then(function (st) {
       if (!st || st.error) {
         app.setup.linkMsg = !st ? "No saved draft found in that text." : st.error === "checksum" ? "That link is cut off or mistyped (its check does not match). Copy it again." : "That link could not be read.";
         app.setup.linkOk = false; render(); return null;
       }
       var beta = F ? F.betaFromLink(text) : null;
       if (F && !(keepFlags && beta === null)) app.flags = F.fromQuery(beta);
+      Le.linkOpened(st);
       app.state = st; setUp(null); app.linkError = null;
       app.leagueDraft = null; app.snakeMsg = null; // both were about the draft this one replaces
       app.setup.linkMsg = "Draft restored: " + (st.snake ? recorded("pick") : plural(st.picks.length, "sale")) + "."; app.setup.linkOk = true; app.setup.link = "";
       rebuild();
       return commit();
     });
+  }
+
+  // Another draft takes this one's place (draft-leagues.js): nothing typed,
+  // pasted or asked about the old one carries over. A league still being
+  // fetched sees that app.setup is not its own any more and stops.
+  function replaceDraft(st) {
+    app.state = st;
+    app.setup = { ref: "", msg: null, url: null, paste: "", read: null, link: "" };
+    app.tend = { paste: "", label: "", read: null };
+    app.sel = null; app.bid = ""; app.buyer = null; app.q = ""; pending.key = null;
+    app.toast = app.linkError = app.leagueDraft = app.snakeMsg = null;
+    rebuild();
+    return commit();
   }
 
   function fetchLeague() {
@@ -1884,6 +1905,7 @@
     if (!ref) { su.ok = false; su.url = null; su.msg = "That does not look like a Sleeper, ESPN or Yahoo league link or ID."; render(); return Promise.resolve(); }
     su.ok = true; su.msg = "Reading the league from " + ref.platform + "…"; su.url = null; render();
     return L.load(ref).then(function (res) {
+      if (su !== app.setup) return; // another draft was opened meanwhile
       if (res.ok) {
         su.ok = true; su.msg = "Read " + res.league.name + ": " + res.league.teams.length + " teams, " + (isSnakeDraft() ? "" : "$" + res.league.budget + " budget, ") + (res.league.scoringLabel || "") + "." +
           (res.season && Number(res.season) !== new Date().getFullYear() ? " These are its " + res.season + " settings." : "") + " Check the settings below.";
@@ -2141,6 +2163,7 @@
     Dr.bind();
     Ke.bind();
     Ro.bind();
+    Le.bind();
     doc.addEventListener("click", onClick);
     doc.addEventListener("input", onInput);
     doc.addEventListener("change", onChange);
@@ -2150,7 +2173,8 @@
       if (e.target && e.target.id === "analyst-paste") saveLink();
     });
     root.addEventListener("hashchange", function () {
-      var token = /(?:^#|&)s=([^&]*)/.exec(root.location.hash);
+      var signIn = Le.redirect(), token = /(?:^#|&)s=([^&]*)/.exec(root.location.hash);
+      if (signIn) { setView("setup"); Le.finish(); if (!token && app.token) root.history.replaceState(null, "", linkUrl()); }
       // Only the fragment changed, so the page's own ?beta= still applies.
       if (token && token[1] !== app.token) openLink(root.location.hash, true);
     });
@@ -2163,15 +2187,19 @@
     if (!Dr) Dr = root.DraftDrafted.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems });
     if (!Ke) Ke = root.DraftKeepers.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems, shared: Dr.shared, pickLabel: pickLabel });
     if (!Ro) Ro = root.DraftRosters.create({ app: app, esc: esc, player: player, render: render, pickLabel: pickLabel, clash: function () { return snakeClash(app.seats) !== -1; } });
+    if (!Le) Le = root.DraftLeagues.create({ app: app, esc: esc, player: player, plural: plural, latest: latestSave, replace: replaceDraft, setView: setView, beta: currentBeta,
+      setBeta: function (text) { app.flags = F.fromQuery(text); recompute(); render(); saveLink(); } });
+    Le.redirect(); // first: a sign-in link's tokens leave the address before anything reads it
     // Flags in the fragment (a preview link) win over ?beta=.
     var fragBeta = F && root.location ? F.betaFromLink(root.location.hash) : null;
     app.flags = F && root.location ? F.fromQuery(fragBeta !== null ? fragBeta : new URLSearchParams(root.location.search).get("beta")) : null;
     bind();
-    app.ready = loadData(o).then(function () { return loadState(o); }).then(function () {
+    app.ready = loadData(o).then(function () { return loadState(o); }).then(function (token) {
+      Le.begin(token);
       rebuild();
       render();
       return saveLink();
-    }).then(function () { return app; }, fatal);
+    }).then(function () { Le.start(); return app; }, fatal);
     DraftApp.ready = app.ready;
     return app.ready;
   }

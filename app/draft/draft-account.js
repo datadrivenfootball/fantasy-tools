@@ -1,7 +1,7 @@
 // DDF draft tool accounts and saved leagues (JEG-2283). Signing in is
 // optional: nothing here runs until the page asks, and links and localStorage
 // work without it. No DOM. fetch, storage and the clock are passed in, so it
-// runs under Node. Not loaded by the page yet (docs/draft-tool/saved-leagues.md).
+// runs under Node. The page's side is draft-leagues.js (docs/draft-tool/saved-leagues.md).
 //
 //   takeAuthHash(hash) -> {found, clean, tokens?, error?}   (pure)
 //   duplicateState(state, name) -> state                    (pure)
