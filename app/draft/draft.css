@@ -492,13 +492,40 @@ footer.credits{max-width:1320px;margin:auto;padding-block:0 24px;padding-left:ma
   .mr.hh .i{display:none}
 }
 
-#del{width:min(380px,calc(100vw - 32px));border-radius:14px}
-#del h2{font-size:19px;margin-bottom:6px}
-#del p{color:var(--muted);margin-bottom:16px}
-#del>div{display:flex;gap:10px;justify-content:flex-end}
-#del button{min-height:46px;padding:0 16px;border-radius:9px;font-size:16px}
-#del-yes{background:#b4372b;border-color:transparent;color:#fff}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #del-yes{background:#f08b7e;color:#1d0906}}
-:root[data-theme="dark"] #del-yes{background:#f08b7e;color:#1d0906}
-#del-yes kbd{background:none;border:1px solid currentColor;color:inherit;margin-left:6px}
-@media(hover:none){#del-yes kbd{display:none}}
+/* ---- Your leagues (JEG-2283): the card at the top of Setup, and the line under the header once signed in. */
+#leagues-card{margin-bottom:14px}
+#leagues-card button{max-width:100%;overflow-wrap:anywhere;min-height:44px}
+#leagues-card button[aria-disabled]{opacity:.6;cursor:default}
+#leagues-card button small{font-weight:400;color:var(--muted)}
+#leagues-card [aria-pressed=true]{background:var(--selected);border-color:var(--selected-border)}
+#leagues-card :is(p,span){overflow-wrap:anywhere;min-width:0}
+#lg-title:focus{outline:none}
+.lg-line>input{flex:1 1 200px;min-width:0;max-width:420px;min-height:44px;border:1px solid var(--border);border-radius:5px;padding:8px 12px;background:var(--canvas)}
+.lg-form>label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.lg-note,.lg-who{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.lg-note>span{flex:1 1 200px}
+.lg-ask,.lg-choice{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.lg-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
+.lg-two>div{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;align-content:space-between;border:1px solid var(--border);border-radius:8px;padding:10px 12px;background:var(--surface);color:var(--text);font-weight:400}
+.lg-kept{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--border)}
+.lg-kept small{color:var(--muted)}
+#league-bar{display:flex;gap:4px 14px;align-items:center;justify-content:space-between;max-width:1320px;margin:auto;padding:4px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));font-size:13px;color:var(--muted)}
+#league-bar p{min-width:0;overflow-wrap:anywhere}
+#league-bar b{color:var(--text)}
+#league-bar button{flex:none;min-height:36px;padding:0 10px;font-size:13px}
+body:has(main[data-view=setup]) #league-bar{display:none} /* the card says it there */
+/* Stays in view: on the board nobody scrolls up to look for it. */
+#league-bar.bad{position:sticky;top:0;z-index:20;padding-block:6px;background:var(--attention);color:var(--attention-text);font-weight:600}
+@media(max-width:480px){.lg-kept{grid-template-columns:minmax(0,1fr) auto}.lg-kept>span{grid-column:1/-1}.lg-kept>button:last-child{justify-self:start}.lg-kept{grid-template-columns:auto minmax(0,1fr)}}
+
+:is(#del,#lg-ask){width:min(380px,calc(100vw - 32px));border-radius:14px}
+:is(#del,#lg-ask) :is(h2,p){overflow-wrap:anywhere}
+:is(#del,#lg-ask) h2{font-size:19px;margin-bottom:6px}
+:is(#del,#lg-ask) p{color:var(--muted);margin-bottom:16px}
+:is(#del,#lg-ask)>div{display:flex;gap:10px;justify-content:flex-end}
+:is(#del,#lg-ask) button{min-height:46px;padding:0 16px;border-radius:9px;font-size:16px}
+:is(#del-yes,#lg-ask-yes){background:#b4372b;border-color:transparent;color:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) :is(#del-yes,#lg-ask-yes){background:#f08b7e;color:#1d0906}}
+:root[data-theme="dark"] :is(#del-yes,#lg-ask-yes){background:#f08b7e;color:#1d0906}
+:is(#del-yes,#lg-ask-yes) kbd{background:none;border:1px solid currentColor;color:inherit;margin-left:6px}
+@media(hover:none){:is(#del-yes,#lg-ask-yes) kbd{display:none}}
