@@ -130,15 +130,14 @@
         cands.uncontested.push({ key: k, pos: pos, play: "uncontested", score: row.rosterValue - f.costToWin,
           open: minBid, stopAt: row.buyLimit, facts: facts,
           reason: (chasers ? "Only 1 rival with an open starter can chase him" : "No rival with an open starter can chase him") +
-            "; about " + dollars(f.costToWin) + " wins him, worth " + dollars(row.rosterValue) + " to us. Stop at " + dollars(row.buyLimit) + "." });
+            "; about " + dollars(f.costToWin) + " wins him, worth " + dollars(row.rosterValue) + " to us. Bid to " + dollars(row.buyLimit) + "." });
       }
 
       // Drain (N3): the board's Drain flag, so the card and the board agree.
       if (!target && f.flags.drain) {
         var stop = row.pushFloor != null ? row.pushFloor : minBid;
         cands.drain.push({ key: k, pos: pos, play: "drain", score: f.clearing - row.walkAway, open: minBid, stopAt: stop, facts: facts,
-          reason: plural(f.willingOverWalkAway, "rival", "rivals") + " with an open starter look willing to pay over our Bid to of " +
-            dollars(row.walkAway) + "; he should sell for about " + dollars(f.clearing) + ". Push to " + dollars(stop) + " at most." });
+          reason: plural(f.willingOverWalkAway, "rival", "rivals") + " with an open starter look willing to outbid us; he should sell for about " + dollars(f.clearing) + ". Push to " + dollars(stop) + " at most." });
       }
 
       // Price discovery: a mid-priced player we do not want (not a target)

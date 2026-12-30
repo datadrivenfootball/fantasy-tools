@@ -30,6 +30,15 @@ _MID_STATE = ", state: " + json.dumps({
     "picks": [[k, i % 12, 3 + (i * 7) % 40] for i, k in enumerate(_KEYS)],
 })
 
+# Every rival has spent $185 on 5 players and we have spent nothing, so nobody
+# can chase a good player: an uncontested buy.
+_RIVALS = [i for i in range(12) if i != 3]
+_BROKE_STATE = ", state: " + json.dumps({
+    "v": 1, "me": 3,
+    "picks": [[k, _RIVALS[i % 11], 37] for i, k in enumerate(
+        [str(k) for k in list(range(1036, 1064)) + list(range(1108, 1135))])],
+})
+
 WAIT_READY = (
     "() => window.DraftApp && DraftApp.app.calc && "
     "document.querySelector('#app[data-view]') && DraftApp.app.token"
@@ -126,6 +135,29 @@ class BidWordsPage(unittest.TestCase):
             self.assertLess(it["reasonIdx"], it["termsIdx"],
                             f"reason (index {it['reasonIdx']}) is not before terms (index {it['termsIdx']}); "
                             f"reason: {it['reason']!r}")
+
+    # ----------------------------------------------------------------- 2b
+    def test_every_named_price_is_that_price(self):
+        """In Nominate next, "Bid to $X" is the player's Bid to and "Push to $X"
+        his Push to, in the reason and beside the play. Our other limit (walkAway)
+        is a different number and must not carry either name."""
+        plays = set()
+        for state in (_MID_STATE, _BROKE_STATE):
+            page = self.open(query="?beta=nominations", state=state)
+            page.keyboard.press("b")
+            page.wait_for_selector("#nominations li, #nom-none", timeout=5000)
+            items = page.evaluate("""() => [...document.querySelectorAll('#nominations li')].map(li => {
+                const r = DraftApp.app.calc.rows[li.querySelector('[data-nom]').dataset.nom];
+                return { play: li.dataset.play, text: li.innerText, bid: r.buyLimit, push: r.pushFloor };
+            })""")
+            for it in items:
+                plays.add(it["play"])
+                self.assertNotRegex(it["text"], r"(?i)\bstop\b")
+                for n in re.findall(r"Bid to (?:of )?\$(\d+)", it["text"]):
+                    self.assertEqual(int(n), it["bid"], it)
+                for n in re.findall(r"Push to \$(\d+)", it["text"]):
+                    self.assertEqual(int(n), it["push"] if it["push"] is not None else 1, it)
+        self.assertLessEqual({"drain", "uncontested"}, plays)
 
     # ------------------------------------------------------------------ 3
     def test_rank_sentence_shows_even_at_zero_gain(self):
