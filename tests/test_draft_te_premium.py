@@ -198,9 +198,9 @@ const fs = require('fs');
 const src = fs.readFileSync('app/draft/draft-app.js', 'utf8');
 const start = src.indexOf('  function settingSourceTag(');
 const end = src.indexOf('  // ----------------------------------------------------------------- render', start);
-const render = new Function('app', 'C', 'SCORING_FIELDS', 'esc', src.slice(start, end) + '\\nreturn setupHtml();');
+const render = new Function('app', 'C', 'SCORING_FIELDS', 'esc', 'Ke', src.slice(start, end) + '\\nreturn setupHtml();');
 const draw = (league, model, fixed) => render({ state: C.newState(league), model, fixedModel: !!fixed, setup: {},
-  calc: { derived: { teams: [] }, board: { maxBids: [] } } }, C, [['rec', 'Receptions']], String);
+  calc: { derived: { teams: [] }, board: { maxBids: [] } } }, C, [['rec', 'Receptions']], String, { html: () => '' });
 const lg = C.normalizeLeague(Object.assign(C.defaultLeague(), { scoring: Object.assign({}, C.defaultLeague().scoring, { bonus_rec_te: 0.5 }),
   provenance: { 'scoring.bonus_rec_te': 'imported' } }));
 const applied = { tePremiumMissed: {} };

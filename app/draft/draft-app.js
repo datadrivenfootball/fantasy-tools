@@ -20,6 +20,7 @@
   // (JEG-1676). With the flag off nothing below draws or computes.
   var F = root.DraftFlags, N = root.DraftNominations, So = root.DraftSold;
   var Dr = null; // the auction's Drafted screen (draft-drafted.js), made in init()
+  var Ke = null; // the Keepers card on Setup (draft-keepers.js), made in init()
   var Ro = null; // the auction's Rosters and My roster (draft-rosters.js), made in init()
   var doc = root.document;
   var ROW_LIMIT = 150;
@@ -172,6 +173,7 @@
   function rebuild() {
     root.DraftCard.closeInfo();
     if (Dr) { Dr.reset(); if (!isSnakeDraft()) app.soldTeam = "ALL"; }
+    if (Ke) Ke.reset();
     app.buyer = null; app.refusal = null; // a team picked for the old league may be another team in the new one, or none
     if (app.bundle && app.bundle.keyAliases && app.state) {
       migrateStateKeys(app.state, app.bundle.keyAliases);
@@ -394,7 +396,7 @@
   }
 
   function setView(view) {
-    Dr.leave();
+    Dr.leave(); Ke.leave();
     root.DraftCard.closeInfo();
     app.view = view; app.snakeMsg = null; app.snakeAsk = null;
     render();
@@ -946,6 +948,7 @@
       lg.teams.length * C.SLOT_KEYS.reduce(function (t, k) { return t + lg.slots[k]; }, 0) + "</b></div></div></div>";
     }
 
+    if (!snake) h += Ke.html();
     h += '<div class="card stack"><h2>4. Save and reopen</h2><p class="small muted">The whole draft is in the link: league, ' + (snake ? "draft order, every pick" : "budgets, every sale") + ' and every override. Copy it any time; opening it restores this exact state. Nothing is stored on a server.</p>' +
       '<div class="row"><button type="button" class="primary" data-act="copy-link">Copy link</button><button type="button" data-act="reset-draft">Clear all ' + (snake ? "picks" : "sales") + '</button></div>' +
       '<div class="row"><input type="text" id="open-link" placeholder="Paste a saved link" aria-label="Paste a saved link" style="flex:1 1 220px" value="' + esc(su.link) + '"><button type="button" data-act="open-link">Open</button></div>' +
@@ -1663,6 +1666,10 @@
     }
     if (focusId === "sold-team-sel" && $(focusId)) $(focusId).focus();
     if (focusId && app.view === "sold" && !isSnakeDraft() && $(focusId)) root.DraftCard.focusQuietly($(focusId));
+    // Tab or an arrow out of a keeper's price saves it, and must land where it was going.
+    if (focusId && app.view === "setup" && /^kp[cx]?-/.test(focusId) && $(focusId)) {
+      if (focusId === "kp-paste") $(focusId).focus({ preventScroll: true }); else root.DraftCard.focusQuietly($(focusId));
+    }
     var credits = $("credits");
     if (credits) {
       credits.textContent = [(app.bundle.season ? app.bundle.season + " data." : "")].concat(app.bundle.credits || [])
@@ -1808,7 +1815,9 @@
     if (act === "tend-read") return tendRead();
     if (t.hasAttribute("data-tend-drop")) return tendDrop(Number(t.getAttribute("data-tend-drop")));
     if (act === "reset-draft") {
-      if (!app.state.picks.length || confirmed("reset", "This clears all " + app.state.picks.length + (isSnakeDraft() ? " picks." : " sales."))) { app.state.picks = []; setUp(null); app.setup.msg = null; return commit(isSnakeDraft() ? "Picks cleared." : "Sales cleared."); }
+      // Keepers were not sold here: they stay, and go one at a time on the Keepers card.
+      var kept = app.state.picks.filter(C.isKeeper), sales = app.state.picks.length - kept.length, sn = isSnakeDraft();
+      if (!sales || confirmed("reset", "This clears all " + sales + (sn ? " picks." : " sales.") + (kept.length ? " Keepers stay." : ""))) { app.state.picks = kept; setUp(null); app.setup.msg = null; return commit(sn ? "Picks cleared." : "Sales cleared."); }
       return;
     }
     if (act === "analyst-clear") { app.state.analystRanksPaste = ""; return commit(); }
@@ -1955,8 +1964,9 @@
   function bind() {
     if (app.bound) return;
     app.bound = true;
-    if (root.DraftCard) { root.DraftCard.initInfoPop(doc); root.DraftCard.initFields(doc, Object.assign({}, FIELDS, Dr.fields)); }
+    if (root.DraftCard) { root.DraftCard.initInfoPop(doc); root.DraftCard.initFields(doc, Object.assign({}, FIELDS, Dr.fields, Ke.fields)); }
     Dr.bind();
+    Ke.bind();
     Ro.bind();
     doc.addEventListener("click", onClick);
     doc.addEventListener("input", onInput);
@@ -1978,6 +1988,7 @@
     app.now = o.now == null ? null : o.now;
     app.preview = !!o.preview;
     if (!Dr) Dr = root.DraftDrafted.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems });
+    if (!Ke) Ke = root.DraftKeepers.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems, shared: Dr.shared });
     if (!Ro) Ro = root.DraftRosters.create({ app: app, esc: esc, player: player, render: render });
     // Flags in the fragment (a preview link) win over ?beta=.
     var fragBeta = F && root.location ? F.betaFromLink(root.location.hash) : null;

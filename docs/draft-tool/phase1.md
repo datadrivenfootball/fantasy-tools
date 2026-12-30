@@ -134,6 +134,18 @@ nothing. `TE Premium (PPR)` rows (ambiguous total vs bonus) are skipped.
 Import sources: Sleeper `bonus_rec_te` key, ESPN stat 53 slot-6 override
 (TE rate less base rate), Yahoo/Sleeper paste TE premium reception rows.
 
+### Keepers (JEG-2296)
+
+The Keepers card on auction Setup (`draft-keepers.js`) takes a player, a team and a price, one at a time or pasted as
+"player, team, price" lines. A line that can't be read stays in the box with the reason; nothing is guessed. A keeper is a sale
+with the keeper mark (flag 2, or 3 when over the limit), so the money, roster spots, link and Drafted already know him. Limits, the
+delete popup and the team list come from `draft-drafted.js`, so both screens refuse the same things.
+
+Undo and "Clear all sales" leave keepers alone; each goes with its own ×. Keeper prices are typed, never calculated
+(Jeremy, 2026-12-29). Snake drafts don't have keepers yet.
+
+Tests: `tests/test_draft_keepers.py` (shard 4).
+
 ### League tendencies
 
 Past auction pastes (Yahoo, ESPN, Sleeper result pages) set a starting room
