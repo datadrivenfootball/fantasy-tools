@@ -13,6 +13,7 @@ since 2026-11-16). `make sync` builds `dist/draft/` with
 | `app/draft/draft-core.js` | Pure: prices through the engine, tiers, team money and open slots from the sales, the board, tier cliffs, roster summary, link codec |
 | `app/draft/draft-data.js` | Reads the public Supabase tables with the publishable key and assembles one bundle; the stale rule |
 | `app/draft/draft-league.js` | League by ID or link (Sleeper public API, ESPN public league endpoint), settings-page paste, rosters-page paste through the live readers; settings provenance; TE premium import |
+| `app/draft/draft-teams.js` | Pure: reads a pasted teams or managers page, puts it on the league, finds a team by either name (Teams, below) |
 | `app/draft/draft-tendencies.js` | League tendencies from past auction pastes: room heat by position and rank band, fading toward current sales at n/(n+3) |
 | `tools/draft_bundle.mjs`, `tools/draft_preview_build.mjs` | The bundle as a file; the one-file review preview (outputs hold third-party numbers, kept out of the repo) |
 | `tests/test_draft_core.py`, `test_draft_league.py`, `test_draft_app_render.py` | Gates below |
@@ -133,6 +134,34 @@ listed in `tePremiumMissed` and tagged on the board. A premium outside
 nothing. `TE Premium (PPR)` rows (ambiguous total vs bonus) are skipped.
 Import sources: Sleeper `bonus_rec_te` key, ESPN stat 53 slot-6 override
 (TE rate less base rate), Yahoo/Sleeper paste TE premium reception rows.
+
+### Teams and managers (JEG-2305)
+
+Setup has a second paste beside the settings one: the page that lists every team. `DraftTeams.read()` takes tables, a team
+and its manager on alternate lines, and plain lists. Emails are dropped before anything is kept, and the box is emptied once
+its page is read. The page shows what it read, with Undo.
+
+- **Wrong number of teams:** nothing changes, and the message says how many were found.
+- **Twice as many bare names as teams:** it asks whether every second line is a manager, and which
+  comes first. It pairs them without asking only when the page shows it: both headings, an email or
+  code for each team, or our own team names on the same lines.
+- **Teams already in use** (players, keepers, a changed budget, a set draft order): `place()` matches by team name, then
+  manager, then either against the other, and one team left over takes the one place left. If a team in use is still
+  unmatched, nothing changes and the message names it. Unused leagues are filled in page order.
+- **Show teams as** (Jeremy, 2026-12-29): Team name – Manager, Manager – Team name, Team name only, Manager only. Team name
+  only until one is chosen. `C.teamLabel(league, i)` is the one place that decides; screens never read `team.name` to show
+  it. No manager shows the team name. Two teams that would read the same show both names. "You" stays "You".
+- **Typing a team:** `DraftTeams.find()` takes either name, or both, whatever is showing. A whole name two teams have is
+  refused with the reason; choosing from the list still works.
+- **Saved:** `league.teams[i].manager` and `league.teamsAs`, both left out when empty, so older links open unchanged.
+  Reading the settings again keeps managers by team name.
+
+Which page layouts are real: ESPN's settings page (its "Opposing Teams" menu names every manager but ours) and Yahoo's
+auction results (team names only). No managers, members or standings page from any site has been seen, so those layouts are
+written from what the pages are known to list. A list of bare names
+can't show whether it is 8 teams or 4 teams with their managers, so it is read as whichever fits the league; check the list shown.
+
+Tests: `tests/test_draft_teams_paste.py` (shard 4).
 
 ### Keepers (JEG-2296)
 

@@ -140,7 +140,8 @@
   // ---- Type-to-find fields ----
   // fields: {inputId or data-field: {items(query, input) -> [{value, name,
   // note, dim, gone}], pick(value, input), leave(input), start(items, input) ->
-  // the choice marked before anything is typed (default the first)}}. The list is added when its field gets focus or
+  // the choice marked before anything is typed (default the first)}}. items.unsure:
+  // mark none, so Enter takes none. The list is added when its field gets focus or
   // text and removed when it loses either, so a redraw never opens one.
   var quiet = false;
   // Put the focus back after a redraw without opening the field's list.
@@ -180,7 +181,7 @@
       close();
       var field = fieldOf(el), typed = query.trim().toLowerCase(), items = field.items(typed, el), list = doc.createElement("ul");
       list.className = "ac-list"; list.id = el.id + "-list"; list.setAttribute("role", "listbox");
-      open = { el: el, list: list, items: items, at: !items.length || items[0].gone ? -1 : !typed && field.start ? field.start(items, el) : 0 };
+      open = { el: el, list: list, items: items, at: !items.length || items[0].gone || items.unsure ? -1 : !typed && field.start ? field.start(items, el) : 0 };
       paint();
       el.parentNode.appendChild(list);
       el.setAttribute("aria-expanded", "true");

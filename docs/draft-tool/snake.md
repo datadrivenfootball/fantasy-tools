@@ -31,6 +31,13 @@ A keeper is `[key, team, round, 2]`, anywhere in the list (Keepers, below).
 | A link whose picks clash with its order | No suggestions and no picking. The board names the first clash; fix the order (picks stay) or clear from there on. Picks are never moved to another team |
 | A snake link with the flag off | The board is a notice with a button that turns the flag on. The other screens work in snake wording. No picks or auction keys |
 
+### Teams and managers
+
+JEG-2305. The teams paste, "Show teams as" and finding a team by either name are the auction's
+([phase1.md](phase1.md), "Teams and managers"). The grid, the clock, the pick button, the draft order and the round-1
+clash all use the chosen format. After a paste the page also says to check the draft order, because a page of teams is not
+in draft order.
+
 ### Keepers
 
 JEG-2296. The Keepers card on Setup (`draft-keepers.js`, shared with the

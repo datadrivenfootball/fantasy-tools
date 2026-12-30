@@ -28,7 +28,7 @@
 
   // host: {app, esc, player, commit, render, playerItems(query, ownKey)}
   function create(host) {
-    var C = root.DraftCore, E = root.DraftEngine, So = root.DraftSold, DC = root.DraftCard, doc = root.document;
+    var C = root.DraftCore, E = root.DraftEngine, So = root.DraftSold, DC = root.DraftCard, DT = root.DraftTeams, doc = root.document;
     var app = host.app, esc = host.esc, player = host.player;
     var form, msg = null, wrong = null, gone = null; // wrong: why the entry row was refused; gone: {pick, at}, the sale just deleted, for Undo
     var unsaved = false, pressing = false, asking = null, afterDelete = null;
@@ -46,7 +46,7 @@
     reset();
 
     function here() { return app.view === "sold" && app.state && !app.state.snake; }
-    function teamName(i) { return i === app.state.me ? "You" : app.state.league.teams[i].name; }
+    function teamName(i) { return i === app.state.me ? "You" : C.teamLabel(app.state.league, i); }
     function indexOf(key) { return app.state.picks.map(function (p) { return p[0]; }).indexOf(key); }
     // A typed price and team belong to one player; only keepers hold on to the team.
     function setPlayer(key) {
@@ -183,10 +183,12 @@
     }
 
     // ---- type-to-find fields (DraftCard.initFields)
+    // more(team index) -> {note, dim}
+    function teamChoices(query, more) {
+      return DT.choices(app.state.league, app.state.me, query, app.state.league.teams.map(function (_t, i) { return Object.assign({ value: i, name: teamName(i) }, more(i)); }));
+    }
     function teamItems(r, price, query) {
-      return app.state.league.teams.map(function (t, i) {
-        return { value: i, name: teamName(i), find: (teamName(i) + " " + t.name).toLowerCase(), note: "can bid $" + r.max[i], dim: price != null && r.max[i] < price };
-      }).filter(function (o) { return o.find.indexOf(query) !== -1; }).sort(function (a, b) { return (a.dim ? 1 : 0) - (b.dim ? 1 : 0); });
+      return teamChoices(query, function (i) { return { note: "can bid $" + r.max[i], dim: price != null && r.max[i] < price }; });
     }
     function keyOf(el) { return el.getAttribute("data-row"); }
     function pickOf(el) { return app.state.picks[indexOf(keyOf(el))]; }
@@ -217,10 +219,11 @@
         },
         leave: function (el) { if (pickOf(el)) el.value = teamName(pickOf(el)[1]); } },
       "show-tm": { items: function (q) {
-        var teams = app.calc.derived.teams.map(function (t, i) { var n = t.roster.length; return { value: String(i), name: teamName(i), note: n + (n === 1 ? " player" : " players"), find: (teamName(i) + " " + t.name).toLowerCase() }; });
-        return [{ value: "ALL", name: "All teams", note: "", find: "all teams" }].concat(teams).filter(function (o) { return o.find.indexOf(q) !== -1; });
-      }, start: function (items) { return Math.max(0, items.map(function (o) { return o.value; }).indexOf(filterTeam())); },
-        pick: function (v) { app.soldTeam = v; clearNotes(); host.render(); focus("show-tm"); },
+        var teams = teamChoices(q, function (i) { var n = app.calc.derived.teams[i].roster.length; return { note: n + (n === 1 ? " player" : " players") }; });
+        if ("all teams".indexOf(q) !== -1 && !teams.unsure && !(q && teams.length && DT.find(app.state.league, app.state.me, q).one(3) !== null)) teams.unshift({ value: "ALL", name: "All teams", note: "" });
+        return teams;
+      }, start: function (items) { return Math.max(0, items.map(function (o) { return o.value; }).map(String).indexOf(filterTeam())); },
+        pick: function (v) { app.soldTeam = String(v); clearNotes(); host.render(); focus("show-tm"); },
         leave: function (el) { el.value = filterTeam() === "ALL" ? "" : teamName(Number(filterTeam())); } }
     };
 
@@ -346,7 +349,7 @@
 
     return { html: html, fields: fields, bind: bind, reset: reset, leave: leave,
       // For the Keepers card on Setup (draft-keepers.js): one set of limits, one delete popup.
-      shared: { teamName: teamName, indexOf: indexOf, room: room, refusal: refusal, noSpot: noSpot, checkPrice: checkPrice, teamItems: teamItems, combo: combo, tag: tag, ask: ask, saveSoon: saveSoon, focus: focus } };
+      shared: { teamName: teamName, teamChoices: teamChoices, indexOf: indexOf, room: room, refusal: refusal, noSpot: noSpot, checkPrice: checkPrice, teamItems: teamItems, combo: combo, tag: tag, ask: ask, saveSoon: saveSoon, focus: focus } };
   }
 
   var DraftDrafted = { create: create, dollars: dollars, gap: gap, gapHtml: gapHtml, total: total, leftOut: leftOut };

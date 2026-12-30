@@ -62,7 +62,7 @@
   // leagueId names one league on ESPN, Sleeper or Yahoo; the copy is another.
   var DUPLICATE_LEAGUE = {
     platform: "copy", leagueId: "clear", name: "rename", teams: "copy", budget: "copy", minBid: "copy", slots: "copy",
-    scoring: "copy", scoringLabel: "copy", notes: "copy", provenance: "copy"
+    scoring: "copy", scoringLabel: "copy", notes: "copy", provenance: "copy", teamsAs: "copy"
   };
 
   function copyListed(source, fields) {
