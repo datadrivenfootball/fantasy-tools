@@ -382,6 +382,7 @@
 
   function engineState(state, model, derived) {
     return { league: model.league, me: state.me, ourFactor: state.ourFactor,
+      myRoster: state.picks.filter(function (p) { return p[1] === state.me; }).map(function (p) { return p[0]; }),
       teams: derived.teams.map(function (t) { return { id: t.id, budgetLeft: t.budgetLeft, open: t.open }; }),
       available: derived.available, pos: model.pos, prices: model.prices };
   }

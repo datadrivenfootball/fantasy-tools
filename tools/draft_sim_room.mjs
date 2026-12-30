@@ -3,7 +3,10 @@
 // reports, for each bid level, our starters against the other 11 teams.
 //   node tools/draft_sim_room.mjs --fetch bundle.json [--snapshot 2026-09-11]   save the page data
 //   node tools/draft_sim_room.mjs --bundle bundle.json --drafts 300 --seed 2 \
-//     [--weeks 16] [--rivals varied] [--variants "B x1.0,B x1.1"] > out.json
+//     [--weeks 16] [--rivals varied] [--variants "B x1.0,B x1.1"] [--from 0] [--rows rows.json] > out.json
+// --from starts at a later draft and --rows saves every draft's scores, so a
+// slow variant can run in pieces. "planner" and "planner half-bench" (JEG-2288)
+// run only when named.
 // Judges: ours (DDF Value), truth (a world where our values can be wrong) and
 // realized (2026 points to date, scaled to 17 weeks), starters only.
 import fs from "node:fs";
@@ -61,32 +64,39 @@ const league = { teams: 12, budget: 200, minBid: 1, scoring: "yahoo_half", ecr: 
 const weeks = Number(a.weeks || 16);
 const pts = realizedPoints(fs.readFileSync(path.join(ROOT, "data", "inputs", "weekly_actuals_2024_2026.csv"), "utf8"), "half_ppr", weeks, new Set(skill));
 prices.realized = E.ddfDraftValues({ league, players, projections: { realized: pts }, lineupConfig: LINEUP }).values;
-const drafts = Number(a.drafts || 300), seed = Number(a.seed || 2);
+const from = Number(a.from || 0), drafts = Number(a.drafts || 300), seed = Number(a.seed || 2);
 const rivalBids = RIVAL_BID_MODELS[a.rivals || DEFAULT_RIVALS];
 const ALL = [
   ...[0.8, 0.9, 1, 1.1, 1.2, 1.3].map(s => ({ name: `B x${s.toFixed(1)}`, rule: "B", factor: "personal", scale: s })),
   { name: "walkaway-room", rule: "walkaway", factor: "room" },
   { name: "A", rule: "A", factor: "personal" },
+  { name: "planner", rule: "plan", factor: "personal", benchWeight: 1, named: true },
+  { name: "planner half-bench", rule: "plan", factor: "personal", benchWeight: 0.5, named: true },
+  // JEG-2287 candidates: no bid scale, only how the buy limit values our roster.
+  { name: "B need-budget", rule: "B", factor: "personal", budgetRule: "need" },
+  { name: "B upgrade", rule: "B", factor: "personal", upgradeRule: true },
+  { name: "B upgrade+need", rule: "B", factor: "personal", upgradeRule: true, budgetRule: "need" },
+  { name: "B upgrade+need bench 0.25", rule: "B", factor: "personal", upgradeRule: true, budgetRule: "need", benchWeight: 0.25 },
 ];
 const want = a.variants ? a.variants.split(",") : null;
-const variants = ALL.filter(v => !want || want.includes(v.name));
+const variants = ALL.filter(v => (want ? want.includes(v.name) : !v.named));
 const JUDGE = ["ours", "market", "truth", "realized"];
 const stats = xs => { const n = xs.length, m = xs.reduce((t, x) => t + x, 0) / n;
   return { mean: m, se: Math.sqrt(xs.reduce((t, x) => t + (x - m) ** 2, 0) / Math.max(1, n - 1) / n) }; };
 const out = {}, raw = {};
 for (const v of variants) {
   const rows = [];
-  for (let d = 0; d < drafts; d += 1) {
+  for (let d = from; d < from + drafts; d += 1) {
     const r = simulate({ prices, league, policy: v, draft: d, seed, rivalBids });
     const t = simulate({ prices, league, policy: v, draft: d, seed, rivalBids, truth: true });
-    const row = { unspent: r.unspent, filled: r.filled };
+    const row = { draft: d, unspent: r.unspent, filled: r.filled, truthUnspent: t.unspent, truthFilled: t.filled };
     for (const j of JUDGE) {
       const src = j === "truth" ? t : r, vals = src.room.map(x => x[j]);
       const mine = vals[src.me], rest = vals.filter((_, i) => i !== src.me);
       row[j] = { mine, rank: 1 + rest.filter(x => x > mine).length, best: Math.max(...rest), mean: rest.reduce((p, c) => p + c, 0) / rest.length };
     }
     rows.push(row);
-    if (d === 0) row.sample = r.saleLog.filter(s => s.mine).map(s => [players[s.key].name, players[s.key].pos, s.price, +(prices.ours[s.key] || 0).toFixed(1), +(prices.market[s.key] || 0).toFixed(1)]);
+    if (d === from) row.sample = r.saleLog.filter(s => s.mine).map(s => [players[s.key].name, players[s.key].pos, s.price, +(prices.ours[s.key] || 0).toFixed(1), +(prices.market[s.key] || 0).toFixed(1)]);
   }
   raw[v.name] = rows;
   out[v.name] = { unspent: stats(rows.map(r => r.unspent)).mean, filled: rows.filter(r => r.filled).length / drafts, sample: rows[0].sample,
@@ -95,6 +105,7 @@ for (const v of variants) {
       rank: stats(rows.map(r => r[j].rank)).mean, first: rows.filter(r => r[j].rank === 1).length / drafts,
       top3: rows.filter(r => r[j].rank <= 3).length / drafts }])) };
 }
+if (a.rows) fs.writeFileSync(a.rows, JSON.stringify(raw));
 const ref = raw["B x1.0"];
 const vsTool = ref ? Object.fromEntries(variants.map(v => [v.name, Object.fromEntries(JUDGE.map(j =>
   [j, stats(raw[v.name].map((r, i) => r[j].mine - ref[i][j].mine))]))])) : null;
