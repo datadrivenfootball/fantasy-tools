@@ -430,7 +430,7 @@ so no noise could lift the price. After 54 sales every USO team could still
 bid $12 or more; in the old simulator half the teams were at $19 or less,
 three of them at $6 or less.
 
-**Change** (`EVEN_RIVAL_BIDS` in `tools/draft_sim.mjs`). A rival keeps $4 back for
+**Change** (`EVEN_RIVAL_BIDS`, now in `app/draft/draft-mock.js`). A rival keeps $4 back for
 each other open slot (`reserve: 4`). When he is short of that, he spreads what
 is left evenly (`rivalCap`, whole dollars only). The lognormal +/-20% is unchanged. `--rivals old`
 runs the previous behavior (identical to main's simulator on 32 drafts).
@@ -516,7 +516,7 @@ make varied rivals the default). It passed the acceptance rule below.
 `--rivals calibrated` runs $4 for all (`EVEN_RIVAL_BIDS`), `--rivals old` the
 rule before JEG-1979. Nothing on the draft page reads the simulator.
 
-**Change** (`VARIED_RIVAL_BIDS` in `tools/draft_sim.mjs`), two parts:
+**Change** (`VARIED_RIVAL_BIDS`, now in `app/draft/draft-mock.js`), two parts:
 
 1. Each rival draws his own reserve per draft, exponential with the same $4
    mean. Many keep little, a few keep a lot. This adds no fitted number.
@@ -634,6 +634,40 @@ Limits:
   rooms disagree about it ($2.60 and $4.89).
 - Teams leave too much unspent: rivals $56 in total against $35 for all of
   USO (no change from $4 for all), and $62 in the keeper room ($41 before).
+
+## Simulated rivals the page can run (JEG-2365, 2026-12-31)
+
+`app/draft/draft-mock.js` (`window.DraftMock`) holds the rivals above: their
+reserves, nominations, bid limits and the sale. `tools/draft_sim.mjs` drafts
+against the same file, so there is one definition of a rival. **No page loads
+it yet** and `build_draft_page.py` does not publish it; the mock screen is a
+later ticket. Behavior did not change: `tests/test_draft_mock.py` compares the
+simulator's whole output with hashes recorded before the move. A planned change
+to rivals, engine prices or our bid rules has to update those hashes and say why.
+
+| Function | What it does |
+| --- | --- |
+| `start({league, prices, pos, me, seed, ...})` | A new draft. Optional: `keepers`, `budgets` per team, `available`, `draft`, `first`, `rivalBids` |
+| `rivalNomination(state)` | The nominating rival's player. Throws on our turn |
+| `auction(state, key, ourBid)` | The sale: winner, price, everyone's limit. 0 or null is a pass. Changes nothing |
+| `record(state, sale)` | The next state. The old one is untouched, so keeping it is an undo |
+
+`state.nominator` is the team up now, null when the draft is over. The caller
+always supplies our bid and our nomination.
+
+- **Live inflation, always.** The rivals were fitted to prices that move with
+  the money left, so `liveFactors` never reads `state.heldFactors` (JEG-2311).
+  A mock's prices will therefore drift from the board's Should sell.
+- **League shape** comes from the league passed in: any team count, 2 QB,
+  superflex, RB/WR, WR/TE, no bench. Rivals were fitted to one 12-team, one-QB
+  league, so other shapes run by the same rules but are not calibrated.
+- **K and DST are not auctioned.** Their slots and minimum bids come off first,
+  as in the simulator. A kept K or DST costs only what he went for over that.
+- **A team that keepers leave without the minimum bid per open slot sits out.**
+  Before, the simulator could let such a team nominate and go below $0.
+- **If we nominate a player, pass, and no rival bids, he is ours at the
+  minimum.** If one rival bids, he also pays only the minimum: our nomination
+  does not count as an opening bid. Both are as the simulator always did.
 
 ## Worked example (hand-checked; the test matches it to the dollar)
 
