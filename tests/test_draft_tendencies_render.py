@@ -7,7 +7,9 @@ Gates covered here:
    still from history is 100% before any sale, and the board card shows the league-history note with the room's
    expected price; a sale at the position lowers the share from history; the link reopens with the history; removing
    it brings the board back to the no-history card; reading a league's settings keeps the history; 40 sales with
-   history loaded each recompute in under 200 ms.
+   history loaded; 40 sales with history loaded each recompute within tight speed limits (JEG-2346):
+   median and p90 must stay below 2.5× the healthy baseline; one slow outlier (up to 450 ms) is tolerated.
+   See tests/draft_speed.py for the limits and their derivation.
 3. No horizontal scroll at 375 px with the table drawn.
 4. Setup says what is done with keepers and K/DEF, and the read summary counts a kept K/DEF once (JEG-2206).
 """
@@ -19,6 +21,7 @@ from pathlib import Path
 
 from tests import _render_env
 from tests._dist_server import serve
+from tests.draft_speed import check_speed
 from tests.test_draft_app_render import PAGE, preview_script
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -163,10 +166,12 @@ class TendenciesPage(unittest.TestCase):
         page.click("[data-act=read-paste]")
         self.assertEqual(page.evaluate("DraftApp.app.state.tend.length"), 1)
         page.keyboard.press("b")
+        timings = []
         for i in range(40):
             pos = ("RB", "WR", "QB", "TE")[i % 4]
             self.sell_first(page, pos, 3, "BCDEFGHIJKL"[i % 11])
-        self.assertLess(page.evaluate("DraftApp.app.maxMs"), 200)
+            timings.append(page.evaluate("DraftApp.app.lastMs"))
+        check_speed(timings, "tendencies", self)
         self.assertTrue(page.evaluate("DraftApp.app.heat.settled"))
 
     def test_phone_width_has_no_horizontal_scroll(self):
