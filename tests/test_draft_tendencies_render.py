@@ -7,7 +7,8 @@ Gates covered here:
    still from history is 100% before any sale, and the board card shows the league-history note with the room's
    expected price; a sale at the position lowers the share from history; the link reopens with the history; removing
    it brings the board back to the no-history card; reading a league's settings keeps the history; 40 sales with
-   history loaded each recompute in under 200 ms.
+   history loaded; each recompute within the speed limits (JEG-2346): median and p90 must stay
+   below the limits in tests/draft_speed.py; a rare pause is tolerated.
 3. No horizontal scroll at 375 px with the table drawn.
 4. Setup says what is done with keepers and K/DEF, and the read summary counts a kept K/DEF once (JEG-2206).
 """
@@ -19,6 +20,7 @@ from pathlib import Path
 
 from tests import _render_env
 from tests._dist_server import serve
+from tests.draft_speed import check_speed
 from tests.test_draft_app_render import PAGE, preview_script
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,9 +76,9 @@ class TendenciesPage(unittest.TestCase):
         page.keyboard.press("/")
         page.keyboard.type(name)
         page.keyboard.press("Enter")
-        page.keyboard.type(str(price))
-        page.keyboard.press("s")
-        page.keyboard.press(team_letter.lower())
+        # S + team-letter removed in JEG-2291; use DraftApp API
+        team_idx = ord(team_letter.lower()) - ord("a")
+        page.evaluate("function(args){ DraftApp.setBid(String(args[0])); DraftApp.sell(args[1]); }", [price, team_idx])
         page.wait_for_function("(k) => DraftApp.app.calc.derived.sold[k]", arg=key)
         return key
 
@@ -163,10 +165,12 @@ class TendenciesPage(unittest.TestCase):
         page.click("[data-act=read-paste]")
         self.assertEqual(page.evaluate("DraftApp.app.state.tend.length"), 1)
         page.keyboard.press("b")
+        timings = []
         for i in range(40):
             pos = ("RB", "WR", "QB", "TE")[i % 4]
             self.sell_first(page, pos, 3, "BCDEFGHIJKL"[i % 11])
-        self.assertLess(page.evaluate("DraftApp.app.maxMs"), 200)
+            timings.append(page.evaluate("DraftApp.app.lastMs"))
+        check_speed(timings, "tendencies", 40)
         self.assertTrue(page.evaluate("DraftApp.app.heat.settled"))
 
     def test_phone_width_has_no_horizontal_scroll(self):

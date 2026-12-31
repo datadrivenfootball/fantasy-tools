@@ -128,7 +128,7 @@ class DrainN3(unittest.TestCase):
         self.assertEqual([s["key"] for s in d], ["w1"])
         self.assertEqual((d[0]["facts"]["clearing"], d[0]["facts"]["walkAway"], d[0]["score"], d[0]["stopAt"]), (13, 10, 3, 10))
         self.assertTrue(d[0]["reason"].startswith(
-            "2 rivals with an open starter look willing to pay over our walk-away of $10; he should sell for about $13."))
+            "2 rivals with an open starter look willing to outbid us; he should sell for about $13."))
 
     def at_willingness(self, dollars):
         # B and C each at a max bid of `dollars`, the rest of the $26 on the ballast. -> [walk-away, clearing, plays]

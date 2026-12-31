@@ -55,13 +55,13 @@ const app = {
 // the render function.  The extracted body includes all helper function
 // definitions but they will not be called because render() exits early.
 const body = src.slice(helperStart, renderEnd);
-const makeRender = new Function('doc', 'app', 'C', 'D', 'T', 'SCORING_FIELDS', 'POSITIONS', 'ROW_LIMIT',
+const makeRender = new Function('doc', 'app', 'C', 'D', 'T', 'POSITIONS', 'ROW_LIMIT',
   body + '\nreturn render;');
 
 // Provide stubs for outer-scope globals that appear in function *definitions*
 // only (they are never called in this test because render() exits early).
 const stub = {};
-const render = makeRender(mockDoc, app, core, stub, stub, [], [], 150);
+const render = makeRender(mockDoc, app, core, stub, stub, [], 150);
 
 // --- Case 1: render() with null state must not throw ---
 render();

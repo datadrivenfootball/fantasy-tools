@@ -37,8 +37,8 @@ const logged = [];
 function fullState() {
   const st = C.newState(C.defaultLeague());
   Object.assign(st.league, { platform: 'espn', leagueId: '998877', name: 'Home league', budget: 150, minBid: 2,
-    notes: ['Kicker scoring'], provenance: { budget: 'imported', 'slot.QB': 'edited' }, scoringLabel: 'Custom' });
-  st.league.teams = [{ name: 'Me', budget: 140 }, { name: 'B', budget: 150 }, { name: 'C', budget: 160 }];
+    notes: ['Kicker scoring'], provenance: { budget: 'imported', 'slot.QB': 'edited' }, scoringLabel: 'Custom', teamsAs: 'tm' });
+  st.league.teams = [{ name: 'Me', budget: 140 }, { name: 'B', manager: 'Bo', budget: 150 }, { name: 'C', budget: 160 }];
   st.league.slots.SUPERFLEX = 1;
   st.league.scoring.rec = 0.75; st.league.scoring[C.TE_PREMIUM_KEY] = 0.5;
   return C.normalizeState(Object.assign(st, { me: 2, picks: [['p1', 0, 30], ['p2', 1, 12, true]], overrides: { p3: 22.5 },
@@ -133,7 +133,7 @@ class DuplicateTest(unittest.TestCase):
         optional = set(re.findall(r"\bout\.(\w+) = ", body))
         self.assertEqual({"tend", "snake"}, optional)
         league = core[core.index("function normalizeLeague("):core.index("// At most 20 notes")]
-        self.assertEqual({"provenance"}, set(re.findall(r"\bresult\.(\w+) = ", league)))
+        self.assertEqual({"provenance", "teamsAs"}, set(re.findall(r"\bresult\.(\w+) = ", league)))
 
     def test_each_field_is_copied_or_cleared(self):
         r = run("const st = fullState(); return { from: st, to: A.duplicateState(st, 'Work league'), after: st, again: fullState() };")

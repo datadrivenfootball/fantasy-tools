@@ -240,15 +240,15 @@
 
   // Weekly start chance of the k-th backup at pos relative to the first. He
   // starts when at least k of the s starters he covers and the k - 1 backups
-  // ahead of him are out. s = the league's slots at pos, plus FLEX for
-  // RB/WR/TE, plus SUPERFLEX for QB (the note's reading). A league with no
-  // such slot counts as one.
+  // ahead of him are out. s = the league's slots at pos, plus every
+  // flex that takes RB/WR/TE, plus SUPERFLEX for QB (the note's reading). A
+  // league with no such slot counts as one.
   function backupStartShare(slots, pos, k) {
     if (k <= 1) return 1;
     var n = function (x) { return Math.max(0, Math.floor(Number(slots[x]) || 0)); };
     var s = n(pos);
-    if (pos === "RB" || pos === "WR" || pos === "TE") s += n("FLEX");
     if (pos === "QB") s += n("SUPERFLEX");
+    else ["RBWR", "WRTE", "FLEX"].forEach(function (slot) { if (E.FLEX_ELIGIBLE[slot].indexOf(pos) !== -1) s += n(slot); });
     s = Math.max(1, s);
     var q = (WEEKLY_OUT_CHANCE[pos] || 0) + BYE_CHANCE;
     return Math.max(0, binomTail(s + k - 1, k, q) / binomTail(s, 1, q));
@@ -329,7 +329,10 @@
   //   teams: [{id, open: per-slot counts, bench: {pos: n}}] (engine shape;
   //   optional), slots: the league's slots (with our bench counts, our later
   //   backups at a position lose need: ourNeedFactor),
-  //   players: [{key, pos, rank, sd, value}] still available, options}
+  //   players: [{key, pos, rank, sd, value}] still available, options,
+  //   numbers: with an explicit order that leaves picks out (keepers, JEG-2296),
+  //   the real number of each of its picks; now counts in the order given, and
+  //   every pick number that comes back is a real one}
   // -> {now, round, onClock, ourPick, afterPick, nextPick, picksBefore,
   //    window, rows: [{key, pos, rank, availRank, value, sigma, need, base,
   //    pGone, stillThere}] in market order, recs: top three, lambda, logLambda}
@@ -338,6 +341,7 @@
     var order = Array.isArray(input.order) ? input.order
       : pickOrder(input.order.teams, input.order.rounds, Object.assign({}, op, input.order));
     var tl = timeline(order, input.me, input.now);
+    if (input.numbers) ["now", "ourPick", "afterPick", "nextPick"].forEach(function (k) { if (tl[k] != null) tl[k] = input.numbers[tl[k] - 1]; });
     var teamsById = null;
     if (input.teams) { teamsById = {}; input.teams.forEach(function (t) { teamsById[t.id] = t; }); }
     var rows = marketOrder(input.players || []);

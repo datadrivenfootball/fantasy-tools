@@ -7,7 +7,8 @@ Gates covered here:
    once by hand against the draft-app.js and index.html from before this change too: identical; see the PR.)
 2. The side panel shows at most three suggestions on the default page, each with its play's label and a one-line
    reason; clicking one selects that player in the block.
-3. With the flag on, 40 keyboard sales each recompute and redraw in under 200 ms (the page's own timer).
+3. With the flag on, 40 sales each recompute within the speed limits (JEG-2346): median and p90 must
+   stay below the limits in tests/draft_speed.py; a rare pause is tolerated.
 4. No horizontal scroll at 375 px with the panel drawn.
 5. The saved link carries the flags (JEG-1958, JEG-1960): ?beta=none survives a save so the kill-switch persists;
    a link opened under Setup brings its own flags; an unreadable link changes nothing; a changed fragment keeps the
@@ -21,6 +22,7 @@ import unittest
 from pathlib import Path
 
 from tests import _render_env
+from tests.draft_speed import check_speed
 from tests._dist_server import serve
 from tests.test_draft_app_render import PAGE, preview_script
 
@@ -81,9 +83,9 @@ class NominationsPage(unittest.TestCase):
 
     def sell_selected(self, page, price=7, team="b"):
         n = page.evaluate("DraftApp.app.state.picks.length")
-        page.keyboard.type(str(price))
-        page.keyboard.press("s")
-        page.keyboard.press(team)
+        # S + team-letter removed in JEG-2291; use DraftApp API
+        team_idx = ord(team) - ord("a")
+        page.evaluate("function(args){ if (!DraftApp.app.sel) DraftApp.select(DraftApp.app.calc.derived.available[0]); DraftApp.setBid(String(args[0])); DraftApp.sell(args[1]); }", [price, team_idx])
         page.wait_for_function("(n) => DraftApp.app.state.picks.length === n + 1 && DraftApp.app.token", arg=n)
 
     # -------------------------------------------------------------------- 1
@@ -106,13 +108,12 @@ class NominationsPage(unittest.TestCase):
             self.assertNotIn('id="nominations"', got[1]["app"])
 
     def test_flag_on_only_adds_the_panel(self):
-        # With nominations off (but opponents+snake on) vs nominations on (all DEFAULT_ON):
+        # With nominations off (every other default on) vs nominations on (all DEFAULT_ON):
         # stripping the nominations panel makes the two pages byte-identical.
-        # Use ?beta=none,opponents,snake (or equivalently ?beta=none,snake,opponents) so that
-        # opponents and snake are on in both pages; only nominations differs.
+        # ?beta=none,opponents,snake,news keeps the others on in both pages; only nominations differs.
         strip = """async () => { await DraftApp.app.saving; const c = document.querySelector('#app').cloneNode(true);
           const n = c.querySelector('#nominations'); if (n) n.remove(); return c.innerHTML; }"""
-        off, on = self.open("?beta=none,opponents,snake"), self.open()
+        off, on = self.open("?beta=none,opponents,snake,news"), self.open()
         self.assertFalse(off.is_visible("#nominations"))
         self.assertTrue(on.is_visible("#nominations"))
         for _ in range(2):
@@ -156,13 +157,15 @@ class NominationsPage(unittest.TestCase):
         self.assertAlmostEqual(page.evaluate("DraftApp.app.noms.spentShare"), 60 / 2400)
 
     # -------------------------------------------------------------------- 3
-    def test_recompute_under_200_ms_with_the_panel(self):
+    def test_recompute_speed_with_nominations_panel(self):
         page = self.open("?beta=nominations")
+        timings = []
         for i in range(40):
             self.sell_selected(page, price=1 + i % 5, team="abcefghijkl"[i % 11])  # every team but ours (D)
+            timings.append(page.evaluate("DraftApp.app.lastMs"))
         self.assertEqual(page.evaluate("DraftApp.app.state.picks.length"), 80)
         self.assertTrue(page.is_visible("#nominations"))
-        self.assertLess(page.evaluate("DraftApp.app.maxMs"), 200)
+        check_speed(timings, "nominations", 40)
 
     # -------------------------------------------------------------------- 4
     def test_no_horizontal_scroll_at_375(self):

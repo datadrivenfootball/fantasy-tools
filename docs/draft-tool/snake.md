@@ -15,7 +15,8 @@ turn all DEFAULT_ON features off; `?beta=none,snake` turns only snake back on.
 present only in a snake draft, so auction states and links are unchanged.
 `draftOrder` lists team indices by round-1 slot; anything that is not each team
 once becomes the team list's order. Picks are `[key, team, 0]` in draft order:
-pick n is entry n - 1, and its team is the order's team for pick n.
+without keepers pick n is entry n - 1, and its team is the order's team for pick n.
+A keeper is `[key, team, round, 2]`, anywhere in the list (Keepers, below).
 
 **Rules.** They follow the state, not the flag, so they also hold with it off.
 
@@ -23,12 +24,80 @@ pick n is entry n - 1, and its team is the order's team for pick n.
 | --- | --- |
 | Auction to snake, snake to auction | Asks, then clears the picks or sales. No picks: no question |
 | Our slot, the round-1 order, reversal | Picks stay if each still belongs to its team (reversal while only rounds 1 and 2 are drafted, or slots that have not picked). Otherwise Setup asks, with buttons to clear the picks or keep them |
-| Number of teams | Asks, then clears the picks. The order stays: removed teams leave it, new teams go last |
+| Number of teams | Asks, then clears the picks. The order stays: removed teams leave it, new teams go last. Keepers stay unless their team goes; the page names those it clears |
 | Load a league (link or paste) | Asks, then clears the picks. It stays a snake draft. A link to a Sleeper or ESPN snake league with its order set brings the round-1 order (and Sleeper's reversal). Otherwise the reversal stays, the same team names in the same order keep the draft order and our team; other teams reset the order to the league's list, and the page says so |
 | My team | Picks and order stay with their teams; our column, roster and suggestions move |
 | Roster slots | Picks stay. With more picks than slots the draft reads as done, says how many are extra, and still shows them all |
 | A link whose picks clash with its order | No suggestions and no picking. The board names the first clash; fix the order (picks stay) or clear from there on. Picks are never moved to another team |
 | A snake link with the flag off | The board is a notice with a button that turns the flag on. The other screens work in snake wording. No picks or auction keys |
+
+### Teams and managers
+
+JEG-2305. The teams paste, "Show teams as" and finding a team by either name are the auction's
+([phase1.md](phase1.md), "Teams and managers"). The grid, the clock, the pick button, the draft order and the round-1
+clash all use the chosen format. After a paste the page also says to check the draft order, because a page of teams is not
+in draft order.
+
+### Keepers
+
+JEG-2296. The Keepers card on Setup (`draft-keepers.js`, shared with the
+auction) takes a player, a team and a round. He uses up that team's pick in that
+round, and the draft skips it.
+
+- **One place works out who holds which pick:** `DraftCore.snakeSeats(state)`.
+  A keeper holds his team's pick in his round; the other picks fill what is
+  left, in order. Every label, the grid, Drafted, Values and Undo read it.
+  Never use `picks.length` or a pick's index as a pick number.
+- **The math is unchanged.** `recompute` gets the order without the kept picks
+  and `numbers`, the real number of each pick left, so what comes back (our next
+  pick, "at pick 45") is a usual pick number. Kept players are not available and
+  fill roster spots from the start.
+- **A round is not money.** `derive` counts a snake keeper's cost as 0.
+- **Refused, with the reason:** a round the draft does not have, a second keeper
+  in a team's round, a round the team has already picked in, a player already
+  taken, no open spot.
+- **Once the draft is past a kept pick** he can't be deleted or moved: every
+  later pick would shift to another team. Undo back to his pick first.
+- **Undo and "Clear all picks"** leave keepers. So do a changed order, reversal
+  or slot: the kept pick moves with its team and never counts as a clash.
+- **Fewer roster slots** can leave a keeper in a round that no longer exists.
+  Nothing is cleared: he stays kept, uses up no pick, and Setup and the board
+  say so until his round is changed or the slots come back. Two keepers in one
+  pick (only a hand-made link has that) are treated the same.
+- **Auction to snake or back** clears keepers with the rest and says so: a price
+  is not a round. Loading a league clears them too.
+- **Drafted** lists keepers before the picks made here, with a dash for Vs rank or Vs ADP: nobody drafted them.
+- **A page from before this** opens such a link without breaking, but reads
+  keepers as the first picks: usually the "picks do not match the draft order"
+  notice. Reloading the page fixes it.
+
+### Rosters
+
+JEG-2289. The auction's Rosters screen (`draft-rosters.js`; `auction()` and
+`snake()` there hold all that differs), also the results once the draft is over.
+Snake keeps its own My roster.
+
+- **Value gained** is a player's value minus what his pick is worth. Pick N is
+  worth the Nth most valuable player on the same list, before the draft: ours on
+  `prices.ours`, consensus on `prices.market`, each in its own order. Example:
+  pick 12 is worth our 12th most valuable player. If that is $30 and the team
+  took a $36 player, it gained 6. No curve, no percentages.
+- **Rounding.** Each player's difference is rounded to a whole number and the
+  rounded ones are added, so a card's rows add up to its total.
+- **Too low for a price is $0.** A skill player with a DDF Value but no price is
+  known to be worth nothing, so an early pick on him costs what the pick was
+  worth, and picks past our last priced player are worth $0.
+- **Not counted:** kickers, defenses, skill players with no DDF Value at all, and
+  anyone or any pick past the end of the consensus list, which stops at about 120
+  players without saying why. The card says how many. Unknown is never a 0.
+- **Keepers count** (Jeremy, 2026-12-29: "Count keepers in"), against the pick
+  they used up. One who uses up no pick counts in Total value only.
+- **Total value** is our values (`prices.ours`, the Board's Ours) added up. My
+  roster's DDF Value is in DD, a different unit, so the two do not match.
+- **Picks that clash with the order** still show, with a warning.
+- **Drafted** still shows Vs rank and Vs ADP, which are places, not value.
+
+Test: `tests/test_draft_snake_rosters.py` (shard 4).
 
 **Suggestions.** `snakeRecompute` calls `DraftSnake.recompute` once per redraw
 and must pass `slots` and each team's `bench` counts (see Extra backups). Off
@@ -44,7 +113,7 @@ once. Choosing Snake after loading a league uses it too, for that visit.
   Linear drafts are reported, not supported.
 - **ESPN:** `pickOrder`. With `orderType` `DRAFT_START` ESPN draws the order when
   the draft begins, so the list it shows before then is not used.
-- **Not read:** traded picks and keepers that use up a pick. Yahoo and pasted
+- **Not read:** traded picks and keepers (add those on Setup). Yahoo and pasted
   settings carry no order.
 
 **"Ours"** is `model.prices.ours`, the pre-draft value, in the list, the pick
@@ -106,7 +175,7 @@ For a window of `m` rival picks:
    faller moves up, a reach moves everyone else up.
 3. **Need.** Each window pick's need for his position, from
    `DraftEngine.needFactor`, as in the auction model: 1 for an open starting
-   slot (his position, FLEX, SUPERFLEX), 0.6 when only the bench fits, 0 when
+   slot (his position or a flex slot that takes him), 0.6 when only the bench fits, 0 when
    nothing fits. A team picking twice at the turn counts twice. `need` is the
    mean over the window.
 4. **Hazard and total.** `hazard = -ln(1 - base)`. P(gone) =
@@ -169,8 +238,8 @@ Our k-th backup at a position needs `0.5 x P(X >= k) / P(X1 >= 1)`: his weekly
 start chance relative to the first backup, who keeps 0.5.
 
 - `X ~ Binomial(s + k - 1, q)` and `X1 ~ Binomial(s, q)`. `s` is the starters
-  he covers: the league's slots at his position, plus FLEX for RB/WR/TE, plus
-  SUPERFLEX for QB. `q` is his weekly out chance plus 1/17 for the bye.
+  he covers: the league's slots at his position, plus every flex
+  that takes him, plus SUPERFLEX for QB only. `q` is his weekly out chance plus 1/17 for the bye.
 - `WEEKLY_OUT_CHANCE`: QB 6%, RB 14%, WR 10%, TE 10%, K 2%, DST 5%. These are
   assumptions from `docs/research/jeg1990-backup-bench-value.md` (branch
   `claude/jeg-1990-backup-bench-research`), not fitted to data.

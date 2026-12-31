@@ -203,7 +203,7 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
 <div class="opp-body" aria-live="polite"><p class="opp-tier" id="opp-tier">Sizing your best move…</p>
 <p class="opp-line" id="opp-line"></p>
 <p class="opp-look" id="opp-look" hidden></p>
-<p class="opp-waivers" id="opp-waivers" hidden></p></div>
+<p class="opp-waivers" id="opp-waivers" hidden></p><p id="opp-trade-note" class="notice" hidden></p></div>
 </section>
 
 <section class="pos-table" id="positions" aria-labelledby="pos-title">
@@ -373,9 +373,9 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
   }
   function renderOpportunity(c, mine) {
     const run = ++oppRun, box = $('opportunity');
-    const tier = $('opp-tier'), line = $('opp-line'), look = $('opp-look'), wv = $('opp-waivers');
+    const tier = $('opp-tier'), line = $('opp-line'), look = $('opp-look'), wv = $('opp-waivers'), note = $('opp-trade-note');
     box.hidden = false;
-    tier.removeAttribute('data-tier'); tier.textContent = 'Sizing your best move…'; line.textContent = ''; look.hidden = true; wv.hidden = true;
+    tier.removeAttribute('data-tier'); tier.textContent = 'Sizing your best move…'; line.textContent = ''; look.hidden = true; wv.hidden = true; note.hidden = true;
     $('opp-denom').textContent = 'The team value it divides by shows here once your best move is sized.';
     if (!window.DDFOpportunity || !DDF.find) { tier.textContent = 'Your best move could not be sized here.'; return; }
     DDFOpportunity.computeTeam(c, mine, () => run !== oppRun).then(o => {
@@ -399,6 +399,8 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
         : o.source === 'waiver' ? '' : `Waivers: the best pickup adds about ${o.waiver.gain.toFixed(1)} DD value, less than the trade.`;
       wv.textContent = wvText; wv.hidden = !wvText;
       if (o.skipped > 0 || o.held > 0) line.insertAdjacentHTML('beforeend', ` <span class="opp-note">Teams you skipped on Pick trading partners and players you hold are left out, as on Trade &amp; Waiver Recommendations.</span>`);
+      /*<private>*/note.textContent = 'Trades aren\u2019t counted right now, because fewer than two trade charts are current.';   // JEG-2195
+      note.hidden = DDF.engine.meta().ddfBasis !== 'projections';/*</private>*/
     }, e => { console.error(e); if (run === oppRun) tier.textContent = 'Your best move could not be sized here.'; });
   }
 

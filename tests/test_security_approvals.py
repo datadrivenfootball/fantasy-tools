@@ -1,6 +1,6 @@
 """JEG-2234: approved findings of public.monitoring_security_posture().
 
-config/security_approvals.json names the one view Jeremy approved. It must not keep the security alert open, and no
+config/security_approvals.json names the views Jeremy approved. They must not keep the security alert open, and no
 other finding may hide behind it: not another view, not another category, not a changed definition of the same view,
 and not a broken list.
 """
@@ -23,6 +23,7 @@ from pipelines import monitor_alerts as ma
 ROOT = Path(__file__).resolve().parents[1]
 LIST = ROOT / "config/security_approvals.json"
 VIEW = "public.draft_projections_latest"
+INJURY_VIEW = "public.draft_injury_status"
 KINDS = ("tables_without_rls", "anon_or_auth_write_grants", "public_definer_views", "mutable_search_path_functions",
          "anon_executable_definer_functions")
 NOW = datetime(2026, 12, 26, 12, 0, tzinfo=timezone.utc)
@@ -52,6 +53,9 @@ def approvals():
 class ApprovedFindingTest(unittest.TestCase):
     def test_the_approved_view_alone_raises_no_alert(self):
         self.assertIsNone(alert(approved_only()))
+
+    def test_both_approved_views_together_raise_no_alert(self):
+        self.assertIsNone(alert(posture(public_definer_views=[VIEW, INJURY_VIEW])))
 
     def test_every_other_finding_still_alerts_next_to_it(self):
         for kind in KINDS:
@@ -118,7 +122,8 @@ class BrokenListTest(unittest.TestCase):
 
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        shutil.copytree(ROOT / "supabase/migrations", self.root / "supabase/migrations")
+        for name in ("migrations", "rollbacks"):
+            shutil.copytree(ROOT / "supabase" / name, self.root / "supabase" / name)
         (self.root / "config").mkdir()
         self.doc = json.loads(LIST.read_text(encoding="utf-8"))
         self.entry = self.doc["approved"][0]
@@ -201,7 +206,7 @@ class BrokenListTest(unittest.TestCase):
 class ListInTheRepoTest(unittest.TestCase):
     def test_every_approval_still_matches_its_definition(self):
         """Fails in the PR that changes an approved view, before the alert does."""
-        self.assertEqual({("public_definer_views", VIEW)}, set(approvals().load()))
+        self.assertEqual({("public_definer_views", VIEW), ("public_definer_views", INJURY_VIEW)}, set(approvals().load()))
 
     def test_the_check_reads_every_directory_with_sql_that_gets_applied(self):
         """archive/, docs/ and tests/ hold SQL that nobody applies. A new SQL directory must be added to SQL_DIRS."""

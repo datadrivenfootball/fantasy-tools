@@ -114,10 +114,23 @@ pie (JEG-1745) has no mark, and `draft-core.js` scales its overrides by
 dollars quoted for a reference league are rescaled the same way: each
 player's dollars above the minimum keep their share of the league's surplus.
 
+## RB/WR and WR/TE flex slots (JEG-2305)
+
+- **Lineups.** The two slots overlap at WR, so filling slots in turn can bench a player who could start (a WR in RB/WR
+  strands the RB). `fillLineup` takes players best first and keeps each one who still fits. "Fits" is Hall's condition: no
+  group of positions has more players left over than flex slots that take any of them. Checked against every possible
+  lineup.
+- **Needs.** In these leagues a team carries `starts`, the positions where one more player would start, because open slots
+  alone can't say it. `needFactor` and `canRoster` read it.
+- **Values.** The value build is shared with the live site and knows one flex type, so it is not changed. `narrowFlexMix`
+  works out who fills the seats with its own functions, holds RBs to RB/WR and FLEX seats and TEs to WR/TE and FLEX ones,
+  and passes the counts in as `seatAllocation`. With RB/WR/TE flexes only, this route gives the build's own values to 1e-6.
+  Leagues without the two slots never take it.
+
 ## Live auction math
 
 State: each team's money left and open slots as counts per slot type (QB,
-RB, WR, TE, FLEX, SUPERFLEX, K, DST, BN; a plain count is refused because it
+RB, WR, TE, RBWR, WRTE, FLEX, SUPERFLEX, K, DST, BN; a plain count is refused because it
 cannot tell K/DST slots from valued ones; IR and other keys are ignored), the
 available players, and the three pre-draft price maps.
 
@@ -259,6 +272,8 @@ auction and real-room tendencies.
 ## Extra backups in the auction (JEG-1990, 2026-12-23)
 
 Every backup in an auction is worth 0.5 of his price, however many we hold.
+That includes a player better than one of our starters, a known error with a tested, switched-off fix
+(`upgradeRule`, [JEG-2287](learnings/2026-12-29-jeg-2287-why-bidding-higher-won.md)).
 Jeremy, 2026-12-23: "A", a lower value for extra backups in snake drafts only
 ([snake.md](snake.md), "Extra backups"). This is the test that decided it:
 the auction with the snake decay, minus the auction without it, each policy

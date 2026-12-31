@@ -134,10 +134,10 @@ class SnakeBoardPage(unittest.TestCase):
         return {k: TIMER.sub("_", v) if isinstance(v, str) else v for k, v in page.evaluate(self.SCREENS).items()}
 
     def test_auction_is_unchanged_apart_from_the_draft_type_card(self):
-        # snake is DEFAULT_ON (JEG-1960): compare with opponents+nominations on but snake off,
+        # snake is DEFAULT_ON (JEG-1960): compare with every other default on but snake off,
         # so the only difference is the snake Draft type card.
-        off, on = self.open("?beta=none,opponents,nominations", state=self.AUCTION), self.open(state=self.AUCTION)
-        bare = self.open("?beta=none,opponents,nominations", state=self.AUCTION, blank=["draft-snake.js"])
+        off, on = self.open("?beta=none,opponents,nominations,news", state=self.AUCTION), self.open(state=self.AUCTION)
+        bare = self.open("?beta=none,opponents,nominations,news", state=self.AUCTION, blank=["draft-snake.js"])
         for page_round in range(2):
             a, b, c = self.screens(off), self.screens(on), self.screens(bare)
             self.assertEqual((a.pop("cards"), b.pop("cards"), c.pop("cards")), (0, 1, 0))
@@ -147,9 +147,8 @@ class SnakeBoardPage(unittest.TestCase):
             self.assertNotIn('"snake"', a["state"])
             self.assertNotIn("nake", a["setup"])
             for page in (off, on, bare):
-                page.keyboard.type("7")
-                page.keyboard.press("s")
-                page.keyboard.press("b")
+                # S + team-letter removed in JEG-2291; use DraftApp API
+                page.evaluate("() => { DraftApp.select(DraftApp.app.calc.derived.available[0]); DraftApp.setBid('7'); DraftApp.sell(1); }")
             self.assertEqual(len(self.picks(off)), 41 + page_round)
 
     # -------------------------------------------------------------------- 2
@@ -242,8 +241,8 @@ class SnakeBoardPage(unittest.TestCase):
         self.assertIn("AUCTION DRAFT", page.inner_text(".brand"))
         self.assertEqual(page.title(), "DDF · Auction draft")
         page.keyboard.press("b")  # the auction board works again
-        page.keyboard.type("9")
-        page.keyboard.press("m")
+        # M shortcut removed in JEG-2291; use DraftApp API
+        page.evaluate("() => { DraftApp.select(DraftApp.app.calc.derived.available[0]); DraftApp.setBid('9'); DraftApp.sell(DraftApp.app.state.me); }")
         self.assertEqual([p[1:] for p in self.picks(page)], [[0, 9]])
         # and auction sales are confirmed on the way to snake
         page.keyboard.press("l")
@@ -469,6 +468,8 @@ class SnakeBoardPage(unittest.TestCase):
     def set_field(self, page, selector, value):
         page.fill(selector, str(value))
         page.press(selector, "Tab")
+        page.wait_for_timeout(50)  # redrawn once the focus has moved on
+        page.evaluate("document.activeElement.blur()")  # Tab lands in the next field, where a shortcut key would be typed
 
     def test_team_count(self):
         page = self.open(state=snake_state(KEYS["RB"][:2], order=[2, 0, 3, 1]))
@@ -611,7 +612,7 @@ class SnakeBoardPage(unittest.TestCase):
         before = self.state(page)
         for key in ("7", "+", "-", "Backspace", "w", "p", "m", "s", "a", "b", "o"):
             page.keyboard.press(key)
-        self.assertEqual((self.state(page), page.evaluate("DraftApp.app.bid"), page.evaluate("DraftApp.app.buyerMode")), (before, "", False))
+        self.assertEqual((self.state(page), page.evaluate("DraftApp.app.bid"), page.evaluate("DraftApp.app.buyer")), (before, "", None))
 
     def test_undo(self):
         page = self.open(state=snake_state())
