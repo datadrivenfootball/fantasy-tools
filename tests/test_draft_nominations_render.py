@@ -22,7 +22,7 @@ import unittest
 from pathlib import Path
 
 from tests import _render_env
-from tests.draft_speed import check_speed
+from tests.draft_speed import check_speed, CALIB_SETUP_JS, CALIB_RUN_JS
 from tests._dist_server import serve
 from tests.test_draft_app_render import PAGE, preview_script
 
@@ -159,13 +159,17 @@ class NominationsPage(unittest.TestCase):
     # -------------------------------------------------------------------- 3
     def test_recompute_speed_with_nominations_panel(self):
         page = self.open("?beta=nominations")
+        # Install real-now reference before any performance.now override could apply.
+        page.evaluate(CALIB_SETUP_JS)
         timings = []
+        calib_timings = []
         for i in range(40):
             self.sell_selected(page, price=1 + i % 5, team="abcefghijkl"[i % 11])  # every team but ours (D)
             timings.append(page.evaluate("DraftApp.app.lastMs"))
+            calib_timings.append(page.evaluate(CALIB_RUN_JS))
         self.assertEqual(page.evaluate("DraftApp.app.state.picks.length"), 80)
         self.assertTrue(page.is_visible("#nominations"))
-        check_speed(timings, "nominations", self)
+        check_speed(timings, "nominations", self, calib_samples=calib_timings)
 
     # -------------------------------------------------------------------- 4
     def test_no_horizontal_scroll_at_375(self):

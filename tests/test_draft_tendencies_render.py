@@ -20,7 +20,7 @@ from pathlib import Path
 
 from tests import _render_env
 from tests._dist_server import serve
-from tests.draft_speed import check_speed
+from tests.draft_speed import check_speed, CALIB_SETUP_JS, CALIB_RUN_JS
 from tests.test_draft_app_render import PAGE, preview_script
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -165,12 +165,16 @@ class TendenciesPage(unittest.TestCase):
         page.click("[data-act=read-paste]")
         self.assertEqual(page.evaluate("DraftApp.app.state.tend.length"), 1)
         page.keyboard.press("b")
+        # Install real-now reference before any performance.now override could apply.
+        page.evaluate(CALIB_SETUP_JS)
         timings = []
+        calib_timings = []
         for i in range(40):
             pos = ("RB", "WR", "QB", "TE")[i % 4]
             self.sell_first(page, pos, 3, "BCDEFGHIJKL"[i % 11])
             timings.append(page.evaluate("DraftApp.app.lastMs"))
-        check_speed(timings, "tendencies", self)
+            calib_timings.append(page.evaluate(CALIB_RUN_JS))
+        check_speed(timings, "tendencies", self, calib_samples=calib_timings)
         self.assertTrue(page.evaluate("DraftApp.app.heat.settled"))
 
     def test_phone_width_has_no_horizontal_scroll(self):
