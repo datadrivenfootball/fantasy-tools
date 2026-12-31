@@ -1,6 +1,6 @@
 // Rival bid calibration for the auction simulator (JEG-1979). Joins a
 // real auction's results page to the simulator's market bands and grids the
-// rivals' cash reserve, dollar noise and liking chance (draft_sim.mjs
+// rivals' cash reserve, dollar noise and liking chance (draft-mock.js
 // EVEN_RIVAL_BIDS and VARIED_RIVAL_BIDS). Also compares late cash (max bids by
 // sale count) and splits the unpriced band by whether ESPN lists a value
 // (JEG-2111).

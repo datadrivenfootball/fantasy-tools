@@ -26,19 +26,14 @@ const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const E = require(path.join(ROOT, "app", "draft", "draft-engine.js"));
 const C = require(path.join(ROOT, "app", "draft", "draft-core.js"));
+// One definition of the slot a player takes (JEG-2365): the rivals and the planner.
+export const { planSlot } = require(path.join(ROOT, "app", "draft", "draft-mock.js"));
 
 const POOL = 230; // the prototype plans over the top 230 players by any price
 const INFEASIBLE = -1e6;
 
-// The open slot a player at pos uses up. team.starts (leagues with RB/WR or
-// WR/TE slots) says he starts once a WR moves over: that takes the WR's new slot.
 const FLEXES = ["RBWR", "WRTE", "FLEX"];
 const takes = (slot, pos) => slot === pos || (E.FLEX_ELIGIBLE[slot] || []).includes(pos);
-export function planSlot({ open, starts }, pos) {
-  if (open[pos] > 0) return pos;
-  return FLEXES.find(s => open[s] > 0 && takes(s, pos)) || (starts && starts[pos] && FLEXES.find(s => open[s] > 0))
-    || (open.BN > 0 ? "BN" : null);
-}
 // Every way a team's empty starting seats can be left, in a league with RB/WR or
 // WR/TE slots: the same starters fit more than one way (a WR sits in either), and
 // which seat stays empty decides who can still start. starting: their positions.

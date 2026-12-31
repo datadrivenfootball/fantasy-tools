@@ -415,7 +415,8 @@ while (guard++ < 400) {
     || d.available.find(k => E.canRoster(es.teams[nom], model.pos[k]));
   // English auction on the opponent model: each rival bids to its willingness; we bid to the suggestion's stop on
   // our own nominations, else our buy limit on targets for an open starting slot (we keep the bench for the end).
-  const cache = E.boardCache(es), om = E.opponentModel(es, key, { cache });
+  // Rivals bid with the money left (live inflation), as real rooms do (JEG-2311); only our board holds its prices.
+  const cache = E.boardCache(es), om = E.opponentModel(Object.assign({}, es, { heldFactors: null }), key);
   const bids = om.rivals.map(r => ({ id: r.id, limit: Math.floor(r.estimate + 1e-9) }));
   const me = es.teams[st.me];
   if (E.canRoster(me, model.pos[key]) && E.maxBid(me, es.league) >= 1) {

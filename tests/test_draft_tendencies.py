@@ -311,6 +311,20 @@ const topThree = f => ({ 1: f(mc.curve.RB[0]), 2: f(mc.curve.RB[1]), 3: f(mc.cur
 """
 
 
+class ReplayCacheSeesTheKeeperMark(unittest.TestCase):
+    def test_marking_a_sale_as_a_keeper_replays_the_later_sales(self):
+        # A bargain keeper lifts the prices the draft opened with; the same pick as a sale does not (JEG-2311).
+        r = run("""
+const st = C.newState(C.defaultLeague());
+st.picks = [[model.order[0], 1, 5], [model.order[2], 2, 40]];
+const sold = T.live(st, model, C).sales[1].expected;
+st.picks[0] = [model.order[0], 1, 5, 2];
+return { sold, warm: T.live(st, model, C).sales[1].expected, cold: T.live(st, Object.assign({}, model), C).sales[1].expected };
+""")
+        self.assertEqual(r["warm"], r["cold"])
+        self.assertGreater(r["warm"], r["sold"])
+
+
 class KeepersHoldTheirRankSlot(unittest.TestCase):
     """JEG-2147: a keeper takes the slot this season's market ranks him at, and the money is what keepers left."""
 

@@ -343,6 +343,20 @@ class DraftPage(unittest.TestCase):
         self.assertEqual(self.errors, [])
 
     # --------------------------------------------------------------------- 5
+    def test_inflation_card_shows_dollars_in_a_big_room_and_a_percentage_in_a_small_one(self):
+        """JEG-2353: rooms of 10 or more open at the published price plus dollars, not times a factor."""
+        for teams, text in ((12, r"^[+−]\$\d+\.\d\d$"), (8, r"^[+−][\d.]+%$")):
+            with self.subTest(teams=teams):
+                for width in (1280, 375):
+                    page = self.open(width=width, script=preview_script(", state: { v: 1, me: 0, league: Object.assign({}, { teams: Array.from({ length: %d }, (_, i) => ({ name: 'T' + i, budget: 200 })) }), picks: [] }" % teams))
+                    page.wait_for_selector('[data-act="toggle-infl"]', state="attached")
+                    if not page.query_selector("#infl-market"):
+                        page.evaluate("document.querySelector('[data-act=\"toggle-infl\"]').click()")
+                    self.assertEqual(page.evaluate("DraftApp.app.state.league.teams.length"), teams)
+                    self.assertRegex(page.text_content("#infl-market"), text)
+                    self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+                    self.assertEqual(self.errors, [])
+
     def test_stale_warning(self):
         fresh = self.open(script=preview_script(hours_after_pull=20))
         fresh.keyboard.press("b")
