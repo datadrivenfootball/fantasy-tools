@@ -80,7 +80,10 @@ ESPN's 2026 list, 15 spots, no keepers. Price of the 1st, 12th, 36th, 72nd and 1
 $2-9 rise $2.62 (66).
 
 **What else moves:** Consensus, Draft site, rivals' estimated limits, nominations, "Open at", the Floor, tie order in the player list, and every page that compares a price paid with consensus:
-sold, drafted, team worth and how hot each rival bids. **Does not move:** our price, Bid to, season tests and simulators (they call `rescaleDollars` themselves).
+sold, drafted, team worth and how hot each rival bids. **Does not move:** our price and Bid to.
+
+**Research tools move too.** `draft_season_data.mjs` and `draft_sim_room.mjs` build their prices with `buildModel`, so simulated rivals and past-season prices would change, and old results would
+not repeat on new code. `draft_backtest.mjs` copies the board's `rescaleDollars` calls and a test holds the two equal, so it needs the same edit. The player on neither list stays at $1, as the engine has it now.
 
 ## Rerun from JEG-2290 once this ships
 
