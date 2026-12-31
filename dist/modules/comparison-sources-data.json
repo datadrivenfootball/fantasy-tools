@@ -26,7 +26,7 @@
     "transformed_at": "2026-10-03T21:04:32.183609+00:00",
     "transformer": "pipelines/transform_batch70_to_comparison.py"
   },
-  "built_at": "2026-12-31T05:12:00.744827+00:00",
+  "built_at": "2026-12-31T06:45:27.089559+00:00",
   "display": {
     "aaron anderson": "Aaron Anderson",
     "aaron jones": "Aaron Jones",
@@ -44788,7 +44788,7 @@
         "stale": false,
         "vintage": "2026-12-30"
       },
-      "fetched_at": "2026-12-31T05:12:09Z",
+      "fetched_at": "2026-12-31T06:45:32Z",
       "kind": "model projections, valued by our model",
       "lineage": {
         "raw_built_at": "2026-12-31T03:30:12Z",
@@ -44808,7 +44808,16 @@
       "snapshot_id": "sha256:c6c5e2e09788edcfeeaa4b3574be037f296b36fb2d2b605dc07d4f1f54b3109c",
       "update_cadence": "daily (morning pull)",
       "value_provenance": "modeled",
-      "week_designated": "rest of season"
+      "week_designated": "rest of season",
+      "validationHold": {
+        "reason": "fidelity: publisher_vs_stored",
+        "week": 17,
+        "root": "espn",
+        "stage": "publisher_vs_stored",
+        "identity": "2026-12-30@2026-12-31T03:26:45.317359Z",
+        "since": "2026-12-31T06:40:25.008723Z",
+        "hold_level": "amber"
+      }
     },
     "fantasycalc": {
       "claimed_settings": "Redraft, rest-of-season. Scoring x team count x 1-QB/2-QB per pull. FantasyCalc's 2QB setting is their own implementation, not necessarily superflex.",
@@ -46677,7 +46686,7 @@
       "name": "FantasyCalc",
       "native_unit": "FantasyCalc crowd value (their ~2\u201310,500 scale)",
       "position_coverage": "QB/RB/WR/TE only \u2014 no K/DST coverage (not covered)",
-      "promoted_at": "2026-12-31T05:12:00Z",
+      "promoted_at": "2026-12-31T06:45:27Z",
       "promoted_from_review": "fantasycalc-standard-12-qb1-section-review.json",
       "promotion_note": "Re-anchored from the retired Monday rail to the fixture ESPN leg. Native values vintage 2026-12-31T05:06:08+00:00; reindex mapping updated.",
       "provenance_note": "Weekly snapshot tied to the NFL week \u2014 pulled once per week, frozen for the week, never a live read. Refresh only with --refresh-fc --fc-week \"Week N\".",
@@ -46717,7 +46726,7 @@
         "snapshot_fetched_at": "2026-12-31T05:06:08+00:00",
         "snapshot_manifest": "/home/runner/work/fantasy-tools/fantasy-tools/data/raw/sources/fantasycalc/week-17/snapshot-manifest.json",
         "source": "fantasycalc",
-        "source_pulled_at": "2026-12-31T05:07:11Z",
+        "source_pulled_at": "2026-12-31T06:41:52Z",
         "source_url": null,
         "vintage_kind": "week_designated",
         "week_designated": 17
@@ -65041,16 +65050,7 @@
       "snapshot_id": "sha256:f705a543d79491890b56f3c0cb7100129834ac3158332f263a7506f831c4d3c1",
       "source_url": "https://football.razzball.com/projections-qb-restofseason/",
       "vintage": "2026-12-30",
-      "week_designated": "rest of season",
-      "validationHold": {
-        "reason": "fidelity: publisher_vs_stored",
-        "week": 17,
-        "root": "razzball",
-        "stage": "publisher_vs_stored",
-        "identity": "2026-12-30@2026-12-31T03:26:35.948493Z",
-        "since": "2026-12-30T18:40:44.413349Z",
-        "hold_level": "amber"
-      }
+      "week_designated": "rest of season"
     },
     "usatoday": {
       "claimed_settings": "12-team, 1-QB leagues. STD / Half / Full PPR columns; QB table has 1QB / 6-pt-TD / Superflex columns. QB uses the 1QB column for all scoring (no per-scoring QB column published).",
