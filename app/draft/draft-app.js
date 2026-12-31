@@ -53,6 +53,7 @@
   function money(v) { return v == null || !isFinite(v) ? "–" : "$" + Math.round(v); }
   function money1(v) { return v == null || !isFinite(v) ? "–" : "$" + (Math.round(v * 10) / 10).toFixed(1); }
   function bidCell(v) { return v == null || v <= 0 ? '<span class="zero">–</span>' : "$" + v; }
+  function signedMoney(v) { return v == null || !isFinite(v) ? "–" : (v < 0 ? "−$" : "+$") + Math.abs(v).toFixed(2); }
   function pct(factor) {
     if (factor == null || !isFinite(factor)) return "–";
     var p = (factor - 1) * 100;
@@ -737,8 +738,10 @@
           '<div class="row between"><div>' + inflMainHtml + '<div class="small muted">' + (usingPersonal ? "Personal (ours): my money against my share of the value left" : "Room rate (ours)") + "</div></div>" +
           '<div class="row" role="group" aria-label="Which rate prices our bids"><button type="button" data-factor="personal" aria-pressed="' + (s.ourFactor !== "room") + '">Personal</button>' +
           '<button type="button" data-factor="room" aria-pressed="' + (s.ourFactor === "room") + '">Room</button></div></div>' +
-          '<p class="small muted num" style="margin-top:8px">Room rate, for reference: ours <span id="infl-room">' + inflRoomText + '</span> · market <span id="infl-market">' + pct(inf.market) +
-          "</span> · platform " + pct(inf.platform) + " (market and platform stay where the draft started)</p>" +
+          '<p class="small muted num" style="margin-top:8px">Room rate, for reference: ours <span id="infl-room">' + inflRoomText + '</span>' + (inf.added
+            ? '</p><p class="small muted num">Added to each listed price: market <span id="infl-market">' + signedMoney(inf.added.market) + "</span> · platform " + signedMoney(inf.added.platform)
+            : ' · market <span id="infl-market">' + pct(inf.market) + "</span> · platform " + pct(inf.platform)) +
+          " (market and platform stay where the draft started)</p>" +
           '<p class="small muted num">$' + Math.round(inf.moneyLeft) + " left in the room · $" + Math.round(inf.valueLeft) + " of our value left above $" + minBidVal + " · " + inf.openSlots + " open slots</p>"
         : '<div class="row between" style="align-items:center"><span class="infl-line"><h3>Inflation</h3> ' + iBtn2("infl") + ' <span id="infl-room" class="' + ((usingPersonal ? inf.personal : inf.room) >= 1 ? "up" : "dn") + '">' + inflPctMain + '</span>' +
           (inflAtZero ? ' <span class="muted">No change yet</span>' : "") + '</span>' + inflTogBtn + '</div>') +
