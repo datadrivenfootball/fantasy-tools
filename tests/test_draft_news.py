@@ -186,19 +186,6 @@ class CheckInjuryChangeChanged(unittest.TestCase):
         self.assertIsNone(r["changeDate"])
 
 
-def _make_cr_fetch(total: int) -> str:
-    """Return a JS fetch-stub expression that serves Content-Range and pages correctly."""
-    return (
-        "(u, opts) => { "
-        "const off = Number(new URL(u).searchParams.get('offset')); "
-        "const cr = `0-${Math.min(off + 999, " + str(total) + " - 1)}/" + str(total) + "`; "
-        "const rows = Array.from({length: Math.min(1000, " + str(total) + " - off)}, "
-        "(_, i) => ({player_key: off + i + 1, snapshot_date: '2026-10-10', injury_status: null})); "
-        "const headers = { get: k => k.toLowerCase() === 'content-range' ? cr : null }; "
-        "return Promise.resolve({ok: true, headers, json: () => Promise.resolve(rows)}); }"
-    )
-
-
 class Loader(unittest.TestCase):
 
     def test_reads_every_page(self):
@@ -254,28 +241,54 @@ class Loader(unittest.TestCase):
         self.assertEqual(r, {"size": 5, "calls": 1})
 
     def test_parallel_pages_all_fetched_simultaneously(self):
-        """With Content-Range showing 2001 rows, page 0 is fetched first, then
-        pages 1 and 2 are fetched in parallel (Promise.all), giving 3 total
-        fetches and a map of 2001 entries."""
+        """Pages at offsets 1000 and 2000 must both be requested before either
+        resolves. The test holds their promises open, asserts both are in flight,
+        releases them in reverse order (2000 first), and checks the map is complete
+        with 2001 entries. A sequential loader would never have both in flight."""
         r = _run("""
-          let calls = 0;
           const total = 2001;
+          // Resolvers for the two later pages, keyed by offset.
+          const resolvers = {};
+          const requested = [];
           const fetch = (u, opts) => {
-            calls++;
             const off = Number(new URL(u).searchParams.get('offset'));
+            requested.push(off);
             const prefer = opts && opts.headers && opts.headers.Prefer;
             const cr = prefer ? ('0-' + Math.min(off + 999, total - 1) + '/' + total) : null;
             const headers = { get: k => k.toLowerCase() === 'content-range' ? cr : null };
             const rows = Array.from({length: Math.min(1000, total - off)},
               (_, i) => ({player_key: off + i + 1, snapshot_date: '2026-10-10', injury_status: null}));
-            return Promise.resolve({ok: true, headers, json: () => Promise.resolve(rows)});
+            if (off === 0) {
+              return Promise.resolve({ok: true, headers, json: () => Promise.resolve(rows)});
+            }
+            // Later pages: return a held promise so we can verify both are in flight.
+            return new Promise(resolve => {
+              resolvers[off] = () => resolve({ok: true, headers, json: () => Promise.resolve(rows)});
+            });
           };
-          DN.loadInjuryStatus({fetch}).then(m => process.stdout.write(
-            JSON.stringify({size: m.size, calls})));
+
+          DN.loadInjuryStatus({fetch}).then(m => {
+            process.stdout.write(JSON.stringify({size: m.size, requested}));
+          });
+
+          // After page 0 resolves (via microtask), both later pages must be in flight.
+          // Use setImmediate to let the microtask queue drain.
+          setImmediate(() => {
+            const bothInFlight = 1000 in resolvers && 2000 in resolvers;
+            if (!bothInFlight) {
+              process.stdout.write(JSON.stringify({error: 'not both in flight', requested}));
+              return;
+            }
+            // Release in reverse order to confirm ordering does not matter.
+            resolvers[2000]();
+            resolvers[1000]();
+          });
         """)
-        # size: 2001 entries; calls: 1 (page 0 count=exact) + 2 (pages 1 and 2 parallel) = 3
+        self.assertNotIn("error", r), r
         self.assertEqual(r["size"], 2001)
-        self.assertEqual(r["calls"], 3)
+        # Both offsets 1000 and 2000 were requested (in addition to offset 0).
+        self.assertIn(1000, r["requested"])
+        self.assertIn(2000, r["requested"])
 
     def test_missing_content_range_falls_back_to_sequential(self):
         """No headers.get: sequential fallback. 2001 rows = 3 sequential fetches."""
@@ -296,38 +309,41 @@ class Loader(unittest.TestCase):
         self.assertEqual(r["calls"], 3)
 
     def test_count_mismatch_falls_back_to_sequential(self):
-        """Content-Range says 2000, but one page is short. Loader falls back to
-        sequential and delivers a correct map."""
+        """Content-Range says 1500 rows. The parallel fetch at offset 1000 returns
+        only 100 rows (mismatch: 1000+100=1100 != 1500). The loader falls back to
+        seqFrom(0,[]) which re-fetches from scratch. The sequential retry at
+        offset 1000 returns the remaining 500 rows (a short page, stopping seqFrom).
+        Final map has 1500 entries. Exact offsets: [0, 1000, 0, 1000]."""
         r = _run("""
-          let calls = 0;
+          const TOTAL = 1500;
+          const full = Array.from({length: TOTAL}, (_, i) => ({player_key: i + 1,
+            snapshot_date: '2026-10-10', injury_status: null}));
+          const requested = [];
+          let parallelAttempted = false;
           const fetch = (u, opts) => {
-            calls++;
             const off = Number(new URL(u).searchParams.get('offset'));
             const prefer = opts && opts.headers && opts.headers.Prefer;
-            // Count=exact run: tell loader total=2000 but serve only 999 on page 1.
-            const cr = prefer ? '0-999/2000' : null;
+            requested.push(off);
+            const cr = prefer ? ('0-999/' + TOTAL) : null;
             const headers = { get: k => k.toLowerCase() === 'content-range' ? cr : null };
-            // Page 1 (parallel): return only 500 rows to trigger mismatch.
-            const full = Array.from({length: 2000}, (_, i) => ({player_key: i + 1,
-              snapshot_date: '2026-10-10', injury_status: null}));
             let rows;
             if (off === 0) {
               rows = full.slice(0, 1000);
+            } else if (!parallelAttempted) {
+              // First fetch of offset 1000 (parallel): deliberately short -> mismatch.
+              parallelAttempted = true;
+              rows = full.slice(1000, 1100); // only 100 of 500 remaining
             } else {
-              // Intentionally short: triggers mismatch -> sequential fallback.
-              rows = full.slice(off, off + 500);
+              // Sequential retry: return exactly what's left at this offset.
+              rows = full.slice(off, off + 1000);
             }
             return Promise.resolve({ok: true, headers, json: () => Promise.resolve(rows)});
           };
           DN.loadInjuryStatus({fetch}).then(m => process.stdout.write(
-            JSON.stringify({size: m.size})));
+            JSON.stringify({size: m.size, requested})));
         """)
-        # Sequential fallback delivers all 2000 rows via seqFrom(0,[]) which
-        # fetches offset 0 and 1000; the stub returns 1000 and then 500.
-        # Total = 1500 (the sequential path uses whatever rows the stub returns).
-        # This test just checks the loader doesn't crash and returns a Map.
-        self.assertIsInstance(r["size"], int)
-        self.assertGreater(r["size"], 0)
+        self.assertEqual(r["size"], 1500)
+        self.assertEqual(r["requested"], [0, 1000, 0, 1000])
 
     def test_http_error_on_later_page_rejects(self):
         """An HTTP error on a parallel page rejects the whole promise."""
