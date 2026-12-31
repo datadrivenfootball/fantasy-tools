@@ -1,7 +1,8 @@
 """Headless render tests for the injury flag display (JEG-1675 Part 2).
 
 Gates covered here:
-1. Flag off (?beta= without 'news'): no request to draft_injury_status, no flags.
+1. Flag off (?beta=none): no request to draft_injury_status, no flags.
+1b. On by default (no ?beta=, JEG-2342): one request, and the flag shows.
 2. Flag on + changed status: flag appears next to player name in board row and card.
 3. Recovery (Out -> null): "No longer Out since <date>" appears.
 4. Unknown and unchanged: no flag shown.
@@ -185,13 +186,13 @@ class InjuryFlagRender(unittest.TestCase):
 
     # ------------------------------------------------------------------ 1
     def test_flag_off_no_request_and_no_flags(self):
-        """Without ?beta=news, no request to draft_injury_status is made and
-        the board renders normally (no flags, no errors)."""
+        """With ?beta=none, no request to draft_injury_status is made and the
+        board renders normally (no flags, no errors)."""
         requests = []
         def catch_inj(route):
             requests.append(route.request.url)
             route.continue_()
-        page = self._open(beta="", routes={"**/draft_injury_status**": catch_inj})
+        page = self._open(beta="none", routes={"**/draft_injury_status**": catch_inj})
         # Give time for any stray request to arrive
         page.wait_for_timeout(300)
         self.assertEqual(requests, [], "injury status URL was fetched with flag off")
@@ -200,6 +201,20 @@ class InjuryFlagRender(unittest.TestCase):
         self.assertGreater(len(rows), 0)
         # No injury flags
         self.assertEqual(page.query_selector_all(".inj-flag"), [])
+        self.assertEqual(self.errors, [])
+
+    # ------------------------------------------------------------------ 1b
+    def test_flag_shows_on_the_plain_page(self):
+        """No ?beta= at all: the history is asked for once and the flag shows."""
+        requests = []
+
+        def handler(route):
+            requests.append(route.request.url)
+            _inj_route_ok(_ROWS_CHANGED)(route)
+
+        page = self._open(routes={"**/draft_injury_status**": handler})
+        page.wait_for_selector("tr[data-key='9001'] .inj-flag")
+        self.assertEqual(len(requests), 1)
         self.assertEqual(self.errors, [])
 
     # ------------------------------------------------------------------ 2
@@ -299,15 +314,15 @@ class InjuryFlagRender(unittest.TestCase):
                 beta=beta,
                 routes={"**/draft_injury_status**": _inj_route_ok(_ROWS_CHANGED)},
             )
-            if beta:
+            if beta != "none":
                 p.wait_for_function(INJ_LOADED)
             return p.evaluate(
                 "() => { const m = DraftApp.app.model; "
                 "return ['9001','9002'].map(k => m.prices.ours[k] || null); }"
             )
 
-        prices_off = prices_for("")
-        prices_on = prices_for("news")
+        prices_off = prices_for("none")
+        prices_on = prices_for("")
         self.assertEqual(prices_off, prices_on,
                          "ours prices differ between flag-on and flag-off")
 
@@ -393,16 +408,16 @@ class InjuryFlagRender(unittest.TestCase):
             calls.append(route.request.url)
             _inj_route_ok(_ROWS_CHANGED)(route)
 
-        page = self._open(beta="", routes={"**/draft_injury_status**": handler})
+        page = self._open(beta="none", routes={"**/draft_injury_status**": handler})
         page.wait_for_function("() => DraftApp.app.token")
         token = page.evaluate("DraftApp.app.token")
         self.assertEqual(calls, [])
-        restore(page, "https://example.com/draft/?beta=news#s=" + token)
-        page.wait_for_selector("tr[data-key='9001'] .inj-flag")
         restore(page, "https://example.com/draft/#s=" + token)
+        page.wait_for_selector("tr[data-key='9001'] .inj-flag")
+        restore(page, "https://example.com/draft/?beta=none#s=" + token)
         page.wait_for_selector("tr[data-key='9001']")
         self.assertEqual(page.query_selector_all(".inj-flag"), [])
-        restore(page, "https://example.com/draft/?beta=news#s=" + token)
+        restore(page, "https://example.com/draft/#s=" + token)
         page.wait_for_selector("tr[data-key='9001'] .inj-flag")
         self.assertEqual(len(calls), 1, "the history is asked for once per page")
         self.assertEqual(self.errors, [])
