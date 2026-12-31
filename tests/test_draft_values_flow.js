@@ -22,7 +22,7 @@ assert(start >= 0 && end > start);
 const helpersStart = source.indexOf('  function esc(');
 const helpersEnd = source.indexOf('  function minBid(', helpersStart);
 assert(helpersStart >= 0 && helpersEnd > helpersStart);
-// The injury flag is behind ?beta=news, which this test leaves off.
+// The injury flag is on by default; this test stubs injuryFlagHtml to "" to stay focused on values.
 const draw = new Function('app', 'C', 'D', 'POSITIONS',
   'const injuryFlagHtml = () => "";\n' + source.slice(helpersStart, helpersEnd) + source.slice(start, end) + '\nreturn valuesHtml();');
 const league = core.defaultLeague();
