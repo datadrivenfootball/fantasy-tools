@@ -146,7 +146,7 @@ class RostersPage(unittest.TestCase):
             for k, by in (("ours", "by our prices"), ("cons", "by consensus")):
                 mine = truth[us][k]
                 place = 1 + sum(t[k] is not None and mine is not None and t[k] > mine for t in truth)
-                parts.append("have no rank %s yet" % by if mine is None else "rank %s %s (%s$%d)" % (page.evaluate("n => DraftRosters.ordinal(n)", place), by, "\u2212" if mine < 0 else "+", abs(mine)))
+                parts.append("have no rank %s yet" % by if mine is None else "rank %s %s (%s)" % (page.evaluate("n => DraftRosters.ordinal(n)", place), by, "even" if round(mine) == 0 else ("\u2212$%d" % abs(mine) if mine < 0 else "+$%d" % abs(mine))))
             if None not in (truth[us]["ours"], truth[us]["cons"]):
                 parts[1] = parts[1].replace("rank ", "")
             self.assertEqual(page.inner_text("#rosters .say"), "You %s and %s." % tuple(parts))

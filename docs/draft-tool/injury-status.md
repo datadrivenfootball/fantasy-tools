@@ -113,7 +113,7 @@ Run: `python3 -m unittest tests.test_draft_news`
 Registry: `tests/registry/draft_injury_flag_render.txt`, shard 5.
 Run: `python3 -m unittest tests.test_draft_injury_flag_render`
 
-Covers: flag off (no request, identical output), changed + recovery flags,
+Covers: flag off (no request, no flags shown), changed + recovery flags,
 unknown/unchanged → no flag, HTTP 500 → board still works, XSS escaping,
-prices unchanged with flag on/off, sold-price focus preserved on re-render,
-no horizontal overflow at 320 px.
+prices unchanged with flag on/off, flags filled in place (focus and scroll
+preserved), no horizontal overflow at 320 px.

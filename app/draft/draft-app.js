@@ -618,7 +618,7 @@
     var room = gone.length ? Math.max(4, 6 - gone.length) : 7;
     for (i = 0; i < avail.length && live.length < room; i += 1) {
       k = avail[i];
-      if (!q || has(player(k).name, q)) live.push({ value: k, name: player(k).name, note: player(k).pos + " " + (player(k).team || "") + (snake ? "" : " \u00b7 bid to $" + app.calc.rows[k].buyLimit) });
+      if (!q || has(player(k).name, q)) live.push({ value: k, name: player(k).name, note: player(k).pos + " " + (player(k).team || "") + (snake ? "" : " \u00b7 Bid to $" + app.calc.rows[k].buyLimit) });
     }
     return live.concat(gone.slice(0, Math.max(0, 6 - live.length)).map(function (pk) {
       return { gone: true, name: player(pk[0]).name, note: player(pk[0]).pos + " " + (player(pk[0]).team || "") + " \u00b7 " + (C.isKeeper(pk) ? "kept" : "drafted") + " by " + (pk[1] === app.state.me ? "you" : teamLabel(pk[1])) + (snake ? (snakePickOf(pk[0]) ? " at " + snakePickOf(pk[0]) : "") : ", $" + pk[2]) };
@@ -1241,7 +1241,7 @@
       '<p class="small muted">Paid vs market: what this league paid against this season\'s market at the same position rank. Prior: the same, shrunk toward market while past sales are few (n / (n + 4)). ' +
       "This draft: what this room has paid against the opponent model's expected price so far, and how many sales. Heat now: the multiplier on the room's expected price for that band (within a band, a player's tier can move it further). " +
       "From history: the share of the heat still coming from past auctions. The board card's league-history note disappears once the draft settles (" + T.SETTLED_TOTAL + " sales, or " + T.SETTLED_AT_POS + " at a position). " +
-      "Heat changes only the room's expected price; walk-away, push floor and buy limit do not use it.</p>";
+      "Heat changes only the room's expected price; our prices, Bid to and Push to do not use it.</p>";
     return h + "</div>";
   }
   // The board card's league-history note for one player, until the draft settles.
@@ -1332,6 +1332,14 @@
   // -------------------------------------- nominations (JEG-1676, Phase 2)
   // Top three nomination suggestions, each labeled with its play
   // (draft-nominations.js). Only with ?beta=nominations.
+  // A suggestion's second price, by the name the board gives that number: Bid to
+  // on a player we want, Push to on one we don't. An endgame play opens at the
+  // winning bid, and a player with no push price has none to show.
+  function stopWords(x) {
+    if (x.play === "endgame") return "";
+    if (x.play === "uncontested") return " \u00b7 Bid to " + money(x.stopAt);
+    return x.facts.pushFloor == null ? "" : " \u00b7 Push to " + money(x.facts.pushFloor);
+  }
   function nominationsOn() { return !!(app.flags && app.flags.isOn("nominations") && N); }
   function nominations() {
     var es = C.engineState(app.state, app.model, app.calc.derived);
@@ -1349,9 +1357,9 @@
     r.suggestions.forEach(function (x) {
       var up = x.key === app.sel, p = player(x.key);
       h += '<li data-play="' + x.play + '"><div><b>' + esc(p.name) + '</b>' + injuryFlagHtml(x.key) + ' <span class="pt">' + esc(x.pos + (p.team ? " " + p.team : "")) + "</span>" +
-        '<div class="terms"><span class="play">' + esc(x.label) + "</span>" + iBtn3("nom-" + x.play) + " open " + money(x.open) + " \u00b7 stop " + money(x.stopAt) + "</div></div>" +
-        '<button type="button" class="up1" data-nom="' + esc(x.key) + '"' + (up ? ' aria-pressed="true"' : "") + ">" + (up ? "Up now" : "Nominate") + "</button>" +
-        '<div class="small muted">' + esc(x.reason) + "</div></li>";
+        '<div class="small muted">' + esc(x.reason) + "</div>" +
+        '<div class="terms"><span class="play">' + esc(x.label) + "</span>" + iBtn3("nom-" + x.play) + " open " + money(x.open) + stopWords(x) + "</div></div>" +
+        '<button type="button" class="up1" data-nom="' + esc(x.key) + '"' + (up ? ' aria-pressed="true"' : "") + ">" + (up ? "Up now" : "Nominate") + "</button></li>";
     });
     return h + "</ol></div>";
   }
@@ -1372,9 +1380,9 @@
   function oppBadgeHtml(flags, words) {
     var f = flags || {};
     var out = "";
-    if (f.bid)         out += '<span class="opp-bid"' + (words ? "" : ' role="img" aria-label="Bid"') + ' title="Bid: our walk-away is at least $2 above the cost to win (best rival limit\u00a0+\u00a0$1)">'         + (words ? "Bid"         : "B") + "</span>";
+    if (f.bid)         out += '<span class="opp-bid"' + (words ? "" : ' role="img" aria-label="Bid"') + ' title="Bid: our price is at least $2 above the cost to win (best rival limit\u00a0+\u00a0$1)">'         + (words ? "Bid"         : "B") + "</span>";
     if (f.uncontested) out += '<span class="opp-unc"' + (words ? "" : ' role="img" aria-label="Uncontested"') + ' title="Uncontested: at most one rival with money who needs a starter at this position">'                     + (words ? "Uncontested" : "U") + "</span>";
-    if (f.drain)       out += '<span class="opp-drn"' + (words ? "" : ' role="img" aria-label="Drain"') + ' title="Drain: two or more rivals willing to outbid our walk-away who need a starter here">'                  + (words ? "Drain"       : "D") + "</span>";
+    if (f.drain)       out += '<span class="opp-drn"' + (words ? "" : ' role="img" aria-label="Drain"') + ' title="Drain: two or more rivals who need a starter here look willing to outbid us">'                  + (words ? "Drain"       : "D") + "</span>";
     if (f.scarcity)    out += '<span class="opp-sca"' + (words ? "" : ' role="img" aria-label="Scarcity"') + ' title="Scarcity: rivals needing a starter at this position outnumber players left in the top remaining tier">' + (words ? "Scarcity"    : "S") + "</span>";
     return out;
   }
@@ -1387,7 +1395,7 @@
     var f = row ? row.flags : {};
     var clearing = row && row.clearing != null ? money(row.clearing) : "";
     var priceHtml = (row && row.cheapRoom != null)
-      ? '<span class="opp-cheap" title="Cheap room: our walk-away exceeds this clearing price by $2 or more">' + clearing + "</span>"
+      ? '<span class="opp-cheap" title="Cheap room: our price exceeds this clearing price by $2 or more">' + clearing + "</span>"
       : clearing;
     return '<td class="wide opp-flags">' + oppBadgeHtml(f, true) + '</td>' +
            '<td class="wide r opp-room">' + priceHtml + '</td>';
@@ -1870,7 +1878,7 @@
     pick.textContent = "Pick " + (app.state.picks.length - kept + 1) + " of " + (total - kept);
     var row = app.sel ? app.calc.rows[app.sel] : null;
     up.classList.toggle("none", !row);
-    up.textContent = row ? "Up now: " + player(app.sel).name + " \u00b7 bid to $" + row.buyLimit : "No one is up";
+    up.textContent = row ? "Up now: " + player(app.sel).name + " \u00b7 Bid to $" + row.buyLimit : "No one is up";
   }
   function render() {
     var main = $("app");
