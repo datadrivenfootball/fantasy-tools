@@ -3,9 +3,8 @@
 Gates covered here:
 1. A full 12-team mock auction, end to end, from the keyboard only: arrow keys and "/" search pick the player,
    digits type the bid, W / P bid walk-away / push floor, M is my buy, S plus a team letter is a sale, U undoes.
-2. Every sale recomputes and redraws the board within tight speed limits (JEG-2346): median and p90 of all
-   recompute times must stay below 2.5× the healthy baseline; one slow outlier (up to 450 ms) is tolerated.
-   See tests/draft_speed.py for the limits and their derivation.
+2. Every sale recomputes and redraws the board within tight speed limits (JEG-2346): median and p90 must
+   stay below the limits in tests/draft_speed.py; one slow outlier (up to ~480 ms) is tolerated.
 3. A mid-draft link reopens in a new page to a deep-equal state and the same board.
 4. The engine.md worked example is drawn on the board to the dollar.
 5. The stale warning shows when the pull is older than a day, and not before.
@@ -20,9 +19,9 @@ from __future__ import annotations
 
 import json
 import unittest
+from pathlib import Path
 
 from tests.draft_speed import check_speed
-from pathlib import Path
 
 from tests import _render_env
 from tests._dist_server import serve

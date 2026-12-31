@@ -7,9 +7,8 @@ Gates covered here:
    once by hand against the draft-app.js and index.html from before this change too: identical; see the PR.)
 2. The side panel shows at most three suggestions on the default page, each with its play's label and a one-line
    reason; clicking one selects that player in the block.
-3. With the flag on, 40 sales each recompute within tight speed limits (JEG-2346): median and p90 of all
-   recompute times must stay below 2.5× the healthy baseline; one slow outlier (up to 450 ms) is tolerated.
-   See tests/draft_speed.py for the limits and their derivation.
+3. With the flag on, 40 sales each recompute within tight speed limits (JEG-2346): median and p90 must
+   stay below the limits in tests/draft_speed.py; one slow outlier (up to ~480 ms) is tolerated.
 4. No horizontal scroll at 375 px with the panel drawn.
 5. The saved link carries the flags (JEG-1958, JEG-1960): ?beta=none survives a save so the kill-switch persists;
    a link opened under Setup brings its own flags; an unreadable link changes nothing; a changed fragment keeps the
@@ -158,7 +157,7 @@ class NominationsPage(unittest.TestCase):
         self.assertAlmostEqual(page.evaluate("DraftApp.app.noms.spentShare"), 60 / 2400)
 
     # -------------------------------------------------------------------- 3
-    def test_recompute_under_200_ms_with_the_panel(self):
+    def test_recompute_speed_with_nominations_panel(self):
         page = self.open("?beta=nominations")
         timings = []
         for i in range(40):

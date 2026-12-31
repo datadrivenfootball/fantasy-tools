@@ -7,9 +7,8 @@ Gates covered here:
    still from history is 100% before any sale, and the board card shows the league-history note with the room's
    expected price; a sale at the position lowers the share from history; the link reopens with the history; removing
    it brings the board back to the no-history card; reading a league's settings keeps the history; 40 sales with
-   history loaded; 40 sales with history loaded each recompute within tight speed limits (JEG-2346):
-   median and p90 must stay below 2.5× the healthy baseline; one slow outlier (up to 450 ms) is tolerated.
-   See tests/draft_speed.py for the limits and their derivation.
+   history loaded; each recompute within tight speed limits (JEG-2346): median and p90 must stay
+   below the limits in tests/draft_speed.py; one slow outlier (up to ~480 ms) is tolerated.
 3. No horizontal scroll at 375 px with the table drawn.
 4. Setup says what is done with keepers and K/DEF, and the read summary counts a kept K/DEF once (JEG-2206).
 """
