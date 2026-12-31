@@ -5,3 +5,4 @@
 - Coverage of the top 200 by ECR, with RotoWire, ProFootballTalk and Ian Rapoport: 133 had a post in 7 days, 162 in 30 days, 187 in 120 days. Most of the 13 others are defenses, which get only the link. (2026-12-31)
 - Search without "Jr." or "III": the news accounts leave them off. Dropping the suffix found 9 more players.
 - Pick accounts by permanent ID, not handle. The `adamschefter.bsky.social` account is labeled an impersonation.
+- Accounts differ on initials ("A.J. Brown" and "AJ Brown") and the search treats them as different names, so both are asked.

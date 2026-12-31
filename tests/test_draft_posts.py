@@ -41,6 +41,20 @@ class Rules(unittest.TestCase):
         self.assertEqual(node(f"console.log(JSON.stringify({json.dumps(names)}.map(P.searchName)))"),
                          ["Kenneth Walker", "Marvin Harrison", "De'Von Achane", "Ivan Pace", "A B C"])
 
+    def test_initials_are_asked_both_ways(self):
+        names = ["A.J. Brown", "DJ Moore", "Marvin Harrison Jr.", "Ty Chandler"]
+        self.assertEqual(node(f"console.log(JSON.stringify({json.dumps(names)}.map(P.spellings)))"),
+                         [["AJ Brown", "A.J. Brown"], ["DJ Moore", "D.J. Moore"], ["Marvin Harrison"], ["Ty Chandler"]])
+        self.assertEqual(len(pick([post(ROTO, "AJ Brown: up"), post(PFT, "A.J. Brown is up")], "A.J. Brown")), 2)
+        js = ("const u=[];P.load('A.J. Brown',{now:0,fetch:x=>{u.push(new URL(x).searchParams.get('q'));return Promise.resolve({ok:true,json:()=>({posts:[]})})}})"
+              ".then(()=>console.log(JSON.stringify(u.sort())))")
+        self.assertEqual(node(js), ['"A.J. Brown"'] * 3 + ['"AJ Brown"'] * 3)
+
+    def test_the_built_page_ships_the_script(self):
+        from pipelines import build_draft_page
+        self.assertIn("draft-posts.js", build_draft_page.PAGE_FILES)
+        self.assertIn('src="draft-posts.js"', (ROOT / "app/draft/index.html").read_text())
+
     def test_news_url(self):
         got = node("console.log(JSON.stringify([P.newsUrl({name:\"Ja'Marr & Co\",pos:'WR'}),P.newsUrl({name:'Rams D/ST',pos:'DST'})]))")
         self.assertEqual([parse_qs(urlparse(u).query)["q"][0] for u in got], ["Ja'Marr & Co NFL", "Rams defense NFL"])

@@ -6,6 +6,7 @@
 //
 // API:
 //   searchName(name)            -> the name to search ("Kenneth Walker III" -> "Kenneth Walker")
+//   spellings(name)            -> the names to ask for ("AJ Brown" and "A.J. Brown")
 //   newsUrl(player)             -> a Google News search for him
 //   pick(posts, name, now)      -> newest first, at most MAX: [{source, text, at, url}]
 //   load(name, {fetch, now})    -> Promise<picked posts>; rejects only when every source fails
@@ -25,6 +26,12 @@
   // The news accounts leave off "Jr." and "III".
   function searchName(name) {
     return String(name || "").replace(/["\\]/g, "").replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/i, "").trim();
+  }
+  // Accounts differ on initials: "A.J. Brown" at one is "AJ Brown" at another,
+  // and the search does not match one to the other. Ask for both.
+  function spellings(name) {
+    var n = searchName(name), m = /^([A-Z])\.?([A-Z])\.?(?= )/.exec(n);
+    return m ? [m[1] + m[2] + n.slice(m[0].length), m[1] + "." + m[2] + "." + n.slice(m[0].length)] : [n];
   }
   function plain(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
   function squash(s) { return plain(String(s).replace(/['\u2019.]/g, "")); }
@@ -55,10 +62,12 @@
 
   function load(name, opts) {
     var o = opts || {}, f = o.fetch || root.fetch.bind(root), now = o.now == null ? Date.now() : o.now;
-    var ask = SOURCES.map(function (s) {
+    var asks = [];
+    spellings(name).forEach(function (n) { SOURCES.forEach(function (s) { asks.push({ did: s.did, name: n }); }); });
+    var ask = asks.map(function (s) {
       var stop = typeof AbortController === "function" ? new AbortController() : null;
       var timer = stop && setTimeout(function () { stop.abort(); }, TIMEOUT);
-      var url = API + "?q=" + encodeURIComponent('"' + searchName(name) + '"') + "&author=" + encodeURIComponent(s.did) + "&sort=latest&limit=5";
+      var url = API + "?q=" + encodeURIComponent('"' + s.name + '"') + "&author=" + encodeURIComponent(s.did) + "&sort=latest&limit=5";
       return f(url, { credentials: "omit", referrerPolicy: "no-referrer", signal: stop ? stop.signal : undefined }).then(function (r) {
         if (!r.ok) throw new Error("bluesky: HTTP " + r.status);
         return r.json();
@@ -133,7 +142,7 @@
     return { html: html, sync: sync };
   }
 
-  var API_OUT = { SOURCES: SOURCES, searchName: searchName, newsUrl: newsUrl, pick: pick, load: load, create: create };
+  var API_OUT = { SOURCES: SOURCES, searchName: searchName, spellings: spellings, newsUrl: newsUrl, pick: pick, load: load, create: create };
   if (typeof module !== "undefined" && module.exports) module.exports = API_OUT;
   root.DraftPosts = API_OUT;
 })(typeof globalThis !== "undefined" ? globalThis : this);
