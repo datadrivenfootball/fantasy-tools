@@ -801,7 +801,7 @@
     });
     var DC = root.DraftCard, iBtn = DC ? DC.iBtn : function () { return ""; };
     h += '</div><div class="tw' + (opponentsOn() ? " opp-on" : "") + '"><table><thead><tr><th style="width:36px"></th><th>Player</th><th class="r">Bid to ' + iBtn("buy") + '</th><th class="r">Push to ' + iBtn("push") + '</th>' +
-      '<th class="r wide">Ours now</th><th class="r wide">Market now</th><th class="r wide">Platform now</th><th class="wide">T/F</th><th class="wide">Tier</th><th class="wide">Source</th>' +
+      '<th class="r wide">Ours now</th><th class="r wide">Market</th><th class="r wide">Platform</th><th class="wide">T/F</th><th class="wide">Tier</th><th class="wide">Source</th>' +
       (opponentsOn() ? '<th class="wide">Opp flags</th><th class="r wide">Room price</th>' : "") +
       '</tr></thead>' +
       '<tbody id="rows">' + rowsHtml() + "</tbody></table></div>";

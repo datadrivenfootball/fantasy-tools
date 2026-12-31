@@ -174,6 +174,20 @@ return res;
         self.assertNotEqual(out[2]["got"], out[3]["got"])  # a keeper added late does
         self.assertNotEqual(out[3]["got"], out[4]["got"])  # so does a budget
 
+    def test_new_prices_are_picked_up(self):
+        # Same league and keepers, other prices: a rebuilt model, then new price maps on the same model.
+        out = run(HELD_JS + """
+const half = p => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, 1 + (v - 1) / 2]));
+const f = mm => C.engineState(st, mm, C.derive(st, mm)).heldFactors.market;
+const first = f(m), rebuilt = f(Object.assign({}, m, { prices: Object.assign({}, m.prices, { market: half(m.prices.market) }) }));
+const again = f(m);
+m.prices = Object.assign({}, m.prices, { market: half(m.prices.market) });
+return { first, rebuilt, again, swapped: f(m) };
+""", bundle())
+        self.assertAlmostEqual(out["rebuilt"], out["first"] * 2, places=9)
+        self.assertEqual(out["again"], out["first"])
+        self.assertAlmostEqual(out["swapped"], out["first"] * 2, places=9)
+
 
 class LinkRoundTrip(unittest.TestCase):
     def setUp(self):
