@@ -21,6 +21,8 @@ stay. Draft only: no merge before Jeremy has seen the before-and-after trades.
 - `build-trade.js` `otherRow` no longer calls `fitRows`: it gets only players with no engine row, who never carry an estimate.
 - Tests changed because Jeremy changed the rule: `test_jeg1393_r7_wording` (asserted "use that estimate too") and the
   independent oracle in `test_find_engine_parity`.
+  Also (2026-12-31, first full GitHub run) the independent lineup in `test_build_lineup_card_render`: CBS does not list Jordan
+  Addison or Brenton Strange on the snapshot, so Team 9's starters are 136.7 before and 138.1 after, as the page shows.
 
 ### Recount
 Pinned PR-gate snapshot, content week 13. As saved, USA Today and FantasyPros serve week 12, so the test suite's own week pin
