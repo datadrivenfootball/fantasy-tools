@@ -14,8 +14,8 @@ browser; only the recurring data (the daily pull) comes from Supabase.
 | Price | Built from | Function |
 | --- | --- | --- |
 | Ours (DDF draft value) | By availability, not averaged: Vegas prop per stat, else FantasyPros projection, else market; through the existing value build `ValueModel.runValuePipeline` | `ddfDraftValues`, then `ourPrices` |
-| Market | FantasyPros consensus rank mapped onto a dollar curve, plus any market dollar source (ESPN average auction value), rescaled to the league | `rankImpliedDollars`, `blendDollars`, `rescaleDollars` |
-| Platform | The dollars ESPN, Yahoo or Sleeper shows in its draft room, rescaled to the league | `rescaleDollars` |
+| Market | FantasyPros consensus rank mapped onto a dollar curve, plus any market dollar source (ESPN average auction value), in this league's dollars | `rankImpliedDollars`, `blendDollars`, `roomPrices` |
+| Platform | The dollars ESPN, Yahoo or Sleeper shows in its draft room, in this league's dollars | `roomPrices` |
 
 ### Ours: one source per stat, by availability
 
@@ -32,7 +32,7 @@ the 50/25/25 blend of the same day; no source weights remain.)
    takes his receptions and TDs from the projection.
 3. **Market:** a player with no projection and no full set of props for
    his position takes his market dollars in this league directly
-   (`fixedDollars`, the same rescaled market price the board shows); the
+   (`fixedDollars`, the market price from `rescaleDollars`; not the one the board shows in rooms of 10 or more, JEG-2353); the
    rest of the surplus is split among the other players by DDF Value. His
    DDF value (market surplus mapped by the ratio of DDF Value to market
    surplus over the players priced by both) only ranks him. On the board
@@ -110,9 +110,17 @@ pie (JEG-1745) has no mark, and `draft-core.js` scales its overrides by
 - So prices plus $1 for each empty pool slot and each K/DST slot add up to
   exactly `teams x budget` (tested).
 
-`snakeRanks` orders by draft value (ties by key). Market and platform
-dollars quoted for a reference league are rescaled the same way: each
-player's dollars above the minimum keep their share of the league's surplus.
+`snakeRanks` orders by draft value (ties by key).
+
+**Market and platform** (`roomPrices`) depend on the room's size (JEG-2353; Jeremy, 2026-12-31: "A"):
+
+- **10 teams or more:** the published price at this league's budget (`published`), plus the same opening dollars for every
+  player listed above $1, never under the minimum bid. The dollars are the money above the minimums, less the listed
+  value, shared by the listed players who will fill the spots. In a default 12-team room that is about +$3 each.
+- **Under 10 teams:** `rescaleDollars`, as before: each player's dollars above the minimum keep their share of the
+  surplus. No small auction was there to test the new rule on.
+- `prices.published` holds the lists before the opening dollars; it is absent in a small room.
+- `fixedDollars` and our own prices stay on `rescaleDollars` in every room.
 
 ## RB/WR and WR/TE flex slots (JEG-2305)
 
@@ -138,7 +146,7 @@ available players, and the three pre-draft price maps.
 | --- | --- |
 | Inflation factor | `(money left - $1 x open slots) / (value left)`, where value left is the sum of `price - $1` over the best available players who fill the open valued slots. Computed separately for ours, market and platform. Inflation = factor - 1. |
 | Inflated price | `$1 + (price - $1) x factor` |
-| Held factors | **Market and platform do not use live inflation on the board** (JEG-2311; Jeremy, 2026-12-31: "A"). `DraftCore.heldFactors` works out both factors once, with every keeper taken and nobody sold, and `state.heldFactors` holds them all draft. That reaches Consensus, Draft site, Should sell, rivals' limits, room heat and nominations. Ours, Bid to and the push floor's buy limit keep live inflation. A state without `heldFactors` (simulators, backtests) still inflates all three. Trade-off: these prices don't react if a room goes far off script. |
+| Held factors | **Market and platform do not use live inflation on the board** (JEG-2311; Jeremy, 2026-12-31: "A"). `DraftCore.heldFactors` works out both once, with every keeper taken and nobody sold, and `state.heldFactors` holds them all draft. In rooms of 10 or more each is `{add: dollars}` (`openingDollars`) and the price is `published + add`, at least the minimum bid (JEG-2353); in smaller rooms it is a multiplier. That reaches Consensus, Draft site, Should sell, rivals' limits, room heat and nominations. Ours, Bid to and the push floor's buy limit keep live inflation. A state without `heldFactors` (simulators, backtests) still inflates all three. Trade-off: these prices don't react if a room goes far off script. |
 | Max bid (per team) | `money left - $1 x (open slots - 1)` |
 | Walk-away | Our inflated price rounded down to whole dollars, capped at our max bid and at the best max bid among rivals who can roster him + $1 (no rival can force us past that). $1 when he is outside our priced pool but we have a slot; $0 when we have no slot. |
 | Push floor | Below. **What the board does today:** walk-aways use **personal inflation by default** (Jeremy, 2026-11-27: "Personal by default (Recommended)"); each row also carries `oursInflatedRoom`, the room-factor price, for reference, and `state.ourFactor = "room"` switches back. The push floor shown is **rule B** (Jeremy, 2026-11-27: "Roster value (Recommended)"): the buy limit, which the board shows as its own number, capped at the best rival max bid - $1. Rules A and C stay in `pushFloors()` for comparison and are not on the board. |

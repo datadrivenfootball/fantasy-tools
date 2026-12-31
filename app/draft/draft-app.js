@@ -53,6 +53,7 @@
   function money(v) { return v == null || !isFinite(v) ? "–" : "$" + Math.round(v); }
   function money1(v) { return v == null || !isFinite(v) ? "–" : "$" + (Math.round(v * 10) / 10).toFixed(1); }
   function bidCell(v) { return v == null || v <= 0 ? '<span class="zero">–</span>' : "$" + v; }
+  function signedMoney(v) { return v == null || !isFinite(v) ? "–" : (v < 0 ? "−$" : "+$") + Math.abs(v).toFixed(2); }
   function pct(factor) {
     if (factor == null || !isFinite(factor)) return "–";
     var p = (factor - 1) * 100;
@@ -737,8 +738,10 @@
           '<div class="row between"><div>' + inflMainHtml + '<div class="small muted">' + (usingPersonal ? "Personal (ours): my money against my share of the value left" : "Room rate (ours)") + "</div></div>" +
           '<div class="row" role="group" aria-label="Which rate prices our bids"><button type="button" data-factor="personal" aria-pressed="' + (s.ourFactor !== "room") + '">Personal</button>' +
           '<button type="button" data-factor="room" aria-pressed="' + (s.ourFactor === "room") + '">Room</button></div></div>' +
-          '<p class="small muted num" style="margin-top:8px">Room rate, for reference: ours <span id="infl-room">' + inflRoomText + '</span> · market <span id="infl-market">' + pct(inf.market) +
-          "</span> · platform " + pct(inf.platform) + " (market and platform stay where the draft started)</p>" +
+          '<p class="small muted num" style="margin-top:8px">Room rate, for reference: ours <span id="infl-room">' + inflRoomText + '</span>' + (inf.added
+            ? '</p><p class="small muted num">Added to each listed price: market <span id="infl-market">' + signedMoney(inf.added.market) + "</span> · platform " + signedMoney(inf.added.platform)
+            : ' · market <span id="infl-market">' + pct(inf.market) + "</span> · platform " + pct(inf.platform)) +
+          " (market and platform stay where the draft started)</p>" +
           '<p class="small muted num">$' + Math.round(inf.moneyLeft) + " left in the room · $" + Math.round(inf.valueLeft) + " of our value left above $" + minBidVal + " · " + inf.openSlots + " open slots</p>"
         : '<div class="row between" style="align-items:center"><span class="infl-line"><h3>Inflation</h3> ' + iBtn2("infl") + ' <span id="infl-room" class="' + ((usingPersonal ? inf.personal : inf.room) >= 1 ? "up" : "dn") + '">' + inflPctMain + '</span>' +
           (inflAtZero ? ' <span class="muted">No change yet</span>' : "") + '</span>' + inflTogBtn + '</div>') +
@@ -875,7 +878,7 @@
     if (keys.length < total) h += '<p class="small muted">Showing the top ' + keys.length + " of " + total + '. <button type="button" data-act="v-all">Show all</button></p>';
     h += '<div class="grid2"><p class="note"><b>How to read it.</b> Spread is ours minus market, in this league\'s dollars before any ' + (s.snake ? "pick" : "sale") + '. Source says where our price came from: Vegas season props, props with the projection filling the gaps, the projection alone, or the market. An override replaces the player\'s DDF Value, as on the trade tools; a green border marks it and every other price re-splits the same money.</p>' +
       '<p class="note">Market is the FantasyPros consensus rank (' + esc(m.formats ? m.formats.ecr : "") + ") on ESPN's dollar curve. Platform is ESPN's published auction value (" + esc(m.formats ? m.formats.espn : "") +
-      "), rescaled to this league. " + (s.league.platform === "espn" || s.league.platform === "manual" ? "" : "This league is on " + esc(s.league.platform) + ": its own draft-room values are not loaded yet, so ESPN's stand in.") + "</p></div></div>";
+      "), adjusted for this league. " + (s.league.platform === "espn" || s.league.platform === "manual" ? "" : "This league is on " + esc(s.league.platform) + ": its own draft-room values are not loaded yet, so ESPN's stand in.") + "</p></div></div>";
     return h;
   }
 
