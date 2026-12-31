@@ -86,6 +86,10 @@ they never show a flag.
 
 ## Flag display (part 2)
 
+On by default since 2026-12-30 (JEG-2342). `?beta=none` turns it off with the
+other panels. It shows nothing for a player priced before 2026-10-09, when the
+history starts, so it appears once those inputs are refreshed.
+
 `injuryFlagHtml(key)` returns a `<span class="tag warn inj-flag">` only when
 `checkInjuryChange` returns `result: "changed"`.
 

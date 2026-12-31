@@ -42,6 +42,7 @@ class Server:
         self.users, self.rows, self.calls, self.tokens, self.n = {}, [], [], {}, 0
         self.down = False       # no answer at all
         self.fail = {}          # (method, path end) -> (status, body), until removed
+        self.injury = []       # the public injury history (JEG-2342): on every page, never an account call
         self.held = None        # a list: answers to a save or an add wait there until released
 
     def user(self, email):
@@ -116,6 +117,9 @@ class Server:
     def handle(self, route):
         rq = route.request
         body = json.loads(rq.post_data) if rq.post_data else None
+        if urlparse(rq.url).path.endswith("/draft_injury_status"):
+            self.injury.append({"method": rq.method, "authorization": rq.headers.get("authorization") or ""})
+            return route.abort() if self.down else route.fulfill(status=200, headers={"access-control-allow-origin": "*"}, content_type="application/json", body="[]")
         self.calls.append({"method": rq.method, "url": rq.url, "body": body})
         if self.down:
             return route.abort()
@@ -233,6 +237,18 @@ class Leagues(board.SnakeBoardPage):
         page.wait_for_function("DraftApp.app.state.league.name === 'Linked'")
         self.assertEqual(self.server.calls, [])
 
+    def test_the_injury_history_never_carries_the_sign_in(self):
+        """Read with the public key, signed in or not, and only ever read."""
+        page = self.signed_in(stored=state("Home", [sale(0)]))
+        self.server.injury.clear()
+        page.reload()
+        page.wait_for_function(board.READY)
+        page.click("nav [data-view=setup]")
+        page.wait_for_selector("[data-league=sign-out]")
+        self.idle(page)
+        self.assertEqual([c["method"] for c in self.server.injury], ["GET"])
+        self.assertNotIn("TOKEN", self.server.injury[0]["authorization"])
+
     def test_load_does_not_wait_for_the_account(self):
         page = self.signed_in(stored=state("Home", [sale(0)]))
         page.click("[data-league=save]")
@@ -244,7 +260,7 @@ class Leagues(board.SnakeBoardPage):
         page.wait_for_function(board.READY)
         self.assertEqual(self.picks(page), [sale(0)])
         self.assertIn("Checking your account", self.bar(page))
-        self.assertTrue(waiting)
+        self.assertTrue([r for r in waiting if "draft_injury_status" not in r.request.url])
         for route in waiting:
             route.abort()
 

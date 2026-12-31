@@ -134,10 +134,10 @@ class SnakeBoardPage(unittest.TestCase):
         return {k: TIMER.sub("_", v) if isinstance(v, str) else v for k, v in page.evaluate(self.SCREENS).items()}
 
     def test_auction_is_unchanged_apart_from_the_draft_type_card(self):
-        # snake is DEFAULT_ON (JEG-1960): compare with opponents+nominations on but snake off,
+        # snake is DEFAULT_ON (JEG-1960): compare with every other default on but snake off,
         # so the only difference is the snake Draft type card.
-        off, on = self.open("?beta=none,opponents,nominations", state=self.AUCTION), self.open(state=self.AUCTION)
-        bare = self.open("?beta=none,opponents,nominations", state=self.AUCTION, blank=["draft-snake.js"])
+        off, on = self.open("?beta=none,opponents,nominations,news", state=self.AUCTION), self.open(state=self.AUCTION)
+        bare = self.open("?beta=none,opponents,nominations,news", state=self.AUCTION, blank=["draft-snake.js"])
         for page_round in range(2):
             a, b, c = self.screens(off), self.screens(on), self.screens(bare)
             self.assertEqual((a.pop("cards"), b.pop("cards"), c.pop("cards")), (0, 1, 0))
