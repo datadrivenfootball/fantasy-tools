@@ -207,7 +207,8 @@ RULES = {
     "scrape_validity": "signals that a scrape may have missed (Jeremy 2026-10-09): a position's stored or chart "
                        f"player count below {DROP_AMBER:.0%} of the prior week's is amber (alert only), below "
                        f"{DROP_RED:.0%} red (held) when the publisher's own list for that position did not drop below "
-                       f"{DROP_RED:.0%} too (if it did, or it was not read, amber); "
+                       f"{DROP_RED:.0%} too (if it did, or it was not read, amber); a player our own rule leaves off "
+                       "the chart is counted as on it (JEG-2368); "
                        "JEG-482 published-rank inversions are red; so is a sentinel star (Allen, Lamar Jackson, "
                        "Mahomes, Gibbs, Nacua, Bowers) on a projection source's chart outside his per-game band "
                        "derived from other sources (JEG-592, JEG-807), unless he is below it and the injury feed lists him "
@@ -1716,18 +1717,24 @@ def sentinel_failures(source: str, chart: dict | None, ident: Identity,
 
 def stage_scrape_validity(source: str, extras: dict, ident: Identity, *, publisher: dict | None,
                           stored: dict | None, chart: dict | None, chart_week: int | None, now: datetime,
-                          universe: set[int] | None = None) -> dict:
+                          universe: set[int] | None = None, held_off: list[dict] | None = None) -> dict:
     """Signals that a scrape may have missed: sudden player-count drops per
     position (vs the prior week) and published-rank
     inversions (JEG-482). Absences from a fully loaded chart mean 0 by design;
     the absences that may be processing errors (on the publisher page, not
-    stored; stored, not on the chart) are stages 1 and 2."""
+    stored; stored, not on the chart) are stages 1 and 2.
+    held_off: stage 2's dropped_by_rule, the players our own rule leaves off the chart. One the save still lists is
+    counted as on the chart: the site chose to leave them off, the scrape lost nothing (JEG-2368)."""
     from nfl_week import content_week  # noqa: PLC0415
     status, reasons, signals = "green", [], {}
     g = "half|1"
+    on_chart = (chart or {}).get(g, {})
+    ours = {m["player_key"]: m for m in held_off or [] if m.get("grain") == g
+            and m["player_key"] in (stored or {}).get(g, {}) and m["player_key"] not in on_chart}
     counts = {"publisher": count_by_position((publisher or {}).get(g, {}), ident) if publisher else None,
               "stored": count_by_position((stored or {}).get(g, {}), ident) if stored else None,
-              "chart": count_by_position((chart or {}).get(g, {}), ident) if chart else None}
+              "chart": count_by_position({**on_chart, **ours}, ident) if chart else None}
+    signals["held_off_counted"] = len(ours)
     prior_week = (chart_week - 1) if chart_week else content_week(now.date()) - 1
     prior_doc = extras.get("history", {}).get(prior_week)
     counts["prior_week"] = history_counts(prior_doc, source, ident)
@@ -2732,7 +2739,8 @@ def check_projection(source: str, *, fetch, store, ident, site_doc, site_error, 
         stages["scrape_validity"] = stage_scrape_validity(
             source, extras or {}, ident, publisher=cmp.get("left_grains"),
             stored=projection_grains(latest_rows, mod.stored_publisher_values, ident=ident) if latest_rows else None,
-            chart=cmp2.get("right_grains"), chart_week=None, now=now, universe=chart_universe(site_doc))
+            chart=cmp2.get("right_grains"), chart_week=None, now=now, universe=chart_universe(site_doc),
+            held_off=cmp2.get("dropped_by_rule"))
     except Exception as e:  # noqa: BLE001
         stages["scrape_validity"] = stage("unknown", f"check failed: {type(e).__name__}: {e}")
     if final.final:
