@@ -173,7 +173,9 @@
     var marketRaw = E.rankImpliedDollars(ecr, curve);
     var build = E.ddfDraftValues({ league: el, players: enginePlayers, projections: { fp: proj }, vegas: vegas,
       markets: { fp_ecr: marketRaw }, lineupConfig: lineupConfig, overrides: overrides || {} });
-    var prices = E.boardPrices(build, el, E.rescaleDollars(marketRaw, el), E.rescaleDollars(platformRaw, el));
+    var market = E.roomPrices(marketRaw, el), platform = E.roomPrices(platformRaw, el);
+    var prices = E.boardPrices(build, el, market.dollars, platform.dollars);
+    if (market.published) prices.published = { market: market.published, platform: platform.published };
     var order = Object.keys(players).sort(function (a, b) {
       var d = (prices.ours[b] || 0) - (prices.ours[a] || 0);
       if (d) return d;
@@ -409,8 +411,9 @@
     return { teams: teams, sold: sold, available: model.order.filter(function (k) { return !sold[k]; }) };
   }
 
-  // The room's multipliers at the first sale: every keeper taken, nobody sold.
-  // Held for the whole draft (JEG-2311). One entry is cached, because each
+  // Where the room's prices open: every keeper taken, nobody sold. A multiplier,
+  // or {add: dollars} in rooms of 10 or more (JEG-2353). Held for the whole
+  // draft (JEG-2311). One entry is cached, because each
   // recompute and each replayed sale asks for the same one.
   var opened = null;
   function heldFactors(state, model) {
@@ -419,8 +422,11 @@
     if (opened && opened.model === model && opened.prices === p && opened.sig === sig) return opened.held;
     var derived = derive(Object.assign({}, state, { picks: keepers }), model);
     var start = { league: model.league, teams: engineTeams(derived), available: derived.available, pos: model.pos };
-    var held = { market: p.market ? E.inflation(start, p.market).factor : null,
-      platform: p.platform ? E.inflation(start, p.platform).factor : null };
+    var at = function (id) {
+      if (!p[id]) return null;
+      return p.published ? { add: E.openingDollars(start, p.published[id]) } : E.inflation(start, p[id]).factor;
+    };
+    var held = { market: at("market"), platform: at("platform") };
     opened = { model: model, prices: p, sig: sig, held: held };
     return held;
   }
@@ -437,7 +443,8 @@
   }
 
   // The whole board for a state: one call per sale. -> {derived, board,
-  // rows: {key: engine row}, inflation: {personal, room, market, platform}}
+  // rows: {key: engine row}, inflation: {personal, room, market, platform,
+  // added: {market, platform} opening dollars, or null in a small room}}
   function board(state, model) {
     var derived = derive(state, model);
     var b = E.board(engineState(state, model, derived));
@@ -447,6 +454,7 @@
     return { derived: derived, board: b, rows: rows,
       inflation: { personal: inf.ours.personalFactor, room: inf.ours.factor,
         market: inf.market ? inf.market.factor : null, platform: inf.platform ? inf.platform.factor : null,
+        added: inf.market && inf.market.add != null ? { market: inf.market.add, platform: inf.platform ? inf.platform.add : null } : null,
         moneyLeft: inf.ours.moneyLeft, valueLeft: inf.ours.valueLeft, openSlots: inf.ours.openSlots } };
   }
 

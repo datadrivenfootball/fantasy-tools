@@ -169,7 +169,9 @@ function checks() {
   const s0 = open(shape, m0.order, m0.pos), mid = { ...s0, available: m0.order.slice(20), teams: s0.teams.map((t, i) => ({ ...t, budgetLeft: t.budgetLeft - 30 - 5 * i, open: { ...t.open, BN: t.open.BN - 1 } })) };
   const rows = (st, prices) => { const s = { ...st, prices, heldFactors: { market: 1, platform: 1 } }; return s.available.filter(k => SKILL.includes(s.pos[k])).map(k => { const b = E.boardRow(s, k), o = E.opponentModel(s, k); return { key: k, ours: b.ours, now: b.oursInflated, bid: b.buyLimit, push: b.pushFloor, sell: o.clearing ?? 1, market: b.marketInflated, site: b.platformInflated }; }); };
   out["our prices"] = { teams: shape.teams, probe: round(m0.prices.ours[star]), "his price if rescaleDollars itself changed": {} };
-  const was = { s0: rows(s0, m0.prices), mid: rows(mid, m0.prices) };
+  // The board before JEG-2353 shipped: both lists stretched.
+  const stretched = { ...m0.prices, market: E.rescaleDollars(lists.market, shape), platform: E.rescaleDollars(lists.platform, shape) };
+  const was = { s0: rows(s0, stretched), mid: rows(mid, stretched) };
   out["moves at the start"] = {};
   ["P", "Q"].forEach(f => {
     const nu = Object.fromEntries(SOURCES.map(x => [x, startPrices(f, s0, forBudget(lists[x], shape.budget))])), prices = { ...m0.prices, market: nu.market.map, platform: nu.platform.map };
