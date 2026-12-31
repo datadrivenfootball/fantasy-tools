@@ -37,16 +37,35 @@ Q against P: squared error lower by 0.39 (0.08 to 0.67), and no worse in the kee
 
 - **Not a fresh test.** P's pooled score was known before the plan, and I picked Q knowing that cheap players ran low.
 - **The gain is smaller on today's live board.** Its draft-site price is still ESPN's, not Yahoo's. There the gain is $0.26, and the interval includes no gain (0.65 better to 0.12 worse).
-  That is one auction. The full gain needs Yahoo's prices.
+  That is one auction. The full gain needs Yahoo's prices. Details are in the next section.
 - **Stars:** the $6.23 fault is gone in both USO auctions. In the keeper league stars now run $2.13 low (22 sales), against $5.10 high.
 - **Two auctions, one league.** The interval covers different buyers, not different rooms.
 
+## With ESPN as the draft site, as the live board has it
+
+USO 2026 only, RMSE / bias. The breakdown was added after review and decides nothing.
+
+| | Sales | B | P | Q |
+| --- | --- | --- | --- | --- |
+| $30+ players | 33 | 7.20 / +3.64 | 6.95 / -1.95 | 6.78 / -1.22 |
+| QB | 20 | 3.75 / +1.85 | 3.67 / +2.55 | 4.11 / +2.82 |
+| RB | 54 | 4.43 / -0.97 | 5.28 / -1.92 | 5.07 / -1.60 |
+| WR | 67 | 4.85 / +0.62 | 3.48 / -0.01 | 3.50 / +0.26 |
+| TE | 18 | 3.72 / +0.50 | 3.63 / +1.18 | 3.82 / +1.58 |
+
+- **The gain is all WR.** Q is worse than today on QB and RB, and slightly on TE.
+- **Stars gain little here:** $0.42, against $3.21 with Yahoo's prices over both auctions.
+- **Q's edge over P is gone:** $0.01, and the interval includes 0 (0.11 better to 0.09 worse).
+
 ## Where Q is worse than today
 
-- **QB** runs $2.23 high (was $1.49), though its error is lower (3.63 against 3.99). TE is $0.93 high (was $0.18).
+With Yahoo as the draft site, unless stated:
+
+- **QB** runs $2.23 high (was $1.49), though its error is lower (3.63 against 3.99). That holds only with Yahoo: with ESPN the QB error is higher (4.11 against 3.75). TE is $0.93 high (was $0.18).
 - **Players who end up selling for $1** are priced $0.67 high (was $0.12). The last fifth of the draft misses by 0.70 (was 0.48).
 - **A step at the bottom of the list.** In a 12-team room a player listed at $2 shows about $5, and one listed at $1 stays $1. The sales back it up (looked at after scoring, so it
   decides nothing): players on neither list sold $0.22 over $1; Q is $0.02 high on listed players under $3, where B is $1.68 low.
+  In the keeper league it is less clear: players on neither list sold $0.76 above Q's $1 (17 sales).
   The step grows with the room: about $7 at 14 teams, more with many cheap keepers.
 - **14 teams:** Q is $6.05 high at $30+, P $2.47 high. Overall they tie.
 
@@ -63,10 +82,12 @@ ESPN's 2026 list, 15 spots, no keepers. Price of the 1st, 12th, 36th, 72nd and 1
 
 - **Every check held:** nothing under $1, order unchanged, prices add up to the room's money at 8 to 14 teams and at $100 and $300 budgets.
 - **8 teams:** stars go *up* against today ($53, was $46) and cheap players down. That follows from the rule, but no 8-team auction exists here to test it.
-- **Keepers:** 24 stars kept at half price raise the dollars to $9.51; at one and a half times, they fall to -$1.94. B would show the best player at $122 in the first case, Q $67.
+- **Keepers:** 24 stars kept at half price raise the dollars to $9.51; at one and a half times, they fall to -$1.94. The best player still
+  available shows $66 with B and $41 with Q in the first case, $25 and $29 in the second.
 - **Late draft,** one spot left and $1-5 a team: "Should sell" stays from $1 to $3.09.
 - **Our prices are identical,** and so are our price now, Bid to and the push floor row, for every player, at the start and mid-draft. That includes a player priced from `fixedDollars`:
-  $67.32 both ways. If `rescaleDollars` itself were changed he would drop to $58.43, so it must not be.
+  $67.32 both ways. If `rescaleDollars` itself were changed he would drop to $59.16 under Q ($58.43 under P), so it must not be.
+  **This was checked by swapping the two room lists, not through a changed `buildModel`. The build PR must retest that our prices and Bid to are identical through the real one.**
 
 ## How a win would be applied
 
@@ -97,6 +118,11 @@ The need classes and the squeeze do not need it: the first is about who buys, an
 ## Limits
 
 - 2025 consensus is draft position on ESPN's 2026 curve. The keeper league's 83 unknown buyers were dealt at random. 2022 has no order and only its dearer sales.
+- **Price dates.** The keeper auction was 2026-08-19. Consensus ranks are from 2026-09-10, so they knew about three weeks more than that room. ESPN's dollars were pulled 2026-12-29 and are only
+  assumed to match draft time. USO 2026's draft date is not in our files. B, P and Q use the same prices, so the comparison between them stands; the size of each error may not.
+- **Keeper count.** The paste marks 25 keepers ($595), so 118 sales are scored here. [backtest.md](../backtest.md) counts 27 ($683) and scores 116. The two extra are not identified. Nine pairs of
+  QB, RB, WR or TE sales would close the gap; with any of them taken as keepers, Q still beats B by $0.92 to $1.06 and P by $0.08 to $0.11 (first deal of the unknown buyers).
+- **Yahoo prices lost.** The stored lists stop at the room's last spot. The highest price dropped was $1.00 in 2025 and $1.10 in 2026, too small to matter.
 - Superflex, other roster sizes, and budgets other than $200 were never scored.
 - **Data:** `data/private/jeg2290/` is git-ignored and was lost with its worktree. It was rebuilt from the original files with `tools/draft_price_extract.py` and `draft_price_prep.mjs`, and
   every JEG-2311 score I checked came back to the cent. SHA-256 starts `627b9bbc` (raw.json) and `15a519d3` (auctions.json). Copy it before removing a worktree.

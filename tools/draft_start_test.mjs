@@ -67,6 +67,20 @@ function inputs() {
   return { A, raw, bundle, skill, espn: f => Math.max(...skill.map(p => p.espn[f] || 0)), site: k => Math.max(...raw[k].filter(r => SKILL.includes(r.pos)).map(r => r.site)) };
 }
 
+// backtest.md counts 27 keepers for $683, the paste marks 25 for $595. Take every pair
+// of sales that would close the gap as keepers too and rescore, first deal.
+function pairs(a, top) {
+  const kept = a.sales.filter(s => s.keeper), short = 683 - kept.reduce((t, s) => t + s.price, 0), rest = a.sales.filter(s => !s.keeper && SKILL.includes(s.pos)), got = [];
+  rest.forEach((x, i) => rest.slice(i + 1).forEach(y => {
+    if (kept.length !== 25 || x.price + y.price !== short) return;
+    const sales = deal(a, 100).sales.map(s => (s.key === x.key || s.key === y.key ? { ...s, keeper: true } : s));
+    const rows = walk({ ...a, sales: [...sales.filter(s => s.keeper), ...sales.filter(s => !s.keeper)] }, "keeper", { top });
+    got.push(Object.fromEntries(["B", "P", "Q"].map(f => [f, rmse(f)(rows)])));
+  }));
+  const span = f => [round(Math.min(...got.map(f))), round(Math.max(...got.map(f)))];
+  return { pairs: got.length, B: span(r => r.B), P: span(r => r.P), Q: span(r => r.Q), "Q minus B": span(r => r.Q - r.B), "P minus B": span(r => r.P - r.B), "Q minus P": span(r => r.Q - r.P) };
+}
+
 function score() {
   const { A, raw, espn, site } = inputs();
   const tops = { uso25: { market: espn("PPR"), platform: site("site25") }, uso26: { market: espn("PPR"), platform: site("yahoo26") }, keeper: { market: espn("STD"), platform: espn("STD") } };
@@ -85,12 +99,14 @@ function score() {
     biasCI: Object.fromEntries(["B", "P", "Q"].map(f => [f, interval(both, bias(f), SEED)])),
     "$30+": { n: stars(both).length, uso25: line(stars(u25)), uso26: line(stars(u26)), pooled: line(stars(both)), P: versus(stars(both), "P", "B"), Q: versus(stars(both), "Q", "B"),
       keeper: { n: stars(keep[0]).length, ...Object.fromEntries(RULES.map(f => [f, [avg(x => rmse(f)(stars(x))), avg(x => bias(f)(stars(x)))]])) } },
+    "ESPN as the site": { "$30+": { n: stars(live).length, ...line(stars(live)) }, position: cut(live, r => r.pos), "Q versus P": versus(live, "Q", "P") },
     versusB: { P: versus(both, "P", "B"), Q: versus(both, "Q", "B") }, "Q versus P": versus(both, "Q", "P"),
     versusBbyAuction: Object.fromEntries([["uso25", u25], ["uso26", u26], ["ESPN site", live], ["keeper, first deal", keep[0]]].map(([n, x]) => [n, { P: versus(x, "P", "B"), Q: versus(x, "Q", "B") }])),
     "start price": cut(both, r => band(r.start)), "price paid": cut(both, r => band(r.price)), position: cut(both, r => r.pos), "fifth of the draft": cut(both, r => `${Math.min(5, 1 + Math.floor(r.n / 36))}`),
     // Added after the scores: does Q's step between $1 and $2 players show up?
     "listed price, cheap end": Object.fromEntries([["USO", both], ["keeper", keep[0]]].map(([n, x]) => [n, cut(x.filter(r => r.listed < 6), r => (r.listed <= 1 ? "1 not listed" : r.listed < 3 ? "2 under $3" : "3 $3-5"))])),
     "keeper, start price": cut(keep[0], r => band(r.start)),
+    "keeper pairs that close the gap to 27 keepers, $683": pairs(A.keeper, tops.keeper),
     "missed the money left by": Object.fromEntries(["B", "P", "Q"].map(f => [f, round(mean(both.map(r => r[`gap${f}`])), 0)])) });
   // 2022, 14 teams: no order, so starting prices only.
   const book = raw.book22.filter(r => SKILL.includes(r.pos)), slots = { QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1, SUPERFLEX: 0, K: 1, DST: 1, BN: 7 };
@@ -112,14 +128,14 @@ function checks() {
   const by = [...keys].sort((a, b) => raw[b] - raw[a]), need = (ok, what) => { if (!ok) problems.push(what); };
   const slots = { QB: 1, RB: 2, WR: 3, TE: 1, FLEX: 1, SUPERFLEX: 0, K: 1, DST: 1, BN: 5 }, out = {};
   const sheet = (league, st, name) => {
-    const old = E.rescaleDollars(raw, league), h = money(st, old).factor, list = forBudget(raw, league.budget), res = { B: ranks.map(n => round(1 + ((old[by[n - 1]] ?? 1) - 1) * h, 1)) };
+    const old = E.rescaleDollars(raw, league), h = money(st, old).factor, list = forBudget(raw, league.budget), here = by.filter(k => st.available.includes(k)), res = { B: ranks.map(n => round(1 + ((old[here[n - 1]] ?? 1) - 1) * h, 1)) };
     ["P", "Q"].forEach(f => {
       const s = startPrices(f, st, list), at = k => s.map[k] ?? s.unlisted, m = money(st, {}), all = by.map(at);
       need(all.every(v => v >= 1), `${name} ${f}: under $1`);
       need(by.every((k, i) => !i || at(k) <= at(by[i - 1]) + 1e-9), `${name} ${f}: order changed`);
       const sum = st.available.map(at).sort((a, b) => b - a).slice(0, m.openValuedSlots).reduce((t, v) => t + v - 1, 0);
       need(Math.abs(sum - m.surplusLeft) <= 1, `${name} ${f}: ${round(sum)} of ${m.surplusLeft}`);
-      res[f] = { add: round(s.add), at: ranks.map(n => round(at(by[n - 1]), 1)) };
+      res[f] = { add: round(s.add), at: ranks.map(n => round(at(here[n - 1]), 1)) };
     });
     return res;
   };
@@ -152,13 +168,13 @@ function checks() {
   const lists = { market: E.rankImpliedDollars(ecr, curve), platform: Object.fromEntries(skill.map(p => [p.key, p.espn[m0.formats.espn] || 0])) };
   const s0 = open(shape, m0.order, m0.pos), mid = { ...s0, available: m0.order.slice(20), teams: s0.teams.map((t, i) => ({ ...t, budgetLeft: t.budgetLeft - 30 - 5 * i, open: { ...t.open, BN: t.open.BN - 1 } })) };
   const rows = (st, prices) => { const s = { ...st, prices, heldFactors: { market: 1, platform: 1 } }; return s.available.filter(k => SKILL.includes(s.pos[k])).map(k => { const b = E.boardRow(s, k), o = E.opponentModel(s, k); return { key: k, ours: b.ours, now: b.oursInflated, bid: b.buyLimit, push: b.pushFloor, sell: o.clearing ?? 1, market: b.marketInflated, site: b.platformInflated }; }); };
-  out["our prices"] = { teams: shape.teams, probe: round(m0.prices.ours[star]), "his price if rescaleDollars itself changed": null };
+  out["our prices"] = { teams: shape.teams, probe: round(m0.prices.ours[star]), "his price if rescaleDollars itself changed": {} };
   const was = { s0: rows(s0, m0.prices), mid: rows(mid, m0.prices) };
   out["moves at the start"] = {};
   ["P", "Q"].forEach(f => {
     const nu = Object.fromEntries(SOURCES.map(x => [x, startPrices(f, s0, forBudget(lists[x], shape.budget))])), prices = { ...m0.prices, market: nu.market.map, platform: nu.platform.map };
     [["s0", s0], ["mid", mid]].forEach(([n, st]) => rows(st, prices).forEach((r, i) => ["ours", "now", "bid", "push"].forEach(q => need(r[q] === was[n][i][q], `${f} ${n}: ${q} moved`))));
-    if (f === "P") out["our prices"]["his price if rescaleDollars itself changed"] = round(nu.market.map[star]);
+    out["our prices"]["his price if rescaleDollars itself changed"][f] = round(nu.market.map[star]);
     const now = rows(s0, prices), diff = now.map((r, i) => ({ from: was.s0[i].sell, d: r.sell - was.s0[i].sell }));
     out["moves at the start"][f] = Object.fromEntries(["4 $30+", "3 $10-29", "2 $2-9"].map(b => { const x = diff.filter(r => band(r.from) === b); return [b, { n: x.length, average: round(mean(x.map(r => r.d))), most: [round(Math.min(...x.map(r => r.d))), round(Math.max(...x.map(r => r.d)))] }]; }));
   });

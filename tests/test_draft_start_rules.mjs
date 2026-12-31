@@ -24,6 +24,10 @@ test("a short room takes equal dollars off, never below $1", () => {
     near(x.add, -10); near(x.map.c, 1); assert.equal(x.unlisted, 1);
   }
 });
+test("a player the cut would take under $1 stops at $1", () => {
+  const s = state(15); // $24 of money: a and b give up $18 each, and c ($11) would be at -$7
+  for (const f of ["P", "Q"]) assert.deepEqual([startPrices(f, s, list).add, startPrices(f, s, list).map], [-18, { a: 23, b: 3, c: 1 }]);
+});
 test("more players listed than spots: only the ones who fill the room count", () => {
   const s = state(50, { ...slots, RB: 1 }); // 2 spots, $96 above $1, a and b hold $60
   assert.equal(openingDollars("Q", s, list), 18); assert.equal(openingDollars("P", s, list), 18);
