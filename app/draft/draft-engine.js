@@ -844,11 +844,20 @@
     return a >= minBid ? a : null;
   }
 
+  // state.heldFactors {market, platform}: the multipliers the draft opened with
+  // (keepers counted). The board always sets them, so Should sell, Consensus and
+  // Draft site do not move with the money left (JEG-2311, Jeremy 2026-12-31:
+  // "A"). Ours never uses them. Without them, as in the simulators and
+  // backtests, both maps keep live inflation.
   function boardCache(state) {
-    var p = state.prices;
-    return { ours: inflation(state, p.ours || {}),
-      market: p.market ? inflation(state, p.market) : null,
-      platform: p.platform ? inflation(state, p.platform) : null };
+    var p = state.prices, held = state.heldFactors || {};
+    function room(map, factor) {
+      if (!map) return null;
+      var c = inflation(state, map);
+      if (factor != null) { c.factor = factor; c.inflation = factor - 1; }
+      return c;
+    }
+    return { ours: inflation(state, p.ours || {}), market: room(p.market, held.market), platform: room(p.platform, held.platform) };
   }
 
   // Whole board: inflation per price, max bid per team, a row per player.

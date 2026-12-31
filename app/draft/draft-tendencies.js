@@ -325,7 +325,7 @@
   // league, my team and the model, so a cache keeps the replayed prefix and
   // a new sale costs one step (a full replay is ~50 ms late in a draft).
   var liveCache = null;
-  function pickSig(p) { return p[0] + "|" + p[1] + "|" + p[2]; }
+  function pickSig(p) { return p[0] + "|" + p[1] + "|" + p[2] + "|" + (p[3] || ""); }
   function live(state, model, core) {
     var ctx = JSON.stringify([state.league, state.me, state.ourFactor]);
     var c = liveCache && liveCache.model === model && liveCache.ctx === ctx ? liveCache : { model: model, ctx: ctx, sigs: [], steps: [] };
