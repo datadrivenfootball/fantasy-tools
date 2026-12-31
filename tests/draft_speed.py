@@ -1,10 +1,14 @@
 """Draft recompute speed check helper (JEG-2346).
 
 Judges the typical recompute time (median and 90th percentile) against tight
-limits derived from healthy loaded-Mac measurements.  Rather than a fixed
-ms cap (which a single OS pause can trip), the helper allows at most one
-sample >= 200 ms in 40-sale suites (two in the 180-sale auction suite) and
-rejects any sample >= 1000 ms.
+limits derived from healthy measurements.  Rather than a fixed ms cap (which
+a single OS pause can trip), the helper allows at most one sample >= 200 ms
+in 40-sale suites (two in the 180-sale auction suite) and rejects any sample
+>= 1000 ms.
+
+Two limit profiles are used: "mac" on darwin, "linux" everywhere else.  The
+Mac is the sharper check; Linux limits are wider because GitHub-hosted runners
+are substantially slower and by a different ratio per suite.
 
 Measured healthy timings (2026-12-31, Mac load avg 12-30):
 
@@ -13,25 +17,46 @@ Measured healthy timings (2026-12-31, Mac load avg 12-30):
   nominations   10 ms   12 ms  14 ms   40
   tendencies    19 ms   24 ms  33 ms   40
 
+GitHub runner healthy timings (2026-12-31, one run per suite):
+
+  suite         p50      p90      max     n
+  auction       52.7 ms  58.7 ms  71.2 ms 180
+  nominations   57.0 ms  69.4 ms  86.6 ms  40
+  tendencies    35.3 ms  39.6 ms  46.4 ms  40
+
+The GitHub numbers come from ONE run per suite.  The tendencies 3x margin
+on linux is only about 6 ms (3x p50=105.9 vs limit 100).  If linux flakes:
+collect printed diagnostic lines from several runs first; raising the limit
+is the last resort, not the first.
+
 In-page proof (3x slowdown via performance.now wrapping; one 450 ms pause):
 
   suite / scenario        p50    p90    max    result
-  nominations / 3x slow   29 ms  33 ms  59 ms  FAIL (p50 ≥ 25 ms limit)
-  nominations / one pause  10 ms  18 ms 461 ms  PASS (1 pause ≤ 1; cap < 1000)
-  tendencies  / 3x slow   56 ms  90 ms 133 ms  FAIL (p50 ≥ 40 ms limit)
+  nominations / 3x slow   29 ms  33 ms  59 ms  FAIL (p50 ≥ 25 ms, mac)
+  nominations / one pause  10 ms  18 ms 461 ms  PASS
+  tendencies  / 3x slow   56 ms  90 ms 133 ms  FAIL (p50 ≥ 40 ms, mac)
   tendencies  / one pause  20 ms  31 ms 480 ms  PASS
-  auction     / 3x slow   49 ms  61 ms  99 ms  FAIL (p50 ≥ 40 ms limit)
+  auction     / 3x slow   49 ms  61 ms  99 ms  FAIL (p50 ≥ 40 ms, mac)
   auction     / one pause  16 ms  21 ms 471 ms  PASS
 
-Limits (chosen so 3x slow fails and healthy loaded-Mac passes with margin):
+Mac limits (chosen so 3x slow fails and healthy loaded-Mac passes with margin):
 
   suite         p50 limit  p90 limit  max_pauses  abs_cap
   auction       40 ms      50 ms      2           1000 ms
   nominations   25 ms      30 ms      1           1000 ms
   tendencies    40 ms      55 ms      1           1000 ms
 
+Linux limits (chosen so the measured GitHub healthy run passes and 3x fails;
+tendencies margin is thin — ~6 ms — because it is the fastest suite on GitHub):
+
+  suite         p50 limit  p90 limit  max_pauses  abs_cap
+  auction       100 ms     140 ms     2           1000 ms
+  nominations   100 ms     140 ms     1           1000 ms
+  tendencies    100 ms     140 ms     1           1000 ms
+
 check_speed always prints one diagnostic line to stdout so GitHub and local
-gate logs capture the numbers for cross-machine comparison.
+gate logs capture the numbers for cross-machine comparison.  The line includes
+the active profile name.
 
 Usage in a test:
 
@@ -51,7 +76,7 @@ import unittest
 
 # --- Per-suite limits (ms) ------------------------------------------------
 
-_LIMITS: dict[str, dict] = {
+_LIMITS_MAC: dict[str, dict] = {
     "auction": {
         "min_samples": 150,   # full 12-team draft yields 180
         "p50": 40,            # margin ≥ 2.5× healthy p50 (16 ms)
@@ -63,7 +88,7 @@ _LIMITS: dict[str, dict] = {
         "min_samples": 30,
         "p50": 25,            # margin ≥ 2.5× healthy p50 (10 ms)
         "p90": 30,            # margin = 2.5× healthy p90 (12 ms)
-        "max_pauses": 1,      # one pause allowed in 40-sale suite
+        "max_pauses": 1,
         "abs_cap": 1000,
     },
     "tendencies": {
@@ -75,11 +100,46 @@ _LIMITS: dict[str, dict] = {
     },
 }
 
+# Linux limits are wider because GitHub runners are 2–6x slower than a Mac.
+# Tendencies has the thinnest margin: 3x healthy p50 (35.3 ms) = 105.9 ms,
+# only 6 ms above the 100 ms limit.  Mac is the sharper check.
+# These numbers come from one run per suite (2026-12-31); if linux flakes,
+# collect more printed diagnostic lines first before raising the limit.
+_LIMITS_LINUX: dict[str, dict] = {
+    "auction": {
+        "min_samples": 150,
+        "p50": 100,
+        "p90": 140,
+        "max_pauses": 2,
+        "abs_cap": 1000,
+    },
+    "nominations": {
+        "min_samples": 30,
+        "p50": 100,
+        "p90": 140,
+        "max_pauses": 1,
+        "abs_cap": 1000,
+    },
+    "tendencies": {
+        "min_samples": 30,
+        "p50": 100,   # 3x measured p50 (35.3 ms) = 105.9; margin ~6 ms
+        "p90": 140,
+        "max_pauses": 1,
+        "abs_cap": 1000,
+    },
+}
+
+_PROFILES = {"mac": _LIMITS_MAC, "linux": _LIMITS_LINUX}
+
+_DEFAULT_PROFILE = "mac" if sys.platform == "darwin" else "linux"
+
 
 def check_speed(
     samples: list[float],
     suite: str,
     test_case: unittest.TestCase | None = None,
+    *,
+    profile: str | None = None,
 ) -> None:
     """Assert that recompute timing samples meet the suite speed limits.
 
@@ -91,10 +151,19 @@ def check_speed(
         suite: "auction", "nominations", or "tendencies".
         test_case: optional TestCase for richer failure messages; uses plain
                    AssertionError when omitted.
+        profile: "mac" or "linux"; defaults to sys.platform == "darwin" ?
+                 "mac" : "linux".  Pass explicitly in unit tests so they
+                 produce consistent results on both machines.
 
     Raises AssertionError on any violation so the test fails.
     """
-    limits = _LIMITS[suite]
+    if profile is None:
+        profile = _DEFAULT_PROFILE
+    if profile not in _PROFILES:
+        raise ValueError(
+            f"unknown profile {profile!r}; choose from {list(_PROFILES)}"
+        )
+    limits = _PROFILES[profile][suite]
     n = len(samples)
 
     def fail(msg: str) -> None:
@@ -105,8 +174,8 @@ def check_speed(
     # 1. Sample count — an empty or truncated run must not silently pass.
     if n < limits["min_samples"]:
         print(
-            f"[draft_speed] {suite:12s}  n={n:3d}  (too few — need "
-            f"\u2265 {limits['min_samples']})  FAIL",
+            f"[draft_speed] {profile:5s}  {suite:12s}  n={n:3d}  "
+            f"(too few — need \u2265 {limits['min_samples']})  FAIL",
             flush=True,
         )
         fail(
@@ -136,7 +205,7 @@ def check_speed(
     status = "FAIL[" + ",".join(status_parts) + "]" if status_parts else "PASS"
 
     print(
-        f"[draft_speed] {suite:12s}  n={n:3d}  "
+        f"[draft_speed] {profile:5s}  {suite:12s}  n={n:3d}  "
         f"p50={p50:.1f}ms  p90={p90:.1f}ms  max={max_ms:.1f}ms  "
         f"slowest3=[{', '.join(f'{t:.0f}' for t in slowest3)}]ms  "
         f"limits p50<{limits['p50']} p90<{limits['p90']} "
@@ -145,24 +214,24 @@ def check_speed(
         flush=True,
     )
 
-    # 2. Tight p50 limit — catches a 3\u00d7 slowdown of every recompute.
+    # 2. Tight p50 limit — catches a 3x slowdown of every recompute.
     if p50 >= limits["p50"]:
         fail(
-            f"{suite}: median recompute {p50:.1f} ms \u2265 limit {limits['p50']} ms "
-            f"(healthy p50 \u2248 10-19 ms)"
+            f"{suite} ({profile}): median recompute {p50:.1f} ms \u2265 limit "
+            f"{limits['p50']} ms"
         )
 
     # 3. Tight p90 limit — catches a sustained slowdown even if p50 scraped by.
     if p90 >= limits["p90"]:
         fail(
-            f"{suite}: p90 recompute {p90:.1f} ms \u2265 limit {limits['p90']} ms "
-            f"(healthy p90 \u2248 12-24 ms)"
+            f"{suite} ({profile}): p90 recompute {p90:.1f} ms \u2265 limit "
+            f"{limits['p90']} ms"
         )
 
     # 4. Pause count — at most max_pauses samples may reach 200 ms.
     if pause_count > limits["max_pauses"]:
         fail(
-            f"{suite}: {pause_count} sample(s) \u2265 200 ms "
+            f"{suite} ({profile}): {pause_count} sample(s) \u2265 200 ms "
             f"(limit is \u2264 {limits['max_pauses']}); "
             "more than one incidental pause signals a systematic problem"
         )
@@ -170,8 +239,8 @@ def check_speed(
     # 5. Absolute cap — no single sample may reach abs_cap.
     if max_ms >= limits["abs_cap"]:
         fail(
-            f"{suite}: slowest recompute {max_ms:.1f} ms \u2265 absolute cap "
-            f"{limits['abs_cap']} ms"
+            f"{suite} ({profile}): slowest recompute {max_ms:.1f} ms \u2265 "
+            f"absolute cap {limits['abs_cap']} ms"
         )
 
 
@@ -180,111 +249,148 @@ def check_speed(
 class TestDraftSpeedHelper(unittest.TestCase):
     """Verify check_speed logic with made-up sample lists (JEG-2346).
 
-    These lists are constructed to match the shape of real measurements
-    but are not actual measurements.
+    Tests pass profile= explicitly so they produce the same results on both
+    mac and linux.
 
-    Made-up healthy pools:
-      _A: auction,     p50=16 ms, p90=20 ms, max=20 ms, n=180
+    Made-up healthy pools (not actual measurements):
+      _A: auction,     p50=16 ms, p90=20 ms, max=20 ms, n=180  (mac shape)
       _N: nominations, p50=10 ms, p90=12 ms, max=12 ms, n=40
       _T: tendencies,  p50=19 ms, p90=24 ms, max=24 ms, n=40
+
+    Made-up GitHub-shaped pools (not actual measurements):
+      _GA: auction,     p50=52.7 ms, n=180  (matches GitHub one-run measurement)
+      _GN: nominations, p50=57.0 ms, n=40
+      _GT: tendencies,  p50=35.3 ms, n=40
     """
 
-    # Made-up healthy pools (not actual measurements)
+    # Made-up healthy pools — Mac shape (not actual measurements)
     _A = [16.0] * 162 + [20.0] * 18   # auction n=180; p50=16, p90=20
     _N = [10.0] * 36 + [12.0] * 4    # nominations n=40; p50=10, p90=12
     _T = [19.0] * 36 + [24.0] * 4    # tendencies n=40; p50=19, p90=24
 
+    # Made-up GitHub-shaped pools (not actual measurements; match one-run p50/p90)
+    _GA = [52.7] * 162 + [58.7] * 18   # n=180; p50≈52.7, p90≈58.7
+    _GN = [57.0] * 36 + [69.4] * 4    # n=40;  p50=57.0, p90=69.4
+    _GT = [35.3] * 36 + [39.6] * 4    # n=40;  p50=35.3, p90=39.6
+
     # Healthy runs pass ------------------------------------------------
-    def test_healthy_auction_passes(self):
-        check_speed(self._A, "auction")
+    def test_healthy_mac_auction_passes(self):
+        check_speed(self._A, "auction", profile="mac")
 
-    def test_healthy_nominations_passes(self):
-        check_speed(self._N, "nominations")
+    def test_healthy_mac_nominations_passes(self):
+        check_speed(self._N, "nominations", profile="mac")
 
-    def test_healthy_tendencies_passes(self):
-        check_speed(self._T, "tendencies")
+    def test_healthy_mac_tendencies_passes(self):
+        check_speed(self._T, "tendencies", profile="mac")
+
+    # GitHub measured p50/p90 pass on linux ----------------------------
+    def test_github_linux_auction_passes(self):
+        # Made-up list shaped from the one-run GitHub measurement
+        check_speed(self._GA, "auction", profile="linux")
+
+    def test_github_linux_nominations_passes(self):
+        check_speed(self._GN, "nominations", profile="linux")
+
+    def test_github_linux_tendencies_passes(self):
+        check_speed(self._GT, "tendencies", profile="linux")
+
+    # 3x slowdown fails on linux ---------------------------------------
+    def test_3x_slowdown_linux_auction_fails(self):
+        # 3x p50=52.7 → 158.1 >= 100 ms limit
+        samples = [t * 3 for t in self._GA]
+        with self.assertRaises(AssertionError):
+            check_speed(samples, "auction", profile="linux")
+
+    def test_3x_slowdown_linux_nominations_fails(self):
+        # 3x p50=57.0 → 171.0 >= 100 ms limit
+        samples = [t * 3 for t in self._GN]
+        with self.assertRaises(AssertionError):
+            check_speed(samples, "nominations", profile="linux")
+
+    def test_3x_slowdown_linux_tendencies_fails(self):
+        # 3x p50=35.3 → 105.9 >= 100 ms limit (margin ~6 ms — the thin one)
+        samples = [t * 3 for t in self._GT]
+        with self.assertRaises(AssertionError):
+            check_speed(samples, "tendencies", profile="linux")
+
+    # 3x slowdown fails on mac -----------------------------------------
+    def test_3x_slowdown_mac_auction_fails(self):
+        samples = [t * 3 for t in self._A]
+        with self.assertRaises(AssertionError):
+            check_speed(samples, "auction", profile="mac")
+
+    def test_3x_slowdown_mac_nominations_fails(self):
+        samples = [t * 3 for t in self._N]
+        with self.assertRaises(AssertionError):
+            check_speed(samples, "nominations", profile="mac")
+
+    def test_3x_slowdown_mac_tendencies_fails(self):
+        samples = [t * 3 for t in self._T]
+        with self.assertRaises(AssertionError):
+            check_speed(samples, "tendencies", profile="mac")
 
     # One 450 ms pause passes ------------------------------------------
     def test_one_pause_in_auction_passes(self):
         # 1 of 181 samples at 474 ms; p50/p90 unchanged; pause_count=1 ≤ 2
         samples = list(self._A) + [474.0]
-        check_speed(samples, "auction")
+        check_speed(samples, "auction", profile="mac")
 
     def test_one_pause_in_nominations_passes(self):
-        # 1 of 41 samples at 461 ms; pause_count=1 ≤ 1
         samples = list(self._N) + [461.0]
-        check_speed(samples, "nominations")
+        check_speed(samples, "nominations", profile="mac")
 
     def test_one_pause_in_tendencies_passes(self):
-        # 1 of 41 samples at 480 ms; pause_count=1 ≤ 1
         samples = list(self._T) + [480.0]
-        check_speed(samples, "tendencies")
+        check_speed(samples, "tendencies", profile="mac")
 
     # Pause count boundary: at max_pauses passes, at max_pauses+1 fails -----
     def test_two_pauses_in_auction_passes(self):
-        # 2 pauses ≤ 2 for auction
         samples = list(self._A) + [300.0, 350.0]
-        check_speed(samples, "auction")
+        check_speed(samples, "auction", profile="mac")
 
     def test_three_pauses_in_auction_fails(self):
         samples = list(self._A) + [300.0, 350.0, 400.0]
         with self.assertRaises(AssertionError):
-            check_speed(samples, "auction")
+            check_speed(samples, "auction", profile="mac")
 
     def test_two_pauses_in_nominations_fails(self):
-        # 2 pauses > 1 for nominations
         samples = list(self._N) + [300.0, 350.0]
         with self.assertRaises(AssertionError):
-            check_speed(samples, "nominations")
+            check_speed(samples, "nominations", profile="mac")
 
     # abs_cap boundary -------------------------------------------------
     def test_pause_at_999ms_passes(self):
-        # 999 < 1000 abs_cap; pause_count=1 ≤ 1
         samples = list(self._N) + [999.0]
-        check_speed(samples, "nominations")
+        check_speed(samples, "nominations", profile="mac")
 
     def test_pause_at_1000ms_fails(self):
         samples = list(self._N) + [1000.0]
         with self.assertRaises(AssertionError):
-            check_speed(samples, "nominations")
-
-    # 3x slowdown fails -----------------------------------------------
-    def test_3x_slowdown_auction_fails(self):
-        # p50=48 ms > 40 ms limit; p90=60 ms > 50 ms limit
-        samples = [t * 3 for t in self._A]
-        with self.assertRaises(AssertionError):
-            check_speed(samples, "auction")
-
-    def test_3x_slowdown_nominations_fails(self):
-        # p50=30 ms > 25 ms limit; p90=36 ms > 30 ms limit
-        samples = [t * 3 for t in self._N]
-        with self.assertRaises(AssertionError):
-            check_speed(samples, "nominations")
-
-    def test_3x_slowdown_tendencies_fails(self):
-        # p50=57 ms > 40 ms limit; p90=72 ms > 55 ms limit
-        samples = [t * 3 for t in self._T]
-        with self.assertRaises(AssertionError):
-            check_speed(samples, "tendencies")
+            check_speed(samples, "nominations", profile="mac")
 
     # Sample count guard -----------------------------------------------
     def test_empty_list_fails(self):
         with self.assertRaises(AssertionError):
-            check_speed([], "auction")
+            check_speed([], "auction", profile="mac")
 
     def test_too_few_samples_auction_fails(self):
         with self.assertRaises(AssertionError):
-            check_speed([16.0] * 10, "auction")   # 10 < min 150
+            check_speed([16.0] * 10, "auction", profile="mac")
 
     def test_too_few_samples_nominations_fails(self):
         with self.assertRaises(AssertionError):
-            check_speed([10.0] * 5, "nominations")  # 5 < min 30
+            check_speed([10.0] * 5, "nominations", profile="mac")
 
-    # Uniformly slow (not a one-off pause) fails -----------------------
+    # Uniformly slow fails ---------------------------------------------
     def test_uniformly_slow_nominations_fails(self):
-        samples = [250.0] * 40   # p50=250 >> 25 ms limit
+        samples = [250.0] * 40
         with self.assertRaises(AssertionError):
-            check_speed(samples, "nominations")
+            check_speed(samples, "nominations", profile="mac")
+
+    # Unknown profile raises ValueError --------------------------------
+    def test_unknown_profile_raises(self):
+        with self.assertRaises(ValueError):
+            check_speed(self._N, "nominations", profile="windows")
 
 
 # --- In-page proof tests (not registered in the gate) --------------------
@@ -308,12 +414,6 @@ class DraftSpeedProofTests(unittest.TestCase):
 
     Not registered in the gate suite.  Uses performance.now wrapping so the
     page's own timer (DraftApp.app.lastMs) sees the slowdown.
-
-    3x slowdown: override performance.now to advance 3x faster during the
-    sell loop; every commit() reads ~3x the real elapsed time.
-
-    One pause: wrap DraftApp.sell so the first call shifts performance.now
-    by +450 ms on its second read; subsequent sells are unaffected.
     """
 
     _SLOW3X_JS = """() => {
@@ -482,8 +582,6 @@ class DraftSpeedProofTests(unittest.TestCase):
                 timings.append(ms)
         return timings
 
-    # --- 3x slowdown fails for all three suites ---
-
     def test_nominations_3x_slowdown_fails(self):
         page = self._open("?beta=nominations")
         page.evaluate(self._SLOW3X_JS)
@@ -493,12 +591,8 @@ class DraftSpeedProofTests(unittest.TestCase):
 
     def test_tendencies_3x_slowdown_fails(self):
         page = self._open()
-        self._do_tend_sells.__func__  # just ensure it's callable
-        timings = self._do_tend_sells(page)  # sell without slow first
-        # Nope — we need to inject before sells. Use a fresh page.
-        page2 = self._open()
-        page2.evaluate(self._SLOW3X_JS)
-        timings = self._do_tend_sells(page2)
+        page.evaluate(self._SLOW3X_JS)
+        timings = self._do_tend_sells(page)
         with self.assertRaises(AssertionError):
             check_speed(timings, "tendencies", self)
 
@@ -509,13 +603,11 @@ class DraftSpeedProofTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             check_speed(timings, "auction", self)
 
-    # --- One 450 ms pause passes for all three suites ---
-
     def test_nominations_one_pause_passes(self):
         page = self._open("?beta=nominations")
         page.evaluate(self._PAUSE450_JS)
         timings = self._do_noms_sells(page)
-        check_speed(timings, "nominations", self)  # must pass
+        check_speed(timings, "nominations", self)
 
     def test_tendencies_one_pause_passes(self):
         page = self._open()
