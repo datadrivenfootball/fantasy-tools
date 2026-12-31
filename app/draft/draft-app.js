@@ -878,7 +878,7 @@
     if (keys.length < total) h += '<p class="small muted">Showing the top ' + keys.length + " of " + total + '. <button type="button" data-act="v-all">Show all</button></p>';
     h += '<div class="grid2"><p class="note"><b>How to read it.</b> Spread is ours minus market, in this league\'s dollars before any ' + (s.snake ? "pick" : "sale") + '. Source says where our price came from: Vegas season props, props with the projection filling the gaps, the projection alone, or the market. An override replaces the player\'s DDF Value, as on the trade tools; a green border marks it and every other price re-splits the same money.</p>' +
       '<p class="note">Market is the FantasyPros consensus rank (' + esc(m.formats ? m.formats.ecr : "") + ") on ESPN's dollar curve. Platform is ESPN's published auction value (" + esc(m.formats ? m.formats.espn : "") +
-      "), rescaled to this league. " + (s.league.platform === "espn" || s.league.platform === "manual" ? "" : "This league is on " + esc(s.league.platform) + ": its own draft-room values are not loaded yet, so ESPN's stand in.") + "</p></div></div>";
+      "), adjusted for this league. " + (s.league.platform === "espn" || s.league.platform === "manual" ? "" : "This league is on " + esc(s.league.platform) + ": its own draft-room values are not loaded yet, so ESPN's stand in.") + "</p></div></div>";
     return h;
   }
 

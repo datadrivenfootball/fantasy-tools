@@ -14,6 +14,8 @@ held all draft. This is rule Q of [the test](../draft-tool/learnings/2026-12-31-
   in rooms under 10. In bigger rooms every price equals the tested rule.
 - **Known cost, with ESPN as the draft site:** worse on QB (4.11 against 3.75), RB (5.07 against 4.43) and slightly TE.
 - `draft_backtest.mjs`, `draft_season_data.mjs` and `draft_sim_room.mjs` price from the new lists, so old simulator results
-  will not repeat. `draft_price_prep.mjs` rebuilds the stretched lists, so the JEG-2290, 2311 and 2353 scores do.
+  will not repeat. `draft_price_prep.mjs` rebuilds the stretched lists, so the JEG-2290, 2311 and 2353
+  auction scores do. `draft_inflation_season.mjs` needs `SEASON_TOOLS` set to an old checkout, as its header says.
+- **Few listed players left** (nine keepers a team): the dollars grow large, +$72 each in one made-up room. Max bids still cap Should sell.
 
 Next: rerun JEG-2290 (50/50 blend, Floor, Open at, rivals left).

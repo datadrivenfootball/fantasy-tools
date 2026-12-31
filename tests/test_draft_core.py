@@ -221,6 +221,48 @@ return E.roomPrices(raw, L).dollars;
         self.assertAlmostEqual(sum(out.values()), 10 * 200 - 0, places=6)
 
 
+class OpeningPricesOfBothLists(unittest.TestCase):
+    """JEG-2353: each list opens on its own prices, and only players who fit the open spots share the dollars."""
+
+    def test_draft_site_uses_its_own_list(self):
+        b = bundle()
+        for p in b["players"]:  # make the two lists differ
+            p["espn"] = {k: (v * 0.5 + 3 if v else v) for k, v in p["espn"].items()}
+            for f in p["ecr"].values():
+                if f.get("rank") is not None:
+                    f["rank"] = f["rank"] + (15 if p["pos"] == "RB" else 0)
+        out = run(HELD_JS + """
+const rows = E.board(state()).rows, es = state(), pub = m.prices.published, raw = Object.fromEntries(input.bundle.players.map(p => [p.key, p.espn[m.formats.espn]]));
+const gap = x => { const q = startPrices('Q', es, pub[x]).map; return Math.max(...rows.filter(r => q[r.key] != null).map(r => Math.abs(r[x + 'Inflated'] - q[r.key]))); };
+return { gaps: [gap('market'), gap('platform')], raw: Object.keys(pub.platform).every(k => Math.abs(pub.platform[k] - raw[k]) < 1e-9),
+  differ: Object.keys(pub.platform).filter(k => pub.market[k] !== pub.platform[k]).length };
+""", {"bundle": b})
+        self.assertTrue(out["raw"])  # a $200 league: exactly what the site published
+        self.assertGreater(out["differ"], 20)
+        self.assertLess(max(out["gaps"]), 1e-9)
+
+    def test_only_as_many_players_as_there_are_spots(self):
+        out = run("""
+const L = { teams: 10, budget: 200, minBid: 1, slots: { RB: 1, BN: 1 } }, raw = {}, pos = {};
+for (let i = 0; i < 40; i++) { raw['k' + (10 + i)] = 60 - i; pos['k' + (10 + i)] = 'RB'; }
+const r = E.roomPrices(raw, L), open = { RB: 0, BN: 1 };
+const teams = Array.from({ length: 10 }, (_, id) => ({ id, budgetLeft: 100, open })), available = Object.keys(raw).slice(10);
+return { priced: Object.keys(r.published).length, add: E.openingDollars({ league: L, teams, available, pos }, r.published) };
+""")
+        self.assertEqual(out["priced"], 20)  # 10 teams x 2 spots, of 40 listed
+        # 10 spots left, $990 above the minimums; the next ten list at $50 down to $41 ($445 above $1).
+        self.assertAlmostEqual(out["add"], (990 - 445) / 10, places=9)
+
+    def test_dollars_stop_at_the_open_spots_when_more_players_are_listed(self):
+        out = run("""
+const L = { teams: 10, budget: 200, minBid: 1, slots: { RB: 1, BN: 1 } }, pub = {}, pos = {};
+for (let i = 0; i < 20; i++) { pub['k' + (10 + i)] = 60 - i; pos['k' + (10 + i)] = 'RB'; }
+const teams = Array.from({ length: 10 }, (_, id) => ({ id, budgetLeft: 100, open: { RB: 0, BN: 1 } }));
+return E.openingDollars({ league: L, teams, available: Object.keys(pub), pos }, pub);
+""")
+        self.assertAlmostEqual(out, (990 - 545) / 10, places=9)  # $60 down to $51 is $545 above $1
+
+
 class LinkRoundTrip(unittest.TestCase):
     def setUp(self):
         self.out = run("""
