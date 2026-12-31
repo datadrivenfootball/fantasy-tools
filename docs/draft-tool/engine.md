@@ -178,7 +178,7 @@ winner pays; above the top rival's limit, we win instead.
 
 | Estimate | Definition |
 | --- | --- |
-| Room price | Inflated market price blended 50/50 with the inflated platform price (rooms track the platform's numbers: backtest) |
+| Room price | Inflated market price blended 50/50 with the inflated platform price (rooms track the platform's numbers: backtest). Retested on the JEG-2353 prices: the lower price or Consensus alone is worse, Draft site alone no better ([JEG-2372](learnings/2026-12-31-jeg-2372-price-range-result.md)) |
 | Rival limit (w) | `min(max bid, room price x need)`; need 1 with an open starting slot, 0.6 bench only, 0 none; spread +/-20% |
 | w1, w2 | The highest and second-highest rival limits |
 | Clearing price | `min(w1, w2 + $1)`: what the winner pays if we stay out |
