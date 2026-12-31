@@ -409,10 +409,30 @@
     return { teams: teams, sold: sold, available: model.order.filter(function (k) { return !sold[k]; }) };
   }
 
+  // The room's multipliers at the first sale: every keeper taken, nobody sold.
+  // Held for the whole draft (JEG-2311). One entry is cached, because each
+  // recompute and each replayed sale asks for the same one.
+  var opened = null;
+  function heldFactors(state, model) {
+    var keepers = state.picks.filter(isKeeper), p = model.prices;
+    var sig = JSON.stringify([state.league, keepers, !!state.snake]);
+    if (opened && opened.model === model && opened.prices === p && opened.sig === sig) return opened.held;
+    var derived = derive(Object.assign({}, state, { picks: keepers }), model);
+    var start = { league: model.league, teams: engineTeams(derived), available: derived.available, pos: model.pos };
+    var held = { market: p.market ? E.inflation(start, p.market).factor : null,
+      platform: p.platform ? E.inflation(start, p.platform).factor : null };
+    opened = { model: model, prices: p, sig: sig, held: held };
+    return held;
+  }
+
+  function engineTeams(derived) {
+    return derived.teams.map(function (t) { return Object.assign({ id: t.id, budgetLeft: t.budgetLeft, open: t.open }, t.starts && { starts: t.starts }); });
+  }
+
   function engineState(state, model, derived) {
-    return { league: model.league, me: state.me, ourFactor: state.ourFactor,
+    return { league: model.league, me: state.me, ourFactor: state.ourFactor, heldFactors: heldFactors(state, model),
       myRoster: state.picks.filter(function (p) { return p[1] === state.me; }).map(function (p) { return p[0]; }),
-      teams: derived.teams.map(function (t) { return Object.assign({ id: t.id, budgetLeft: t.budgetLeft, open: t.open }, t.starts && { starts: t.starts }); }),
+      teams: engineTeams(derived),
       available: derived.available, pos: model.pos, prices: model.prices };
   }
 

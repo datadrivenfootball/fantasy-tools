@@ -127,7 +127,7 @@ class RostersPage(unittest.TestCase):
     def test_no_price_below_the_minimum_bid(self):
         # Three teams far over their limit: the room has less money than open spots.
         page = self.rosters([["WR Player 01", 1, 99, True], ["RB Player 02", 2, 99, True], ["RB Player 03", 3, 99, True], ["RB Player 01", 0, 99, True]])
-        self.assertLess(page.evaluate("DraftApp.app.calc.board.inflation.market.factor"), 0)
+        self.assertLess(page.evaluate("DraftApp.app.calc.board.inflation.ours.factor"), 0)
         page.keyboard.press("b")
         page.click("#rows .nom-row-btn >> nth=0")
         self.assertNotRegex(page.inner_text("#block") + page.inner_text("#rows"), r"\$?[-\u2212]\$?\d")

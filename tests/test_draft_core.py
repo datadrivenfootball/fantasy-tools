@@ -79,9 +79,11 @@ class WorkedExample(unittest.TestCase):
             for field in ("walkAway", "pushFloor", "buyLimit"):
                 if field in exp:
                     self.assertEqual(row[field], exp[field], f"{key} {field} ({factor})")
-            for field in ("oursInflated", "marketInflated"):
-                if field in exp:
-                    self.assertAlmostEqual(row[field], exp[field], places=6, msg=f"{key} {field} ({factor})")
+            if "oursInflated" in exp:
+                self.assertAlmostEqual(row["oursInflated"], exp["oursInflated"], places=6, msg=f"{key} oursInflated ({factor})")
+            # Market is held where the draft opened (JEG-2311): $90 for 12 spots is $78 spare over $40 of
+            # value, so 1.95 all draft. The fixture's own 1.25 is the engine without heldFactors.
+            self.assertAlmostEqual(row["marketInflated"], 1 + (FIXTURE["auction"]["players"][key]["market"] - 1) * 1.95, places=6, msg=f"{key} marketInflated ({factor})")
         return out
 
     def test_room_inflation_matches_to_the_dollar(self):
@@ -89,7 +91,7 @@ class WorkedExample(unittest.TestCase):
         out = self.check("room", exp["rows"])
         self.assertEqual(out["maxBids"], {"0": 13, "1": 13, "2": 27})
         self.assertAlmostEqual(out["inflation"]["room"], 1.25)
-        self.assertAlmostEqual(out["inflation"]["market"], 1.25)
+        self.assertAlmostEqual(out["inflation"]["market"], 1.95)
         self.assertEqual(out["inflation"]["moneyLeft"], 58)
         self.assertEqual([t["budgetLeft"] for t in out["teams"]], [15, 14, 29])
         self.assertEqual({k: v for k, v in out["teams"][0]["open"].items() if v}, {"QB": 1, "WR": 1, "TE": 1})
@@ -111,6 +113,80 @@ class WorkedExample(unittest.TestCase):
         self.assertEqual({k: v for k, v in out["teams"][1]["open"].items() if v}, {"QB": 1, "WR": 1})
         self.assertEqual(out["rows"]["P5"]["buyLimit"], 13)
         self.assertEqual(out["rows"]["P5"]["pushFloor"], 12)
+
+
+HELD_JS = """
+const st = C.newState(C.defaultLeague());
+const m = C.buildModel(input, st.league, {}, LINEUP);
+const sell = (n, share) => { for (let i = 0; i < n; i++) { const k = C.derive(st, m).available[0]; st.picks.push([k, i % 12, Math.max(1, Math.round((m.prices.market[k] || 1) * share))]); } };
+const state = () => C.engineState(st, m, C.derive(st, m));
+const live = () => { const s = state(); delete s.heldFactors; return s; };
+"""
+
+
+class HeldRoomPrices(unittest.TestCase):
+    """JEG-2311 (Jeremy, 2026-12-31: "A"): no live inflation in Should sell, Consensus and Draft site."""
+
+    def test_sales_do_not_move_the_room_and_do_not_touch_ours(self):
+        out = run(HELD_JS + """
+const open = E.board(state()), openLive = E.board(live());
+sell(60, 0.6);
+const now = E.board(state()), was = E.board(live()), at = Object.fromEntries(open.rows.map(r => [r.key, r]));
+const OURS = ['ours', 'oursInflated', 'oursInflatedRoom', 'walkAway', 'rosterValue', 'buyLimit', 'pushFloor', 'myMaxBid', 'rivalCeiling'];
+const { pricer } = await import(process.cwd() + '/tools/draft_inflation_rules.mjs');
+const ruleB = pricer('B', state(), m.prices.market, { held: openLive.inflation.market.factor });
+return { start: [open.inflation.market.factor, openLive.inflation.market.factor, open.inflation.platform.factor, openLive.inflation.platform.factor],
+  liveMove: was.inflation.market.factor / openLive.inflation.market.factor,
+  moved: now.rows.filter(r => r.marketInflated !== at[r.key].marketInflated || r.platformInflated !== at[r.key].platformInflated).length,
+  oursDiffer: now.rows.filter((r, i) => OURS.some(f => r[f] !== was.rows[i][f])).length,
+  ruleB: Math.max(...now.rows.map(r => Math.abs((r.marketInflated ?? 0) - (m.prices.market[r.key] > 0 ? ruleB(r.key) : 0)))),
+  room: now.rows.slice(0, 20).map(r => [E.opponentModel(state(), r.key, {}).roomPrice, (r.marketInflated + r.platformInflated) / 2]),
+  priced: now.rows.filter(r => r.marketInflated != null).length };
+""", bundle())
+        self.assertAlmostEqual(out["start"][0], out["start"][1], places=12)  # nothing sold: same as before
+        self.assertAlmostEqual(out["start"][2], out["start"][3], places=12)
+        self.assertGreater(out["liveMove"], 1.1)  # these sales would have moved it
+        self.assertGreater(out["priced"], 50)
+        self.assertEqual(out["moved"], 0)
+        self.assertEqual(out["oursDiffer"], 0)
+        self.assertLess(out["ruleB"], 1e-9)  # the rule that passed the test
+        for got, want in out["room"]:
+            self.assertAlmostEqual(got, want, places=9)  # Should sell reads the held prices
+
+    def test_keepers_count_and_later_changes_are_picked_up(self):
+        out = run(HELD_JS + """
+const f = () => { const h = state().heldFactors; return [h.market, h.platform]; };
+const want = keep => { const s = Object.assign({}, st, { picks: keep }), b = E.boardCache(Object.assign(C.engineState(s, m, C.derive(s, m)), { heldFactors: null })); return [b.market.factor, b.platform.factor]; };
+const res = [], check = keep => res.push({ got: f(), want: want(keep) });
+check([]);
+const keep = [[m.order[0], 1, 5, 2], [m.order[3], 2, 9, 3]];
+st.picks = keep.slice(); check(keep);
+sell(30, 0.6); check(keep);
+const late = [m.order[150], 4, 40, 2]; st.picks.push(late); check(keep.concat([late]));
+st.league.teams[0].budget = 120; check(keep.concat([late]));
+return res;
+""", bundle())
+        for i, r in enumerate(out):
+            for got, want in zip(r["got"], r["want"]):
+                self.assertAlmostEqual(got, want, places=12, msg=f"step {i}")
+        self.assertGreater(out[1]["got"][0], out[0]["got"][0])  # bargain keepers leave the room more money
+        self.assertEqual(out[1]["got"], out[2]["got"])  # sales change nothing
+        self.assertNotEqual(out[2]["got"], out[3]["got"])  # a keeper added late does
+        self.assertNotEqual(out[3]["got"], out[4]["got"])  # so does a budget
+
+    def test_new_prices_are_picked_up(self):
+        # Same league and keepers, other prices: a rebuilt model, then new price maps on the same model.
+        out = run(HELD_JS + """
+const half = p => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, 1 + (v - 1) / 2]));
+const f = mm => C.engineState(st, mm, C.derive(st, mm)).heldFactors.market;
+const first = f(m), rebuilt = f(Object.assign({}, m, { prices: Object.assign({}, m.prices, { market: half(m.prices.market) }) }));
+const again = f(m);
+m.prices = Object.assign({}, m.prices, { market: half(m.prices.market) });
+return { first, rebuilt, again, swapped: f(m) };
+""", bundle())
+        self.assertAlmostEqual(out["rebuilt"], out["first"] * 2, places=9)
+        self.assertEqual(out["again"], out["first"])
+        self.assertAlmostEqual(out["swapped"], out["first"] * 2, places=9)
 
 
 class LinkRoundTrip(unittest.TestCase):

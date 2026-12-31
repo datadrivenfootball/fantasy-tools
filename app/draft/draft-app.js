@@ -736,7 +736,7 @@
           '<div class="row" role="group" aria-label="Which rate prices our bids"><button type="button" data-factor="personal" aria-pressed="' + (s.ourFactor !== "room") + '">Personal</button>' +
           '<button type="button" data-factor="room" aria-pressed="' + (s.ourFactor === "room") + '">Room</button></div></div>' +
           '<p class="small muted num" style="margin-top:8px">Room rate, for reference: ours <span id="infl-room">' + inflRoomText + '</span> · market <span id="infl-market">' + pct(inf.market) +
-          "</span> · platform " + pct(inf.platform) + "</p>" +
+          "</span> · platform " + pct(inf.platform) + " (market and platform stay where the draft started)</p>" +
           '<p class="small muted num">$' + Math.round(inf.moneyLeft) + " left in the room · $" + Math.round(inf.valueLeft) + " of our value left above $" + minBidVal + " · " + inf.openSlots + " open slots</p>"
         : '<div class="row between" style="align-items:center"><span class="infl-line"><h3>Inflation</h3> ' + iBtn2("infl") + ' <span id="infl-room" class="' + ((usingPersonal ? inf.personal : inf.room) >= 1 ? "up" : "dn") + '">' + inflPctMain + '</span>' +
           (inflAtZero ? ' <span class="muted">No change yet</span>' : "") + '</span>' + inflTogBtn + '</div>') +
@@ -762,7 +762,7 @@
       h += '<div class="mb' + (t.id === s.me ? " me" : "") + '" data-team="' + t.id + '"><span class="who">' + esc(t.name) + (t.id === s.me ? " (me)" : "") +
         '</span><div class="bar"><i' + (low ? ' class="low"' : "") + ' style="width:' + Math.round(mb / top * 100) + '%"></i></div><span class="num" data-f="maxbid">$' + mb + "</span></div>";
     });
-    h += '</div><p class="small muted" style="margin-top:8px">Max bid = money left minus $' + minBid() + " for each other open slot. Orange cannot reach the selected player's market price now.</p></div>";
+    h += '</div><p class="small muted" style="margin-top:8px">Max bid = money left minus $' + minBid() + " for each other open slot. Orange cannot reach the selected player's market price.</p></div>";
 
     h += '<div class="card"><h3>Tier cliffs</h3><div id="cliffs">';
     C.tierCliffs(app.model, app.calc.derived.available).forEach(function (c) {
@@ -801,7 +801,7 @@
     });
     var DC = root.DraftCard, iBtn = DC ? DC.iBtn : function () { return ""; };
     h += '</div><div class="tw' + (opponentsOn() ? " opp-on" : "") + '"><table><thead><tr><th style="width:36px"></th><th>Player</th><th class="r">Bid to ' + iBtn("buy") + '</th><th class="r">Push to ' + iBtn("push") + '</th>' +
-      '<th class="r wide">Ours now</th><th class="r wide">Market now</th><th class="r wide">Platform now</th><th class="wide">T/F</th><th class="wide">Tier</th><th class="wide">Source</th>' +
+      '<th class="r wide">Ours now</th><th class="r wide">Market</th><th class="r wide">Platform</th><th class="wide">T/F</th><th class="wide">Tier</th><th class="wide">Source</th>' +
       (opponentsOn() ? '<th class="wide">Opp flags</th><th class="r wide">Room price</th>' : "") +
       '</tr></thead>' +
       '<tbody id="rows">' + rowsHtml() + "</tbody></table></div>";

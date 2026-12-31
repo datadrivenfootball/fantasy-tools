@@ -138,6 +138,7 @@ available players, and the three pre-draft price maps.
 | --- | --- |
 | Inflation factor | `(money left - $1 x open slots) / (value left)`, where value left is the sum of `price - $1` over the best available players who fill the open valued slots. Computed separately for ours, market and platform. Inflation = factor - 1. |
 | Inflated price | `$1 + (price - $1) x factor` |
+| Held factors | **Market and platform do not use live inflation on the board** (JEG-2311; Jeremy, 2026-12-31: "A"). `DraftCore.heldFactors` works out both factors once, with every keeper taken and nobody sold, and `state.heldFactors` holds them all draft. That reaches Consensus, Draft site, Should sell, rivals' limits, room heat and nominations. Ours, Bid to and the push floor's buy limit keep live inflation. A state without `heldFactors` (simulators, backtests) still inflates all three. Trade-off: these prices don't react if a room goes far off script. |
 | Max bid (per team) | `money left - $1 x (open slots - 1)` |
 | Walk-away | Our inflated price rounded down to whole dollars, capped at our max bid and at the best max bid among rivals who can roster him + $1 (no rival can force us past that). $1 when he is outside our priced pool but we have a slot; $0 when we have no slot. |
 | Push floor | Below. **What the board does today:** walk-aways use **personal inflation by default** (Jeremy, 2026-11-27: "Personal by default (Recommended)"); each row also carries `oursInflatedRoom`, the room-factor price, for reference, and `state.ourFactor = "room"` switches back. The push floor shown is **rule B** (Jeremy, 2026-11-27: "Roster value (Recommended)"): the buy limit, which the board shows as its own number, capped at the best rival max bid - $1. Rules A and C stay in `pushFloors()` for comparison and are not on the board. |
@@ -677,6 +678,8 @@ The tables above use the room factor (`ourFactor: "room"`). **With the
 default personal inflation** (since 2026-11-27): A holds $12 of the room's
 $50 surplus but 3 of its 8 open valued slots, so A's factor is
 12 / (40 x 3/8) = **0.8**; market prices stay on the room factor (1.25).
+On the board the market factor is held where the draft opened instead: $90 for
+12 spots is $78 spare over $40 of value, so **1.95** (P5 shows $30.25).
 Ours inflated = 1 + (ours - 1) x 0.8:
 
 | Player | Ours | Ours infl. (personal) | Room, for reference | Walk-away = buy limit | Push floor B |

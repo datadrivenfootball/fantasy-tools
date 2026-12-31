@@ -152,7 +152,7 @@
         cands.discovery.push({ key: k, pos: pos, play: "discovery",
           score: f.startingNeed - Math.abs(rankOf[k] - bandMid) / (starting + 1), open: minBid, stopAt: stopD, facts: facts,
           reason: plural(f.startingNeed, "rival needs", "rivals need") + " a " + pos + " starter; the room expects about " +
-            dollars(f.roomPrice) + ". His price reads the room's inflation before our targets come up. " + pushWords(row.pushFloor, minBid) });
+            dollars(f.roomPrice) + ". His price shows how freely the room is spending before our targets come up. " + pushWords(row.pushFloor, minBid) });
       }
     });
 
