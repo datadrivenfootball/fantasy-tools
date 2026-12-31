@@ -4,15 +4,16 @@ Jeremy, 2026-12-29: "the tool requires the ability to login, have multiple
 leagues, and to duplicate one league to the next so that preferences are
 copied over."
 
-**Status 2026-12-29:** foundation only. The migration is not applied and the
-page does not load `draft-account.js` yet. Signed out, nothing changes: links
-and localStorage work as before.
+**Status 2026-12-30:** the page is wired (sign-in, several leagues, Duplicate).
+Production had the table and the redirect address on 2026-12-29. Signed out,
+nothing changes: links and localStorage work as before, with no request.
 
 | Piece | Where |
 | --- | --- |
 | Client logic (no DOM, `fetch` passed in) | `app/draft/draft-account.js` |
+| The card, the line under the header, which copy is kept | `app/draft/draft-leagues.js` |
 | Table, policies, limits | `supabase/migrations/draft_leagues_20261229.sql`, rollback beside it in `rollbacks/` |
-| Tests (Node, and real Postgres for the policies) | `tests/test_draft_account.py` |
+| Tests (Node, and real Postgres for the policies) | `tests/test_draft_account.py`; the page, in a browser with a fake server: `tests/test_draft_leagues.py` |
 
 ## Sign-in: implicit email link, with a guard
 
@@ -41,15 +42,16 @@ script with access to the session.
   and the other-browser problem. It needs `{{ .Token }}` in the project's two
   email templates, which staging shares.
 
-## Switching it on (each needs Jeremy's yes)
+## Switched on
 
-1. Apply the migration after its high-risk review.
-2. Add the redirect address `https://ddf.galleryparkholdings.com/draft/` to
-   Auth, URL Configuration, Redirect URLs. **Before the page offers sign-in:**
-   for an address that is not listed, Supabase sends the tokens to the Site
-   URL instead, which is the staging page on github.io.
-3. Email: the built-in mailer reaches only the Supabase org's members, about
-   2 an hour. Enough for Jeremy; anyone else needs custom SMTP.
+1. The migration `draft_leagues_20261229` was applied to production on
+   2026-12-29.
+2. `https://ddf.galleryparkholdings.com/draft/` was added to Auth, Redirect
+   URLs, the same day. For an address that is not listed, Supabase sends the
+   tokens to the Site URL instead, which is the staging page on github.io.
+3. Still open: the built-in mailer reaches only the Supabase org's members,
+   about 2 an hour. Enough for Jeremy; anyone else needs custom SMTP. The page
+   says so when an email is refused.
 
 ## Who can do what
 
@@ -87,23 +89,44 @@ not listed.
 
 The name becomes the one given, or "<name> copy".
 
-## Page wiring (second pass)
+## The page
 
-- `index.html`, `build_draft_page.py` `PAGE_FILES`: load `draft-account.js`
-  after `draft-core.js`.
-- `init`: first, before the flags and `loadState` read the hash, call
-  `takeRedirect(location.hash)`; if found, `history.replaceState` to the page
-  address plus `clean`. After the first render, call `finishSignIn()`.
-- `hashchange`: the same `takeRedirect` check before the `#s=` check.
-- `saveLink`: after the localStorage write, and only for the newest save, call
-  `saver.push(app.state)` when a saved league is open. Do not wait for it.
-- `openLink`: a link opens as an unsaved draft: drop the saver, so it can not
-  overwrite the open league.
-- `loadState`: remember `{id, version, userId}` of the open league in
-  localStorage. On load, `get` it: if the versions match keep the local copy
-  and push it, otherwise ask which to keep.
-- League switcher: in the header, before Copy link, shown only when signed in.
-  Wait for the running save before switching.
-- Setup: a "Your leagues" card at the top of `setupHtml` with sign-in, then
-  the list with Open, Duplicate and Delete (through the existing `confirmed`
-  two-step). The conflict choice goes there and in the toast.
+- **Card:** "Your leagues", at the top of Setup. A button per league (the open
+  one is pressed), New league, Duplicate, and Delete for the open one. Two
+  leagues with one name also show when they were saved.
+- **Line under the header, once signed in:** the open league and whether it is
+  saved, on every screen but Setup. A problem stays in view while scrolling.
+  It replaces the header switcher planned here: the auction header has no
+  room for one, and the drawing has none.
+- **Results that come back later redraw only those two,** never the board, so a
+  save can't disturb what is being typed.
+- **Load:** `redirect()` runs first in `init` and in `hashchange`, before the
+  flags or the draft read the address. `begin(token)` runs before the first
+  save, `start()` after the first draw. Nothing waits for the account.
+
+### How a draft stays with its league
+
+| Stored | Where | Rule |
+| --- | --- | --- |
+| `ddf:draft:open` | sessionStorage, then localStorage | The league id, version and person, **with the token of the draft it belongs to**. Used only when that is the token being loaded, so tabs with different leagues can't cross |
+| `ddf:draft:unsaved:<key>` | localStorage, one per open draft | Written on every change the account has not confirmed. Goes only when the account has that exact draft, or the person presses Delete. Listed as "Only in this browser", to the person who made it only |
+
+Neither is written for someone who never signed in.
+
+### When the page asks
+
+| Case | What happens |
+| --- | --- |
+| Newer version in the account (another device or tab), and nothing here that is not saved | Does not ask. The newer copy opens, and the page says so |
+| Newer version in the account, and changes here that are not saved, found on a save, on load, or on coming back to the page after 30 seconds | "This page" or "Your account", each with its count and last player. The one not chosen is listed under "Only in this browser" |
+| Changed while signed out | The same question. By then the page may hold another league, so it is never sent unasked |
+| Changed, then the sign-in ran out | Sent after the next sign-in if the version is the same |
+| A draft from before signing in, or from a link | "Save it as a league". Opening a league first keeps it in the list |
+| Another account signs in | The draft becomes one of theirs only if they save it. The first person's unsaved copy waits for them |
+| Import into a saved league that has something in it | Asks before replacing it, unless it is the same league |
+| Sign out with unsaved changes | Asks. They stay in this browser |
+| Deleted on another device | Says so. This copy can be saved as a new league |
+| The browser can't keep a copy | The page does not move to another league |
+
+Failed saves try again after 20 seconds, when the connection is back, on the
+next change, or with "Try again".

@@ -115,7 +115,7 @@
     }
 
     function money(n) { return n === null ? "\u2013" : (n < 0 ? "\u2212$" : "$") + Math.abs(n); }
-    function gained(n) { return (n < 0 ? "\u2212$" : "+$") + Math.abs(n); }
+    function gained(n) { return Math.round(n) === 0 ? "even" : (n < 0 ? "\u2212$" : "+$") + Math.abs(Math.round(n)); }
 
     // ---- Rosters
     // measure: [name, short name on a phone, explainer]

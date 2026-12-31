@@ -31,12 +31,19 @@
 </div>
 <!-- JEG-1912: DD unit caption -->
 <p class="ddf-dd-caption">DDF value, worth $1 per <abbr title="1 DD = $1 of a $200 draft budget">DD</abbr> of a $200 draft budget</p></header>
+<div id="league-bar" hidden><p><b id="lg-bar-name"></b> <span id="lg-bar-state"></span></p><button type="button" id="lg-bar-go">Your leagues</button></div>
+<p id="league-live" class="sr" role="status"></p>
 <main id="app" aria-live="polite"><p class="muted">Loading draft data…</p></main>
 <div id="pop" role="tooltip" hidden></div>
 <dialog id="del" aria-labelledby="del-title" aria-describedby="del-text">
   <h2 id="del-title"></h2>
   <p id="del-text"></p>
   <div><button type="button" id="del-no">Keep it</button><button type="button" id="del-yes">Delete <kbd>Enter</kbd></button></div>
+</dialog>
+<dialog id="lg-ask" aria-labelledby="lg-ask-title" aria-describedby="lg-ask-text">
+  <h2 id="lg-ask-title"></h2>
+  <p id="lg-ask-text"></p>
+  <div><button type="button" id="lg-ask-no">Keep it</button><button type="button" id="lg-ask-yes">Delete <kbd>Enter</kbd></button></div>
 </dialog>
 <footer class="credits" id="credits"></footer>
 <dialog id="help">
@@ -57,6 +64,7 @@
 <script src="draft-engine.js"></script>
 <script src="draft-data.js"></script>
 <script src="draft-core.js"></script>
+<script src="draft-account.js"></script>
 <script src="draft-snake.js"></script>
 <script src="../v2/roster-paste.js"></script>
 <script src="../next/rosterparse.js"></script>
@@ -65,6 +73,7 @@
 <script src="analyst-paste.js"></script>
 <script src="auction-paste.js"></script>
 <script src="draft-tendencies.js"></script>
+<script src="draft-news.js"></script>
 <script src="draft-flags.js"></script>
 <script src="draft-nominations.js"></script>
 <script src="draft-card.js"></script>
@@ -73,6 +82,7 @@
 <script src="draft-drafted.js"></script>
 <script src="draft-keepers.js"></script>
 <script src="draft-rosters.js"></script>
+<script src="draft-leagues.js"></script>
 <script src="draft-app.js"></script>
 <script>DraftApp.init();</script>
 </body>

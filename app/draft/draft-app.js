@@ -22,6 +22,7 @@
   var Dr = null; // the auction's Drafted screen (draft-drafted.js), made in init()
   var Ke = null; // the Keepers card on Setup (draft-keepers.js), made in init()
   var Ro = null; // Rosters, and the auction's My roster (draft-rosters.js), made in init()
+  var Le = null; // Your leagues: sign-in and saved leagues (draft-leagues.js), made in init()
   var doc = root.document;
   var ROW_LIMIT = 150;
   var POSITIONS = ["ALL", "QB", "RB", "WR", "TE", "K", "DST"];
@@ -35,7 +36,9 @@
     tend: { paste: "", label: "", read: null }, heat: null, flags: null, noms: null, opp: null,
     seats: null, // snake: which pick each player holds (DraftCore.snakeSeats)
     snakeCalc: null, snakeMsg: null, snakeAsk: null, leagueDraft: null, inflOpen: null,
-    buyer: null }; // buyer: team index chosen in "Sold to", before the sale is saved
+    buyer: null, // buyer: team index chosen in "Sold to", before the sale is saved
+    injuryAsked: false, // the injury history is asked for once per page
+    injuryStatus: null }; // Map<number, entry> from DraftNews.loadInjuryStatus, or null until loaded
 
   // Rank delta that marks a player target or fade (JEG-1678, 2026-12-10: A).
   var ANALYST_THRESHOLD = 20;
@@ -92,18 +95,20 @@
     ]).then(function (got) { app.bundle = got[0]; app.lineup = got[1]; });
   }
 
+  // -> the link token the draft came from, or null
   function loadState(opts) {
-    if (opts.state) { app.state = C.normalizeState(opts.state); return Promise.resolve(); }
+    if (opts.state) { app.state = C.normalizeState(opts.state); return Promise.resolve(null); }
     var stored = store(function (s) { return s.getItem(STORE_KEY); });
     return C.decodeLink(root.location.hash).then(function (fromLink) {
       if (fromLink && !fromLink.error) { app.state = fromLink; return null; }
       if (fromLink && fromLink.error) app.linkError = fromLink.error;
       return stored ? C.decodeLink(stored) : null;
     }).then(function (fromStore) {
-      if (app.state) return;
-      if (fromStore && !fromStore.error) { app.state = fromStore; return; }
+      if (app.state) return (/(?:^#|&)s=([^&]*)/.exec(root.location.hash) || [])[1];
+      if (fromStore && !fromStore.error) { app.state = fromStore; return stored; }
       app.state = C.newState(C.defaultLeague());
       app.view = "setup";
+      return null;
     });
   }
 
@@ -273,8 +278,9 @@
       app.token = token;
       try { root.history.replaceState(null, "", linkUrl()); } catch (e) { /* sandboxed frame */ }
       store(function (s) { s.setItem(STORE_KEY, token); });
+      Le.saved();
       return token;
-    }, function () { if (seq === saveSeq) app.token = null; return null; });
+    }, function () { if (seq === saveSeq) { app.token = null; Le.saved(); } return null; });
     return latestSave();
   }
 
@@ -413,7 +419,8 @@
   }
 
   function applyLeague(league, message) {
-    if (app.state.picks.length && !confirmed("league", "Loading a league clears the " + app.state.picks.length + (isSnakeDraft() ? " picks" : " sales") + (keepersToo() ? ", keepers included," : "") + " recorded so far.")) return;
+    var ask = [app.state.picks.length ? "Loading a league clears the " + app.state.picks.length + (isSnakeDraft() ? " picks" : " sales") + (keepersToo() ? ", keepers included," : "") + " recorded so far." : "", Le.importWarning(league)].filter(Boolean).join(" ");
+    if (ask && !confirmed("league", ask)) return;
     var overrides = app.state.overrides, tend = app.state.tend, old = app.state;
     app.state = C.newState(league);
     app.state.overrides = overrides;
@@ -518,7 +525,9 @@
     var myMaxBid = Math.max(0, Math.round(app.calc.board.maxBids[app.state.me]));
 
     // The field above already shows his name; this heading is for screen readers.
-    h += '<div class="ans"><h2 class="sr" id="block-name">' + esc(p.name) + "</h2>";
+    var injCard = injuryFlagHtml(app.sel);
+    h += '<div class="ans"><h2 class="sr" id="block-name">' + esc(p.name) + "</h2>" +
+      (injCard ? '<p class="inj-line">' + injCard + "</p>" : "");
 
     // Line 1, the verdict: Bid to against Should sell.
     var verdict;
@@ -609,7 +618,7 @@
     var room = gone.length ? Math.max(4, 6 - gone.length) : 7;
     for (i = 0; i < avail.length && live.length < room; i += 1) {
       k = avail[i];
-      if (!q || has(player(k).name, q)) live.push({ value: k, name: player(k).name, note: player(k).pos + " " + (player(k).team || "") + (snake ? "" : " \u00b7 bid to $" + app.calc.rows[k].buyLimit) });
+      if (!q || has(player(k).name, q)) live.push({ value: k, name: player(k).name, note: player(k).pos + " " + (player(k).team || "") + (snake ? "" : " \u00b7 Bid to $" + app.calc.rows[k].buyLimit) });
     }
     return live.concat(gone.slice(0, Math.max(0, 6 - live.length)).map(function (pk) {
       return { gone: true, name: player(pk[0]).name, note: player(pk[0]).pos + " " + (player(pk[0]).team || "") + " \u00b7 " + (C.isKeeper(pk) ? "kept" : "drafted") + " by " + (pk[1] === app.state.me ? "you" : teamLabel(pk[1])) + (snake ? (snakePickOf(pk[0]) ? " at " + snakePickOf(pk[0]) : "") : ", $" + pk[2]) };
@@ -682,7 +691,7 @@
         : sig === "fade" ? '<span class="tf-f" title="Fade: we rank them lower">▼F</span>' : "";
       h += '<tr data-key="' + esc(k) + '" aria-selected="' + (k === app.sel) + '">' +
         '<td><button type="button" class="nom-row-btn" data-nom="' + esc(k) + '" title="Nominate ' + esc(p.name) + '">\u25b6</button></td>' +
-        '<td class="nm"><b>' + esc(p.name) + '</b> <span class="pos">' + esc(r.pos) + '</span> <span class="src">' + esc(p.team || "") + "</span>" + (withOpp ? oppPhoneBadges(k) : "") + "</td>" +
+        '<td class="nm"><b>' + esc(p.name) + '</b>' + injuryFlagHtml(k) + ' <span class="pos">' + esc(r.pos) + '</span> <span class="src">' + esc(p.team || "") + "</span>" + (withOpp ? oppPhoneBadges(k) : "") + "</td>" +
         '<td class="r walk" data-f="walk">' + bidCell(r.buyLimit) + "</td>" +
         '<td class="r num" data-f="push">' + bidCell(r.pushFloor) + "</td>" +
         '<td class="r num wide" data-f="ours">' + money(priceNow(r.oursInflated)) + "</td>" +
@@ -847,7 +856,7 @@
       var spread = ours != null && mkt != null ? ours - mkt : null;
       var ovr = s.overrides[k] != null, sold = app.calc.derived.sold[k];
       var val = m.values[k];
-      h += '<tr data-key="' + esc(k) + '"><td class="num muted">' + (i + 1) + '</td><td class="nm"><b>' + esc(p.name) + '</b> <span class="pos">' + esc(m.pos[k]) + '</span> <span class="src">' + esc(p.team || "") +
+      h += '<tr data-key="' + esc(k) + '"><td class="num muted">' + (i + 1) + '</td><td class="nm"><b>' + esc(p.name) + '</b>' + injuryFlagHtml(k) + ' <span class="pos">' + esc(m.pos[k]) + '</span> <span class="src">' + esc(p.team || "") +
         (!sold ? "" : s.snake ? " · " + (isKept(k) ? "kept " : "drafted ") + esc(snakePickOf(k)) + " by " + esc(teamLabel(sold[0])) : " · sold $" + sold[1]) + "</span></td>" +
         '<td class="r num" data-f="ours"><b>' + money1(ours) + '</b></td><td class="r num" data-f="market">' + money1(mkt) + '</td><td class="r num" data-f="platform">' + money1(plat) + "</td>" +
         '<td class="r num ' + (spread == null ? "" : spread >= 0.5 ? "up" : spread <= -0.5 ? "dn" : "") + '" data-f="spread">' + (spread == null ? "–" : (spread >= 0 ? "+" : "−") + Math.abs(spread).toFixed(1)) + "</td>" +
@@ -965,7 +974,7 @@
 
   function setupHtml() {
     var s = app.state, lg = s.league, su = app.setup, teams = app.calc.derived.teams, snake = isSnakeDraft();
-    var h = '<div class="grid2 g-wide"><div class="stack">' + snakeSetupHtml();
+    var h = Le.html() + '<div class="grid2 g-wide"><div class="stack">' + snakeSetupHtml();
     h += '<div class="card stack"><h2>1. Your league</h2><p class="small muted">Paste a league link or ID from Sleeper or ESPN and the tool reads teams, ' + (snake ? "" : "budgets, ") + 'roster slots and scoring. Nothing is sent anywhere but the platform\'s own public address. It never asks for a password, cookie or token.</p>' +
       '<div class="row"><input type="text" id="league-ref" placeholder="League link or ID" aria-label="League link or ID" style="flex:1 1 220px" value="' + esc(su.ref) + '">' +
       '<button type="button" class="primary" data-act="fetch-league">Get league</button></div>';
@@ -1010,7 +1019,7 @@
     }
 
     h += Ke.html();
-    h += '<div class="card stack"><h2>4. Save and reopen</h2><p class="small muted">The whole draft is in the link: league, ' + (snake ? "draft order, every pick" : "budgets, every sale") + ' and every override. Copy it any time; opening it restores this exact state. Nothing is stored on a server.</p>' +
+    h += '<div class="card stack"><h2>4. Save and reopen</h2><p class="small muted">The whole draft is in the link: league, ' + (snake ? "draft order, every pick" : "budgets, every sale") + ' and every override. Copy it any time; opening it restores this exact state. ' + (Le.signedIn() ? "Leagues you save are also in your account." : "Nothing is stored on a server.") + '</p>' +
       '<div class="row"><button type="button" class="primary" data-act="copy-link">Copy link</button><button type="button" data-act="reset-draft">Clear all ' + (snake ? "picks" : "sales") + '</button></div>' +
       '<div class="row"><input type="text" id="open-link" placeholder="Paste a saved link" aria-label="Paste a saved link" style="flex:1 1 220px" value="' + esc(su.link) + '"><button type="button" data-act="open-link">Open</button></div>' +
       (su.linkMsg ? '<p class="' + (su.linkOk ? "note" : "warn") + '" id="link-msg" role="status">' + esc(su.linkMsg) + "</p>" : "") +
@@ -1232,7 +1241,7 @@
       '<p class="small muted">Paid vs market: what this league paid against this season\'s market at the same position rank. Prior: the same, shrunk toward market while past sales are few (n / (n + 4)). ' +
       "This draft: what this room has paid against the opponent model's expected price so far, and how many sales. Heat now: the multiplier on the room's expected price for that band (within a band, a player's tier can move it further). " +
       "From history: the share of the heat still coming from past auctions. The board card's league-history note disappears once the draft settles (" + T.SETTLED_TOTAL + " sales, or " + T.SETTLED_AT_POS + " at a position). " +
-      "Heat changes only the room's expected price; walk-away, push floor and buy limit do not use it.</p>";
+      "Heat changes only the room's expected price; our prices, Bid to and Push to do not use it.</p>";
     return h + "</div>";
   }
   // The board card's league-history note for one player, until the draft settles.
@@ -1251,9 +1260,86 @@
   }
   function E() { return root.DraftEngine; }
 
+  // -------------------------------------- injury flag (JEG-1675, Part 2)
+  // Gated by ?beta=news. Display only; never touches prices, state or engine.
+
+  // Returns the pricing date (YYYY-MM-DD) for a player's ours source.
+  // Source order mirrors the engine: Vegas > projections > market.
+  // Manual overrides adjust the DDF Value but not the data source, so the
+  // same date applies. Pasted analyst signals affect target/fade, not ours
+  // price, so the same date applies. Returns null when the source is unknown
+  // or the player is unpriced (no flag will show).
+  function pricingDateFor(key) {
+    var src = app.model && app.model.prices && app.model.prices.source && app.model.prices.source[key];
+    var asOf = (app.bundle && app.bundle.asOf) || {};
+    if (src === "vegas") return asOf.vegas || null;
+    // Two inputs price him: the older one decides, as in D.staleness().
+    if (src === "vegas+proj") return asOf.vegas && asOf.projections ? (asOf.vegas < asOf.projections ? asOf.vegas : asOf.projections) : null;
+    if (src === "proj") return asOf.projections || null;
+    if (src === "market") return asOf.pullDate || null;
+    return null;
+  }
+
+  // "YYYY-MM-DD" -> "Dec 28". Read and shown as UTC, so every reader sees the
+  // stored day whatever their own time zone.
+  function fmtMonthDay(iso) {
+    if (!iso || typeof iso !== "string") return "";
+    var d = new Date(iso + "T12:00:00Z");
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  }
+
+  function newsOn() { return !!(app.flags && app.flags.isOn("news") && root.DraftNews); }
+
+  // Loads the injury history once, the first time the page is drawn with the
+  // news flag on: at start, or when a saved link turns it on. A failed or slow
+  // load leaves the board working with no flags and no uncaught error.
+  // On arrival it fills the places injuryFlagHtml() held open instead of
+  // redrawing, so typed text, focus and scroll stay as they are.
+  function loadInjuries() {
+    if (app.injuryAsked || !newsOn()) return;
+    app.injuryAsked = true;
+    root.DraftNews.loadInjuryStatus().then(function (map) {
+      app.injuryStatus = map;
+      Array.prototype.forEach.call(doc.querySelectorAll("[data-inj]"), function (el) {
+        el.outerHTML = injuryFlagHtml(el.getAttribute("data-inj"));
+      });
+    }).catch(function (err) {
+      if (root.console) root.console.warn("[draft-news] injury load failed:", err);
+    });
+  }
+
+  // Returns the HTML fragment for the injury flag (or "" when nothing to show).
+  // Only "changed" results show; "unknown" and "unchanged" return "".
+  // Keys that are not pure integers (fp:xxx, espn:xxx) can't match the injury
+  // DB (bigint player_key) and also return "".
+  function injuryFlagHtml(key) {
+    if (!newsOn()) return "";
+    var numKey = Number(key);
+    if (!isFinite(numKey) || String(numKey) !== String(key)) return "";
+    if (!app.injuryStatus) return '<span data-inj="' + numKey + '"></span>'; // filled by loadInjuries()
+    var entry = app.injuryStatus.get(numKey);
+    var rows = entry ? entry.rows : null;
+    var pd = pricingDateFor(key);
+    var chk = root.DraftNews.checkInjuryChange(rows, pd);
+    if (chk.result !== "changed") return "";
+    // A cleared status names the old one: most players who come back were
+    // Questionable or Out, not on IR.
+    var label = (chk.after === null ? "No longer " + chk.before : chk.after) + " since " + fmtMonthDay(chk.changeDate);
+    return ' <span class="tag warn inj-flag">' + esc(label) + "</span>";
+  }
+
   // -------------------------------------- nominations (JEG-1676, Phase 2)
   // Top three nomination suggestions, each labeled with its play
   // (draft-nominations.js). Only with ?beta=nominations.
+  // A suggestion's second price, by the name the board gives that number: Bid to
+  // on a player we want, Push to on one we don't. An endgame play opens at the
+  // winning bid, and a player with no push price has none to show.
+  function stopWords(x) {
+    if (x.play === "endgame") return "";
+    if (x.play === "uncontested") return " \u00b7 Bid to " + money(x.stopAt);
+    return x.facts.pushFloor == null ? "" : " \u00b7 Push to " + money(x.facts.pushFloor);
+  }
   function nominationsOn() { return !!(app.flags && app.flags.isOn("nominations") && N); }
   function nominations() {
     var es = C.engineState(app.state, app.model, app.calc.derived);
@@ -1270,10 +1356,10 @@
     h += '<ol class="noms">';
     r.suggestions.forEach(function (x) {
       var up = x.key === app.sel, p = player(x.key);
-      h += '<li data-play="' + x.play + '"><div><b>' + esc(p.name) + '</b> <span class="pt">' + esc(x.pos + (p.team ? " " + p.team : "")) + "</span>" +
-        '<div class="terms"><span class="play">' + esc(x.label) + "</span>" + iBtn3("nom-" + x.play) + " open " + money(x.open) + " \u00b7 stop " + money(x.stopAt) + "</div></div>" +
-        '<button type="button" class="up1" data-nom="' + esc(x.key) + '"' + (up ? ' aria-pressed="true"' : "") + ">" + (up ? "Up now" : "Nominate") + "</button>" +
-        '<div class="small muted">' + esc(x.reason) + "</div></li>";
+      h += '<li data-play="' + x.play + '"><div><b>' + esc(p.name) + '</b>' + injuryFlagHtml(x.key) + ' <span class="pt">' + esc(x.pos + (p.team ? " " + p.team : "")) + "</span>" +
+        '<div class="small muted">' + esc(x.reason) + "</div>" +
+        '<div class="terms"><span class="play">' + esc(x.label) + "</span>" + iBtn3("nom-" + x.play) + " open " + money(x.open) + stopWords(x) + "</div></div>" +
+        '<button type="button" class="up1" data-nom="' + esc(x.key) + '"' + (up ? ' aria-pressed="true"' : "") + ">" + (up ? "Up now" : "Nominate") + "</button></li>";
     });
     return h + "</ol></div>";
   }
@@ -1294,9 +1380,9 @@
   function oppBadgeHtml(flags, words) {
     var f = flags || {};
     var out = "";
-    if (f.bid)         out += '<span class="opp-bid"' + (words ? "" : ' role="img" aria-label="Bid"') + ' title="Bid: our walk-away is at least $2 above the cost to win (best rival limit\u00a0+\u00a0$1)">'         + (words ? "Bid"         : "B") + "</span>";
+    if (f.bid)         out += '<span class="opp-bid"' + (words ? "" : ' role="img" aria-label="Bid"') + ' title="Bid: our price is at least $2 above the cost to win (best rival limit\u00a0+\u00a0$1)">'         + (words ? "Bid"         : "B") + "</span>";
     if (f.uncontested) out += '<span class="opp-unc"' + (words ? "" : ' role="img" aria-label="Uncontested"') + ' title="Uncontested: at most one rival with money who needs a starter at this position">'                     + (words ? "Uncontested" : "U") + "</span>";
-    if (f.drain)       out += '<span class="opp-drn"' + (words ? "" : ' role="img" aria-label="Drain"') + ' title="Drain: two or more rivals willing to outbid our walk-away who need a starter here">'                  + (words ? "Drain"       : "D") + "</span>";
+    if (f.drain)       out += '<span class="opp-drn"' + (words ? "" : ' role="img" aria-label="Drain"') + ' title="Drain: two or more rivals who need a starter here look willing to outbid us">'                  + (words ? "Drain"       : "D") + "</span>";
     if (f.scarcity)    out += '<span class="opp-sca"' + (words ? "" : ' role="img" aria-label="Scarcity"') + ' title="Scarcity: rivals needing a starter at this position outnumber players left in the top remaining tier">' + (words ? "Scarcity"    : "S") + "</span>";
     return out;
   }
@@ -1309,7 +1395,7 @@
     var f = row ? row.flags : {};
     var clearing = row && row.clearing != null ? money(row.clearing) : "";
     var priceHtml = (row && row.cheapRoom != null)
-      ? '<span class="opp-cheap" title="Cheap room: our walk-away exceeds this clearing price by $2 or more">' + clearing + "</span>"
+      ? '<span class="opp-cheap" title="Cheap room: our price exceeds this clearing price by $2 or more">' + clearing + "</span>"
       : clearing;
     return '<td class="wide opp-flags">' + oppBadgeHtml(f, true) + '</td>' +
            '<td class="wide r opp-room">' + priceHtml + '</td>';
@@ -1580,7 +1666,9 @@
         : rec.ourPick ? "We pick at " + pickLabel(rec.ourPick) + ", after " + plural(rec.picksBefore, "more pick") + "." : "We have no picks left.") + "</span></span></div>";
     if (!app.sel) return h + '<p class="muted">No players left on the board.</p><div class="snake-act">' + undoBtn + "</div>" + snakeToast();
     var p = player(app.sel), rank = snakeRank(app.sel), ours = app.model.prices.ours[app.sel], tier = app.model.tiers[app.sel];
-    h += '<div class="row between"><div><div class="name" id="block-name">' + esc(p.name) + '</div><div class="small muted"><span class="pos">' + esc(app.model.pos[app.sel]) + "</span> " +
+    h += '<div class="row between"><div><div class="name" id="block-name">' + esc(p.name) + '</div>' +
+      injuryFlagHtml(app.sel) +
+      '<div class="small muted"><span class="pos">' + esc(app.model.pos[app.sel]) + "</span> " +
       esc(p.team || "") + (p.bye ? " · bye " + p.bye : "") + " · ours <b id=\"block-ours\">" + money1(ours) + "</b>" + (rank == null ? "" : " · market rank " + rank) + "</div></div>" +
       (tier ? '<span class="tier">T' + tier + "</span>" : "") + "</div>";
     return h + '<div class="snake-act"><button type="button" class="primary" id="snake-pick" data-pick="' + esc(app.sel) + '">Pick for ' + esc(snakeTeam(team)) + "<kbd>Enter</kbd></button>" + undoBtn + "</div>" + snakeToast();
@@ -1593,7 +1681,7 @@
     var gone = {};
     if (!rec.onClock) rec.rows.forEach(function (r) { gone[r.key] = r.pGone; });
     rec.recs.forEach(function (r) {
-      h += '<li><button type="button" class="nom" data-nom="' + esc(r.key) + '"><b>' + esc(player(r.key).name) + '</b> <span class="pos">' + esc(r.pos) + '</span> <span class="num">' + money1(app.model.prices.ours[r.key]) + "</span></button>" +
+      h += '<li><button type="button" class="nom" data-nom="' + esc(r.key) + '"><b>' + esc(player(r.key).name) + '</b>' + injuryFlagHtml(r.key) + ' <span class="pos">' + esc(r.pos) + '</span> <span class="num">' + money1(app.model.prices.ours[r.key]) + "</span></button>" +
         '<p class="small muted">' + (r.value > 0 ? esc(r.reason) : "No draft value of ours. Market rank " + r.rank + ".") + (rec.onClock ? "" : " " + Math.round(gone[r.key] * 100) + "% chance he goes before " + pickLabel(rec.ourPick) + ".") + "</p></li>";
     });
     return h + "</ol>" + (rec.onClock ? "" : '<p class="small muted">These can change before our pick.</p>') + "</div>";
@@ -1618,7 +1706,7 @@
     return keys.map(function (k) {
       var p = player(k), r = byKey[k], tier = app.model.tiers[k], rank = snakeRank(k), sig = app.analystSignals[k];
       return '<tr data-key="' + esc(k) + '" aria-selected="' + (k === app.sel) + '">' +
-        '<td class="nm"><b>' + esc(p.name) + '</b> <span class="pos">' + esc(app.model.pos[k]) + '</span> <span class="src">' + esc(p.team || "") + "</span>" +
+        '<td class="nm"><b>' + esc(p.name) + '</b>' + injuryFlagHtml(k) + ' <span class="pos">' + esc(app.model.pos[k]) + '</span> <span class="src">' + esc(p.team || "") + "</span>" +
         (sig === "target" ? ' <span class="tf-t" title="Target: we rank them higher">▲T</span>' : sig === "fade" ? ' <span class="tf-f" title="Fade: we rank them lower">▼F</span>' : "") + "</td>" +
         '<td class="r num" data-f="ours">' + money1(app.model.prices.ours[k]) + "</td>" +
         '<td class="r num wide" data-f="rank">' + (rank == null ? "–" : rank) + "</td>" +
@@ -1790,7 +1878,7 @@
     pick.textContent = "Pick " + (app.state.picks.length - kept + 1) + " of " + (total - kept);
     var row = app.sel ? app.calc.rows[app.sel] : null;
     up.classList.toggle("none", !row);
-    up.textContent = row ? "Up now: " + player(app.sel).name + " \u00b7 bid to $" + row.buyLimit : "No one is up";
+    up.textContent = row ? "Up now: " + player(app.sel).name + " \u00b7 Bid to $" + row.buyLimit : "No one is up";
   }
   function render() {
     var main = $("app");
@@ -1820,6 +1908,7 @@
     if (focusId && app.view === "setup" && /^kp[cx]?-/.test(focusId) && $(focusId)) {
       if (focusId === "kp-paste") $(focusId).focus({ preventScroll: true }); else root.DraftCard.focusQuietly($(focusId));
     }
+    if (focusId && /^lg-/.test(focusId)) Le.focus(focusId);
     if (focusId && app.view === "setup" && /^set-/.test(focusId) && $(focusId)) root.DraftCard.focusQuietly($(focusId));
     if (focusId && app.view === "setup" && /^(t[ngb]-|teams-)/.test(focusId)) {
       var back = $(focusId) || (/^teams-(undo|read|ask)/.test(focusId) ? $("teams-read") : null);
@@ -1830,6 +1919,7 @@
       credits.textContent = [(app.bundle.season ? app.bundle.season + " data." : "")].concat(app.bundle.credits || [])
         .concat(app.fixedModel ? [] : ["Projections: FantasyPros (fantasypros.com)", "Season props: DraftKings and FanDuel lines"]).filter(Boolean).join(" · ");
     }
+    loadInjuries();
   }
 
   function fatal(err) {
@@ -1861,10 +1951,17 @@
   // The link's flags replace the page's; a link that cannot be read changes
   // nothing. keepFlags: a link without flags leaves the page's as they are.
   function openLink(text, keepFlags) {
-    return C.decodeLink(text).then(function (st) {
+    // The newest change to the draft being left is saved first.
+    return C.decodeLink(text).then(function (st) { return latestSave().then(function () { return st; }); }).then(function (st) {
       if (!st || st.error) {
         app.setup.linkMsg = !st ? "No saved draft found in that text." : st.error === "checksum" ? "That link is cut off or mistyped (its check does not match). Copy it again." : "That link could not be read.";
         app.setup.linkOk = false; render(); return null;
+      }
+      var stays = Le.linkOpened(st);
+      if (stays) {
+        app.setup.linkMsg = stays; app.setup.linkOk = false;
+        if (app.token) root.history.replaceState(null, "", linkUrl()); // the address may already hold the other link
+        setView("setup"); render(); return null;
       }
       var beta = F ? F.betaFromLink(text) : null;
       if (F && !(keepFlags && beta === null)) app.flags = F.fromQuery(beta);
@@ -1876,6 +1973,19 @@
     });
   }
 
+  // Another draft takes this one's place (draft-leagues.js): nothing typed,
+  // pasted or asked about the old one carries over. A league still being
+  // fetched sees that app.setup is not its own any more and stops.
+  function replaceDraft(st) {
+    app.state = st;
+    app.setup = { ref: "", msg: null, url: null, paste: "", read: null, link: "" };
+    app.tend = { paste: "", label: "", read: null };
+    app.sel = null; app.bid = ""; app.buyer = null; app.q = ""; pending.key = null;
+    app.toast = app.linkError = app.leagueDraft = app.snakeMsg = null;
+    rebuild();
+    return commit();
+  }
+
   function fetchLeague() {
     var L = root.DraftLeague, su = app.setup;
     su.ref = $("league-ref") ? $("league-ref").value : su.ref;
@@ -1884,6 +1994,7 @@
     if (!ref) { su.ok = false; su.url = null; su.msg = "That does not look like a Sleeper, ESPN or Yahoo league link or ID."; render(); return Promise.resolve(); }
     su.ok = true; su.msg = "Reading the league from " + ref.platform + "…"; su.url = null; render();
     return L.load(ref).then(function (res) {
+      if (su !== app.setup) return; // another draft was opened meanwhile
       if (res.ok) {
         su.ok = true; su.msg = "Read " + res.league.name + ": " + res.league.teams.length + " teams, " + (isSnakeDraft() ? "" : "$" + res.league.budget + " budget, ") + (res.league.scoringLabel || "") + "." +
           (res.season && Number(res.season) !== new Date().getFullYear() ? " These are its " + res.season + " settings." : "") + " Check the settings below.";
@@ -2141,6 +2252,7 @@
     Dr.bind();
     Ke.bind();
     Ro.bind();
+    Le.bind();
     doc.addEventListener("click", onClick);
     doc.addEventListener("input", onInput);
     doc.addEventListener("change", onChange);
@@ -2150,7 +2262,8 @@
       if (e.target && e.target.id === "analyst-paste") saveLink();
     });
     root.addEventListener("hashchange", function () {
-      var token = /(?:^#|&)s=([^&]*)/.exec(root.location.hash);
+      var signIn = Le.redirect(), token = /(?:^#|&)s=([^&]*)/.exec(root.location.hash);
+      if (signIn) { setView("setup"); Le.finish(); if (!token && app.token) root.history.replaceState(null, "", linkUrl()); }
       // Only the fragment changed, so the page's own ?beta= still applies.
       if (token && token[1] !== app.token) openLink(root.location.hash, true);
     });
@@ -2163,15 +2276,19 @@
     if (!Dr) Dr = root.DraftDrafted.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems });
     if (!Ke) Ke = root.DraftKeepers.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems, shared: Dr.shared, pickLabel: pickLabel });
     if (!Ro) Ro = root.DraftRosters.create({ app: app, esc: esc, player: player, render: render, pickLabel: pickLabel, clash: function () { return snakeClash(app.seats) !== -1; } });
+    if (!Le) Le = root.DraftLeagues.create({ app: app, esc: esc, player: player, plural: plural, latest: latestSave, replace: replaceDraft, setView: setView, beta: currentBeta,
+      setBeta: function (text) { app.flags = F.fromQuery(text); recompute(); render(); saveLink(); } });
+    Le.redirect(); // first: a sign-in link's tokens leave the address before anything reads it
     // Flags in the fragment (a preview link) win over ?beta=.
     var fragBeta = F && root.location ? F.betaFromLink(root.location.hash) : null;
     app.flags = F && root.location ? F.fromQuery(fragBeta !== null ? fragBeta : new URLSearchParams(root.location.search).get("beta")) : null;
     bind();
-    app.ready = loadData(o).then(function () { return loadState(o); }).then(function () {
+    app.ready = loadData(o).then(function () { return loadState(o); }).then(function (token) {
+      Le.begin(token);
       rebuild();
       render();
       return saveLink();
-    }).then(function () { return app; }, fatal);
+    }).then(function () { Le.start(); return app; }, fatal);
     DraftApp.ready = app.ready;
     return app.ready;
   }

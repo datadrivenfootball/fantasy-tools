@@ -106,13 +106,12 @@ class NominationsPage(unittest.TestCase):
             self.assertNotIn('id="nominations"', got[1]["app"])
 
     def test_flag_on_only_adds_the_panel(self):
-        # With nominations off (but opponents+snake on) vs nominations on (all DEFAULT_ON):
+        # With nominations off (every other default on) vs nominations on (all DEFAULT_ON):
         # stripping the nominations panel makes the two pages byte-identical.
-        # Use ?beta=none,opponents,snake (or equivalently ?beta=none,snake,opponents) so that
-        # opponents and snake are on in both pages; only nominations differs.
+        # ?beta=none,opponents,snake,news keeps the others on in both pages; only nominations differs.
         strip = """async () => { await DraftApp.app.saving; const c = document.querySelector('#app').cloneNode(true);
           const n = c.querySelector('#nominations'); if (n) n.remove(); return c.innerHTML; }"""
-        off, on = self.open("?beta=none,opponents,snake"), self.open()
+        off, on = self.open("?beta=none,opponents,snake,news"), self.open()
         self.assertFalse(off.is_visible("#nominations"))
         self.assertTrue(on.is_visible("#nominations"))
         for _ in range(2):

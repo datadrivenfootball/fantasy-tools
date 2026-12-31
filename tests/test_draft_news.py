@@ -344,5 +344,67 @@ class BuildMap(unittest.TestCase):
         self.assertIsNone(out["5"]["rows"][0]["injuryStatus"])
 
 
+# ---------------------------------------------------------------------------
+# Display-readiness (Part 2, JEG-1675): what the page layer receives
+# ---------------------------------------------------------------------------
+
+class CheckInjuryChangeDisplayReadiness(unittest.TestCase):
+    """The pure function returns raw data; the page is responsible for
+    HTML-escaping. These tests confirm the shape of the data the display
+    layer will receive."""
+
+    def test_hostile_status_returned_raw(self):
+        """injury_status may contain arbitrary text; the pure function does
+        not escape it. The page (injuryFlagHtml) calls esc() before inserting."""
+        rows = json.dumps([
+            {"snapshotDate": "2026-10-15", "injuryStatus": None},
+            {"snapshotDate": "2026-10-20", "injuryStatus": "<script>alert(1)</script>"},
+        ])
+        r = _check(rows, "2026-10-15")
+        self.assertEqual(r["result"], "changed")
+        self.assertEqual(r["after"], "<script>alert(1)</script>")
+
+    def test_recovery_after_is_null(self):
+        """A recovery (Out -> null) gives result 'changed' with after: null so
+        the page can render 'No longer Out since <date>'."""
+        rows = json.dumps([
+            {"snapshotDate": "2026-10-15", "injuryStatus": "Out"},
+            {"snapshotDate": "2026-10-20", "injuryStatus": None},
+        ])
+        r = _check(rows, "2026-10-15")
+        self.assertEqual(r["result"], "changed")
+        self.assertIsNone(r["after"])
+
+    def test_changed_always_has_change_date(self):
+        """'changed' always has a non-null changeDate so the page can render
+        'since <date>'."""
+        rows = json.dumps([
+            {"snapshotDate": "2026-10-15", "injuryStatus": None},
+            {"snapshotDate": "2026-11-01", "injuryStatus": "Doubtful"},
+        ])
+        r = _check(rows, "2026-10-15")
+        self.assertEqual(r["result"], "changed")
+        self.assertEqual(r["changeDate"], "2026-11-01")
+        self.assertIsNotNone(r["changeDate"])
+
+    def test_unknown_has_no_change_date(self):
+        """'unknown' gives no changeDate and no before/after."""
+        r = _check("[]", "2026-10-15")
+        self.assertEqual(r["result"], "unknown")
+        self.assertIsNone(r["changeDate"])
+        self.assertIsNone(r["before"])
+        self.assertIsNone(r["after"])
+
+    def test_unchanged_has_no_change_date(self):
+        """'unchanged' gives no changeDate."""
+        rows = json.dumps([
+            {"snapshotDate": "2026-10-15", "injuryStatus": "Questionable"},
+            {"snapshotDate": "2026-10-20", "injuryStatus": "Questionable"},
+        ])
+        r = _check(rows, "2026-10-15")
+        self.assertEqual(r["result"], "unchanged")
+        self.assertIsNone(r["changeDate"])
+
+
 if __name__ == "__main__":
     unittest.main()

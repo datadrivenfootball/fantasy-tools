@@ -37,10 +37,10 @@
 //     player, so the client does not re-filter; it just stores what it gets.
 //   - Two sleeper_ids may share a player_key; the view resolves that by picking
 //     the smallest sleeper_id on ties. The JS sees only player_key.
-//   - The season projections were pulled 2026-09-11, before the history starts
-//     (first row: 2026-10-09). pricingDate before the player's first row ->
+//   - The season projections (2026-10-05) and Vegas lines (2026-09-12) are from
+//     before the history starts (first row: 2026-10-09). pricingDate before the player's first row ->
 //     result "unknown" (not "new"; we cannot prove a change, only an absence).
-//   - The page does NOT load this module yet (part 1 of 2).
+//   - Loaded in index.html as of JEG-1675 part 2 (2026-12-30).
 (function (root) {
   "use strict";
 
