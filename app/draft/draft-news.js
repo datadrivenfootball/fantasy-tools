@@ -1,7 +1,7 @@
 // Injury status loader and change checker for the DDF auction draft tool
 // (JEG-1675, Phase 4 curated news feed). Reads the public draft_injury_status
-// view with paging; pure function checks whether a player's injury status
-// changed after the date his price inputs were pulled.
+// view with parallel paging (JEG-2347); pure function checks whether a player's
+// injury status changed after the date his price inputs were pulled.
 // No DOM. UMD (browser: window.DraftNews, Node: require).
 //
 // API:
@@ -52,29 +52,107 @@
 
   // ---- loader ---------------------------------------------------------
 
-  // Fetch all rows from draft_injury_status with auto-paging (same pattern as
-  // draft-data.js getAll). Returns a Map: player_key (number) -> entry object.
+  var PAGE = 1000;
+
+  // Build the request URL for one page at the given offset.
+  function _pageUrl(offset) {
+    return CONFIG.url + "/rest/v1/draft_injury_status"
+      + "?select=player_key,snapshot_date,injury_status"
+      + "&order=player_key,snapshot_date"
+      + "&limit=" + PAGE
+      + "&offset=" + offset;
+  }
+
+  // Fetch one page; headers object is passed through.
+  function _fetchPage(f, offset, headers) {
+    return f(_pageUrl(offset), { headers: headers }).then(function (r) {
+      if (!r.ok) throw new Error("draft_injury_status: HTTP " + r.status);
+      return r;
+    });
+  }
+
+  // Parse the total from a Content-Range header ("0-999/4725" -> 4725).
+  // Returns null when the header is missing or unparseable.
+  function _parseTotal(cr) {
+    if (!cr) return null;
+    var m = /\/(\d+)$/.exec(String(cr).trim());
+    return m ? Number(m[1]) : null;
+  }
+
+  // Fetch all rows from draft_injury_status with parallel paging (JEG-2347).
+  //
+  // Strategy:
+  //   1. Fetch page 0 with "Prefer: count=exact". The Content-Range response
+  //      header ("0-999/4725") gives the total. If it is present and parseable,
+  //      fire the remaining pages simultaneously with Promise.all, keeping the
+  //      stable order player_key,snapshot_date.
+  //   2. If Content-Range is missing or unparseable, continue sequentially from
+  //      page 1 using the rows already in hand (no wasted first request).
+  //   3. If the assembled row count does not match the total, fall back to a
+  //      full sequential re-fetch from offset 0 to get a consistent snapshot.
+  //   Any HTTP error rejects, as before.
+  //
+  // Returns a Map: player_key (number) -> entry object.
   function loadInjuryStatus(opts) {
     var o = opts || {};
     var f = o.fetch || root.fetch.bind(root);
-    var out = [], page = 1000;
 
-    function next(offset) {
-      var url = CONFIG.url + "/rest/v1/draft_injury_status"
-        + "?select=player_key,snapshot_date,injury_status"
-        + "&order=player_key,snapshot_date"
-        + "&limit=" + page
-        + "&offset=" + offset;
-      return f(url, { headers: { apikey: CONFIG.key } }).then(function (r) {
-        if (!r.ok) throw new Error("draft_injury_status: HTTP " + r.status);
+    var headersWithCount = { apikey: CONFIG.key, Prefer: "count=exact" };
+    var headersPlain     = { apikey: CONFIG.key };
+
+    // Sequential fallback: fetch pages one at a time starting at offset,
+    // prepending acc.
+    function seqFrom(offset, acc) {
+      return _fetchPage(f, offset, headersPlain).then(function (r) {
         return r.json();
       }).then(function (rows) {
-        out = out.concat(rows);
-        return rows.length === page ? next(offset + page) : buildMap(out);
+        var next = acc.concat(rows);
+        return rows.length === PAGE ? seqFrom(offset + PAGE, next) : buildMap(next);
       });
     }
 
-    return next(0);
+    return _fetchPage(f, 0, headersWithCount).then(function (r0) {
+      var cr = r0.headers && r0.headers.get ? r0.headers.get("Content-Range") : null;
+      var total = _parseTotal(cr);
+
+      return r0.json().then(function (firstRows) {
+
+        // No Content-Range (old server, test stub, etc.): continue sequentially
+        // using firstRows already in hand.
+        if (total === null) {
+          return firstRows.length === PAGE
+            ? seqFrom(PAGE, firstRows)
+            : buildMap(firstRows);
+        }
+
+        // All rows fit in one page.
+        if (total <= PAGE) {
+          if (firstRows.length !== total) {
+            // Server said N but sent fewer: restart cleanly.
+            return seqFrom(0, []);
+          }
+          return buildMap(firstRows);
+        }
+
+        // Fire remaining pages simultaneously.
+        var offsets = [];
+        for (var off = PAGE; off < total; off += PAGE) offsets.push(off);
+
+        return Promise.all(offsets.map(function (off) {
+          return _fetchPage(f, off, headersPlain).then(function (r) { return r.json(); });
+        })).then(function (pages) {
+          var all = firstRows;
+          for (var i = 0; i < pages.length; i++) all = all.concat(pages[i]);
+
+          if (all.length !== total) {
+            // Count mismatch (a page was short or the view changed mid-load):
+            // fall back to a full sequential re-fetch.
+            return seqFrom(0, []);
+          }
+          return buildMap(all);
+        });
+      });
+    });
   }
 
   // Build a Map<player_key, {key, rows}> from flat rows returned by the view.

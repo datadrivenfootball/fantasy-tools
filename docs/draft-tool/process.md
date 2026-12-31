@@ -73,8 +73,9 @@ fixes and backtests.
 
 - One ticket, one branch `claude/JEG-xxxx-slug` off `origin/main`, one
   small PR. Merge within a day or two. No phase branches.
-- Phase 2 and Phase 3 features (snake, opponents, nominations) are on by
-  default (DEFAULT_ON in `draft-flags.js`, JEG-1960, 2026-12-29). New
+- Phase 2 and Phase 3 features (snake, opponents, nominations, news) are on by
+  default (DEFAULT_ON in `draft-flags.js`, JEG-1960 2026-12-29; news added
+  JEG-2342 2026-12-30). New
   experimental features start off by default; a milestone ticket moves them
   to DEFAULT_ON. `?beta=none` turns all DEFAULT_ON features off (kill-switch).
 - Update a branch by merging `origin/main` into it. Never rebase or

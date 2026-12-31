@@ -1261,7 +1261,8 @@
   function E() { return root.DraftEngine; }
 
   // -------------------------------------- injury flag (JEG-1675, Part 2)
-  // Gated by ?beta=news. Display only; never touches prices, state or engine.
+  // On by default since JEG-2342 (2026-12-30). ?beta=none turns it off.
+  // Display only; never touches prices, state or engine.
 
   // Returns the pricing date (YYYY-MM-DD) for a player's ours source.
   // Source order mirrors the engine: Vegas > projections > market.
