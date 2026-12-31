@@ -26,7 +26,7 @@
     "transformed_at": "2026-10-03T21:04:32.183609+00:00",
     "transformer": "pipelines/transform_batch70_to_comparison.py"
   },
-  "built_at": "2026-12-31T15:58:32.303301+00:00",
+  "built_at": "2026-12-31T18:47:19.629758+00:00",
   "display": {
     "aaron anderson": "Aaron Anderson",
     "aaron jones": "Aaron Jones",
@@ -12792,7 +12792,16 @@
         "tyjae spears": 2
       },
       "vintage": "2026-12-31",
-      "week_designated": "rest of season"
+      "week_designated": "rest of season",
+      "validationHold": {
+        "reason": "fidelity: publisher_vs_stored",
+        "week": 17,
+        "root": "cbsros",
+        "stage": "publisher_vs_stored",
+        "identity": "2026-12-31@2026-12-31T15:31:38.172528Z",
+        "since": "2026-12-31T18:40:26.452702Z",
+        "hold_level": "amber"
+      }
     },
     "espn": {
       "claimed_settings": "ESPN season fantasy projections (Mike Clay model) where priced; ECR fills the rest. Valued through our pinned starter model.",
@@ -44836,7 +44845,7 @@
         "stale": false,
         "vintage": "2026-12-31"
       },
-      "fetched_at": "2026-12-31T15:58:39Z",
+      "fetched_at": "2026-12-31T18:47:26Z",
       "kind": "model projections, valued by our model",
       "lineage": {
         "raw_built_at": "2026-12-31T15:35:28Z",
@@ -44855,17 +44864,17 @@
       "reindex_anchor": "espn_leg",
       "snapshot_id": "sha256:4c377a0e971802106126b479871565e4c3bbac1c07a61f530d5d4a67e82edb0c",
       "update_cadence": "daily (morning pull)",
-      "validationHold": {
-        "hold_level": "amber",
-        "identity": "2026-12-30@2026-12-31T03:26:45.317359Z",
-        "reason": "fidelity: publisher_vs_stored",
-        "root": "espn",
-        "since": "2026-12-31T06:40:25.008723Z",
-        "stage": "publisher_vs_stored",
-        "week": 17
-      },
       "value_provenance": "modeled",
-      "week_designated": "rest of season"
+      "week_designated": "rest of season",
+      "validationHold": {
+        "reason": "fidelity: publisher_vs_stored",
+        "week": 17,
+        "root": "espn",
+        "stage": "publisher_vs_stored",
+        "identity": "2026-12-31@2026-12-31T15:32:11.254204Z",
+        "since": "2026-12-31T06:40:25.008723Z",
+        "hold_level": "amber"
+      }
     },
     "fantasycalc": {
       "claimed_settings": "Redraft, rest-of-season. Scoring x team count x 1-QB/2-QB per pull. FantasyCalc's 2QB setting is their own implementation, not necessarily superflex.",
@@ -46734,7 +46743,7 @@
       "name": "FantasyCalc",
       "native_unit": "FantasyCalc crowd value (their ~2\u201310,500 scale)",
       "position_coverage": "QB/RB/WR/TE only \u2014 no K/DST coverage (not covered)",
-      "promoted_at": "2026-12-31T15:58:32Z",
+      "promoted_at": "2026-12-31T18:47:19Z",
       "promoted_from_review": "fantasycalc-standard-12-qb1-section-review.json",
       "promotion_note": "Re-anchored from the retired Monday rail to the fixture ESPN leg. Native values vintage 2026-12-31T12:05:55+00:00; reindex mapping updated.",
       "provenance_note": "Weekly snapshot tied to the NFL week \u2014 pulled once per week, frozen for the week, never a live read. Refresh only with --refresh-fc --fc-week \"Week N\".",
@@ -46774,7 +46783,7 @@
         "snapshot_fetched_at": "2026-12-31T12:05:55+00:00",
         "snapshot_manifest": "/home/runner/work/fantasy-tools/fantasy-tools/data/raw/sources/fantasycalc/week-17/snapshot-manifest.json",
         "source": "fantasycalc",
-        "source_pulled_at": "2026-12-31T15:54:50Z",
+        "source_pulled_at": "2026-12-31T18:42:02Z",
         "source_url": null,
         "vintage_kind": "week_designated",
         "week_designated": 17
@@ -64273,7 +64282,16 @@
       "snapshot_id": "sha256:b3074856250f49f9e122833c7a7c88904d667ff445b36f4fd2eeeba4840f2387",
       "source_url": "https://football.razzball.com/projections-qb-restofseason/",
       "vintage": "2026-12-31",
-      "week_designated": "rest of season"
+      "week_designated": "rest of season",
+      "validationHold": {
+        "reason": "fidelity: scrape_validity",
+        "week": 17,
+        "root": "razzball",
+        "stage": "scrape_validity",
+        "identity": "2026-12-31@2026-12-31T15:32:12.309921Z",
+        "since": "2026-12-31T18:40:26.452702Z",
+        "hold_level": "red"
+      }
     },
     "usatoday": {
       "claimed_settings": "12-team, 1-QB leagues. STD / Half / Full PPR columns; QB table has 1QB / 6-pt-TD / Superflex columns. QB uses the 1QB column for all scoring (no per-scoring QB column published).",

@@ -1,6 +1,6 @@
 {
  "schema": "value-check/2",
- "generated_at": "2026-12-31T16:11:49.706615+00:00",
+ "generated_at": "2026-12-31T18:59:27.773475+00:00",
  "reference_version": "value-reference-002/2",
  "pipeline_version": "value-pipeline/2",
  "tolerance": 0.05,
@@ -137,7 +137,7 @@
     "indexed": {
      "compared": 19000,
      "mismatches": 0,
-     "max_abs_diff": 3.552713678800501e-14
+     "max_abs_diff": 4.263256414560601e-14
     },
     "vorp": {
      "compared": 19000,
@@ -265,24 +265,24 @@
    "compared": 57000,
    "mismatches": 0,
    "examples": [],
-   "max_abs_diff": 3.552713678800501e-14,
+   "max_abs_diff": 4.263256414560601e-14,
    "where": [],
    "settings": [],
    "by_view": {
     "indexed": {
      "compared": 19000,
      "mismatches": 0,
-     "max_abs_diff": 3.552713678800501e-14
+     "max_abs_diff": 4.263256414560601e-14
     },
     "vorp": {
      "compared": 19000,
      "mismatches": 0,
-     "max_abs_diff": 3.552713678800501e-14
+     "max_abs_diff": 4.263256414560601e-14
     },
     "adj": {
      "compared": 19000,
      "mismatches": 0,
-     "max_abs_diff": 3.552713678800501e-14
+     "max_abs_diff": 4.263256414560601e-14
     }
    }
   },
@@ -315,24 +315,24 @@
    "compared": 57000,
    "mismatches": 0,
    "examples": [],
-   "max_abs_diff": 3.552713678800501e-14,
+   "max_abs_diff": 4.263256414560601e-14,
    "where": [],
    "settings": [],
    "by_view": {
     "indexed": {
      "compared": 19000,
      "mismatches": 0,
-     "max_abs_diff": 3.552713678800501e-14
+     "max_abs_diff": 4.263256414560601e-14
     },
     "vorp": {
      "compared": 19000,
      "mismatches": 0,
-     "max_abs_diff": 3.552713678800501e-14
+     "max_abs_diff": 4.263256414560601e-14
     },
     "adj": {
      "compared": 19000,
      "mismatches": 0,
-     "max_abs_diff": 3.552713678800501e-14
+     "max_abs_diff": 4.263256414560601e-14
     }
    }
   },
@@ -798,7 +798,7 @@
   "standard/14/sf0": {
    "compared": 43776,
    "mismatches": 0,
-   "max_abs_diff": 3.552713678800501e-14,
+   "max_abs_diff": 4.263256414560601e-14,
    "series": {}
   },
   "half_ppr/8/sf0": {
@@ -816,7 +816,7 @@
   "half_ppr/12/sf0": {
    "compared": 43763,
    "mismatches": 0,
-   "max_abs_diff": 2.842170943040401e-14,
+   "max_abs_diff": 3.552713678800501e-14,
    "series": {}
   },
   "half_ppr/14/sf0": {
@@ -834,7 +834,7 @@
   "ppr/10/sf0": {
    "compared": 43754,
    "mismatches": 0,
-   "max_abs_diff": 2.842170943040401e-14,
+   "max_abs_diff": 4.263256414560601e-14,
    "series": {}
   },
   "ppr/12/sf0": {
@@ -965,20 +965,38 @@
    "stage": "promote",
    "week": 17
   },
-  "espn": {
-   "hold_level": "amber",
-   "identity": "2026-12-30@2026-12-31T03:26:45.317359Z",
+  "cbsros": {
    "reason": "fidelity: publisher_vs_stored",
-   "root": "espn",
-   "since": "2026-12-31T06:40:25.008723Z",
+   "week": 17,
+   "root": "cbsros",
    "stage": "publisher_vs_stored",
-   "week": 17
+   "identity": "2026-12-31@2026-12-31T15:31:38.172528Z",
+   "since": "2026-12-31T18:40:26.452702Z",
+   "hold_level": "amber"
+  },
+  "espn": {
+   "reason": "fidelity: publisher_vs_stored",
+   "week": 17,
+   "root": "espn",
+   "stage": "publisher_vs_stored",
+   "identity": "2026-12-31@2026-12-31T15:32:11.254204Z",
+   "since": "2026-12-31T06:40:25.008723Z",
+   "hold_level": "amber"
   },
   "fantasypros": {
    "reason": "chain hold: failed at stage 'promote'",
    "root": "fantasypros",
    "stage": "promote",
    "week": 17
+  },
+  "razzball": {
+   "reason": "fidelity: scrape_validity",
+   "week": 17,
+   "root": "razzball",
+   "stage": "scrape_validity",
+   "identity": "2026-12-31@2026-12-31T15:32:12.309921Z",
+   "since": "2026-12-31T18:40:26.452702Z",
+   "hold_level": "red"
   },
   "usatoday": {
    "reason": "chain hold: failed at stage 'promote'",
@@ -994,8 +1012,8 @@
   "note": "Clean-room reference written from the methodology text only; it never holds a source. Disagreements are classified in docs/math-review-agenda.md MR-18.",
   "tolerance": 0.05,
   "values_compared": 86356,
-  "mismatches": 61353,
-  "agreement": 0.2895340219556255,
+  "mismatches": 61241,
+  "agreement": 0.29083097873917274,
   "by_series": {
    "indexed:espn": {
     "compared": 7728,
@@ -1027,9 +1045,9 @@
    },
    "indexed:fantasycalc": {
     "compared": 9120,
-    "mismatches": 8638,
+    "mismatches": 8526,
     "no_engine_row": 0,
-    "max_abs_diff": 9.758922876864148,
+    "max_abs_diff": 8.25460054700985,
     "cells_disagreeing": 12
    },
    "indexed:fantasypros": {
@@ -1313,10 +1331,10 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 760,
-    "mismatches": 717,
+    "mismatches": 724,
     "presence": 572,
     "no_engine_row": 0,
-    "max_abs_diff": 2.6426427592246924,
+    "max_abs_diff": 3.575282168141449,
     "examples": [
      {
       "player_key": 17,
@@ -2094,10 +2112,10 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 760,
-    "mismatches": 694,
+    "mismatches": 613,
     "presence": 572,
     "no_engine_row": 0,
-    "max_abs_diff": 1.26752264755617,
+    "max_abs_diff": 0.15057587010652895,
     "examples": [
      {
       "player_key": 17,
@@ -2113,7 +2131,7 @@
      },
      {
       "player_key": 30,
-      "engine": 0.015539224255997831,
+      "engine": 0.015220400247211064,
       "spec": null,
       "kind": "presence"
      },
@@ -2875,10 +2893,10 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 760,
-    "mismatches": 724,
+    "mismatches": 717,
     "presence": 572,
     "no_engine_row": 0,
-    "max_abs_diff": 3.9574132200851366,
+    "max_abs_diff": 2.6412115272717145,
     "examples": [
      {
       "player_key": 17,
@@ -2894,7 +2912,7 @@
      },
      {
       "player_key": 30,
-      "engine": 0.018541915048898083,
+      "engine": 0.018166215231729642,
       "spec": null,
       "kind": "presence"
      },
@@ -3656,10 +3674,10 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 760,
-    "mismatches": 741,
+    "mismatches": 735,
     "presence": 572,
     "no_engine_row": 0,
-    "max_abs_diff": 9.142167592355307,
+    "max_abs_diff": 7.511324973364836,
     "examples": [
      {
       "player_key": 17,
@@ -3675,13 +3693,13 @@
      },
      {
       "player_key": 30,
-      "engine": 0.021436065457790136,
+      "engine": 0.020970553768259077,
       "spec": null,
       "kind": "presence"
      },
      {
       "player_key": 35,
-      "engine": 0.02858142061038685,
+      "engine": 0.02796073835767877,
       "spec": null,
       "kind": "presence"
      },
@@ -4437,10 +4455,10 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 760,
-    "mismatches": 701,
+    "mismatches": 676,
     "presence": 572,
     "no_engine_row": 0,
-    "max_abs_diff": 1.5694451609585016,
+    "max_abs_diff": 0.5896540476017833,
     "examples": [
      {
       "player_key": 17,
@@ -5218,10 +5236,10 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 760,
-    "mismatches": 720,
+    "mismatches": 705,
     "presence": 572,
     "no_engine_row": 0,
-    "max_abs_diff": 2.956745654164216,
+    "max_abs_diff": 1.740312840588345,
     "examples": [
      {
       "player_key": 17,
@@ -5999,10 +6017,10 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 760,
-    "mismatches": 733,
+    "mismatches": 729,
     "presence": 572,
     "no_engine_row": 0,
-    "max_abs_diff": 6.294043759132286,
+    "max_abs_diff": 4.897918628451762,
     "examples": [
      {
       "player_key": 17,
@@ -6018,13 +6036,13 @@
      },
      {
       "player_key": 30,
-      "engine": 0.012357203735475645,
+      "engine": 0.012089849248558654,
       "spec": null,
       "kind": "presence"
      },
      {
       "player_key": 35,
-      "engine": 0.02471440747095129,
+      "engine": 0.02417969849711731,
       "spec": null,
       "kind": "presence"
      },
@@ -6780,10 +6798,10 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 760,
-    "mismatches": 727,
+    "mismatches": 720,
     "presence": 572,
     "no_engine_row": 0,
-    "max_abs_diff": 4.461688476369702,
+    "max_abs_diff": 2.8366666995199097,
     "examples": [
      {
       "player_key": 17,
@@ -6799,13 +6817,13 @@
      },
      {
       "player_key": 30,
-      "engine": 0.014287201196968208,
+      "engine": 0.013976013572140596,
       "spec": null,
       "kind": "presence"
      },
      {
       "player_key": 35,
-      "engine": 0.028574402393936417,
+      "engine": 0.027952027144281192,
       "spec": null,
       "kind": "presence"
      },
@@ -7561,10 +7579,10 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 760,
-    "mismatches": 659,
+    "mismatches": 698,
     "presence": 572,
     "no_engine_row": 0,
-    "max_abs_diff": 0.3369384786370375,
+    "max_abs_diff": 1.4316233861242793,
     "examples": [
      {
       "player_key": 17,
@@ -8342,10 +8360,10 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 760,
-    "mismatches": 739,
+    "mismatches": 733,
     "presence": 572,
     "no_engine_row": 0,
-    "max_abs_diff": 8.097609675468881,
+    "max_abs_diff": 6.771738782116131,
     "examples": [
      {
       "player_key": 17,
@@ -8367,7 +8385,7 @@
      },
      {
       "player_key": 35,
-      "engine": 0.02578586829052367,
+      "engine": 0.025151480303273552,
       "spec": null,
       "kind": "presence"
      },
@@ -9123,10 +9141,10 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 760,
-    "mismatches": 742,
+    "mismatches": 741,
     "presence": 572,
     "no_engine_row": 0,
-    "max_abs_diff": 9.758922876864148,
+    "max_abs_diff": 8.25460054700985,
     "examples": [
      {
       "player_key": 17,
@@ -9142,13 +9160,13 @@
      },
      {
       "player_key": 30,
-      "engine": 0.018444483456839387,
+      "engine": 0.01801262058702476,
       "spec": null,
       "kind": "presence"
      },
      {
       "player_key": 35,
-      "engine": 0.030740805761398978,
+      "engine": 0.03002103431170793,
       "spec": null,
       "kind": "presence"
      },
@@ -9904,10 +9922,10 @@
     "view": "indexed",
     "series": "fantasycalc",
     "compared": 760,
-    "mismatches": 741,
+    "mismatches": 735,
     "presence": 572,
     "no_engine_row": 0,
-    "max_abs_diff": 9.243039469310077,
+    "max_abs_diff": 7.5525091977743415,
     "examples": [
      {
       "player_key": 17,
@@ -9923,13 +9941,13 @@
      },
      {
       "player_key": 30,
-      "engine": 0.02130533309153526,
+      "engine": 0.02082001339635754,
       "spec": null,
       "kind": "presence"
      },
      {
       "player_key": 35,
-      "engine": 0.03550888848589211,
+      "engine": 0.03470002232726256,
       "spec": null,
       "kind": "presence"
      },
