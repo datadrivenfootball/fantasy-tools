@@ -22,6 +22,7 @@
   var Dr = null; // the auction's Drafted screen (draft-drafted.js), made in init()
   var Ke = null; // the Keepers card on Setup (draft-keepers.js), made in init()
   var Ro = null; // Rosters, and the auction's My roster (draft-rosters.js), made in init()
+  var Po = null; // News posts on the player card (draft-posts.js), made in init()
   var Le = null; // Your leagues: sign-in and saved leagues (draft-leagues.js), made in init()
   var doc = root.document;
   var ROW_LIMIT = 150;
@@ -674,9 +675,10 @@
     var el = $("block");
     if (!el) return;
     var focusId = doc.activeElement ? doc.activeElement.id : null;
-    el.innerHTML = blockHtml();
+    el.innerHTML = blockHtml() + postsHtml();
     var restore = focusId === "sold-price" ? $(focusId) : null; // the other two would open their lists
     if (restore) { restore.focus({ preventScroll: true }); restore.setSelectionRange(restore.value.length, restore.value.length); }
+    if (Po) Po.sync();
   }
 
   function rowsHtml() {
@@ -794,7 +796,7 @@
 
   function boardHtml() {
     if (isSnakeDraft()) return snakeOn() ? snakeBoardHtml() : snakeFlagOffHtml();
-    var h = statusHtml() + '<div class="board"><div class="stack"><div class="card block" id="block">' + blockHtml() + "</div>" + lastSaleHtml() + "<div>" +
+    var h = statusHtml() + '<div class="board"><div class="stack"><div class="card block" id="block">' + blockHtml() + postsHtml() + "</div>" + lastSaleHtml() + "<div>" +
       '<div class="filters"><input type="search" id="q" placeholder="Search player ( / )" aria-label="Search player" value="' + esc(app.q) + '">';
     POSITIONS.forEach(function (ps) {
       h += '<button type="button" class="chip' + (app.pos === ps ? " on" : "") + '" data-pos="' + ps + '">' + (ps === "ALL" ? "All" : ps) + "</button>";
@@ -1290,6 +1292,8 @@
     return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   }
 
+  // News posts for the player on the card (draft-posts.js, JEG-2285).
+  function postsHtml() { return Po && app.sel && !(isSnakeDraft() && app.snakeCalc && (app.snakeCalc.done || app.snakeCalc.clash !== -1)) ? Po.html(app.sel) : ""; }
   function newsOn() { return !!(app.flags && app.flags.isOn("news") && root.DraftNews); }
 
   // Loads the injury history once, the first time the page is drawn with the
@@ -1792,7 +1796,7 @@
     var sc = app.snakeCalc;
     if (sc.clash !== -1) return statusHtml() + snakeClashHtml(sc);
     var loose = app.seats.loose.map(function (p) { return player(p[0]).name; });
-    return statusHtml() + (loose.length ? '<p class="warn" id="snake-loose" style="margin-bottom:12px">' + (loose.length === 1 ? "This keeper uses" : "These keepers use") + " up no pick: " + esc(loose.join(", ")) + ". Change the round on Setup.</p>" : "") + '<div class="snake-board"><div class="card block" id="block">' + blockHtml() + "</div>" + snakeRecsHtml(sc) +
+    return statusHtml() + (loose.length ? '<p class="warn" id="snake-loose" style="margin-bottom:12px">' + (loose.length === 1 ? "This keeper uses" : "These keepers use") + " up no pick: " + esc(loose.join(", ")) + ". Change the round on Setup.</p>" : "") + '<div class="snake-board"><div class="card block" id="block">' + blockHtml() + postsHtml() + "</div>" + snakeRecsHtml(sc) +
       '<div class="snake-wide">' + snakeGridHtml(sc) + "</div>" + snakeListHtml(sc) + snakeRosterHtml() + "</div>";
   }
 
@@ -1921,6 +1925,7 @@
         .concat(app.fixedModel ? [] : ["Projections: FantasyPros (fantasypros.com)", "Season props: DraftKings and FanDuel lines"]).filter(Boolean).join(" · ");
     }
     loadInjuries();
+    if (Po) Po.sync();
   }
 
   function fatal(err) {
@@ -2277,6 +2282,7 @@
     if (!Dr) Dr = root.DraftDrafted.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems });
     if (!Ke) Ke = root.DraftKeepers.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems, shared: Dr.shared, pickLabel: pickLabel });
     if (!Ro) Ro = root.DraftRosters.create({ app: app, esc: esc, player: player, render: render, pickLabel: pickLabel, clash: function () { return snakeClash(app.seats) !== -1; } });
+    if (!Po && root.DraftPosts) Po = root.DraftPosts.create({ app: app, esc: esc, player: player, on: newsOn });
     if (!Le) Le = root.DraftLeagues.create({ app: app, esc: esc, player: player, plural: plural, latest: latestSave, replace: replaceDraft, setView: setView, beta: currentBeta,
       setBeta: function (text) { app.flags = F.fromQuery(text); recompute(); render(); saveLink(); } });
     Le.redirect(); // first: a sign-in link's tokens leave the address before anything reads it

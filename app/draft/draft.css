@@ -532,3 +532,19 @@ body:has(main[data-view=setup]) #league-bar{display:none} /* the card says it th
 .inj-flag{vertical-align:middle;margin-left:3px;white-space:normal;border-radius:8px;padding:2px 6px}
 [data-inj]{display:none}
 .inj-line{margin:0 0 8px}.inj-line:not(:has(.inj-flag)){display:none}
+/* News posts on the player card (JEG-2285). The closed section keeps one height, so posts that arrive late never move the list below. */
+.pnews{margin-top:12px;border-top:1px solid var(--border);padding-top:10px}
+.auction .pnews{margin:0;padding:10px 16px 12px}
+@media(max-width:700px){.auction .pnews{padding:8px 12px 10px}}
+.pn-head{display:flex;justify-content:space-between;align-items:center;font-size:14px}
+.pn-head a{padding:6px 0}
+.pnews ul{list-style:none;margin:0;padding:0}
+.pnews li>a{display:block;color:inherit;text-decoration:none;font-size:15px;line-height:20px;overflow-wrap:anywhere}
+.pnews li>a:hover{text-decoration:underline}
+.pnews li>span{display:block;line-height:18px}
+.pnews ul:not(.open) li{min-height:58px}
+.pnews ul:not(.open) li>a{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pnews ul.open li+li{margin-top:10px}
+.pn-note{min-height:90px;margin:0}
+.pnews ul:not(.open):last-child{min-height:90px}
+#pn-more{min-height:32px;padding:0;border:0;background:none;color:var(--primary-hover);font-size:14px}
