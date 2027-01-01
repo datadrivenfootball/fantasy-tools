@@ -1,6 +1,6 @@
 # JEG-2397: Sleeper past auction supply check
 
-**Plain answer: not usable for testing redraft price rules. Draft discovery requires knowing user IDs in advance, no qualifying redraft auctions were found, and the nominator is not exposed per pick.**
+**Plain answer: not usable for testing redraft price rules. Draft discovery requires knowing user IDs in advance, no qualifying redraft auctions were found. The nominator is not exposed per pick, but bench-before-star can still be measured from sale order alone (pick_no gives the sequence; whether a cheap player sold before expensive ones remain is answerable without nomination data).**
 
 Date: 2027-01-01. Source data via Sleeper public API (no key, non-commercial research use). Counts are measured directly; sample sizes are stated.
 
@@ -20,7 +20,9 @@ There is no `GET /v1/drafts` or search-by-settings endpoint. Finding drafts requ
 
 **Discovery sample:** approximately 100 guessable usernames were tried. Eleven had any leagues. Of those, one had auction-type drafts. Four auction drafts were found, all dynasty_ppr format.
 
-**Rate limit:** Sleeper states 1,000 API calls/minute; the bottleneck here is not rate limits but discoverability. Terms allow non-commercial use of the public read-only API.
+**Rate limit:** Sleeper states 1,000 API calls/minute; the bottleneck here is not rate limits but discoverability.
+
+**Terms:** The Sleeper API docs (docs.sleeper.com, retrieved 2027-01-01) state: "The Sleeper API is a read-only HTTP API that is free to use for non-commercial purposes and allows access to a user's leagues, drafts, and rosters." The docs page is the only available statement on programmatic access; the Terms of Service URL (sleeper.com/tos) returned HTTP 404 as of this date. Research use here is non-commercial and read-only, consistent with the stated permission. Rate was kept under 300 calls/minute (Sleeper's guidance is under 1,000/minute).
 
 ---
 
@@ -38,6 +40,8 @@ There is no `GET /v1/drafts` or search-by-settings endpoint. Finding drafts requ
 
 **No nominated_by.** The nominator cannot be recovered from completed pick data. Nomination flows over a private WebSocket (not the public REST API) and is not stored per pick. Only the winner (`picked_by`) is recorded. This was independently confirmed by the IkamG/sleeper-auction and tonyntran/fantasy-auction-assistant open-source projects, both of which intercept the live WebSocket to get nomination data.
 
+**However, bench-before-star is answerable without nomination data.** Sale order (`pick_no`) is sufficient: sort all picks by `pick_no`, then for each pick priced ≤$10 check whether any later pick was priced ≥$30. The result answers "did a cheap player sell while a star was still available?" without needing to know who nominated whom. Section 3 uses this method.
+
 ---
 
 ## 3. How many 2023–2026 auctions fit: 10–14 teams, 1 QB, no keepers? Bench-before-star count.
@@ -46,7 +50,19 @@ There is no `GET /v1/drafts` or search-by-settings endpoint. Finding drafts requ
 
 **Cannot be counted from the public API.** Without global discovery, a representative count is impossible.
 
-From the sample (4 drafts found from 1 user across ~100 username lookups):
+**BFS expansion (Phase 2, 2027-01-01):** Starting from 16 seed users found in Phase 1, a breadth-first search expanded through league members across 4 seasons (2023–2026). Calls were throttled to ≤250/min (actual ~3–4/sec). Progress was saved every 20 users.
+
+| Phase | API calls | Users | Non-dynasty leagues | Qualifying redraft auctions |
+|---|---|---|---|---|
+| Phase 1 (random usernames) | 374 | 50 | 87 | 0 |
+| Phase 2 (BFS expansion) | +358 | +20 | +139 | 0 |
+| **Combined** | **732** | **70** | **226** | **0** |
+
+Queue grew from 857 to 2,243 users via BFS (confirming expansion works). Zero qualifying redraft auction drafts were found across 226 non-dynasty leagues. After 732 calls across 70 users and 226 leagues, the seed network contains no discoverable redraft auction leagues in 10–14 team, no-keeper format.
+
+**Sample bias note:** seed users were found by guessing ~100 usernames. The 16 with any leagues form the seed set. Their networks likely skew toward casual/snake-draft players. Redraft auction leagues may cluster in communities not reachable from these seeds.
+
+From the Phase 1 sample (4 dynasty drafts from 1 user):
 
 | Season | Teams | QB slots | Rounds | Scoring | Keeper picks | Matches criteria |
 |---|---|---|---|---|---|---|
@@ -83,7 +99,7 @@ For comparison: existing USO data has 5 of 318 sales (1.6%) matching this criter
 |---|---|---|
 | FantasyPros ECR | 2023–2026 | Rankings only, not auction dollar values |
 | FantasyPros auction values | 2023–2026 | Browser-computed behind login; not available via public API |
-| ESPN average auction value (AAV) | 2023–2026 (ESPN API) | Reflects ESPN league norms, not Sleeper; non-zero values are 2026 only per JEG-2394 check |
+| ESPN average auction value (AAV) | 2023–2026 (ESPN API) | Reflects ESPN league norms, not Sleeper; 1-QB lists non-zero from 2023; superflex dollar values start 2026 per JEG-2394 |
 | Fantasy Football Calculator ADP | 2023–2026 | Draft order proxy only, not auction prices |
 | DDF projection-based prices | 2026 only | No historical Sleeper-format auction price lists exist |
 
@@ -95,9 +111,9 @@ For comparison: existing USO data has 5 of 318 sales (1.6%) matching this criter
 
 Sleeper's public API is **not a usable source** for backtesting redraft auction price rules:
 
-1. No global discovery: ~100 username lookups found 4 drafts from 1 user.
-2. All 4 found drafts are dynasty format, not redraft.
-3. The nominator is not recoverable from completed picks.
+1. No global discovery: ~100 username lookups found 4 drafts from 1 user (see BFS expansion results in Section 3 for updated counts).
+2. All found drafts are dynasty format, not redraft.
+3. The nominator is not recoverable from completed picks, but bench-before-star is answerable from sale order alone (see Section 2).
 4. No format-specific preseason price list exists for pairing.
 
 If testing the bench-nomination hypothesis requires more data, better paths are: direct outreach to commissioners of known redraft auction leagues, or checking MFL/Fantrax APIs (which have different discovery mechanisms).
