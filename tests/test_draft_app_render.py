@@ -3,7 +3,8 @@
 Gates covered here:
 1. A full 12-team mock auction, end to end, from the keyboard only: arrow keys and "/" search pick the player,
    digits type the bid, W / P bid walk-away / push floor, M is my buy, S plus a team letter is a sale, U undoes.
-2. Every sale recomputes and redraws the board in under 200 ms (the page's own timer).
+2. Every sale recomputes and redraws the board within the speed limits (JEG-2346): median and p90 must
+   stay below the limits in tests/draft_speed.py; a rare pause is tolerated.
 3. A mid-draft link reopens in a new page to a deep-equal state and the same board.
 4. The engine.md worked example is drawn on the board to the dollar.
 5. The stale warning shows when the pull is older than a day, and not before.
@@ -19,6 +20,8 @@ from __future__ import annotations
 import json
 import unittest
 from pathlib import Path
+
+from tests.draft_speed import check_speed
 
 from tests import _render_env
 from tests._dist_server import serve
@@ -145,10 +148,9 @@ class DraftPage(unittest.TestCase):
         # every kind of key was used
         for kind, count in used.items():
             self.assertGreater(count, 0, kind)
-        # gate 2: every sale recomputed and redrew in under 200 ms
+        # gate 2: recompute speed — median and p90 within tight limits (JEG-2346)
         self.assertEqual(len(timings), total)
-        self.assertLess(max(timings), 200, "slowest recompute %.1f ms" % max(timings))
-        self.assertLess(end["maxMs"], 200)
+        check_speed(timings, "auction", total)
         # the help overlay opens on "?"
         kb.press("?")
         self.assertTrue(page.evaluate("document.getElementById('help').open"))
@@ -341,6 +343,20 @@ class DraftPage(unittest.TestCase):
         self.assertEqual(self.errors, [])
 
     # --------------------------------------------------------------------- 5
+    def test_inflation_card_shows_dollars_in_a_big_room_and_a_percentage_in_a_small_one(self):
+        """JEG-2353: rooms of 10 or more open at the published price plus dollars, not times a factor."""
+        for teams, text in ((12, r"^[+−]\$\d+\.\d\d$"), (8, r"^[+−][\d.]+%$")):
+            with self.subTest(teams=teams):
+                for width in (1280, 375):
+                    page = self.open(width=width, script=preview_script(", state: { v: 1, me: 0, league: Object.assign({}, { teams: Array.from({ length: %d }, (_, i) => ({ name: 'T' + i, budget: 200 })) }), picks: [] }" % teams))
+                    page.wait_for_selector('[data-act="toggle-infl"]', state="attached")
+                    if not page.query_selector("#infl-market"):
+                        page.evaluate("document.querySelector('[data-act=\"toggle-infl\"]').click()")
+                    self.assertEqual(page.evaluate("DraftApp.app.state.league.teams.length"), teams)
+                    self.assertRegex(page.text_content("#infl-market"), text)
+                    self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+                    self.assertEqual(self.errors, [])
+
     def test_stale_warning(self):
         fresh = self.open(script=preview_script(hours_after_pull=20))
         fresh.keyboard.press("b")

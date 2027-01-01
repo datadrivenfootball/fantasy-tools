@@ -3,7 +3,7 @@
  * Usage: put <div data-ddf-caveats="assessment|recommendations|entry"></div> where the note belongs and load this script.
  *   assessment, recommendations: short note + a collapsed "What these numbers assume" list.
  *   entry: one line only (shown when a league first loads in the paste flow).
- * Optional data-ddf-charts="zero|estimate": how that page's Analyst charts and Live market figures count a chart that does
+ * Optional data-ddf-charts="zero|live-estimate": how that page's Analyst charts and Live market figures count a chart that does
  * not list a player (see chartsText). API: DDF.caveats.mount(el, variant, charts) renders into any element. Add siblings (for example the opportunity-size read) with
  * the .ddf-caveats__slot container each note carries; it is empty and hidden until something is put in it.
  * Client-side only; no storage, no network.
@@ -26,12 +26,12 @@
   /* R7-OP-01: what a chart that does not list a player counts as, per page. DDF Value fills in an estimate for a player the
      chart skips inside the league's rosterable depth (from the other charts or the chart's own curve) and counts 0 past it
      (value-model.js below_depth). Team and Trading Partners count the Analyst charts and Live market at 0 instead of that
-     estimate (ddf-league.js chartRows); Trade & Waiver Recommendations reads the engine rows as they are, so the estimate
-     counts there (find-page.js). Pick with data-ddf-charts="zero" (default) or "estimate". */
+     estimate (ddf-league.js chartRows). Trade & Waiver Recommendations counts the Analyst charts at 0 too, and Live market at
+     the estimate (ddf-league.js fitRows, JEG-2143). Pick with data-ddf-charts="zero" (default) or "live-estimate". */
   var CHARTS_BASE = "Analyst charts (the average of CBS Sports, USA Today and FantasyPros) and Live market (FantasyCalc) are published numbers we put on one common scale, not adjusted to your league. DDF Value adjusts each chart to your league settings. Where a chart does not list a player the league could roster, DDF Value uses an estimate for that chart (from the other charts or from the chart’s own curve); past that depth the chart counts 0.";
   var CHARTS_TAIL = {
     zero: " The Analyst charts and Live market figures here leave that estimate out and count that chart at 0.",
-    estimate: " The Analyst charts and Live market figures here use that estimate too."
+    "live-estimate": " The Analyst charts figures here leave that estimate out and count that chart at 0. The Live market figures here use that estimate."
   };
   function chartsText(mode) { return CHARTS_BASE + (CHARTS_TAIL[mode] || CHARTS_TAIL.zero); }
   /* JEG-2102: shown only while DDF Value is on projections; site.js fills and unhides it from the engine's meta(). */

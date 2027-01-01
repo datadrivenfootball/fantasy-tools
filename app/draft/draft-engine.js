@@ -571,7 +571,7 @@
 
   // Board prices from a ddfDraftValues build: ours in dollars plus the source
   // of every price, so each board row carries where its price came from.
-  // market / platform: league dollars (rescaleDollars) or omitted.
+  // market / platform: league dollars (roomPrices, or rescaleDollars) or omitted.
   function boardPrices(build, league, market, platform) {
     if (!build || !build.source) throw new Error("boardPrices needs a ddfDraftValues build (values and source)");
     var out = { ours: pricesFromWeights(build.values, league, build.fixedDollars), source: Object.assign({}, build.source) };
@@ -599,6 +599,61 @@
       if (isFinite(v)) w[k] = Math.max(0, v - sh.minBid);
     });
     return pricesFromWeights(w, league);
+  }
+
+  // Rooms this size or bigger open at the published prices plus equal dollars
+  // (JEG-2353; Jeremy, 2026-12-31: "A"). Smaller rooms keep the stretch: no
+  // small auction was there to test on.
+  var EQUAL_DOLLARS_MIN_TEAMS = 10;
+  var REFERENCE_BUDGET = 200, REFERENCE_MIN_BID = 1; // what the published lists assume
+
+  // Dollars to add to each price so that, never below minBid, together they
+  // spend `surplus` dollars above minBid each. Exact, no search.
+  function equalDollars(prices, surplus, minBid) {
+    var p = prices.slice().sort(function (a, b) { return b - a; }), sum = 0, add = 0;
+    for (var n = 1; n <= p.length; n += 1) {
+      sum += p[n - 1] - minBid;
+      add = (surplus - sum) / n;
+      if (n === p.length || p[n] - minBid + add <= 0) break; // the first n stay above minBid
+    }
+    return add;
+  }
+
+  // The published price plus the opening dollars; undefined for a player the
+  // list does not price above the minimum.
+  function openingPrice(published, add, minBid) {
+    return published == null ? undefined : Math.max(minBid, published + add);
+  }
+
+  // Market or platform dollars for the room's side of the board. rawDollars:
+  // a published $200 list. -> {dollars: league dollars with nobody kept,
+  // published: the list at this league's budget, before the opening dollars, or
+  // null in a small room, where dollars is rescaleDollars}
+  // Market-only players in OUR prices (fixedDollars) stay on rescaleDollars.
+  function roomPrices(rawDollars, league) {
+    var sh = leagueShape(league), old = rescaleDollars(rawDollars, league);
+    if (sh.teams < EQUAL_DOLLARS_MIN_TEAMS) return { dollars: old, published: null };
+    var scale = (sh.budget - sh.minBid) / (REFERENCE_BUDGET - REFERENCE_MIN_BID), listed = {}, published = {}, dollars = {};
+    Object.keys(rawDollars).forEach(function (k) {
+      var v = Number(rawDollars[k]);
+      if (isFinite(v) && v > REFERENCE_MIN_BID && scale > 0) listed[k] = sh.minBid + (v - REFERENCE_MIN_BID) * scale;
+    });
+    // No more players than the room has spots for, as rescaleDollars does.
+    sortedKeys(listed).slice(0, sh.teams * sh.valuedSlotsPerTeam).forEach(function (k) { published[k] = listed[k]; });
+    var keys = Object.keys(published);
+    var add = equalDollars(keys.map(function (k) { return published[k]; }), sh.teams * (sh.budget - sh.rosterSize * sh.minBid), sh.minBid);
+    keys.forEach(function (k) { dollars[k] = openingPrice(published[k], add, sh.minBid); });
+    return { dollars: dollars, published: published };
+  }
+
+  // The opening dollars for a state at the first sale (keepers taken): the
+  // money above the minimum, shared by the listed players who will fill the
+  // open valued slots.
+  function openingDollars(state, published) {
+    var minBid = leagueShape(state.league).minBid, inf = inflation(state, published);
+    var prices = state.available.filter(function (k) { return MIN_BID_POSITIONS.indexOf(state.pos[k]) === -1 && published[k] > minBid; })
+      .map(function (k) { return published[k]; }).sort(function (a, b) { return b - a; }).slice(0, inf.openValuedSlots);
+    return equalDollars(prices, inf.surplusLeft, minBid);
   }
 
   // A published rank (FantasyPros ECR, ADP) has no dollars: the player at
@@ -769,6 +824,15 @@
     return minBid + Math.max(0, price - minBid) * factor;
   }
 
+  // A market or platform price now. c: that map's boardCache entry. With opening
+  // dollars (c.add) it is the published price plus them; otherwise price x factor.
+  function roomPriceNow(c, map, key, minBid) {
+    if (!c) return null;
+    if (c.add == null) return inflatedPrice(map && map[key], c.factor, minBid);
+    var v = openingPrice(c.published[key], c.add, minBid);
+    return v == null ? null : v;
+  }
+
   function teamById(state, id) {
     for (var i = 0; i < state.teams.length; i += 1) if (state.teams[i].id === id) return state.teams[i];
     throw new Error("no team " + id);
@@ -805,8 +869,8 @@
     var ourFactor = usePersonal ? c.ours.personalFactor : c.ours.factor;
     var oursInfl = inflatedPrice(ours, ourFactor, minBid);
     var oursInflRoom = inflatedPrice(ours, c.ours.factor, minBid);
-    var marketInfl = c.market ? inflatedPrice(market, c.market.factor, minBid) : null;
-    var platformInfl = c.platform ? inflatedPrice(platform, c.platform.factor, minBid) : null;
+    var marketInfl = roomPriceNow(c.market, p.market, key, minBid);
+    var platformInfl = roomPriceNow(c.platform, p.platform, key, minBid);
     var myMax = maxBid(me, league);
     var rivalCeiling = 0;
     state.teams.forEach(function (t) {
@@ -844,11 +908,24 @@
     return a >= minBid ? a : null;
   }
 
+  // state.heldFactors {market, platform}: what the draft opened with (keepers
+  // counted): a multiplier, or in rooms of 10 or more {add: dollars}, which go on
+  // state.prices.published (JEG-2353). The board always sets them, so Should sell, Consensus and
+  // Draft site do not move with the money left (JEG-2311, Jeremy 2026-12-31:
+  // "A"). Ours never uses them. Without them, as in the simulators and
+  // backtests, both maps keep live inflation.
   function boardCache(state) {
-    var p = state.prices;
-    return { ours: inflation(state, p.ours || {}),
-      market: p.market ? inflation(state, p.market) : null,
-      platform: p.platform ? inflation(state, p.platform) : null };
+    var p = state.prices, held = state.heldFactors || {};
+    function room(id) {
+      if (!p[id]) return null;
+      var c = inflation(state, p[id]), h = held[id];
+      if (h == null) return c;
+      if (typeof h === "number") { c.factor = h; c.inflation = h - 1; return c; }
+      c.factor = c.inflation = null; // no multiplier to show or use
+      c.add = h.add; c.published = p.published[id];
+      return c;
+    }
+    return { ours: inflation(state, p.ours || {}), market: room("market"), platform: room("platform") };
   }
 
   // Whole board: inflation per price, max bid per team, a row per player.
@@ -904,8 +981,8 @@
     var c = (options && options.cache) || boardCache(state);
     var pos = state.pos[key];
     var p = state.prices;
-    var m = c.market ? inflatedPrice(p.market && p.market[key], c.market.factor, minBid) : null;
-    var pl = c.platform ? inflatedPrice(p.platform && p.platform[key], c.platform.factor, minBid) : null;
+    var m = roomPriceNow(c.market, p.market, key, minBid);
+    var pl = roomPriceNow(c.platform, p.platform, key, minBid);
     var room = m != null && pl != null ? m * (1 - opts.platformBlend) + pl * opts.platformBlend : (m != null ? m : pl);
     var rivals = [];
     var tendFn = tendencyOf(opts, key);
@@ -1147,6 +1224,8 @@
     boardPrices: boardPrices, MIN_FACTOR_N: MIN_FACTOR_N, STAT_TYPE: STAT_TYPE,
     marketFallbackValues: marketFallbackValues,
     rescaleDollars: rescaleDollars,
+    roomPrices: roomPrices,
+    openingDollars: openingDollars,
     rankImpliedDollars: rankImpliedDollars,
     blendDollars: blendDollars,
     snakeRanks: snakeRanks,

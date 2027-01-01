@@ -59,6 +59,9 @@ const worthOf = (year, players, league) => {
   });
   return E.ourPrices(E.ddfDraftValues({ league, players, projections: { realized }, lineupConfig: LINEUP }), league);
 };
+// The board no longer stretches these lists in rooms of 10 or more (JEG-2353).
+// The JEG-2290, 2311 and 2353 scores were made on stretched ones, so keep them so.
+const stretched = (prices, x, league) => (prices.published ? E.rescaleDollars(prices.published[x], league) : prices[x]);
 const strip = pos => Object.fromEntries(Object.entries(pos).filter(([, p]) => SKILL.includes(p)));
 
 const out = {};
@@ -66,7 +69,7 @@ for (const [id, year, site, rows] of [["uso26", 2026, raw.yahoo26, raw.uso26], [
   const m = season.market(year), league = { ...season.LEAGUE, scoring: E.SCORING_PRESETS.yahoo_half }, find = finder(m.prices.players, m.pos);
   out[id] = {
     league: { teams: 12, budget: 200, minBid: 1, slots: season.SLOTS }, pos: strip(m.pos),
-    prices: { ours: m.prices.ours, market: m.prices.market, platform: siteMap(site, find, league), espn: m.prices.platform },
+    prices: { ours: m.prices.ours, market: stretched(m.prices, "market", league), platform: siteMap(site, find, league), espn: stretched(m.prices, "platform", league) },
     worth: worthOf(year, m.prices.players, league), sales: sales(rows, find, id),
   };
   const w = season.weekly(year);
@@ -88,7 +91,7 @@ for (const [id, year, site, rows] of [["uso26", 2026, raw.yahoo26, raw.uso26], [
   report.keeper.book = { rows: raw.keeperBook.length, agree, differ, withBuyer: S.filter(s => s.buyer != null).length,
     keepers: S.filter(s => s.keeper).length, keepersWithBuyer: S.filter(s => s.keeper && s.buyer != null).length };
   out.keeper = { league: { teams: 12, budget: 200, minBid: 1, slots }, pos: strip(model.pos),
-    prices: { ours: model.prices.ours, market: model.prices.market, platform: model.prices.platform }, worth: {}, sales: S };
+    prices: { ours: model.prices.ours, market: stretched(model.prices, "market", model.league), platform: stretched(model.prices, "platform", model.league) }, worth: {}, sales: S };
 }
 {
   // Order unknown: only the values and site dollars typed in that workbook.

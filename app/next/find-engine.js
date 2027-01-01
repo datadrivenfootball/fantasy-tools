@@ -32,7 +32,8 @@
  *   pickupsLoosened(results, basis, min) JEG-1759: pickupsByBasis, loosened step by step when it lists nothing
  *   entriesOf(team, withLines?) DDF.league team -> waivers-style entries [{key, name, pos, team, offSpot?}] (offSpot: on IR or taxi;
  *                          withLines: also a pasted team's kicker and defense lines)
- *   rowsOf(team)           DDF.league team -> engine rows (priced players only)
+ *   rowsOf(team)           DDF.league team -> engine rows (priced players only), the rows searchPartner and the Why take. A current
+ *                          analyst chart that does not price a player counts 0 in them (DDF.league.fitRows, JEG-2143)
  */
 (function () {
   "use strict";
@@ -87,7 +88,8 @@
 
   var keyOf = function (r) { return String(r.player_key); };
   function rowsOf(team) {
-    return (team ? team.players : []).filter(function (p) { return !p.unpriced && p.row; }).map(function (p) { return p.row; });
+    var rows = (team ? team.players : []).filter(function (p) { return !p.unpriced && p.row; }).map(function (p) { return p.row; });
+    return /*<private>*/DDF.league.fitRows(rows)/*</private>*//*<public>rows</public>*/;
   }
   // JEG-2200: the player keys of everyone on IR or taxi, for searchPartner's opts.offSpot: never a trade's throw-in.
   function offSpotKeys(teams) {
@@ -259,7 +261,8 @@
   // pickup cannot be made, so it is not in the results.
   function pickups(ctx, mineEntries, candEntries, token, open) {
     var w = WV(), C = window.TradeValueCurveControls;
-    var byKey = new Map(C.getAllRows().map(function (r) { return [keyOf(r), r]; }));
+    var all = /*<private>*/DDF.league.fitRows(C.getAllRows())/*</private>*//*<public>C.getAllRows()</public>*/;
+    var byKey = new Map(all.map(function (r) { return [keyOf(r), r]; }));
     var mine = w.rowsFor(mineEntries, byKey);
     var dd = w.dedupe(candEntries, mineEntries);
     var cands = w.rowsFor(dd.kept, byKey);

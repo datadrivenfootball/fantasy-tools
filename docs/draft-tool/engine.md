@@ -14,8 +14,8 @@ browser; only the recurring data (the daily pull) comes from Supabase.
 | Price | Built from | Function |
 | --- | --- | --- |
 | Ours (DDF draft value) | By availability, not averaged: Vegas prop per stat, else FantasyPros projection, else market; through the existing value build `ValueModel.runValuePipeline` | `ddfDraftValues`, then `ourPrices` |
-| Market | FantasyPros consensus rank mapped onto a dollar curve, plus any market dollar source (ESPN average auction value), rescaled to the league | `rankImpliedDollars`, `blendDollars`, `rescaleDollars` |
-| Platform | The dollars ESPN, Yahoo or Sleeper shows in its draft room, rescaled to the league | `rescaleDollars` |
+| Market | FantasyPros consensus rank mapped onto a dollar curve, plus any market dollar source (ESPN average auction value), in this league's dollars | `rankImpliedDollars`, `blendDollars`, `roomPrices` |
+| Platform | The dollars ESPN, Yahoo or Sleeper shows in its draft room, in this league's dollars | `roomPrices` |
 
 ### Ours: one source per stat, by availability
 
@@ -32,7 +32,7 @@ the 50/25/25 blend of the same day; no source weights remain.)
    takes his receptions and TDs from the projection.
 3. **Market:** a player with no projection and no full set of props for
    his position takes his market dollars in this league directly
-   (`fixedDollars`, the same rescaled market price the board shows); the
+   (`fixedDollars`, the market price from `rescaleDollars`; not the one the board shows in rooms of 10 or more, JEG-2353); the
    rest of the surplus is split among the other players by DDF Value. His
    DDF value (market surplus mapped by the ratio of DDF Value to market
    surplus over the players priced by both) only ranks him. On the board
@@ -110,9 +110,17 @@ pie (JEG-1745) has no mark, and `draft-core.js` scales its overrides by
 - So prices plus $1 for each empty pool slot and each K/DST slot add up to
   exactly `teams x budget` (tested).
 
-`snakeRanks` orders by draft value (ties by key). Market and platform
-dollars quoted for a reference league are rescaled the same way: each
-player's dollars above the minimum keep their share of the league's surplus.
+`snakeRanks` orders by draft value (ties by key).
+
+**Market and platform** (`roomPrices`) depend on the room's size (JEG-2353; Jeremy, 2026-12-31: "A"):
+
+- **10 teams or more:** the published price at this league's budget (`published`), plus the same opening dollars for every
+  player listed above $1, never under the minimum bid. The dollars are the money above the minimums, less the listed
+  value, shared by the listed players who will fill the spots. In a default 12-team room that is about +$3 each.
+- **Under 10 teams:** `rescaleDollars`, as before: each player's dollars above the minimum keep their share of the
+  surplus. No small auction was there to test the new rule on.
+- `prices.published` holds the lists before the opening dollars; it is absent in a small room.
+- `fixedDollars` and our own prices stay on `rescaleDollars` in every room.
 
 ## RB/WR and WR/TE flex slots (JEG-2305)
 
@@ -138,6 +146,7 @@ available players, and the three pre-draft price maps.
 | --- | --- |
 | Inflation factor | `(money left - $1 x open slots) / (value left)`, where value left is the sum of `price - $1` over the best available players who fill the open valued slots. Computed separately for ours, market and platform. Inflation = factor - 1. |
 | Inflated price | `$1 + (price - $1) x factor` |
+| Held factors | **Market and platform do not use live inflation on the board** (JEG-2311; Jeremy, 2026-12-31: "A"). `DraftCore.heldFactors` works out both once, with every keeper taken and nobody sold, and `state.heldFactors` holds them all draft. In rooms of 10 or more each is `{add: dollars}` (`openingDollars`) and the price is `published + add`, at least the minimum bid (JEG-2353); in smaller rooms it is a multiplier. That reaches Consensus, Draft site, Should sell, rivals' limits, room heat and nominations. Ours, Bid to and the push floor's buy limit keep live inflation. A state without `heldFactors` (simulators, backtests) still inflates all three. Trade-off: these prices don't react if a room goes far off script. |
 | Max bid (per team) | `money left - $1 x (open slots - 1)` |
 | Walk-away | Our inflated price rounded down to whole dollars, capped at our max bid and at the best max bid among rivals who can roster him + $1 (no rival can force us past that). $1 when he is outside our priced pool but we have a slot; $0 when we have no slot. |
 | Push floor | Below. **What the board does today:** walk-aways use **personal inflation by default** (Jeremy, 2026-11-27: "Personal by default (Recommended)"); each row also carries `oursInflatedRoom`, the room-factor price, for reference, and `state.ourFactor = "room"` switches back. The push floor shown is **rule B** (Jeremy, 2026-11-27: "Roster value (Recommended)"): the buy limit, which the board shows as its own number, capped at the best rival max bid - $1. Rules A and C stay in `pushFloors()` for comparison and are not on the board. |
@@ -169,7 +178,7 @@ winner pays; above the top rival's limit, we win instead.
 
 | Estimate | Definition |
 | --- | --- |
-| Room price | Inflated market price blended 50/50 with the inflated platform price (rooms track the platform's numbers: backtest) |
+| Room price | Inflated market price blended 50/50 with the inflated platform price (rooms track the platform's numbers: backtest). Retested on the JEG-2353 prices: the lower price or Consensus alone is worse, Draft site alone no better ([JEG-2372](learnings/2026-12-31-jeg-2372-price-range-result.md)) |
 | Rival limit (w) | `min(max bid, room price x need)`; need 1 with an open starting slot, 0.6 bench only, 0 none; spread +/-20% |
 | w1, w2 | The highest and second-highest rival limits |
 | Clearing price | `min(w1, w2 + $1)`: what the winner pays if we stay out |
@@ -421,7 +430,7 @@ so no noise could lift the price. After 54 sales every USO team could still
 bid $12 or more; in the old simulator half the teams were at $19 or less,
 three of them at $6 or less.
 
-**Change** (`EVEN_RIVAL_BIDS` in `tools/draft_sim.mjs`). A rival keeps $4 back for
+**Change** (`EVEN_RIVAL_BIDS`, now in `app/draft/draft-mock.js`). A rival keeps $4 back for
 each other open slot (`reserve: 4`). When he is short of that, he spreads what
 is left evenly (`rivalCap`, whole dollars only). The lognormal +/-20% is unchanged. `--rivals old`
 runs the previous behavior (identical to main's simulator on 32 drafts).
@@ -507,7 +516,7 @@ make varied rivals the default). It passed the acceptance rule below.
 `--rivals calibrated` runs $4 for all (`EVEN_RIVAL_BIDS`), `--rivals old` the
 rule before JEG-1979. Nothing on the draft page reads the simulator.
 
-**Change** (`VARIED_RIVAL_BIDS` in `tools/draft_sim.mjs`), two parts:
+**Change** (`VARIED_RIVAL_BIDS`, now in `app/draft/draft-mock.js`), two parts:
 
 1. Each rival draws his own reserve per draft, exponential with the same $4
    mean. Many keep little, a few keep a lot. This adds no fitted number.
@@ -626,6 +635,40 @@ Limits:
 - Teams leave too much unspent: rivals $56 in total against $35 for all of
   USO (no change from $4 for all), and $62 in the keeper room ($41 before).
 
+## Simulated rivals the page can run (JEG-2365, 2026-12-31)
+
+`app/draft/draft-mock.js` (`window.DraftMock`) holds the rivals above: their
+reserves, nominations, bid limits and the sale. `tools/draft_sim.mjs` drafts
+against the same file, so there is one definition of a rival. **No page loads
+it yet** and `build_draft_page.py` does not publish it; the mock screen is a
+later ticket. Behavior did not change: `tests/test_draft_mock.py` compares the
+simulator's whole output with hashes recorded before the move. A planned change
+to rivals, engine prices or our bid rules has to update those hashes and say why.
+
+| Function | What it does |
+| --- | --- |
+| `start({league, prices, pos, me, seed, ...})` | A new draft. Optional: `keepers`, `budgets` per team, `available`, `draft`, `first`, `rivalBids` |
+| `rivalNomination(state)` | The nominating rival's player. Throws on our turn |
+| `auction(state, key, ourBid)` | The sale: winner, price, everyone's limit. 0 or null is a pass. Changes nothing |
+| `record(state, sale)` | The next state. The old one is untouched, so keeping it is an undo |
+
+`state.nominator` is the team up now, null when the draft is over. The caller
+always supplies our bid and our nomination.
+
+- **Live inflation, always.** The rivals were fitted to prices that move with
+  the money left, so `liveFactors` never reads `state.heldFactors` (JEG-2311).
+  A mock's prices will therefore drift from the board's Should sell.
+- **League shape** comes from the league passed in: any team count, 2 QB,
+  superflex, RB/WR, WR/TE, no bench. Rivals were fitted to one 12-team, one-QB
+  league, so other shapes run by the same rules but are not calibrated.
+- **K and DST are not auctioned.** Their slots and minimum bids come off first,
+  as in the simulator. A kept K or DST costs only what he went for over that.
+- **A team that keepers leave without the minimum bid per open slot sits out.**
+  Before, the simulator could let such a team nominate and go below $0.
+- **If we nominate a player, pass, and no rival bids, he is ours at the
+  minimum.** If one rival bids, he also pays only the minimum: our nomination
+  does not count as an opening bid. Both are as the simulator always did.
+
 ## Worked example (hand-checked; the test matches it to the dollar)
 
 **Pricing.** 2 teams, $10 each, slots RB, WR, BN (3), min $1. Weights a 30,
@@ -677,6 +720,8 @@ The tables above use the room factor (`ourFactor: "room"`). **With the
 default personal inflation** (since 2026-11-27): A holds $12 of the room's
 $50 surplus but 3 of its 8 open valued slots, so A's factor is
 12 / (40 x 3/8) = **0.8**; market prices stay on the room factor (1.25).
+On the board the market factor is held where the draft opened instead: $90 for
+12 spots is $78 spare over $40 of value, so **1.95** (P5 shows $30.25).
 Ours inflated = 1 + (ours - 1) x 0.8:
 
 | Player | Ours | Ours infl. (personal) | Room, for reference | Walk-away = buy limit | Push floor B |

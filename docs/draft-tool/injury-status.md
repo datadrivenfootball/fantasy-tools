@@ -32,9 +32,14 @@ Also listed in `pipelines/build_draft_page.py` PAGE_FILES before `draft-flags.js
 
 ### `loadInjuryStatus({fetch})`
 
-Fetches all rows from the view with auto-paging (1000 rows per page, same
-pattern as `draft-data.js` `getAll`). Returns a `Map<player_key, entry>` where
-each entry has `{key, rows}` and rows are sorted ascending by `snapshotDate`.
+Fetches all rows from the view with parallel paging (JEG-2347). Page 0 is
+requested with `Prefer: count=exact`; the `Content-Range` response header
+(`0-999/4725`) gives the total. Remaining pages are fetched simultaneously with
+`Promise.all`. If `Content-Range` is missing or unparseable, or if the row count
+after all pages does not match the total, the loader falls back to the original
+one-after-another paging. Any HTTP error rejects. Returns a `Map<player_key,
+entry>` where each entry has `{key, rows}` and rows are sorted ascending by
+`snapshotDate`.
 
 ### `checkInjuryChange(rows, pricingDate)`
 

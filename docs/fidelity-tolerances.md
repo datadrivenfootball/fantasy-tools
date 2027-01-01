@@ -252,6 +252,10 @@ Jeremy, 2026-10-09, applied in the pulse's scrape-validity stage:
 - A drop that the publisher made itself, or that cannot be confirmed because
   the publisher was not read, is amber.
 - A drop of 5 to 10% is amber, alert only.
+- A player our own rule leaves off the chart (the 60% Razzball hold) counts as
+  on the chart while the save still lists them: the site left them off, the
+  scrape lost nothing (JEG-2368, 2026-12-31). A player missing for any other
+  reason still counts as missing, and stage 2 is red for it.
 
 The import-health count hold (JEG-512, `verify_import_health.py`) is a separate
 check with its own code path. It uses the same 10% threshold.

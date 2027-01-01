@@ -56,13 +56,14 @@ GET = [KEY["James Cook III"], KEY["Derrick Henry"]]
 
 # The best lineup under the league's slots, written here on purpose (not finder.js pickStarters): values from the
 # engine's rows, DDF Value for you, the mean of the analyst charts the page runs (CBS Sports, USA Today, FantasyPros:
-# all that are available; a player missing one has no average) for them.
+# all that are available; a player missing one has no average) for them. JEG-2143: a chart that does not list a player
+# (the engine marks its fill-in as estimated) counts 0 there.
 INDEPENDENT = r"""([mineKeys, theirKeys, give, get]) => {
   const C = window.TradeValueCurveControls, shape = C.getRosterShape();
   const avail = new Set(C.getSourceInfo().filter(i => i.available).map(i => i.key));
   const analyst = ['cbs', 'usatoday', 'fantasypros'].filter(k => avail.has(k));
   const rows = new Map(C.getAllRows().map(r => [String(r.player_key), r]));
-  const val = {ddf: r => r.values.ddf_value, an: r => analyst.length >= 2 && analyst.every(k => typeof r.values[k] === 'number' && isFinite(r.values[k])) ? analyst.reduce((t, k) => t + r.values[k], 0) / analyst.length : null};
+  const val = {ddf: r => r.values.ddf_value, an: r => analyst.length >= 2 && analyst.every(k => typeof r.values[k] === 'number' && isFinite(r.values[k])) ? analyst.reduce((t, k) => t + ((r.estimated || {})[k] ? 0 : r.values[k]), 0) / analyst.length : null};
   const best = (keys, v) => {
     const pool = keys.map(k => rows.get(String(k))).filter(r => r && typeof v(r) === 'number' && isFinite(v(r)))
       .sort((a, b) => v(b) - v(a) || String(a.player_key).localeCompare(String(b.player_key)));

@@ -38,6 +38,8 @@
  *                     a value there, so only a real null (a chart that does not run) leaves it incomplete (JEG-1393 d4)
  *   chartRows(rows)  engine rows with each fill-in estimate on the Analyst charts and Live market set to 0 (no price is an
  *                     implied 0), plus the Analyst charts average (F.MARKET_KEY)
+ *   fitRows(rows)    engine rows with each fill-in estimate on a current analyst chart set to 0, no average added: what
+ *                     every trade search and fit check reads (find-engine.js, build-trade.js; JEG-2143)
  *   positionTiers()  {slots:{QB:[median..],..}, teams:[{index, positions:{QB:{ratio, tier, value, score, medianSum,
  *                     players:[record], empty}, ..}}]} — ratio = sum(min(v, 1.25 x slot median)) / sum(slot medians)
  *                     over the league's real per-slot medians from every team's starters; Strong >= 1.10, Average >= 0.90
@@ -337,11 +339,11 @@
   // Analyst charts average (F.MARKET_KEY, withChartAverage) is added. DDF Value is untouched.
   /*<private>*/// The analyst charts that are current, when at least two of the three are (Jeremy 2026-11-18, option A; the rule of
   // find-engine.js and build-trade.js). Below two there are none: the Analyst charts average has no value.
-  function analystCharts() {
+  function currentAnalyst() {
     var C = window.TradeValueCurveControls, info = C && C.getSourceInfo ? C.getSourceInfo() : [];
-    var on = ANALYST.filter(function (k) { return info.some(function (i) { return i.key === k && i.available; }); });
-    return on.length >= 2 ? on : [];
+    return ANALYST.filter(function (k) { return info.some(function (i) { return i.key === k && i.available; }); });
   }
+  function analystCharts() { var on = currentAnalyst(); return on.length >= 2 ? on : []; }
   // JEG-2139 (Jeremy, 2026-12-24: "Start on DDF Value, so both sides are judged on the same numbers"): what "Their valuation"
   // starts on in Build a Trade and Trade & Waiver Recommendations. Below two current analyst charts it is DDF Value, with
   // the line the page shows; at two it is the Analyst charts again. A start, never a pick: it is not saved or put in a link.
@@ -357,17 +359,21 @@
     try { history.replaceState(Object.assign({}, state, {theirValuation: value}), ""); } catch (e) { /* this visit only */ }
     return value;
   }
-  function chartRows(rows) {
-    var keys = ANALYST.concat([LIVE]);
-    var listed = rows.map(function (r) {
+  // The one place an estimate becomes the implied 0: rows with each chart in keys at 0 where it only has an estimate.
+  function listedRows(rows, keys) {
+    return rows.map(function (r) {
       var est = r.estimated || {};
       if (!keys.some(function (k) { return est[k]; })) return r;
       var v = Object.assign({}, r.values);
       keys.forEach(function (k) { if (est[k]) v[k] = 0; });
       return Object.assign({}, r, {values: v});
     });
-    return F().withChartAverage(listed, analystCharts());
-  }/*</private>*//*<public>// Market Consensus rows: the engine's own `perceived` value as it is (null when it has fewer than 2 current sources).
+  }
+  function chartRows(rows) { return F().withChartAverage(listedRows(rows, ANALYST.concat([LIVE])), analystCharts()); }
+  // JEG-2143 (Jeremy, 2026-12-29: "A: Count 0 there too"): the rows a trade search or fit check reads. Only a current analyst
+  // chart counts 0: one that is late, held or failed keeps its row as it is and is left out by the caller. Live market is
+  // not an analyst chart, so its estimate still counts in a fit.
+  function fitRows(rows) { return listedRows(rows, currentAnalyst()); }/*</private>*//*<public>// Market Consensus rows: the engine's own `perceived` value as it is (null when it has fewer than 2 current sources).
   function perceivedRows(rows) { return rows.slice(); }</public>*/
   function lineup(team) {
     var recs = priced(team), rows = recs.map(function (r) { return r.row; });
@@ -550,7 +556,7 @@
     setSkipped: function (names) { setList("skip", names); },
     waiversOn: function () { try { return sessionStorage.getItem("ddf:waivers") !== "0"; } catch (e) { return true; } },
     setWaiversOn: function (on) { try { sessionStorage.setItem("ddf:waivers", on ? "1" : "0"); } catch (e) { /* this visit only */ } },
-    /*<private>*/chartRows: chartRows, analystCharts: analystCharts, theirStart: theirStart, theirPick: theirPick,/*</private>*//*<public>perceivedRows: perceivedRows,</public>*/
+    /*<private>*/chartRows: chartRows, fitRows: fitRows, analystCharts: analystCharts, theirStart: theirStart, theirPick: theirPick,/*</private>*//*<public>perceivedRows: perceivedRows,</public>*/
     refresh: changed,
     on: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
     /*<private>*/RULES: {CAP: CAP, STRONG: STRONG, AVERAGE: AVERAGE, EDGE: EDGE, ANALYST: ANALYST, LIVE: LIVE, VALUE_KEY: VALUE_KEY}/*</private>*//*<public>RULES: {CAP: CAP, STRONG: STRONG, AVERAGE: AVERAGE, EDGE: EDGE, VALUE_KEY: VALUE_KEY}</public>*/

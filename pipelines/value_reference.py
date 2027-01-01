@@ -706,15 +706,24 @@ def _blend_runs(mix: list, runs: list, m: dict) -> dict:
     heavy = max(range(len(mix)), key=lambda j: mix[j][0])
     alloc = mix[heavy][1]
     rows = out["rows"]
-    # A row's estimate and reason labels are the heaviest vertex's, so they
-    # agree with each other (a union could say both "estimated" and "below
-    # rosterable depth" for one source).
+    # A row's estimate and reason labels start as the heaviest vertex's; the
+    # estimates made only at lighter ones are added below.
     for i, r in rows.items():
         hr = runs[heavy]["rows"].get(i)
         if hr is not None:
             for f in ("estimated", "reasons"):
                 if f in hr:
                     r[f] = dict(hr[f]) if isinstance(hr[f], dict) else hr[f]
+    # JEG-2143: a player one chart estimates only at a lighter vertex has part of
+    # that estimate in his blended value, so his row is marked too, with the label
+    # of the heaviest vertex that estimated him; the "below rosterable depth"
+    # reason is then no longer true. Labels only: no value is read or written.
+    for j in sorted(range(len(mix)), key=lambda j: (-mix[j][0], j)):
+        for i, r in rows.items():
+            for src, label in ((runs[j]["rows"].get(i) or {}).get("estimated") or {}).items():
+                if src not in r["estimated"]:
+                    r["estimated"][src] = label
+                    r["reasons"].pop(src, None)
     for r in rows.values():
         r.pop("ddf_tier", None)
     _tiers(rows, alloc, m)

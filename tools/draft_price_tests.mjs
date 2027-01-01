@@ -215,11 +215,11 @@ function scoreB(all) {
   return out;
 }
 
-function scoreC(rows) {
+function scoreC(rows, ci = interval) {
   const says = rows.map(r => ({ ...r, s: r.seats.filter(x => x.o > 1) })).filter(r => r.s.length);
   const over = r => mean(r.s.map(x => +(x.o > r.price))), much = r => mean(r.s.map(x => Math.max(0, x.o - r.price)));
-  const out = { openAt: { sales: each(says, x => x.length), overpaidShare: each(says, x => round(100 * mean(x.map(over)), 1)), shareCI: interval(says, x => 100 * mean(x.map(over))),
-    averageOverpay: each(says, x => round(mean(x.map(much)))), overpayCI: interval(says, x => mean(x.map(much))),
+  const out = { openAt: { sales: each(says, x => x.length), overpaidShare: each(says, x => round(100 * mean(x.map(over)), 1)), shareCI: ci(says, x => 100 * mean(x.map(over))),
+    averageOverpay: each(says, x => round(mean(x.map(much)))), overpayCI: ci(says, x => mean(x.map(much))),
     openAtAsShareOfPrice: round(mean(says.map(r => mean(r.s.map(x => x.o)))) / mean(says.map(r => r.price))),
     byPaid: Object.fromEntries(BAND.slice(0, 3).map(([b, lo, hi]) => { const x = says.filter(r => r.avg >= lo && r.avg < hi); return [b, [x.length, x.length ? round(100 * mean(x.map(over)), 1) : null, x.length ? round(mean(x.map(much))) : null]]; })),
     // Same test for a plain "$1 under the lower of the two prices", ignoring rivals.
@@ -235,12 +235,12 @@ function scoreC(rows) {
   out.floor = { sales: each(priced, x => x.length), underShare: each(priced, x => round(100 * mean(x.map(r => +under(r))), 1)), averageDiscount: each(priced.filter(under), x => round(mean(x.map(r => r.mkt - r.price)))) };
   if (rows.some(r => r.worth !== 1)) Object.assign(out.floor, {
     worthMinusPrice: { under: each(priced.filter(under), x => round(mean(x.map(got)))), rest: each(priced.filter(r => !under(r)), x => round(mean(x.map(got)))) },
-    edgeWithinBand: each(priced, x => round(edge(got)(x))), edgeCI: interval(priced, edge(got)), worthOnlyEdge: each(priced, x => round(edge(r => r.worth)(x))), worthOnlyCI: interval(priced, edge(r => r.worth)),
+    edgeWithinBand: each(priced, x => round(edge(got)(x))), edgeCI: ci(priced, edge(got)), worthOnlyEdge: each(priced, x => round(edge(r => r.worth)(x))), worthOnlyCI: ci(priced, edge(r => r.worth)),
     byBand: Object.fromEntries([0, 1, 2].map(b => { const y = priced.filter(r => band(r) === b); return [BAND[b][0], [y.length, y.filter(under).length, round(edge(got, b)(y))]]; })) });
   return out;
 }
 
-function scoreD(rows) {
+function scoreD(rows, ci = interval) {
   const out = {};
   for (const [name, kind] of [["No rival left", 0], ["1 rival left", 1]]) {
     const hit = rows.map(r => ({ ...r, s: r.seats.filter(x => x.q && x.q.k === kind && x.id !== r.buyer) })).filter(r => r.s.length);
@@ -257,9 +257,9 @@ function scoreD(rows) {
     };
     const big = hit.filter(r => r.avg >= 2);
     out[name] = { players: each(hit, x => x.length), seatShare: round(100 * hit.reduce((t, r) => t + r.s.length, 0) / rows.reduce((t, r) => t + r.seats.filter(x => x.id !== r.buyer).length, 0), 1),
-      right: hit.length ? each(hit, x => round(100 * mean(x.map(right)), 1)) : null, rightCI: hit.length ? interval(hit, x => 100 * mean(x.map(right))) : null,
+      right: hit.length ? each(hit, x => round(100 * mean(x.map(right)), 1)) : null, rightCI: hit.length ? ci(hit, x => 100 * mean(x.map(right))) : null,
       playersAt2OrMore: each(big, x => x.length), rightAt2OrMore: big.length ? each(big, x => round(100 * mean(x.map(right)), 1)) : null,
-      discount: big.length ? each(big, x => round(mean(x.map(r => r.avg - r.price)))) : null, discountOverNoSignal: each(rows, x => round(edge(x))), ci: interval(rows, edge) };
+      discount: big.length ? each(big, x => round(mean(x.map(r => r.avg - r.price)))) : null, discountOverNoSignal: each(rows, x => round(edge(x))), ci: ci(rows, edge) };
     if (kind === 1) { const strict = r => mean(r.s.map(x => +(r.price < x.q.at))); out[name].wouldHaveWonAtShownPrice = hit.length ? each(hit, x => round(100 * mean(x.map(strict)), 1)) : null; }
   }
   return out;
@@ -390,4 +390,4 @@ if (path.resolve(process.argv[1] || "") === path.resolve(new URL(import.meta.url
     console.log(JSON.stringify(afterwards(auctions), null, 1));
   } else throw new Error("replay <auction>, score or after");
 }
-export { deal, fit, interval, lifts, replay, scoreA, scoreB, scoreC, scoreD, scoreE, scoreF, squeezeCase };
+export { deal, fit, interval, lifts, random, replay, scoreA, scoreB, scoreC, scoreD, scoreE, scoreF, solve, squeezeCase };
