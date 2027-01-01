@@ -639,9 +639,9 @@ Limits:
 
 `app/draft/draft-mock.js` (`window.DraftMock`) holds the rivals above: their
 reserves, nominations, bid limits and the sale. `tools/draft_sim.mjs` drafts
-against the same file, so there is one definition of a rival. **No page loads
-it yet** and `build_draft_page.py` does not publish it; the mock screen is a
-later ticket. Behavior did not change: `tests/test_draft_mock.py` compares the
+against the same file, so there is one definition of a rival. The page loads it
+only for `planSlot`, which the roster planner shares (JEG-2288); the mock screen
+is a later ticket. Behavior did not change: `tests/test_draft_mock.py` compares the
 simulator's whole output with hashes recorded before the move. A planned change
 to rivals, engine prices or our bid rules has to update those hashes and say why.
 
@@ -668,6 +668,29 @@ always supplies our bid and our nomination.
 - **If we nominate a player, pass, and no rival bids, he is ours at the
   minimum.** If one rival bids, he also pays only the minimum: our nomination
   does not count as an opening bid. Both are as the simulator always did.
+
+## The roster planner's number (JEG-2288, 2027-01-01)
+
+`app/draft/draft-plan.js` (`window.DraftPlan`) is the planner that passed the
+season test, moved out of `tools/draft_planner.mjs` with no change to its math.
+The card shows `forBoard()` under the price bar. **Nothing else reads it:** Bid
+to, the verdict, the steps and nominations are as before (Jeremy, 2027-01-01:
+"A", show it beside Bid to and switch nothing yet).
+
+- **Bench seats count for 35% of value** (`BENCH`), the version that passed.
+- **Room heat** compares each sale with what it should have cost just before it.
+  Those expected prices are remembered, so a new sale needs one look-up.
+- **K and DST** leave the plan with $1 each, as in the simulator.
+- **Rival prices move with the money left,** as in the season test. Should sell
+  on the same card holds them (JEG-2311), so the two can drift apart. Holding
+  them here did worse: see the
+  [learnings](learnings/2027-01-01-jeg-2288-planner-on-the-board.md).
+- **Hidden** in superflex leagues and when the minimum bid isn't $1, because the
+  planner can't handle either. Also hidden for K and DST and with `?beta=none`.
+- It was tested in a 12-team, one-QB league only.
+
+`tests/test_draft_plan_board.py` mirrors whole drafts and requires the board and
+the simulator's planner to give the same bid.
 
 ## Worked example (hand-checked; the test matches it to the dollar)
 

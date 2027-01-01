@@ -584,7 +584,7 @@
 
     var bar = DC.priceBar(buyLimit, clrRnd);
     var teams = app.calc.derived.teams;
-    h += DC.priceBarHtml(bar) + DC.stepsHtml(bar) +
+    h += DC.priceBarHtml(bar) + planLineHtml() + DC.stepsHtml(bar) +
       (!oppData ? "" : DC.rivalsHtml(bar, oppData.rivals.map(function (rv) {
         return { name: teams.filter(function (t) { return t.id === rv.id; })[0].name, max: rv.maxBid, starts: rv.need >= 1 };
       })));
@@ -606,6 +606,27 @@
     // The engine's three prices for this player, for tests; not shown.
     return h + '<span id="block-buy" hidden>' + bidCell(r.buyLimit) + '</span><span id="block-walk" hidden>' + bidCell(r.walkAway) +
       '</span><span id="block-push" hidden>' + bidCell(r.pushFloor) + '</span><span id="block-source" hidden>' + esc(r.source) + "</span>";
+  }
+  // The roster planner's number, beside Bid to (JEG-2288; Jeremy, 2027-01-01:
+  // "A"). Shown only: no limit, verdict or nomination reads it. It takes longer
+  // than the rest of the card, so it is worked out after the card is drawn.
+  function planLineHtml() {
+    var Pl = root.DraftPlan;
+    if (!Pl || !opponentsOn() || !Pl.covers(app.model.league, app.model.pos[app.sel])) return "";
+    var known = app.plan && app.plan.calc === app.calc && app.plan.key === app.sel;
+    if (!known) setTimeout(fillPlan, 0);
+    return '<p class="cn" id="plan">Roster planner ' + root.DraftCard.iBtn("plan") + ' <span id="plan-v">' + (known ? planText(app.plan.value) : "working\u2026") + "</span></p>";
+  }
+  function planText(v) {
+    var limit = app.calc.rows[app.sel].buyLimit, d = v - limit;
+    return v === null ? "no answer here" : "<b>$" + v + "</b>" + (d ? ", $" + Math.abs(d) + (d > 0 ? " above" : " below") + " Bid to" : ", same as Bid to");
+  }
+  function fillPlan() {
+    if (!app.sel || !$("plan-v") || (app.plan && app.plan.calc === app.calc && app.plan.key === app.sel)) return;
+    var value = null, t0 = nowMs();
+    try { value = root.DraftPlan.forBoard(app.state, app.model, app.calc.derived, app.sel); } catch (ex) { value = null; }
+    app.plan = { calc: app.calc, key: app.sel, value: value, ms: nowMs() - t0 };
+    $("plan-v").innerHTML = planText(value);
   }
   function toastHtml() { return app.toast ? '<p class="note toast" id="toast" role="status">' + esc(app.toast) + "</p>" : ""; }
 
