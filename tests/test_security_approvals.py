@@ -1,6 +1,6 @@
 """JEG-2234: approved findings of public.monitoring_security_posture().
 
-config/security_approvals.json names the views Jeremy approved. They must not keep the security alert open, and no
+config/security_approvals.json names the views and the one table Jeremy approved. They must not keep the security alert open, and no
 other finding may hide behind it: not another view, not another category, not a changed definition of the same view,
 and not a broken list.
 """
@@ -24,6 +24,8 @@ ROOT = Path(__file__).resolve().parents[1]
 LIST = ROOT / "config/security_approvals.json"
 VIEW = "public.draft_projections_latest"
 INJURY_VIEW = "public.draft_injury_status"
+LEAGUES = "public.draft_leagues (authenticated)"   # a table people save to, as the function names the grant
+GRANTS = "anon_or_auth_write_grants"
 KINDS = ("tables_without_rls", "anon_or_auth_write_grants", "public_definer_views", "mutable_search_path_functions",
          "anon_executable_definer_functions")
 NOW = datetime(2026, 12, 26, 12, 0, tzinfo=timezone.utc)
@@ -56,6 +58,23 @@ class ApprovedFindingTest(unittest.TestCase):
 
     def test_both_approved_views_together_raise_no_alert(self):
         self.assertIsNone(alert(posture(public_definer_views=[VIEW, INJURY_VIEW])))
+
+    def test_the_approved_table_raises_no_alert_alone_or_with_the_views(self):
+        self.assertIsNone(alert(posture(**{GRANTS: [LEAGUES]})))
+        self.assertIsNone(alert(posture(public_definer_views=[VIEW, INJURY_VIEW], **{GRANTS: [LEAGUES]})))
+
+    def test_any_other_write_grant_or_finding_still_alerts_next_to_the_approved_table(self):
+        for name in ("public.draft_leagues (anon)", "public.draft_leagues", "api.draft_leagues (authenticated)",
+                     "public.draft_leagues_v2 (authenticated)", "public.draft_league (authenticated)", LEAGUES + " "):
+            with self.subTest(name=name):
+                body = alert(posture(**{GRANTS: sorted([LEAGUES, name])})).body
+                self.assertIn(f"- {GRANTS}: 1\n", body)
+                self.assertIn(name, body)
+        for kind in KINDS:
+            if kind != GRANTS:
+                for name in (LEAGUES, "public.draft_leagues"):   # above all: its row security turned off
+                    with self.subTest(kind=kind, name=name):
+                        self.assertIn(f"- {kind}: 1\n", alert(posture(**{GRANTS: [LEAGUES], kind: [name]})).body)
 
     def test_every_other_finding_still_alerts_next_to_it(self):
         for kind in KINDS:
@@ -161,6 +180,29 @@ class BrokenListTest(unittest.TestCase):
                 with self.subTest(entry=entry, n=len(entries)):
                     self.assertIsNotNone(self.check({**self.doc, "approved": entries}))
 
+    def test_only_a_signed_in_write_grant_can_be_approved_and_by_its_full_name(self):
+        good = next(e for e in self.doc["approved"] if e["kind"] == GRANTS)
+        self.assertIsNone(self.check({**self.doc, "approved": [self.entry, good]}))
+        for change in ({"object": "public.draft_leagues (anon)"}, {"object": "public.draft_leagues"},
+                       {"object": "public.draft_leagues (authenticated, anon)"}, {"object": "draft_leagues (authenticated)"},
+                       {"object": "public.* (authenticated)"}, {"object": "public.other (authenticated)"},
+                       {"kind": "public_definer_views"}, {"kind": "tables_without_rls"}):
+            with self.subTest(change=change):
+                self.assertIsNotNone(self.check({**self.doc, "approved": [self.entry, {**good, **change}]}))
+
+    def test_a_changed_rule_on_the_table_ends_the_approval(self):
+        """A policy or a grant in the file that makes the table, or in a new one."""
+        self.assertIsNone(self.check())
+        path = self.root / "supabase/migrations/draft_leagues_20261229.sql"
+        before = path.read_text()
+        path.write_text(before.replace("grant select, delete on", "grant select, delete, truncate on"))
+        self.assertNotEqual(before, path.read_text())
+        self.assertIn("Review the table again", self.check().body)
+        path.write_text(before)
+        later = self.root / "supabase/migrations/later.sql"
+        later.write_text("create policy everyone on public.draft_leagues for delete to authenticated using (true);")
+        self.assertIn("later.sql is not in the approval", self.check().body)
+
     def test_a_changed_definition_ends_the_approval(self):
         self.sql.write_text(self.sql.read_text().replace("f.team,", "f.team, n.email,"))
         body = self.check().body
@@ -206,7 +248,8 @@ class BrokenListTest(unittest.TestCase):
 class ListInTheRepoTest(unittest.TestCase):
     def test_every_approval_still_matches_its_definition(self):
         """Fails in the PR that changes an approved view, before the alert does."""
-        self.assertEqual({("public_definer_views", VIEW), ("public_definer_views", INJURY_VIEW)}, set(approvals().load()))
+        self.assertEqual({("public_definer_views", VIEW), ("public_definer_views", INJURY_VIEW), (GRANTS, LEAGUES)},
+                         set(approvals().load()))
 
     def test_the_check_reads_every_directory_with_sql_that_gets_applied(self):
         """archive/, docs/ and tests/ hold SQL that nobody applies. A new SQL directory must be added to SQL_DIRS."""
@@ -252,6 +295,10 @@ class StatusPageTest(unittest.TestCase):
         status, body = self.card(self.snapshot(approved_only()))
         self.assertEqual("ok", status)
         self.assertIn(f"approved: {VIEW}", body)
+        self.assertNotIn("[bad", body)
+        status, body = self.card(self.snapshot(posture(public_definer_views=[VIEW], **{GRANTS: [LEAGUES]})))
+        self.assertEqual("ok", status)
+        self.assertIn(f"approved: {LEAGUES}", body)
         self.assertNotIn("[bad", body)
         for sec in (posture(public_definer_views=[VIEW, "public.other_view"]), posture(public_definer_views=["public.other_view"]),
                     posture(public_definer_views=[VIEW], tables_without_rls=["public.open_table"])):
