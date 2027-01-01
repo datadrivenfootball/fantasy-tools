@@ -5,6 +5,8 @@
 -- Why: rebuild-chain.yml keeps one waiting run, and a newer one replaces it. On Wednesdays the 12:00 UTC job could
 -- replace the 11:45 UTC run that re-bakes the player list (job 30, bake_players=true), and the list was then not rebuilt
 -- that day (2026-11-25, run 45607313027). With the same input on both, it no longer matters which one runs.
+-- It takes effect next season: since the Week 17 cutoff the values are final and every run decides bake=false, also
+-- with this input (pipelines/lib/final_week.py).
 --
 -- Changed: the command of jobs 51 and 52, nothing else. Their times stay as they are; see the 20261108 file for the
 -- change to daylight saving time.
