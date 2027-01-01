@@ -964,8 +964,8 @@ class RebuiltSinceTheMeasurement(unittest.TestCase):
     players missing from it. The 12:09Z rebuild of the same snapshot had both, got the hold anyway, and Razzball left
     DDF Value for everyone. A rebuilt section is now checked itself, by the pulse's own stored_vs_chart stage."""
 
-    # The day of the files. On the real clock their save grows too old, and after the Week 17 kickoff the kept copies
-    # are compared instead (JEG-2373).
+    # The day of the files. On the real clock, after the Week 17 kickoff, the season's kept copies are compared
+    # instead (JEG-2373).
     NOW = datetime(2026, 12, 24, 12, 10, tzinfo=timezone.utc)
 
     def setUp(self):
