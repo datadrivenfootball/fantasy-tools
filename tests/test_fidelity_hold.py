@@ -20,7 +20,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -962,6 +962,10 @@ class RebuiltSinceTheMeasurement(unittest.TestCase):
     players missing from it. The 12:09Z rebuild of the same snapshot had both, got the hold anyway, and Razzball left
     DDF Value for everyone. A rebuilt section is now checked itself, by the pulse's own stored_vs_chart stage."""
 
+    # The day of the files. On the real clock, after the Week 17 kickoff, the season's kept copies are compared
+    # instead (JEG-2373).
+    NOW = datetime(2026, 12, 24, 12, 10, tzinfo=timezone.utc)
+
     def setUp(self):
         load = lambda name: json.loads((ROOT / "tests" / "fixtures" / name).read_text(encoding="utf-8"))  # noqa: E731
         self.real, lag = load("jeg2152_rebuilt_razzball.json"), load("jeg2150_guard_lag.json")
@@ -1007,7 +1011,9 @@ class RebuiltSinceTheMeasurement(unittest.TestCase):
             with mock.patch.object(fh, "REPO", tmp), mock.patch.object(fh.vc, "FIXTURE_REL", "fixture.json"), \
                     mock.patch.object(fh.vc, "STATUS", tmp / "status.json"), \
                     mock.patch.object(fp, "PLAYERS_FIXTURE", tmp / "players.json"), \
-                    mock.patch.object(fp, "SupabaseStore", Store), contextlib.redirect_stdout(log):
+                    mock.patch.object(fp, "SupabaseStore", Store), contextlib.redirect_stdout(log), \
+                    mock.patch.object(fp, "utcnow", lambda: self.NOW), \
+                    mock.patch.object(fp.final_week.nfl_week, "now_utc", lambda: self.NOW):
                 fh.cmd_apply(argparse.Namespace(pulse=str(tmp / "pulse.json"), week=16))
             out = json.loads((tmp / "fixture.json").read_text(encoding="utf-8"))["sources"]["razzball"]
         self.assertEqual(self.section["combos"], out["combos"], "values are never changed")

@@ -52,6 +52,7 @@ class PullRefusesShortPositionTest(unittest.TestCase):
                  mock.patch.object(pull, "canonical_registry", lambda problems: None), \
                  mock.patch.object(pull, "resolve_identity", lambda imap, name, pos, *a: (name.lower(), name)), \
                  mock.patch.object(pull.time, "sleep", lambda s: None), \
+                 mock.patch.object(pull.final_week, "is_final", lambda *a: False), \
                  contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
                 rc = pull.main()
             return rc, err.getvalue(), season.exists()
