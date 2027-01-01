@@ -28,7 +28,7 @@ Paths are in `pipelines/` unless they start with `tools/`.
 
 | read | September 2027 |
 |---|---|
-| `import_supabase_references.py:346` | **CBS: imports 2026 Week 13 through 2027 Week 12.** Main's health check would pass it as `ok`; it is now refused, so CBS stays on old data. Other charts: only until their first 2027 row |
+| `import_supabase_references.py:346` | **CBS: imports 2026 Week 13 through 2027 Week 12.** Main's health check would pass it as `ok`; it now fails or warns, depending on the week (weeks are compared as text, so "Week 2" sorts after "Week 13"). Promotion refuses both, so CBS stays on old data. Other charts: only until their first 2027 row |
 | `check_source_vintage.py:112` | the same for the hourly check: CBS reads "Week 13" and never sees a new week |
 | `rebuild_comparison_chain.py:187`, `bake_players.py:679` | folders sort by week. The committed 2026 `data/raw/sources/fantasycalc/week-4` beats weeks 1 to 3; promotion refuses it (vintage differs), so FantasyCalc is held |
 | `build_source_fidelity.py:56`, `production_verify.py:112`, `build_player_trace.py:43` | same folders, sorted by name; an old week is checked or shown |
