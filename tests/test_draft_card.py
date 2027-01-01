@@ -105,6 +105,16 @@ class TestDraftCard(unittest.TestCase):
             "for (const k of ['max','buy','push','ours','market','platform','infl','mb']) {\n"
             "  assert(Array.isArray(TEXTS[k])&&TEXTS[k].length===2,'TEXTS.'+k);\n"
             "}\n"
+            # Drain (i) explainer must be accurate for both cases:
+            # with a push price and without one (JEG-2290).
+            "const drain = TEXTS['nom-drain'][1];\n"
+            "assert(typeof drain === 'string', 'nom-drain text missing');\n"
+            # Must mention stopping at Push to (the case where pushFloor is set)
+            "assert(drain.includes('Push to'), 'nom-drain: no Push to mention');\n"
+            # Must mention what to do when there is no push price
+            "assert(drain.includes('opening'), 'nom-drain: no fallback for missing push price');\n"
+            # Must NOT say 'stop at Push to' unconditionally (the old wrong text)
+            "assert(!drain.includes('and stop at Push to'), 'nom-drain: still says unconditional stop at Push to');\n"
             "console.log('OK');\n"
         )
         result = subprocess.run(

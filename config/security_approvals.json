@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "rule": "Findings of public.monitoring_security_posture() that Jeremy approved. pipelines/monitor_alerts.py leaves out exactly these names and alerts on every other finding. Only public_definer_views can be approved, by exact name. files holds every SQL file that names the view (in supabase/, sql/ and pipelines/sql/, also one that only mentions it), each with its shasum -a 256; defined_in is the one that creates it now. If a listed file changes or another file names the view, no approval counts. To approve again, review the view, then update files, defined_in and the date.",
+  "rule": "Findings of public.monitoring_security_posture() that Jeremy approved. pipelines/monitor_alerts.py leaves out exactly these names and alerts on every other finding. Only public_definer_views and, for signed-in people, anon_or_auth_write_grants can be approved, by exact name; write access for anon never. files holds every SQL file that names the view or table (in supabase/, sql/ and pipelines/sql/, also one that only mentions it), each with its shasum -a 256; defined_in is the one that creates it now. If a listed file changes or another file names it, no approval counts. To approve again, review the view or table, then update files, defined_in and the date.",
   "approved": [
     {
       "kind": "public_definer_views",
@@ -25,6 +25,18 @@
       "files": {
         "supabase/migrations/draft_injury_status_20261229.sql": "aed5598f4bdd6c0ae102920820f182d2b97041335f02eb202bc96e8decbaa0dc",
         "supabase/rollbacks/draft_injury_status_20261229.sql": "8553680fba4dc465e7c68fba1b3355ec2b5e2bf810a49ee5ba0b0a3f4f3a9e61"
+      }
+    },
+    {
+      "kind": "anon_or_auth_write_grants",
+      "object": "public.draft_leagues (authenticated)",
+      "approved_on": "2027-01-01",
+      "approved_by": "Jeremy (\"Yes, this table only\")",
+      "reason": "The draft tool saves leagues, and people delete the ones they saved. Row security is on and every policy limits a signed-in person to their own rows; signed-out visitors have no access.",
+      "defined_in": "supabase/migrations/draft_leagues_20261229.sql",
+      "files": {
+        "supabase/migrations/draft_leagues_20261229.sql": "416fd139341e60712e587afbe86e9c5fd9a0edc7d556994c65a1930dd9d914a8",
+        "supabase/rollbacks/draft_leagues_20261229.sql": "f94455b2ebdcc7ee84a4b6942013fb9f480fe4f09713523efda53039cb67cd81"
       }
     }
   ]

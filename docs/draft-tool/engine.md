@@ -687,6 +687,10 @@ to, the verdict, the steps and nominations are as before (Jeremy, 2027-01-01:
   [learnings](learnings/2027-01-01-jeg-2288-planner-on-the-board.md).
 - **Hidden** in superflex leagues and when the minimum bid isn't $1, because the
   planner can't handle either. Also hidden for K and DST and with `?beta=none`.
+- **Hidden with two or more QB spots** (2027-01-01). Rivals' prices come from
+  one-QB rooms, so the planner expected good QBs to go cheap: at the start of a
+  12-team two-QB draft it read $11 on Joe Burrow when Bid to was $45, and was
+  under Bid to on all of the top 24 QBs, by $32 on average ($3 with one QB).
 - It was tested in a 12-team, one-QB league only.
 
 `tests/test_draft_plan_board.py` mirrors whole drafts and requires the board and
