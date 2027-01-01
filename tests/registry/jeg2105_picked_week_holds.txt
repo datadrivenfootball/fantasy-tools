@@ -1,0 +1,5 @@
+# JEG-2105: a source priced on its saved copy of the week shown carries that week's holds: unlisted counts 0, held is
+# skipped, a week saved without holds skips. get-values = value_reference, and curve-widget.js passes the same list.
+# Node, no dist. About 5 s.
+shard: 2
+run: python3 -m unittest tests.test_jeg2105_picked_week_holds

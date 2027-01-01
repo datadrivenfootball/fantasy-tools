@@ -19,7 +19,12 @@ sys.path.insert(0, str(ROOT / "pipelines"))
 sys.path.insert(0, str(ROOT / "tests"))
 
 import build_razzball_ddf_leg as razzball_leg  # noqa: E402
+from _razzball_hold import hold_on  # noqa: E402
 from test_suffix_identity import write_snapshot  # noqa: E402
+
+
+def setUpModule():
+    unittest.enterModuleContext(hold_on())   # the hold is off as shipped (JEG-2190)
 
 REFS = {1: {"espn_ppg": dict.fromkeys(("standard", "half_ppr", "ppr"), 21.4),
             "cbsros_ppg": dict.fromkeys(("standard", "half_ppr", "ppr"), 23.0)},

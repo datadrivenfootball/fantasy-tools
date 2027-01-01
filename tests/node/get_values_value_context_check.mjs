@@ -317,4 +317,12 @@ for (const [body, unread, why] of [
   assert.deepEqual(body.series[c], plain.series[c], "a player with no override keeps its series");
 }
 
+// 10. JEG-2102: the response says what our method averages this week and which sources are in the values sent.
+{
+  const plain = await (await post({ scoring: "ppr", teams: 12, include: "series" })).json();
+  assert.ok(["charts", "projections"].includes(plain.ddf_basis), `ddf_basis ${plain.ddf_basis}`);
+  const family = plain.ddf_basis === "charts" ? ["fantasycalc", "usatoday", "fantasypros", "cbs"] : ["espn", "cbsros", "razzball"];
+  assert.ok(plain.ddf_sources.length > 0 && plain.ddf_sources.every((k) => family.includes(k)), `ddf_sources ${plain.ddf_sources}`);
+}
+
 console.log("ok");

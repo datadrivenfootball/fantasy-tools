@@ -20,6 +20,19 @@ sys.path.insert(0, str(ROOT / "pipelines"))
 import check_source_vintage
 
 
+# Cases from the season. From the first Week 17 kickoff on these jobs keep what the site has (JEG-2109), so they must not
+# follow the real clock. Started and stopped by hand: pytest does not run unittest's module cleanups.
+IN_SEASON = patch("lib.final_week.is_final", lambda now=None: False)
+
+
+def setUpModule():
+    IN_SEASON.start()
+
+
+def tearDownModule():
+    IN_SEASON.stop()
+
+
 class TestGetFixtureVintage(unittest.TestCase):
     """Tests for get_fixture_vintage function."""
 

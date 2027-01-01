@@ -10,6 +10,7 @@ against a throwaway LOCK_DIR. The first waiter polls ten times slower than the
 others, so under the old first-to-poll rule a later waiter would win.
 """
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -71,8 +72,16 @@ class RunQueueOrder(unittest.TestCase):
         self.procs.append(p)
         return p
 
+    # JEG-2036: match only real tickets (<20-digit ns>.<pid>); Python's glob("*")
+    # also returns dot files such as .new.<pid>, which are run-lock.sh temp
+    # files, not tickets. Including them causes the test to SIGKILL the shell's
+    # rename helper and leave the temp file behind.
+    _TICKET_RE = re.compile(r"^\d{20}\.\d+$")
+
     def _tickets(self):
-        return sorted(p.name for p in self.queue.glob("*")) if self.queue.exists() else []
+        if not self.queue.exists():
+            return []
+        return sorted(p.name for p in self.queue.glob("*") if self._TICKET_RE.match(p.name))
 
     def _waiter(self, name, poll_s, hold_s=0.3):
         env = dict(os.environ, DDF_RUN_LOCK_POLL_S=str(poll_s))
@@ -157,6 +166,30 @@ class RunQueueOrder(unittest.TestCase):
         self.assertTrue(self.run_lock.is_dir(), "another run's lock must survive our release")
         self.assertEqual(str(other.pid), (self.run_lock / "pid").read_text())
         self.assertIn("no longer ours", self._log())
+
+    def test_head_waiter_removes_stale_new_temp_files(self):
+        # JEG-2036: _run_queue_head must sweep .new.<deadpid> files left by
+        # SIGKILLed waiters, while leaving .new.<livepid> files alone.
+        self.queue.mkdir(parents=True, exist_ok=True)
+        dead = subprocess.Popen(["sleep", "60"])
+        dead.kill()
+        dead.wait()
+        stale = self.queue / f".new.{dead.pid}"
+        stale.write_text("stale temp\n")
+
+        # A live pid's temp file must not be touched.
+        keeper = subprocess.Popen(["sleep", "60"])
+        self.procs.append(keeper)
+        live_tmp = self.queue / f".new.{keeper.pid}"
+        live_tmp.write_text("live temp\n")
+
+        waiter = self._waiter("solo", poll_s=0.1)
+        self.assertEqual(0, waiter.wait(timeout=10), self._log())
+        self.assertEqual(["solo"], self._order())
+        self.assertFalse(stale.exists(), "_run_queue_head must remove .new.<deadpid>")
+        self.assertTrue(live_tmp.exists(), "_run_queue_head must leave .new.<livepid> alone")
+        keeper.kill()
+        keeper.wait()
 
     def test_old_lock_with_empty_pid_file_is_cleared_without_spinning(self):
         self._hold_run_lock()

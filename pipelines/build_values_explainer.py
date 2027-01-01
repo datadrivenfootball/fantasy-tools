@@ -83,14 +83,27 @@ def build_tag() -> str:
     return ""
 
 
+def closed_math_review_ids(text: str) -> set[str]:
+    """The items the agenda's status table marks Closed or Decided. An item with no row there is still open."""
+    table = text.partition("## Disposition of every item")[2].partition("\n## ")[0]
+    closed: set[str] = set()
+    for item, status in re.findall(r"^\| ([^|]*MR-\d[^|]*) \| ([^|]+) \|", table, re.M):
+        if not re.match(r"Closed|Decided", status):
+            continue
+        for first, last in re.findall(r"MR-(\d+)(?: to MR-(\d+))?", item):
+            closed |= {f"MR-{n:02d}" for n in range(int(first), int(last or first) + 1)}
+    return closed
+
+
 def math_review_items() -> list[dict]:
+    """The questions in the math review that are still open."""
     path = ROOT / "docs" / "math-review-agenda.md"
     if not path.exists():
         return []
-    items = []
-    for m in re.finditer(r"^## (MR-\d+) - (.+)$", path.read_text(), re.M):
-        items.append({"id": m.group(1), "title": m.group(2).strip()})
-    return items
+    text = path.read_text()
+    closed = closed_math_review_ids(text)
+    return [{"id": m.group(1), "title": m.group(2).strip()}
+            for m in re.finditer(r"^## (MR-\d+) - (.+)$", text, re.M) if m.group(1) not in closed]
 
 
 # Read after extract.js has put the page back at the default setting (JEG-1393):
@@ -125,7 +138,8 @@ EXTRA_JS = """() => {
           src[k] = [s.surplusTotal, s.vorpFactor, clone(s.groups), clone(s.rates), parts,
                     clone(s.unfundedMoved), clone(s.unfundedGroups)];
         });
-        return {weight: m.weight, pie: res.pie, ddfWeights: clone(res.ddfWeights), sources: src};
+        return {weight: m.weight, pie: res.pie, ddfWeights: clone(res.ddfWeights),
+                ddfWeightsProjections: clone(res.ddfWeightsProjections), sources: src};
       });
     }
   } catch (e) { runs = null; }
@@ -155,7 +169,10 @@ EXTRA_JS = """() => {
     });
     heavy = {weight: mix.length ? mix[hi].weight : 1, sources};
   } catch (e) { heavy = null; }
-  return {compositeByVersion: versions, vorpRuns: runs, heavyRun: heavy};
+  // JEG-2110: the week the values are priced on; a source already on the next week serves a later one.
+  const view = C.getWeekState && C.getWeekState();
+  return {compositeByVersion: versions, vorpRuns: runs, heavyRun: heavy, viewWeek: (view && view.week) ?? null,
+    dataBuiltAt: window.TradeValueProductData?.getSnapshot?.().built_at ?? null};
 }"""
 VERSION_OF = {"ddf_value": "blended", "ddf_value_charts": "charts", "ddf_value_projections": "projections"}
 RUN_TOL = 1e-6  # relative: the weighted per-allocation factors must give the engine's factor
@@ -186,6 +203,23 @@ def _close(a: float, b: float, tol: float = RUN_TOL) -> bool:
     return abs(a - b) <= tol * max(abs(a), abs(b), 1e-12) or abs(a - b) <= 1e-12
 
 
+def final_values(extra: dict) -> dict | None:
+    """{week, cutoff} once the values shown are the season's final ones, else None: the last counted week, on data built
+    at or after its first kickoff (JEG-2109; the same rule as DDF.weekLabel in app/next/site.js)."""
+    sys.path.insert(0, str(ROOT / "pipelines"))
+    from lib import final_week
+    built, cutoff = extra.get("dataBuiltAt"), final_week.cutoff()
+    if extra.get("viewWeek") != final_week.LAST_COUNTED_WEEK or not built or final_week.parse_iso_timestamp(built) < cutoff:
+        return None
+    return {"week": final_week.LAST_COUNTED_WEEK, "cutoff": cutoff.isoformat()}
+
+
+def paid_on(run: dict, family: str | None) -> dict:
+    """The weights a source is paid on: on the charts-only split (JEG-1569) the
+    projections have their own average, else every source the DDF weights."""
+    return (run.get("ddfWeightsProjections") if family == "projection" else None) or run.get("ddfWeights") or {}
+
+
 def rate_runs(raw: dict) -> dict:
     """JEG-1393 R4 (OP-03). Per source, across the allocation mix:
     `groups`: {group: [[weight, W_a, group total_a, rate_a], ...]} for each
@@ -212,7 +246,7 @@ def rate_runs(raw: dict) -> dict:
         for g, target in rates.items():
             rows = []
             for run, rec in zip(runs, recs):
-                w_a = (run.get("ddfWeights") or {}).get(g)
+                w_a = paid_on(run, s.get("family")).get(g)
                 gt, ra = rec[2].get(g), rec[3].get(g)
                 if not all(isinstance(v, (int, float)) for v in (w_a, gt, ra)):
                     rows = None
@@ -423,7 +457,8 @@ def trim_pipeline(vp: dict, full: bool = True) -> dict:
                                        "estimates": {pk: trim_estimate(e) for pk, e in (pp.get("estimates") or {}).items()}}
         sources[k] = row
     return {f: vp.get(f) for f in ("version", "pie", "benchShare", "benchShareApplied", "included", "excluded",
-                                   "degenerate", "ddfWeights", "allocation", "allocationMix",
+                                   "degenerate", "ddfBasis", "ddfSplit", "ddfWeights", "ddfWeightsProjections",
+                                   "allocation", "allocationMix",
                                    "allocationExpected", "seatSigma", "lineup", "chartSigma")} | {"sources": sources}
 
 
@@ -494,7 +529,9 @@ def trim(raw: dict) -> dict:
                         r((meta.get("prior") or {}).get(ver))]
         players[pk] = {"n": row.get("name"), "t": meta.get("team"), "p": row.get("pos"), "m": r(row.get("meanPpg")),
                        "tier": row.get("tier"), "ddf": ddf, "est": row.get("estimated") or {},
-                       "why": row.get("reasons") or {}}
+                       "why": row.get("reasons") or {},
+                       # JEG-2110: the projections that do not list the player and count 0 (JEG-2081).
+                       **({"zero": row["impliedZero"]} if row.get("impliedZero") else {})}
 
     diag = raw["diagnostics"]
     fp = diag.get("fixedPie") or {}
@@ -522,7 +559,8 @@ def trim(raw: dict) -> dict:
         "sensitivity": raw["sensitivity"], "restored": raw["restored"],
         "benchDiscount": bench_discount(),
         "hidden": hidden_sources(raw), "versionSources": version_sources(raw), "vorpRuns": vorp_runs(raw),
-        "heavyRun": heavy_run(raw), "rateRuns": rate_runs(raw),
+        "heavyRun": heavy_run(raw), "rateRuns": rate_runs(raw), "viewWeek": (raw.get("extra") or {}).get("viewWeek"),
+        "final": final_values(raw.get("extra") or {}),
         "reconstruction": {"tolerance": CHECK_TOL, "worst": {k: r(v, 6) for k, v in worst.items()}, "off": off},
     }
 

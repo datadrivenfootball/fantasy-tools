@@ -13,7 +13,7 @@ const F=()=>window.TradeValueFinder;
 const num=v=>typeof v==='number'&&isFinite(v);
 /*<private>*/const CHARTS=[['cbs','CBS Sports'],['usat','USA Today'],['fp','FantasyPros'],['fc','Live market (FantasyCalc)']];/*</private>*//*<public>const CONS={high:['High','nf'],medium:['Medium','ck'],low:['Low','mh']};
 const consTag=c=>CONS[c]?`<span class="bs-tag ${CONS[c][1]}">${CONS[c][0]}</span>`:'';</public>*/
-const f2=v=>v.toFixed(2),sg=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(2);
+const f2=v=>v.toFixed(2),dd=v=>f2(v)+' DD',ddHtml=v=>f2(v)+'<span class="dd-unit">\u202FDD</span>',sg=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(2);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const short=n=>{const t=n.replace(/\s+(Jr\.?|Sr\.?|II|III|IV)$/,'').split(' ');return t.length>2&&/^St\.?$/.test(t[t.length-2])?t.slice(-2).join(' '):t[t.length-1]};
 const SHOW=5;
@@ -96,7 +96,8 @@ function buyList(db){return (db||DB).filter(p=>!p.yours&&p.cons==='low').map(p=>
   const overall=readout&&num(readout.overall)?readout.overall:(C.getBenchShare?C.getBenchShare():null);
   const weights={overall:num(overall)?overall:0};
   ['QB','RB','WR','TE'].forEach(pos=>{if(readout&&num(readout[pos]))weights[pos]=readout[pos]});
-  const all=new Map(C.getAllRows().map(r=>[String(r.player_key),r]));
+  // A current analyst chart that does not price a player counts 0, as in Build a Trade (DDF.league.fitRows; JEG-2143, JEG-2306).
+  const all=new Map(DDF.league.fitRows(C.getAllRows()).map(r=>[String(r.player_key),r]));
   const rosters=new Map(),wide=new Map();
   LC.lg.teams.forEach(t=>{const rows=Fd.withChartAverage([...t.keys].map(k=>all.get(k)).filter(Boolean),market);rosters.set(t.id,rows);rows.forEach(r=>{if(!wide.has(String(r.player_key)))wide.set(String(r.player_key),r)})});
   FX={ctx:{shape,expected,weights,ourKey:'ddf_value',marketKey:Fd.MARKET_KEY,chartKeys:market,gateKeys:charts,z:Fd.FIT_Z},rosters,wide};
@@ -125,9 +126,9 @@ const natTag=s=>s.natural===true?'<span class="bs-tag nf">Natural fit</span>':s.
 function buyFit(p){if(!league)return false;return DB.some(q=>q.yours&&pairStats(q,p).natural===true)}
 function rowHTML(o,side){
  const p=o.p,/*<private>*/g=o.g,cls=g.g<0?'mh':'dg',/*</private>*/nat=side==='buy'&&buyFit(p);
-  /*<private>*/const label=`${p.n}, ${p.pos}${p.owner&&side==='buy'?', '+p.owner:''}. ${p.ov?'Your value '+f2(p.ddf)+' (override; DDF '+f2(p.base)+')':'DDF '+f2(p.ddf)}, charts ${f2(p.mkt)} (${p.srcs} of 4 charts), gap ${sg(g.g)}, DDF minus the charts average.${nat?' Natural fit.':''} Select to see a swap.${injAria(p)}`;/*</private>*//*<public>const label=`${p.n}, ${p.pos}${p.owner&&side==='buy'?', '+p.owner:''}. ${p.ov?'Your value '+f2(p.ddf)+' (override; DDF '+f2(p.base)+')':'DDF '+f2(p.ddf)}, Agreement ${CONS[p.cons]?CONS[p.cons][0]:'not shown'}.${nat?' Natural fit.':''} Select to see a swap.${injAria(p)}`;</public>*/
+  /*<private>*/const label=`${p.n}, ${p.pos}${p.owner&&side==='buy'?', '+p.owner:''}. ${p.ov?'Your value '+dd(p.ddf)+' (override; DDF '+dd(p.base)+')':'DDF '+dd(p.ddf)}, charts ${f2(p.mkt)} (${p.srcs} of 4 charts), gap ${sg(g.g)}, DDF minus the charts average.${nat?' Natural fit.':''} Select to see a swap.${injAria(p)}`;/*</private>*//*<public>const label=`${p.n}, ${p.pos}${p.owner&&side==='buy'?', '+p.owner:''}. ${p.ov?'Your value '+dd(p.ddf)+' (override; DDF '+dd(p.base)+')':'DDF '+dd(p.ddf)}, Agreement ${CONS[p.cons]?CONS[p.cons][0]:'not shown'}.${nat?' Natural fit.':''} Select to see a swap.${injAria(p)}`;</public>*/
  const sub=`<small>${esc(p.pos)}${side==='buy'&&p.owner?' · '+esc(p.owner):''}</small>`;
- /*<private>*/return `<li><button type="button" class="bs-row" data-side="${side}" data-k="${esc(p.key)}" data-n="${esc(p.n)}" aria-pressed="false" aria-label="${esc(label)}"><span class="bs-name"><strong>${p.yours?'<span aria-hidden="true">★</span> ':''}${esc(p.n)}</strong>${injChip(p)}${p.yours?'<span class="bs-yours">Yours</span>':''}${p.ov?'<span class="bs-ovr">Your value</span>':''}${sub}${nat?'<span class="bs-tag nf">Natural fit</span>':''}</span><span class="bs-n bs-ddf" data-label="${p.ov?'Your value':'DDF'}">${f2(p.ddf)}</span><span class="bs-n bs-mkt" data-label="Charts">${f2(p.mkt)} ${srcCount(p)}</span><span class="bs-gap"><span class="bs-tag ${cls}">${sg(g.g)} ${esc(g.c)}</span></span></button><div class="vp-bs"><button type="button" class="vp-act" data-act="own" data-n="${esc(p.n)}" aria-label="Set your own value for ${esc(p.n)}">Set your own value</button></div></li>`;/*</private>*//*<public>return `<li><button type="button" class="bs-row" data-side="${side}" data-k="${esc(p.key)}" data-n="${esc(p.n)}" aria-pressed="false" aria-label="${esc(label)}"><span class="bs-name"><strong>${p.yours?'<span aria-hidden="true">★</span> ':''}${esc(p.n)}</strong>${injChip(p)}${p.yours?'<span class="bs-yours">Yours</span>':''}${p.ov?'<span class="bs-ovr">Your value</span>':''}${sub}${nat?'<span class="bs-tag nf">Natural fit</span>':''}</span><span class="bs-n bs-ddf" data-label="${p.ov?'Your value':'DDF'}">${f2(p.ddf)}</span><span class="bs-gap" data-label="Agreement">${consTag(p.cons)}</span></button><div class="vp-bs"><button type="button" class="vp-act" data-act="own" data-n="${esc(p.n)}" aria-label="Set your own value for ${esc(p.n)}">Set your own value</button></div></li>`;</public>*/
+ /*<private>*/return `<li><button type="button" class="bs-row" data-side="${side}" data-k="${esc(p.key)}" data-n="${esc(p.n)}" aria-pressed="false" aria-label="${esc(label)}"><span class="bs-name"><strong>${p.yours?'<span aria-hidden="true">★</span> ':''}${esc(p.n)}</strong>${injChip(p)}${p.yours?'<span class="bs-yours">Yours</span>':''}${p.ov?'<span class="bs-ovr">Your value</span>':''}${sub}${nat?'<span class="bs-tag nf">Natural fit</span>':''}</span><span class="bs-n bs-ddf" data-label="${p.ov?'Your value':'DDF'}">${ddHtml(p.ddf)}</span><span class="bs-n bs-mkt" data-label="Charts">${f2(p.mkt)} ${srcCount(p)}</span><span class="bs-gap"><span class="bs-tag ${cls}">${sg(g.g)} ${esc(g.c)}</span></span></button><div class="vp-bs"><button type="button" class="vp-act" data-act="own" data-n="${esc(p.n)}" aria-label="Set your own value for ${esc(p.n)}">Set your own value</button></div></li>`;/*</private>*//*<public>return `<li><button type="button" class="bs-row" data-side="${side}" data-k="${esc(p.key)}" data-n="${esc(p.n)}" aria-pressed="false" aria-label="${esc(label)}"><span class="bs-name"><strong>${p.yours?'<span aria-hidden="true">★</span> ':''}${esc(p.n)}</strong>${injChip(p)}${p.yours?'<span class="bs-yours">Yours</span>':''}${p.ov?'<span class="bs-ovr">Your value</span>':''}${sub}${nat?'<span class="bs-tag nf">Natural fit</span>':''}</span><span class="bs-n bs-ddf" data-label="${p.ov?'Your value':'DDF'}">${ddHtml(p.ddf)}</span><span class="bs-gap" data-label="Agreement">${consTag(p.cons)}</span></button><div class="vp-bs"><button type="button" class="vp-act" data-act="own" data-n="${esc(p.n)}" aria-label="Set your own value for ${esc(p.n)}">Set your own value</button></div></li>`;</public>*/
 }
 function renderList(side){
  const items=side==='sell'?sellList():buyList(),ul=$('bs-'+side),btn=$('bs-'+side+'-more'),open=expanded[side],shown=open?items:items.slice(0,SHOW);
@@ -141,7 +142,7 @@ function hlNote(){const n=$('bs-hlnote');if(!hlName||hlFind()){n.hidden=true;ret
   :league?hlName+' is not on the Buy or Sell lists: '+(yours?'the charts do not rate this player above DDF Value.':'DDF Value does not rate this player above the charts.')
   :'Add your league to see whether '+hlName+' is a sell. The Buy list shows players DDF Value rates above the charts.';/*</private>*//*<public>const cl=p&&CONS[p.cons]?CONS[p.cons][0]:null;
 n.textContent=!p?hlName+' is not on the watchlist: DDF Value does not price this player'+(league?' on a team in your league.':'.')
-  :league?hlName+' is not on the watchlist: his Agreement is '+(cl||'not shown')+' this week.'
+  :league?hlName+' is not on the watchlist: their Agreement is '+(cl||'not shown')+' this week.'
   :'Add your league to see whether '+hlName+' is on your watchlist. The list shows players with Low Agreement.';</public>*/
  n.hidden=false}
 function renderLists(){
@@ -167,7 +168,7 @@ function renderPick(){
  const opts=sel.side==='sell'?comparables(anchor):gives(anchor);
  $('bs-pick-h').textContent=sel.side==='sell'?'Comparable targets for '+anchor.n:'Players to give for '+anchor.n;
  $('bs-pick-note').textContent=sel.side==='sell'?'Same position on the other teams, natural fit first. Select one to compare.':'Your players, natural fit first, then same position. Select one to compare.';
- /*<private>*/$('bs-opts').innerHTML=opts.map(({p,s})=>`<button type="button" class="bs-opt" data-k="${esc(p.key)}" aria-pressed="false"><strong>${p.yours?'★ ':''}${esc(p.n)}${injChip(p)} · ${esc(p.pos)}${p.owner&&!p.yours?' · '+esc(p.owner):''}</strong><span class="bs-meta">DDF ${f2(p.ddf)} / Charts ${f2(p.mkt)} ${p.srcs}/4</span>${natTag(s)}</button>`).join('')||'<p class="bs-empty">No comparable players in this league.</p>';/*</private>*//*<public>$('bs-opts').innerHTML=opts.map(({p,s})=>`<button type="button" class="bs-opt" data-k="${esc(p.key)}" aria-pressed="false"><strong>${p.yours?'★ ':''}${esc(p.n)}${injChip(p)} · ${esc(p.pos)}${p.owner&&!p.yours?' · '+esc(p.owner):''}</strong><span class="bs-meta">DDF ${f2(p.ddf)} · Agreement ${CONS[p.cons]?CONS[p.cons][0]:'—'}</span>${natTag(s)}</button>`).join('')||'<p class="bs-empty">No comparable players in this league.</p>';</public>*/
+ /*<private>*/$('bs-opts').innerHTML=opts.map(({p,s})=>`<button type="button" class="bs-opt" data-k="${esc(p.key)}" aria-pressed="false"><strong>${p.yours?'★ ':''}${esc(p.n)}${injChip(p)} · ${esc(p.pos)}${p.owner&&!p.yours?' · '+esc(p.owner):''}</strong><span class="bs-meta">DDF ${dd(p.ddf)} / Charts ${f2(p.mkt)} ${p.srcs}/4</span>${natTag(s)}</button>`).join('')||'<p class="bs-empty">No comparable players in this league.</p>';/*</private>*//*<public>$('bs-opts').innerHTML=opts.map(({p,s})=>`<button type="button" class="bs-opt" data-k="${esc(p.key)}" aria-pressed="false"><strong>${p.yours?'★ ':''}${esc(p.n)}${injChip(p)} · ${esc(p.pos)}${p.owner&&!p.yours?' · '+esc(p.owner):''}</strong><span class="bs-meta">DDF ${dd(p.ddf)} · Agreement ${CONS[p.cons]?CONS[p.cons][0]:'—'}</span>${natTag(s)}</button>`).join('')||'<p class="bs-empty">No comparable players in this league.</p>';</public>*/
  box.hidden=false;
 }
 function check(cls,txt,sr){return `<li><span class="${cls}" aria-hidden="true">${cls==='ok'?'✓':cls==='no'?'✕':'•'}</span> <span class="vsr">${sr}: </span>${txt}</li>`}
@@ -187,7 +188,7 @@ function renderDetail(pop){
  d.hidden=false;
  $('bs-chip').textContent='After selecting '+sel.chip;
  $('bs-title').textContent=give&&get?short(give.n)+' → '+short(get.n):get?'Target: '+get.n:'Sell: '+give.n;
- /*<private>*/const row=p=>`<tr><td>${p.yours?'★ ':''}${esc(short(p.n))}${injChip(p)} · ${esc(p.pos)}${p.ov?' <span class="bs-ovr">Your value</span>':''}</td><td>${f2(p.ddf)}</td><td>${f2(p.mkt)} ${srcCount(p)}</td></tr>`;
+ /*<private>*/const row=p=>`<tr><td>${p.yours?'★ ':''}${esc(short(p.n))}${injChip(p)} · ${esc(p.pos)}${p.ov?' <span class="bs-ovr">Your value</span>':''}</td><td>${ddHtml(p.ddf)}</td><td>${f2(p.mkt)} ${srcCount(p)}</td></tr>`;
  $('bs-vals').innerHTML=(give?row(give):'')+(get?row(get):'');/*</private>*/
  let inj=$('bs-inj');
  if(!inj){inj=document.createElement('div');inj.id='bs-inj';$('bs-fit').before(inj)}
@@ -231,11 +232,11 @@ document.addEventListener('click',e=>{
  const o=e.target.closest('.bs-opt');if(o){select(sel.side,o.dataset.k,false);return}
  const m=e.target.closest('.bs-more');if(m){const s=m.id==='bs-sell-more'?'sell':'buy';expanded[s]=!expanded[s];renderList(s);syncPressed();$('bs-'+s+'-more').focus()}
 });
-V().ready.then(()=>{live=true;init();
+V().arrived.then(()=>{live=true;init();
  document.addEventListener('ddf:values-change',refresh);
- if(window.DDF&&DDF.league&&DDF.league.ready)DDF.league.ready.then(()=>{refresh();DDF.league.on(refresh)},()=>{});
+ if(window.DDF&&DDF.league&&DDF.league.ready)DDF.league.arrived.then(()=>{refresh();DDF.league.on(refresh)});
  addEventListener('storage',e=>{if(e.key==='ddf.v2.workspaces')refresh()});
-},()=>{});
+});
 /* tabs: state lives in the URL hash next to any #s= chat-link token */
 const tabs=[...document.querySelectorAll('.screen-tabs [role=tab]')],panels={chart:$('panel-chart'),'buy-sell':$('panel-bs'),overrides:$('panel-ov')};
 const dec=t=>{try{return decodeURIComponent(t.replace(/\+/g,' '))}catch(_){return t}};
@@ -263,5 +264,5 @@ V().bsHighlight=bsHighlight;
 V().go=(k,o)=>{o=o||{};V().hideCard();setTab(k,{write:true,push:true,player:o.player,ui:true})};
 addEventListener('hashchange',()=>{const h=parseHash();setTab(h.k,{player:h.player,ui:true})});
 setTab(hashKey());
-V().ready.then(()=>{const h=parseHash();if(h.player)setTab(h.k,{player:h.player,ui:true})},()=>{});
+V().arrived.then(()=>{const h=parseHash();if(h.player)setTab(h.k,{player:h.player,ui:true})});
 })();

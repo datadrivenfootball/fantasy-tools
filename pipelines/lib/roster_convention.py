@@ -202,8 +202,11 @@ def waiver_band_line(values: list[float], rostered: int,
     if len(values) <= rostered:
         return values[-1]
     lo, hi = max(0, rostered - half_width), min(len(values), rostered + half_width + 1)
-    window = values[lo:hi]
-    return sum(window) / len(window)
+    # Left to right, as vpWaiverBand adds: Python 3.12's built-in sum() can differ in the last bit (JEG-2255).
+    total = 0.0
+    for v in values[lo:hi]:
+        total += v
+    return total / (hi - lo)
 
 
 def vorp_bench_discount(starters: dict[str, int], teams: int):

@@ -144,6 +144,13 @@ def write_artifact(rows: list[dict], path: Path = ARTIFACT) -> Path:
     return path
 
 
+def season_week(report: dict) -> tuple[int, int]:
+    """(season, content week) of the report's day. The season, not the calendar year: Week 17 runs into January (JEG-2374)."""
+    from nfl_week import SEASON, current_nfl_week
+    today = datetime.fromisoformat(report.get("today") or datetime.now(timezone.utc).date().isoformat()).date()
+    return SEASON, current_nfl_week(today)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--report", default=str(vc.REPORT))
@@ -155,9 +162,7 @@ def main(argv=None) -> int:
     engine = json.loads(engine_path.read_text(encoding="utf-8"))["settings"]
     reference = json.loads(reference_path.read_text(encoding="utf-8"))
     inp = ref.Inputs.load()
-    from nfl_week import current_nfl_week
-    today = datetime.fromisoformat(report.get("today") or datetime.now(timezone.utc).date().isoformat()).date()
-    week, season = current_nfl_week(today), today.year
+    season, week = season_week(report)
     held_roots = {(h or {}).get("root") for h in (report.get("held_sections") or {}).values()}
     held_series = {s for root in held_roots if root in vc.SOURCE_DERIVED for s in vc.derived_series(root)}
     rows = build_rows(report, engine, reference, season, week, player_names(inp.fixture, inp.players),

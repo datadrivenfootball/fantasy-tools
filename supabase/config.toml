@@ -14,3 +14,11 @@ verify_jwt = false
 # the Yahoo OAuth callback arrives without one.
 [functions.ddf-account]
 verify_jwt = false
+
+# JEG-1906: the public values endpoint and AI tool (docs/public-endpoint.md). Read-only, no accounts or keys,
+# like get-values and mcp. Not deployed until Jeremy says yes.
+[functions.get-values-public]
+verify_jwt = false
+
+[functions.mcp-public]
+verify_jwt = false

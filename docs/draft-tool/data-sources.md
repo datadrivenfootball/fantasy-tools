@@ -9,15 +9,62 @@ All test data is the **2026 season** and is labeled "2026 data". Every row
 carries the season the source itself states; a page for another season fails
 closed (`tests/test_draft_pull_parse.py`).
 
-## The daily pull
+## The pull schedule (seasonal cadence, JEG-1956)
+
+Two pg_cron jobs call the same edge function:
+
+| Season window | Job name | Cron | Rationale |
+| --- | --- | --- | --- |
+| January–May (off-season) | `draft-pull-weekly` | `15 11 * 1-5 1` | Mondays 11:15 UTC; sources update at most a few times a week |
+| June–December (pre-season through post-season) | `draft-pull-daily` | `15 11 * 6-12 *` | Daily 11:15 UTC (05:15 CST / 06:15 CDT); rankings and values move daily |
+
+Migration: `supabase/migrations/draft_pull_cadence_20261217.sql` (applied 2026-12-17, JEG-1956). Rollback: `supabase/rollbacks/draft_pull_cadence_20261217.sql` (restores the original flat `15 11 * * *` daily job).
+
+### Pull health check
+
+`tools/draft_pull_health.mjs` reads the newest `draft_pulls` row for each source and exits non-zero if any source is stale, failed, or missing. Stale limits match the cadence: **192 h (8 days) in January–May**, **36 h in June–December**. Output is one line suitable for pasting into a Linear comment.
+
+Usage:
+
+```
+node tools/draft_pull_health.mjs [--now <iso>] [--mock-data <json_file>]
+```
+
+- `--now <iso>` overrides the current time (for replays and tests).
+- `--mock-data <json_file>` skips the Supabase fetch and reads rows from a local JSON file (array of `{source, status, rows, pulled_at}`).
+
+ADP (`ffc_adp`) is read from `draft_adp`, because `draft_pulls` accepts only the
+other two names: a failed ADP day shows as stale, not failed.
+
+It also checks how old the content is, because a source can be pulled on time and still serve old numbers. The limit
+is 7 days in June and July and 3 days from August 1 to September 9; outside those dates the age only shows.
+
+| Source | Where its content date comes from |
+| --- | --- |
+| `fantasypros_ecr` | The date FantasyPros states (`draft_pulls.source_updated_at`) |
+| `ffc_adp` | The last day of the drafts behind the averages (`draft_adp.drafts_to`), the oldest of the three scorings |
+| `espn` | The feed states none. The newest pull's published value, average price paid and ADP are compared with earlier pulls: "unchanged 5d", or "8d+" when the oldest pull read was already the same |
+
+A source that loses its date fails the check inside those dates ("content date missing").
+
+Tests: `tests/test_draft_pull_health.py` (ok, stale per season window, failed status, missing source, boundary, content age, ESPN comparison, ADP dates).
+
+This tool runs by hand and records nothing. The monitor proves the pull ran with its own check, `draft_pull`, daily at
+11:45 UTC: `supabase/migrations/draft_pull_check_20261226.sql` (JEG-1603, applied 2026-12-29). A miss is a warning.
+
+## The pull components
 
 | Piece | File | State |
 | --- | --- | --- |
 | Parsers (shared Node/Deno) | `supabase/functions/draft-pull/parse.js` | Tested |
 | Edge function | `supabase/functions/draft-pull/index.ts` | Deployed 2026-11-27 (v1, verify_jwt on) |
 | Tables and view | `supabase/migrations/draft_tool_phase0_20261127.sql` (`draft_pulls`, `draft_market_values`, `draft_market_latest`) | Applied 2026-11-27 |
-| Daily schedule | `supabase/migrations/draft_pull_schedule_20261127.sql` (pg_cron `draft-pull-daily`, 11:15 UTC = 5:15 AM CST) | Applied 2026-11-27 |
+| Original flat daily schedule | `supabase/migrations/draft_pull_schedule_20261127.sql` (pg_cron `draft-pull-daily`, `15 11 * * *`) | Applied 2026-11-27; superseded by cadence migration |
+| Seasonal cadence schedule | `supabase/migrations/draft_pull_cadence_20261217.sql` | Applied 2026-12-17 (JEG-1956) |
+| Carries in the projections view (JEG-2329) | `draft_projections_latest` with `rush_att` (`supabase/migrations/draft_projections_carries_20261230.sql`) | Applied 2027-01-01, approved by Jeremy the same day |
+| ADP table and view (JEG-2156) | `supabase/migrations/draft_adp_20261224.sql` (`draft_adp`, `draft_adp_latest`) | Applied 2026-12-24; `draft-pull` v7 deployed the same day |
 | Local runner | `tools/draft_pull.mjs` | Ran once 2026-11-27 |
+| Health check | `tools/draft_pull_health.mjs` | Added 2026-12-17 (JEG-1956) |
 
 The function pulls each source at most once per UTC day, so a repeat call
 costs nothing upstream and the public key is enough to trigger it. Every
@@ -45,6 +92,7 @@ players x Standard and PPR).
 | FantasyPros draft ECR | Consensus rank, position rank, tier, rank spread, bye; Std, Half, PPR | Public HTML, full list embedded (`/nfl/rankings/*-cheatsheets.php`); robots.txt allows it, crawl delay 5 s | Spring through Week 1, daily; 2026 last update 2026-09-10, then frozen | Market rank; pulled daily |
 | FantasyPros season projections | Stat lines per player | Logged-out page shows only the top 10 per position; the full table needs a signed-in account or the paid API (`/api-data/`). The 2026 rows in `public.fp_season_projections` came from Jeremy's signed-in export | June to Week 1; 2026 consensus last updated 2026-09-08 | Projection input to ours. **Not pulled automatically** (see flags) |
 | FantasyPros ADP | Consensus of 5 sites, history to 2015 | Logged-out page shows only the top rows | Spring to Week 1 | Not used yet |
+| Fantasy Football Calculator ADP | Average pick, its spread, earliest and latest pick, times drafted; Std, Half, PPR, 12 teams | Public service, no key (`/api/v1/adp/<format>`); see flag 5 | 2026 drafts end Sept 12 to 15, then frozen | Shown next to expert rank on the snake board (JEG-1959); not in any price or in P(gone); pulled daily |
 | FantasyPros auction values | Calculator only (computed in the browser from projections) | No public list | n/a | Not available |
 | ESPN | Published auction values (Std, PPR), average auction value paid in ESPN auctions, ADP, projections | Public read API (the call ESPN's own draft room makes) | Values appear in summer; AAV and ADP move daily through drafts | Platform price (ESPN); AAV as market dollars and as the dollar curve for FP ranks; pulled daily |
 | Vegas season props | Season over/unders: pass/rush/receiving yards and TDs, receptions (DraftKings Player Futures, FanDuel Regular Season) | Unofficial book JSON; the archived collector (`archive/2026-10-07/.../collectors/season_totals.py`) needed Chrome TLS impersonation to pass Akamai | Posted after the NFL schedule (May), filling in through August; 2026 snapshot in `public.vegas_season_totals` dated 2026-09-12 (372 lines; 113 players matched) | Projection input to ours. **Not pulled automatically** (see flags) |
@@ -74,7 +122,13 @@ players x Standard and PPR).
    2026-09-12 in `public.vegas_season_totals` stays the test input. Back with
    Jeremy: licensed feed or paste (below).
 4. **ESPN** is an unofficial public endpoint (no sign-in, no bot block).
-   Low risk, but undocumented and can change.
+   Low risk, but undocumented and can change. Its ADP read 170 for every player
+   by 2026-12-20 (real through 2026-12-07), so ADP comes from flag 5's source.
+5. **Fantasy Football Calculator: decided.** Jeremy, 2026-12-24: "A", use it
+   once a day with a credit link. Its help page (dated 2018) offers the service
+   free, also for commercial use, and asks for a link. Its robots.txt disallows
+   `/api/`, which is where the service lives, and no terms page was found.
+   Whether all its drafters are people is not known. Drop it if the site asks.
 
 ## Vegas season player props: pasted by Jeremy
 

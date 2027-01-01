@@ -84,16 +84,16 @@ def validity(source, values, players_data=PLAYERS_DATA):
 
 
 class DerivesBandFromOtherSources(unittest.TestCase):
-    """The derived band uses the mean of OTHER projection sources' values."""
+    """The derived band uses OTHER projection sources: their mean for the floor, the highest for the ceiling."""
 
     def test_derive_mahomes_band_for_razzball(self):
         """When checking razzball, Mahomes band is derived from ESPN + CBS."""
         band = fp._derive_sentinel_band("Patrick Mahomes", "razzball", PLAYERS_DATA)
         self.assertIsNotNone(band)
         lo, hi = band
-        # mean(ESPN 19.22, CBS 22.65) = 20.935; lo = 20.935 * 0.55 = 11.51; hi = 20.935 * 1.50 = 31.40
+        # lo = mean(ESPN 19.22, CBS 22.65) = 20.935 * 0.55 = 11.51; hi = the highest, 22.65 * 1.50 = 33.97
         self.assertAlmostEqual(lo, 20.935 * fp.SENTINEL_LOW_RATIO, places=2)
-        self.assertAlmostEqual(hi, 20.935 * fp.SENTINEL_HIGH_RATIO, places=2)
+        self.assertAlmostEqual(hi, 22.65 * fp.SENTINEL_HIGH_RATIO, delta=0.01)
 
     def test_derive_mahomes_band_for_espn(self):
         """When checking espn, Mahomes band is derived from CBS + Razzball."""
@@ -153,6 +153,21 @@ class RazzballSystematicDiscount(unittest.TestCase):
         s = validity("razzball", adjusted)
         self.assertNotEqual("red", s["status"], s["summary"])
         self.assertEqual([], s["signals"]["sentinel_failures"])
+
+
+class HighButRealValues(unittest.TestCase):
+    """One low source must not hold another source's real number (2026-12-28: CBS's Allen)."""
+    ALLEN = [{"name": "Josh Allen", "player_key": 869, "pos": "QB", "espn_ppg": {"half_ppr": 24.78},
+              "cbsros_ppg": {"half_ppr": 31.75}, "rz_ppg": {"half_ppr": 17.5}}, *PLAYERS_DATA[1:]]
+
+    def test_cbs_allen_on_2026_12_28_passes(self):
+        s = validity("cbsros", {**GOOD, 869: 31.75}, self.ALLEN)
+        self.assertEqual([], s["signals"]["sentinel_failures"])
+
+    def test_a_total_over_two_games_read_as_one_is_still_red(self):
+        s = validity("cbsros", {**GOOD, 869: 63.5}, self.ALLEN)
+        self.assertEqual("red", s["status"])
+        self.assertEqual([11.63, 37.17], s["signals"]["sentinel_failures"][0]["expected"])
 
 
 class GarbageValuesDetected(unittest.TestCase):
