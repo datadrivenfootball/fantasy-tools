@@ -50,6 +50,7 @@ import build_v2_page  # noqa: E402
 from tests.test_published_league_settings_render import _chromium_executable  # noqa: E402
 from tests import _render_env  # noqa: E402
 from tests._holds import PINNED_HELD, pin_holds_in_dist  # noqa: E402
+from tests._window_change import make_comparable  # noqa: E402
 
 
 def setUpModule():
@@ -215,6 +216,7 @@ def _built_dist():
         shutil.copytree(DIST, dist, ignore=shutil.ignore_patterns("v2"))
         # Held-proof fixture (JEG-718): the fidelity pulse holds different sources on different days.
         pin_holds_in_dist(dist)
+        make_comparable(dist)  # Risers needs a prior week (JEG-2109)
         build_v2_page.build(dist)
 
         class QuietHandler(http.server.SimpleHTTPRequestHandler):

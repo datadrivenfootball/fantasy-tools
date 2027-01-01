@@ -46,7 +46,9 @@
   // a slow first load (backgrounded tab, slow network) silently dropped an
   // asset. Each asset is retried with backoff instead; the
   // per-attempt ceiling only guards against a connection that never ends.
-  const FETCH_ATTEMPT_TIMEOUT_MS = 60000;
+  // JEG-2205: on the site, FETCH_SHARE_SHIM (pipelines/build_v2_page.py) ends a request that stops sending data after
+  // 15 s and makes a new one, so this limit must be long enough for a slow file. Neither kind of give-up is retried here.
+  const FETCH_ATTEMPT_TIMEOUT_MS = 180000;
   const FETCH_RETRY_DELAYS_MS = Object.freeze([500, 1500]); // 3 attempts in all
 
   // Source keys verbatim from contract §3.4.2 (api.product_options.source_keys).
@@ -107,7 +109,17 @@
     activeSnapshotId: null,
     freshness: null,         // JEG-432 R5 buildSourceFreshness() at load
     loadStatus: {},          // JEG-484: asset name -> {ok, error, attempts}
+    detailFailed: null,      // JEG-1774: Promise that rejects when the detail asset exhausts all attempts
+    detailFailedReject: null, // resolver for detailFailed
   };
+
+  // JEG-1774: a stable promise that rejects the moment the detail asset has permanently failed
+  // (all attempts exhausted). Created once so callers can race it without polling.
+  (function () {
+    state.detailFailed = new Promise(function (_, reject) { state.detailFailedReject = reject; });
+    // Prevent unhandled-rejection noise from callers who race it but succeed on E.ready.
+    state.detailFailed.catch(function () {});
+  }());
 
   // ---------- Fetch helpers ----------
 
@@ -126,7 +138,7 @@
     return new Promise((resolve, reject) => {
       timer = setTimeout(() => {
         if (controller) controller.abort();
-        reject(new Error(`${path} fetch timed out after ${timeoutMs}ms`));
+        reject(Object.assign(new Error(`${path} fetch timed out after ${timeoutMs}ms`), { stalled: true }));
       }, timeoutMs);
       fetch(path, opts)
         .then(response => {
@@ -164,7 +176,13 @@
         return payload;
       } catch (err) {
         status.error = err && err.message ? err.message : String(err);
+        if (err && err.stalled) break;   // minutes have passed, or the shim has made its own retries
       }
+    }
+    // JEG-1774: mark permanently failed so callers can detect exhaustion without recounting retries.
+    status.failed = true;
+    if (name === "detail" && state.detailFailedReject) {
+      state.detailFailedReject(new Error("engine data file " + name + " failed: " + status.error));
     }
     throw new Error(status.error);
   }
@@ -260,7 +278,7 @@
   const ESPN_ZERO_BADGE = Object.freeze({
     label: "ESPN: 0 (out)",
     symbol: "\u2298",
-    title: "ESPN lists this player but projects 0 points for the rest of the season (injured or out), so our ESPN value for him is 0.0. Trade charts keep each publisher's own ranking (rescaled to our point scale), so a chart that still pays for him is paying for a player ESPN expects to score nothing.",
+    title: "ESPN lists this player but projects 0 points for the weeks we count (injured or out), so our ESPN value for him is 0.0. Trade charts keep each publisher's own ranking (rescaled to our point scale), so a chart that still pays for him is paying for a player ESPN expects to score nothing.",
   });
   function espnProjectsZero(player) {
     if (player?.espn_status === "ineligible") return true;
@@ -291,7 +309,14 @@
         // Values auditing as the publisher's own number. Read only; no value
         // reads it.
         espn_ros: player.espn_ros || null,
+        // JEG-2109: the weeks that total covers, e.g. "16-17".
+        espn_weeks: playersPayload?.meta?.ros_weeks || null,
         rz_ppg: player.rz_ppg || null,
+        // JEG-555: why Razzball's rate is held for him (then rz_ppg is null), or null. Undefined when the bake does
+        // not carry the field: projectionHolds tells "nobody held" from "not known" by it (JEG-2190).
+        rz_held: player.rz_held,
+        // JEG-2174: Razzball no longer lists him; its number for him is the one from this date (kept 3 days).
+        rz_carried_from: player.rz_carried_from || null,
         cbsros_ppg: player.cbsros_ppg || null,
         ecr_ppg: player.ecr_ppg || null,
         blend_ppg: player.blend_ppg || null,
@@ -863,11 +888,12 @@
   }
 
   // getLoadStatus(): JEG-484 read-only load outcome per asset, e.g.
-  // {assets: {detail: {ok, error, attempts}}}. Available before init finishes (and after it fails).
+  // {assets: {detail: {ok, error, attempts, failed}}}. Available before init finishes (and after it fails).
+  // JEG-1774: `failed` is true when all attempts are exhausted and the asset is permanently unavailable.
   function getLoadStatus() {
     const assets = {};
     Object.entries(state.loadStatus).forEach(([name, status]) => {
-      assets[name] = { ok: status.ok, error: status.error, attempts: status.attempts };
+      assets[name] = { ok: status.ok, error: status.error, attempts: status.attempts, failed: status.failed || false };
     });
     return { assets };
   }
@@ -1000,6 +1026,7 @@
     getProviderInfo,
     getMissingSources,
     getLoadStatus,
+    get detailFailed() { return state.detailFailed; },   // JEG-1774: Promise that rejects when detail asset fails
     // Constants exported so consumers stop redefining them locally.
     SOURCE_KEYS,
     ADJUSTED_INDEXED_KEYS,
@@ -1038,6 +1065,7 @@
     getProviderInfo,
     getMissingSources,
     getLoadStatus,
+    get detailFailed() { return state.detailFailed; },   // JEG-1774: Promise that rejects when detail asset fails
     handle: () => publicHandle,
     SOURCE_KEYS,
     ADJUSTED_INDEXED_KEYS,

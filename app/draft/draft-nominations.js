@@ -10,8 +10,9 @@
 //      suggestion is labeled with its play.
 //   N2 buy as soon as a target shows Uncontested; once a third of the room's
 //      money is spent, drain only when it does not delay a target.
-//   N3 a drain: clearing price at least $3 over our walk-away, and at least
-//      two rivals with a starting need can pay it.
+//   N3 a drain: two or more rivals with a starting need look willing to pay
+//      over our walk-away, the board's Drain flag (Jeremy 2026-12-26, option
+//      C on JEG-1676; replaces clearing >= walk-away + $3 and max bids).
 //   N4 top three suggestions, one per play where possible.
 //
 // suggest(state, options) -> {spentShare, early, suggestions: [{key, pos,
@@ -28,12 +29,10 @@
   if (!E && typeof require === "function") E = require("./draft-engine.js");
 
   var SKILL = ["QB", "RB", "WR", "TE"];
-  var STARTING_SLOTS = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX"];
+  var STARTING_SLOTS = E.STARTING_SLOTS;
   var EPS = 1e-9;
   var DEFAULTS = {
     limit: 3,
-    drainMargin: 3,         // N3: clearing at least $3 over our walk-away
-    drainPayers: 2,         // N3: rivals with a starting need who can pay it
     buyFirstShare: 1 / 3,   // N2: from this share of the room's money spent, drain only with no buy waiting
     discoveryBand: [0.25, 0.75], // mid-priced: room-price rank within this share of the open starting slots
     discoveryNeed: 2,       // "a position many rivals need": at least this many rivals with a starting need
@@ -42,6 +41,11 @@
   var LABELS = { uncontested: "Uncontested buy", drain: "Drain", tierCliff: "Tier cliff",
     discovery: "Price discovery", endgame: "Endgame" };
 
+  // How far to push a player we don't want. With no push price the only safe
+  // bid is the opening one.
+  function pushWords(pushFloor, minBid) {
+    return pushFloor != null ? "Push to " + dollars(pushFloor) + " at most." : "Don\u2019t bid past the " + dollars(minBid) + " opening.";
+  }
   function dollars(v) { return "$" + Math.round(v); }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
   function byScore(a, b) { return b.score - a.score || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0); }
@@ -88,7 +92,6 @@
     var cache = E.boardCache(state);
     var flagOpts = { cache: cache, tiers: opts.tiers || null, tendencyFor: opts.tendencyFor, tendency: opts.tendency };
     var flags = E.opponentBoard(state, flagOpts);
-    var modelOpts = { cache: cache, tendencyFor: opts.tendencyFor, tendency: opts.tendency };
     var skill = state.available.filter(function (k) { return SKILL.indexOf(state.pos[k]) !== -1; });
 
     // Price discovery's mid-priced band: rank by room price among the open
@@ -132,21 +135,14 @@
         cands.uncontested.push({ key: k, pos: pos, play: "uncontested", score: row.rosterValue - f.costToWin,
           open: minBid, stopAt: row.buyLimit, facts: facts,
           reason: (chasers ? "Only 1 rival with an open starter can chase him" : "No rival with an open starter can chase him") +
-            "; about " + dollars(f.costToWin) + " wins him, worth " + dollars(row.rosterValue) + " to us. Stop at " + dollars(row.buyLimit) + "." });
+            "; about " + dollars(f.costToWin) + " wins him, worth " + dollars(row.rosterValue) + " to us. Bid to " + dollars(row.buyLimit) + "." });
       }
 
-      // Drain (N3): clearing >= walk-away + $3 and two or more rivals with a
-      // starting need whose max bid reaches the clearing price.
-      if (!target && f.clearing != null && f.clearing + EPS >= row.walkAway + opts.drainMargin) {
-        var payers = E.opponentModel(state, k, modelOpts).rivals.filter(function (r) {
-          return r.need >= 1 && r.maxBid + EPS >= f.clearing;
-        }).length;
-        if (payers >= opts.drainPayers) {
-          var stop = row.pushFloor != null ? row.pushFloor : minBid;
-          cands.drain.push({ key: k, pos: pos, play: "drain", score: f.clearing - row.walkAway, open: minBid, stopAt: stop, facts: facts,
-            reason: plural(payers, "rival", "rivals") + " with an open starter can pay about " + dollars(f.clearing) + ", " +
-              dollars(f.clearing - row.walkAway) + " over our walk-away of " + dollars(row.walkAway) + ". Push to " + dollars(stop) + " at most." });
-        }
+      // Drain (N3): the board's Drain flag, so the card and the board agree.
+      if (!target && f.flags.drain) {
+        var stop = row.pushFloor != null ? row.pushFloor : minBid;
+        cands.drain.push({ key: k, pos: pos, play: "drain", score: f.clearing - row.walkAway, open: minBid, stopAt: stop, facts: facts,
+          reason: plural(f.willingOverWalkAway, "rival", "rivals") + " with an open starter look willing to outbid us; he should sell for about " + dollars(f.clearing) + ". " + pushWords(row.pushFloor, minBid) });
       }
 
       // Price discovery: a mid-priced player we do not want (not a target)
@@ -156,7 +152,7 @@
         cands.discovery.push({ key: k, pos: pos, play: "discovery",
           score: f.startingNeed - Math.abs(rankOf[k] - bandMid) / (starting + 1), open: minBid, stopAt: stopD, facts: facts,
           reason: plural(f.startingNeed, "rival needs", "rivals need") + " a " + pos + " starter; the room expects about " +
-            dollars(f.roomPrice) + ". His price reads the room's inflation before our targets come up. Push to " + dollars(stopD) + " at most." });
+            dollars(f.roomPrice) + ". His price shows how freely the room is spending before our targets come up. " + pushWords(row.pushFloor, minBid) });
       }
     });
 
@@ -186,7 +182,7 @@
           facts: { walkAway: row.walkAway, buyLimit: row.buyLimit, pushFloor: row.pushFloor, rosterValue: row.rosterValue,
             clearing: f.clearing, costToWin: f.costToWin, roomPrice: f.roomPrice, scarcity: sc },
           reason: plural(sc.needy, "rival needs", "rivals need") + " a " + pos + " starter and " + plural(sc.left, "is", "are") +
-            " left in tier " + sc.tier + "; our " + pos + " is set. Rivals overpay for him, then the last one. Push to " + dollars(stopT) + " at most." });
+            " left in tier " + sc.tier + "; our " + pos + " is set. Rivals overpay for him, then the last one. " + pushWords(row.pushFloor, minBid) });
       });
     }
 

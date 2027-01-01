@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 DOC = Path(__file__).resolve().parents[1] / "docs" / "product" / "jeg-1223-ai-onboarding-copy.md"
-CONNECT = "https://jb-barrel-droid.github.io/fantasy-tools/connect/"
+CONNECT = "https://ddf.galleryparkholdings.com/connect/"
 
 
 def copy_pack(text: str) -> dict[str, dict[str, str]]:

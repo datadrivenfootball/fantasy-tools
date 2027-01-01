@@ -135,6 +135,17 @@ def latest_snapshot(source: str, repo=ROOT):
     return rebuild_comparison_chain.find_latest_snapshot(Path(repo), source)
 
 
+def espn_saved_at():
+    """When the newest stored ESPN set was pulled (the CSV handed in was checked against it), or None."""
+    try:
+        import sbclient  # noqa: PLC0415 - env-shimmed client
+        rows = sbclient.get("espn_season_projections", "?select=pulled_at&pulled_at=not.is.null&order=pulled_at.desc&limit=1")
+        return rows[0]["pulled_at"] if rows else None
+    except Exception as e:  # noqa: BLE001 - unknown counts as after the cutoff (lib/final_week.py)
+        print(f"::warning title=final-week::ESPN save time not read ({type(e).__name__})", file=sys.stderr)
+        return None
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -153,8 +164,15 @@ def main(argv=None) -> int:
     inputs = {"espn": args.espn_csv or str(ROOT / "data" / "inputs" / "espn_projections.csv"),
               "cbsros": args.cbsros_snapshot or latest_snapshot("cbsros"),
               "razzball": args.razzball_snapshot or latest_snapshot("razzball")}
+    # JEG-2109: from the season's cutoff on the committed CSV is the input, and the daily bake no longer runs by itself:
+    # a roster or position change would move a final value.
+    from check_espn_bake_csv import is_newest_save  # noqa: PLC0415
+    from lib import final_week  # noqa: PLC0415
+    final = final_week.FinalWeek()
+    inputs["espn"] = final.espn_csv(Path(inputs["espn"]), saved_at=espn_saved_at, is_newest=is_newest_save)
+    final.save()
     inputs = {k: (str(v) if v else None) for k, v in inputs.items()}
-    bake, lines = decide(inputs, force=args.force == "true", players_path=args.players)
+    bake, lines = decide(inputs, force=args.force == "true" and not final.final, players_path=args.players)
     for line in lines:
         print(line)
     outputs = {"bake": "true" if bake else "false",
@@ -163,7 +181,7 @@ def main(argv=None) -> int:
                "razzball_snapshot": inputs["razzball"] or ""}
     for k, v in outputs.items():
         print(f"{k}={v}")
-    if args.force == "true":
+    if args.force == "true" and not final.final:
         print("(forced: bake_players=true)")
     out = os.environ.get("GITHUB_OUTPUT")
     if out:

@@ -12,10 +12,11 @@ Independent of pipelines/pull_fantasysharks.py. Facts restated here, not importe
   Vintage:  the HTML page prints "Last updated MM-DD" (no year).
 
 Stored: public.fantasysharks_projections ros_total_non_ppr / half_ppr / ppr (totals).
-Chart: Fantasy Sharks is NOT in the chart. No defensible per-game conversion
-exists (the total already embeds expected missed games; dividing by team games
-remaining gives points per team game, not per game played, the basis JEG-676
-aligns the chart to). So stored_chart_values returns {} and the chart stage
+Chart: Fantasy Sharks is NOT in the chart. It was left out in October 2026
+because its total over the team's games is points per team game, and the chart
+was per game played then. Since JEG-702 (ESPN) and JEG-2192 (CBS) per team game
+is the chart's own basis for a total, so that reason is gone; adding the source
+is still a decision nobody has made. So stored_chart_values returns {} and the chart stage
 reads "not in the live chart file" (red): the source cannot publish.
 """
 from __future__ import annotations

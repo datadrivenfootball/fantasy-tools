@@ -650,10 +650,12 @@ class FromReference(unittest.TestCase):
         import value_reference as ref
         cls.ref = ref
         cls.today = date(2026, 10, 30)
-        cls.snap = bwb.values_from_reference(SETTING, cls.today)
         sys.path.insert(0, str(ROOT))
+        from tests._window_change import comparable_history
+        cls.history = comparable_history(ROOT / "dist")   # the change needs two comparable weeks (JEG-2109)
+        cls.snap = bwb.values_from_reference(SETTING, cls.today, history=cls.history)
         from tests.test_connector_analyses import run_edge
-        cls.edge = run_edge(("half_ppr", 12, 0))   # get-values' own pipeline.ts, the engine's twin
+        cls.edge = run_edge(("half_ppr", 12, 0), ROOT / "dist")   # get-values' own pipeline.ts, the engine's twin
 
     def test_matches_get_values_at_12_team_half_ppr(self):
         # An independent read-back: get-values (TypeScript) serves the same week and the same prior pair.
@@ -672,7 +674,7 @@ class FromReference(unittest.TestCase):
 
     def test_week_is_the_served_week_not_the_build_day(self):
         # Built a week after the history's newest week: still the week the reference priced.
-        later = bwb.values_from_reference(SETTING, date(2026, 11, 6))
+        later = bwb.values_from_reference(SETTING, date(2026, 11, 6), history=self.history)
         self.assertEqual((later["content_week"], later["prior"]["week"]),
                          (self.snap["content_week"], self.snap["prior"]["week"]))
         b = bwb.build_board(weekly(), later, SETTING, BUILT_AT)

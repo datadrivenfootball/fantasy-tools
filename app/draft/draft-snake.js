@@ -1,6 +1,6 @@
 // DDF draft tool, snake mode core (JEG-1959). Pure functions, no DOM, no
 // network: runs in the browser (window.DraftSnake) and under Node (require).
-// Not loaded by any page yet; wiring it into the board is a later ticket.
+// The board that calls it is in draft-app.js, behind ?beta=snake.
 //
 // Spec: docs/draft-tool/snake.md. Same opponent model as the auction board
 // (research-nominations-opponents.md, section 4): the clearing price becomes
@@ -19,7 +19,8 @@
 //   3. Still there: P(gone) under DEFAULTS.stillThere (0.2).
 //   4. Recommendation: our value (DDF draft dollars, the board's ours price)
 //      minus the expected best value left at his position at our next pick
-//      (wait-cost), times our need for him. Top three, one per position.
+//      (wait-cost), times our need for him (ourNeedFactor: later backups at
+//      a position count for less, snake only). Top three, one per position.
 (function (root) {
   "use strict";
 
@@ -35,7 +36,7 @@
     spreadBase: 1,            // picks
     spreadSlope: 0.1,         // picks of spread per place of market rank
     benchNeed: E.OPPONENT_DEFAULTS.benchNeed,            // rivals, as in the auction opponent model
-    ourBenchNeed: E.OPPONENT_DEFAULTS.benchStuckFactor,  // us, as in the auction rosterValue
+    ourBenchNeed: E.OPPONENT_DEFAULTS.benchStuckFactor,  // us, first backup, as in the auction rosterValue
     top: 3
   };
   var P_MAX = 1 - 1e-9;       // keeps a near-certain base chance's hazard finite
@@ -219,6 +220,48 @@
     return { pGone: p, base: base, need: nu, sigma: sigma, lambda: lambda, logLambda: logLambda, picks: m };
   }
 
+  // ------------------------------------------------------------ extra backups
+  // Snake only (Jeremy, 2026-12-23: "A"): auctions keep the flat bench factor,
+  // because the decay cost them points on real 2026 inputs (engine.md,
+  // "Extra backups in the auction").
+  //
+  // Weekly chance a starter is out, byes aside (JEG-1990). ASSUMPTIONS from
+  // docs/research/jeg1990-backup-bench-value.md, not fitted to injury data.
+  // DST is the value behind that note's factor table; its text omits it.
+  var WEEKLY_OUT_CHANCE = { QB: 0.06, RB: 0.14, WR: 0.10, TE: 0.10, K: 0.02, DST: 0.05 };
+  var BYE_CHANCE = 1 / 17;
+
+  // P(X >= k), X ~ Binomial(n, q).
+  function binomTail(n, k, q) {
+    var term = Math.pow(1 - q, n), below = 0;
+    for (var i = 0; i < k; i += 1) { below += term; term *= (n - i) / (i + 1) * q / (1 - q); }
+    return 1 - below;
+  }
+
+  // Weekly start chance of the k-th backup at pos relative to the first. He
+  // starts when at least k of the s starters he covers and the k - 1 backups
+  // ahead of him are out. s = the league's slots at pos, plus every
+  // flex that takes RB/WR/TE, plus SUPERFLEX for QB (the note's reading). A
+  // league with no such slot counts as one.
+  function backupStartShare(slots, pos, k) {
+    if (k <= 1) return 1;
+    var n = function (x) { return Math.max(0, Math.floor(Number(slots[x]) || 0)); };
+    var s = n(pos);
+    if (pos === "QB") s += n("SUPERFLEX");
+    else ["RBWR", "WRTE", "FLEX"].forEach(function (slot) { if (E.FLEX_ELIGIBLE[slot].indexOf(pos) !== -1) s += n(slot); });
+    s = Math.max(1, s);
+    var q = (WEEKLY_OUT_CHANCE[pos] || 0) + BYE_CHANCE;
+    return Math.max(0, binomTail(s + k - 1, k, q) / binomTail(s, 1, q));
+  }
+
+  // Our need for a position: E.needFactor, with the bench factor falling as
+  // we hold more backups there (team.bench: {pos: our players in BN slots}).
+  // Without team.bench or the league's slots, every backup gets benchNeed.
+  function ourNeedFactor(team, pos, slots, benchNeed) {
+    var held = team.bench && slots ? Math.max(0, Math.floor(Number(team.bench[pos]) || 0)) : 0;
+    return E.needFactor(team, pos, { benchNeed: held ? benchNeed * backupStartShare(slots, pos, held + 1) : benchNeed });
+  }
+
   // ------------------------------------------------------------ recommendation
   // Expected best value at a position at our next pick: players by value,
   // E = sum_i v_i x (1 - P_i) x prod_{j before i} P_j (chances independent).
@@ -234,19 +277,24 @@
   function dollars(x) { return "$" + Math.round(x); }
   function pct(x) { return Math.round(x * 100) + "%"; }
 
-  function reason(c, afterPick, stillThere) {
+  function reason(c, afterPick, stillThere, onClock) {
     var bench = c.myNeed < 1 ? " Bench only for us." : "";
-    if (afterPick == null) return "Our last pick: " + dollars(c.value) + ", the most value left." + bench;
+    if (afterPick == null) return "Our last pick: " + dollars(c.value) + (onClock ? ", the most value left." : ", the best bet for it.") + bench;
     var line = c.pos + " drops from " + dollars(c.value) + " now to about " + dollars(c.waitValue) + " at pick " +
       afterPick + "; " + pct(c.pWait) + " chance he is gone by then";
     return line + (c.pWait < stillThere ? ", so he can wait." : ".") + bench;
   }
 
-  // rows from marketOrder; pWait: P(gone) before our pick after this one.
-  // me: our team {open}; afterPick: our pick after this one (null = none).
-  function recommend(rows, pWait, me, afterPick, o) {
+  // rows from marketOrder; pWait: P(gone) before our pick after this one, over
+  // every rival pick from now. pBefore: P(gone) before our upcoming pick; null
+  // on the clock, where every player is there to take. Off the clock a player
+  // counts by the chance he reaches us (Jeremy, 2026-12-24: "A", JEG-2170).
+  // me: our team {open, bench}; afterPick: our pick after this one (null = none).
+  // o.slots: the league's slots, for the backup decay (none = every backup
+  // gets ourBenchNeed).
+  function recommend(rows, pWait, me, afterPick, o, pBefore) {
     var op = opts(o);
-    var myNeed = function (pos) { return me ? E.needFactor(me, pos, { benchNeed: op.ourBenchNeed }) : 1; };
+    var myNeed = function (pos) { return me ? ourNeedFactor(me, pos, op.slots, op.ourBenchNeed) : 1; };
     var byPos = {};
     rows.forEach(function (r, i) { (byPos[r.pos] = byPos[r.pos] || []).push({ key: r.key, value: r.value, p: pWait[i], rank: r.rank }); });
     var wait = {};
@@ -258,39 +306,53 @@
     rows.forEach(function (r, i) {
       var need = myNeed(r.pos);
       if (need <= 0) return;
+      var reach = pBefore ? 1 - pBefore[i] : 1;
       cands.push({ key: r.key, pos: r.pos, rank: r.rank, value: r.value, waitValue: wait[r.pos], myNeed: need,
-        pWait: pWait[i], score: need * (r.value - wait[r.pos]) });
+        pWait: pWait[i], reach: reach, score: reach * need * (r.value - wait[r.pos]) });
     });
     cands.sort(function (a, b) {
       return b.score - a.score || b.myNeed - a.myNeed || b.value - a.value || a.rank - b.rank || (a.key < b.key ? -1 : 1);
     });
-    // One per position: the best player at a position always beats the next
-    // one there (same wait-cost, same need), so a second is only a filler.
+    // One per position: the best score there. On the clock that is always the
+    // best player (same wait-cost, same need); off the clock it can be a lesser
+    // one who is likelier to reach us. A second at a position is only a filler.
     var out = [], seen = {};
     cands.forEach(function (c) { if (out.length < op.top && !seen[c.pos]) { seen[c.pos] = 1; out.push(c); } });
     cands.forEach(function (c) { if (out.length < op.top && out.indexOf(c) === -1) out.push(c); });
-    out.forEach(function (c) { c.reason = reason(c, afterPick, op.stillThere); });
+    out.forEach(function (c) { c.reason = reason(c, afterPick, op.stillThere, !pBefore); });
     return out;
   }
 
   // ------------------------------------------------------------ one call per pick
   // input = {order: [team index per pick] or {teams, rounds, draftOrder,
   //   thirdRoundReversal}, me: team index, now: pick on the clock (1-based),
-  //   teams: [{id, open: per-slot counts}] (engine shape; optional),
-  //   players: [{key, pos, rank, sd, value}] still available, options}
+  //   teams: [{id, open: per-slot counts, bench: {pos: n}}] (engine shape;
+  //   optional), slots: the league's slots (with our bench counts, our later
+  //   backups at a position lose need: ourNeedFactor),
+  //   players: [{key, pos, rank, sd, value}] still available, options,
+  //   numbers: with an explicit order that leaves picks out (keepers, JEG-2296),
+  //   the real number of each of its picks; now counts in the order given, and
+  //   every pick number that comes back is a real one}
   // -> {now, round, onClock, ourPick, afterPick, nextPick, picksBefore,
   //    window, rows: [{key, pos, rank, availRank, value, sigma, need, base,
   //    pGone, stillThere}] in market order, recs: top three, lambda, logLambda}
   function recompute(input) {
-    var op = opts(input.options);
+    var op = Object.assign(opts(input.options), input.slots ? { slots: input.slots } : null);
     var order = Array.isArray(input.order) ? input.order
       : pickOrder(input.order.teams, input.order.rounds, Object.assign({}, op, input.order));
     var tl = timeline(order, input.me, input.now);
+    if (input.numbers) ["now", "ourPick", "afterPick", "nextPick"].forEach(function (k) { if (tl[k] != null) tl[k] = input.numbers[tl[k] - 1]; });
     var teamsById = null;
     if (input.teams) { teamsById = {}; input.teams.forEach(function (t) { teamsById[t.id] = t; }); }
     var rows = marketOrder(input.players || []);
     var gone = goneChances(rows, tl.goneWindow, teamsById, op);
-    var wait = tl.onClock ? gone : goneChances(rows, tl.waitWindow, teamsById, op);
+    // Off the clock, waiting costs what is left after both windows: the picks
+    // before ours and the picks between ours and our next one.
+    var pWait = gone.pGone;
+    if (!tl.onClock) {
+      pWait = goneChances(rows, tl.goneWindow.concat(tl.waitWindow), teamsById, op).pGone
+        .map(function (p, i) { return Math.max(p, gone.pGone[i]); });
+    }
     var out = rows.map(function (r, i) {
       return { key: r.key, pos: r.pos, rank: r.rank, availRank: r.availRank, value: r.value, sigma: gone.sigma[i],
         need: gone.need[i], base: gone.base[i], pGone: gone.pGone[i], stillThere: gone.pGone[i] < op.stillThere };
@@ -299,7 +361,7 @@
     return { now: tl.now, round: teamsN ? Math.ceil(tl.now / teamsN) : null, onClock: tl.onClock,
       ourPick: tl.ourPick, afterPick: tl.afterPick, nextPick: tl.nextPick, picksBefore: tl.goneWindow.length,
       window: tl.goneWindow, lambda: gone.lambda, logLambda: gone.logLambda, rows: out,
-      recs: tl.ourPick == null ? [] : recommend(rows, wait.pGone, teamsById && teamsById[input.me], tl.afterPick, op) };
+      recs: tl.ourPick == null ? [] : recommend(rows, pWait, teamsById && teamsById[input.me], tl.afterPick, op, tl.onClock ? null : gone.pGone) };
   }
 
   // Players for recompute from a DraftCore model: market rank and spread from
@@ -324,6 +386,9 @@
     spread: spread,
     marketOrder: marketOrder,
     goneChances: goneChances,
+    WEEKLY_OUT_CHANCE: WEEKLY_OUT_CHANCE,
+    backupStartShare: backupStartShare,
+    ourNeedFactor: ourNeedFactor,
     expectedBest: expectedBest,
     recommend: recommend,
     recompute: recompute,

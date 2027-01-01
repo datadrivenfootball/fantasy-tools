@@ -2,7 +2,7 @@
 // real auction's results page, in sale order (= nomination order), and
 // measures where each nominated player ranked, in the order the simulator's
 // rivals see (rivalOrder), among the skill players still unsold. Fits the
-// simulator's two-exponential rank draw (draft_sim.mjs NOM_DRAW) by maximum
+// simulator's two-exponential rank draw (draft-mock.js NOM_DRAW) by maximum
 // likelihood.
 //
 // Usage:

@@ -10,6 +10,8 @@
 #   bash ci/local/pr-gate.sh <commit>           # gates another commit
 #   bash ci/local/pr-gate.sh --pr 123 <commit>  # also comments the result on PR 123
 # Exit 0 only when every blocking step passed. Prints "PR GATE PASSED <sha>" last.
+# Exit 1 on a failed blocking step, 3 for a duplicate submission, 4 for INFRA
+# (a Chromium launch abort that came back on its one retry; JEG-2005).
 #
 # JEG-1754: also runs the non-required PR workflows (see gate_steps.py), posts a
 # `local-gate` commit status (pending, then success/failure) so the PR page shows
@@ -48,7 +50,7 @@ post_status() {
 # polled first after a release won. On 2026-12-20/21 gates queued 7 hours were
 # passed again and again by gates queued minutes earlier. The gate lock now uses
 # run-lock.sh's arrival-order tickets (JEG-1771) in its own queue, gate-queue.d:
-# only the oldest live ticket may take gate.lock.d, dead tickets are skipped,
+# only the first live ticket may take gate.lock.d, dead tickets are skipped,
 # and only the head clears a stale holder. The lock is still gate.lock.d, so a
 # waiter from an older pr-gate.sh (a plain mkdir loop, no ticket) is excluded
 # by the same mkdir, but it can still jump the queue until it has run. One
@@ -125,6 +127,33 @@ cleanup() {
 }
 trap cleanup EXIT
 claim_gate
+
+# changed_files <out>: the paths this PR changes since it left main. Returns 1
+# when there is no common base.
+# --no-renames lists both sides of a move, so a file moved into a draft path
+# still counts as a change to its old (non-draft) path (Codex P1 on PR 2646).
+changed_files() {
+  local base
+  base="$(git merge-base origin/main "${SHA}" 2>/dev/null)" || return 1
+  git diff --no-renames --name-only "${base}" "${SHA}" > "$1"
+}
+
+# JEG-2142 (Jeremy, 2026-12-24: "A"): a draft-only gate takes about 2 minutes, a
+# full gate over an hour, so draft-only gates go to the front of the queue. They
+# never interrupt a running gate, and each group keeps its arrival order. This
+# only picks the place in the queue: the steps are chosen again below, with the
+# lock held. If anything here fails, the gate queues in arrival order.
+queue_front_if_draft_only() {
+  local list
+  list="$(mktemp)" || return 0
+  git fetch -q origin main 2>/dev/null || true
+  if changed_files "${list}" && python3 "${SCRIPT_DIR}/draft_gate.py" --check-draft-only "${list}" >/dev/null 2>&1; then
+    RUN_QUEUE_FRONT=1
+    log "Draft-only PR: queueing ahead of full gates"
+  fi
+  rm -f "${list}" || true
+}
+queue_front_if_draft_only || RUN_QUEUE_FRONT=0
 run_lock_acquire
 
 if [ -n "$(git status --porcelain --untracked-files=no)" ] && [ "${REF}" = "HEAD" ]; then
@@ -152,10 +181,7 @@ post_status pending "Local gate running on this Mac"
 # the full gate (~80 min) and records a "draft-lane" result (JEG-1955).
 CHANGED="$(mktemp)"
 DRAFT_LANE=0
-if base="$(git merge-base origin/main "${SHA}" 2>/dev/null)"; then
-  # --no-renames lists both sides of a move, so a file moved into a draft path
-  # still counts as a change to its old (non-draft) path (Codex P1 on PR 2646).
-  git diff --no-renames --name-only "${base}" "${SHA}" > "${CHANGED}"
+if changed_files "${CHANGED}"; then
   if "${VENV}/bin/python" "${SCRIPT_DIR}/draft_gate.py" --check-draft-only "${CHANGED}" 2>>"${LOG}"; then
     DRAFT_LANE=1
     STEPS_JSON="$("${VENV}/bin/python" "${SCRIPT_DIR}/draft_gate.py" --steps "${WT}")"
@@ -284,10 +310,35 @@ print(', '.join(sorted(set(d['entries'].values()))))
 " <<< "${check_json}")"
 }
 
+# JEG-2005 (Jeremy, 2026-12-22, option A): headless Chromium sometimes aborts at
+# launch when it cannot register its mach port (FATAL:mach_port_rendezvous.cc /
+# bootstrap_check_in). On 2026-12-17 that failed 24 heads that had nothing wrong.
+# It is INFRA, not a PR failure: a blocking step whose own log shows it is run
+# once more, and if it aborts again the gate records `infra`, never `failed`.
+is_chromium_launch_abort() {
+  # Here-string, not a pipe: with pipefail, grep -q exiting on an early match
+  # would SIGPIPE the writer and make a found marker read as "not found".
+  grep -qE 'mach_port_rendezvous|bootstrap_check_in' <<<"$1"
+}
+INFRA_RETRY_DELAY_S="${DDF_GATE_INFRA_RETRY_DELAY_S:-30}"
+
+# run_step <name> <script>: appends the step's output to ${LOG}; sets STEP_LOG
+# to that output (with its header line) and returns the step's exit status.
+STEP_LOG=""
+run_step() {
+  local before rc=0
+  before="$(wc -c < "${LOG}" 2>/dev/null || echo 0)"
+  echo "=== $1" >> "${LOG}"
+  (cd "${WT}" && bash "$2") >> "${LOG}" 2>&1 || rc=$?
+  STEP_LOG="$(tail -c "+$((before + 1))" "${LOG}")"
+  return "${rc}"
+}
+
 [ "${DRAFT_LANE}" -eq 1 ] && GATE_TYPE="draft-lane" || GATE_TYPE="full"
 echo "PR gate for ${SHA} (${GATE_TYPE}, ${COUNT} steps). Full log: ${LOG}" | tee -a "${LOG}"
 failed=()
 inherited=()
+infra=()
 for i in $(seq 0 $((COUNT - 1))); do
   step="$(printf '%s' "${STEPS_JSON}" | python -c "import json,sys; print(json.dumps(json.load(sys.stdin)[${i}]))")"
   name="$(printf '%s' "${step}" | python -c 'import json,sys; s=json.load(sys.stdin); print(s["check"] + ": " + s["name"])')"
@@ -301,13 +352,25 @@ def value(v):  # ${RUNNER_TEMP} from gate_steps.py must expand; everything else 
 lines = ["set -eo pipefail"] + [f"export {k}={value(v)}" for k, v in s["env"].items()] + [s["run"]]
 print("\n".join(lines))' > "${script}"
   start=$(date +%s)
-  LOG_BEFORE="$(wc -c < "${LOG}" 2>/dev/null || echo 0)"
-  echo "=== ${name}" >> "${LOG}"
-  if (cd "${WT}" && bash "${script}") >> "${LOG}" 2>&1; then
+  step_ok=0
+  run_step "${name}" "${script}" && step_ok=1
+  if [ "${step_ok}" -eq 0 ] && [ "${blocking}" = "True" ] && is_chromium_launch_abort "${STEP_LOG}"; then
+    printf 'INFRA %4ss  %s (Chromium launch abort; retrying once in %ss)\n' \
+      "$(( $(date +%s) - start ))" "${name}" "${INFRA_RETRY_DELAY_S}" | tee -a "${LOG}"
+    sleep "${INFRA_RETRY_DELAY_S}"
+    start=$(date +%s)
+    run_step "${name} (retry after Chromium launch abort)" "${script}" && step_ok=1
+    if [ "${step_ok}" -eq 0 ] && is_chromium_launch_abort "${STEP_LOG}"; then
+      printf 'INFRA %4ss  %s (Chromium launch abort again; not a PR failure)\n' \
+        "$(( $(date +%s) - start ))" "${name}" | tee -a "${LOG}" "${SUMMARY}"
+      infra+=("${name}")
+      continue
+    fi
+  fi
+  if [ "${step_ok}" -eq 1 ]; then
     printf 'PASS  %4ss  %s\n' "$(( $(date +%s) - start ))" "${name}" | tee -a "${LOG}" "${SUMMARY}"
   elif [ "${blocking}" = "True" ]; then
     printf 'FAIL  %4ss  %s\n' "$(( $(date +%s) - start ))" "${name}" | tee -a "${LOG}"
-    STEP_LOG="$(tail -c "+$((LOG_BEFORE + 1))" "${LOG}")"
     if check_step_inherited "${STEP_LOG}"; then
       printf 'INHERITED  %s (baseline red on main; %s)\n' "${name}" "${INHERIT_TICKETS}" | tee -a "${LOG}" "${SUMMARY}"
       inherited+=("${name}")
@@ -340,6 +403,16 @@ if [ "${#failed[@]}" -gt 0 ]; then
   comment_pr "FAILED"
   rm -f "${SUMMARY}"
   exit 1
+fi
+# JEG-2005: only Chromium launch aborts and no real failure: `infra`, never
+# `failed`. merge-pr.sh refuses it and the poller may gate the head once more.
+if [ "${#infra[@]}" -gt 0 ]; then
+  echo "PR GATE INFRA ${SHA}: ${#infra[@]} blocking step(s) hit the Chromium launch abort twice (not a PR failure). See ${LOG}" | tee -a "${LOG}"
+  echo "infra ${SHA} $(date -u '+%Y-%m-%dT%H:%M:%SZ') ${LOG}" > "${GATE_HOME}/results/${SHA}"
+  post_status error "INFRA: Chromium launch abort in ${#infra[@]} step(s); not a PR failure, re-gate"
+  comment_pr "INFRA (Chromium launch abort, not a PR failure; re-gate this head)"
+  rm -f "${SUMMARY}"
+  exit 4
 fi
 INHERIT_NOTE=""
 [ "${#inherited[@]}" -eq 0 ] || INHERIT_NOTE="; ${#inherited[@]} inherited from main"

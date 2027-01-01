@@ -436,6 +436,7 @@ test-unit-modules:
 	python3 -m unittest tests.test_post_validate_workflow_wiring
 	python3 -m unittest tests.test_main_write_guard
 	python3 -m unittest tests.test_rebuild_chain_conflict_handoff
+	python3 -m unittest tests.test_rebuild_chain_pulse_conflict
 	python3 -m unittest tests.test_workflow_dispatch_permissions
 	python3 -m unittest tests.test_live_page_synthetic_workflow
 	python3 -m unittest tests.test_live_page_synthetic
@@ -739,6 +740,9 @@ data-gate:
 	python3 -m unittest tests.test_page_load_no_404
 	python3 -m unittest tests.test_lineup_content_week_advance
 	python3 -m unittest tests.test_week_history.WeekFileSchemaTest tests.test_week_history.DeltaRecomputeTest.test_prior_week_is_engine_math_on_saved_inputs
+# JEG-2314: a browser that does not start stops the publish. On 2026-12-27 it skipped the view check and the site went
+# out unchecked. It stays below the recipe: tests/test_chain_data_gate.py reads the first data-gate line.
+data-gate: export RENDER_TESTS_REQUIRED=1
 
 value-check-compare:
 	python3 pipelines/value_check.py compare --rerun-engine --strict --report output/value-check.json
@@ -1010,9 +1014,13 @@ test-core:
 # to land at 16.0 / 21.8 / 21.2 / 21.5 / 20.7 before those PRs. Job timeouts raised from 30 to 40 minutes.
 # 2026-11-22: mean tests-only minutes over preview runs 44937904678, 44937945880, 44947279886 were 16.2 / 18.6 / 21.5 / 16.4 / 20.5
 # for shards 1-5 (job = tests + about 5.5 min setup). Moved three modules (about 4.9 min) to land at 17.9 / 18.6 / 18.4 / 19.6 / 18.7.
+# 2026-12-25 (JEG-2226): shard 1 ran into its 45-minute job limit (preview run 51861055120: over 45 / 30 / 24 / 37 / 27 minutes for jobs 1-5).
+# Six registry browser tests, about 10 min, moved to shards 3 and 5 (tests/registry/*.txt). Shard 2 is the shortest on average after that: add new tests there, not to 1.
+# 2026-12-27 (JEG-2116): test_week_history moved from shard 3 to 1. Mean job minutes before it, preview runs 52082640334, 52076578598, 52069584414,
+# 52062499151 and 52045192954: 30.4 / 34.7 / 36.5 / 31.5 / 34.1 for shards 1-5. Add new tests to 4, not to 1.
 test-core-shard-1:
-	# 2026-11-25 rebalance (CI shard 1 hit its job limit): test_main_table_engine_parity, test_week_history and two v2_phone
-	# render modules (about 7 min) moved to shards 4, 3 and 2, leaving room for the league entry tests. test_seeded_hold_build is about 10.5 min alone.
+	# 2026-11-25 rebalance (CI shard 1 hit its job limit): test_main_table_engine_parity, test_week_history (back here since
+	# 2026-12-27) and two v2_phone render modules (about 7 min) moved to shards 4, 3 and 2, leaving room for the league entry tests. test_seeded_hold_build is about 10.5 min alone.
 	python3 -m unittest tests.test_seeded_hold_build
 	python3 -m unittest tests.test_isolate_post_validate
 	python3 -m unittest tests.test_post_validate_workflow_wiring
@@ -1065,6 +1073,8 @@ test-core-shard-1:
 	# Injury flags (Jeremy, 2026-11-22): light (unit map plus two render tests, about 35 s), so in shard 1.
 	python3 -m unittest tests.test_injury_flag
 	python3 -m unittest tests.test_injury_flag_render
+	# 2026-12-27 (JEG-2116): back from shard 3, which took 43.5 of its 45 minutes (preview run 52082640334; this shard took 26.7).
+	python3 -m unittest tests.test_week_history
 	# JEG-1755: new tests for shard 1 go in tests/registry/ with shard: 1.
 	python3 tests/registry/run.py --shard 1
 
@@ -1119,8 +1129,6 @@ test-core-shard-2:
 	python3 tests/registry/run.py --shard 2
 
 test-core-shard-3:
-	# 2026-11-25 rebalance: moved from shard 1 (about 3.6 min).
-	python3 -m unittest tests.test_week_history
 	python3 -m unittest tests.test_promotion_model_parity
 	python3 -m unittest tests.test_ppg_tie_parity
 	python3 -m unittest tests.test_source_curves_distinct
@@ -1355,6 +1363,9 @@ test-render-sweep-2:
 	python3 -m unittest tests.test_jeg1266_ai_connection_panel_render
 	python3 -m unittest tests.test_target_answer_card_render
 	python3 -m unittest tests.test_v2_finder_guardrails_render
+	# JEG-2168: values box and phone 320 render tests wired to run before merge.
+	python3 -m unittest tests.test_values_range_box_render
+	python3 -m unittest tests.test_phone_320_render
 
 test-render-sweep-3:
 	# JEG-1271 / JEG-1319: isolated Compare evidence view at 320/390/1280 (not loaded by the page). First in the
@@ -1381,6 +1392,9 @@ test-render-sweep-3:
 	python3 -m unittest tests.test_jeg1249_league_site_render
 	python3 -m unittest tests.test_league_problems_render
 	python3 -m unittest tests.test_v2_league_phone_render
+	# JEG-2168: compact table and chart fullscreen wired to run before merge.
+	python3 -m unittest tests.test_values_compact_table_render
+	python3 -m unittest tests.test_values_chart_fullscreen_render
 
 # JEG-1546 (2026-11-08): shard 3 hit its 60-minute timeout on the first full run (run 42536442898; 59.8 min at its
 # 25th of 31 modules, test_v2_league_tables_render alone 16.9 min while red, JEG-1584). Its tail moved here.
@@ -1487,6 +1501,11 @@ test-render-extra:
 	# JEG-1231 modules were in shard 3 but not in this list (tests.test_render_sweep_shards).
 	python3 -m unittest tests.test_jeg1231_opponent_inclusion_render
 	python3 -m unittest tests.test_jeg1231_league_inclusion_render
+	# JEG-2168: five tests that ran in no gate before merge; each passed alone on 2026-12-24 (Mac, Chrome).
+	python3 -m unittest tests.test_values_range_box_render
+	python3 -m unittest tests.test_phone_320_render
+	python3 -m unittest tests.test_values_compact_table_render
+	python3 -m unittest tests.test_values_chart_fullscreen_render
 
 # Contract QA report (JEG-491): runs every live contract check, writes docs/qa-report.md, exits non-zero on a failing line.
 qa-report:

@@ -593,7 +593,7 @@
     }
     function show(p, c) {
       var m = med(p, src), r = p.pos_rank[src];
-      var text = p.name + ' (' + p.pos + '): ' + NAME[src] + ' ranks him ' + p.pos + r + ', the other three ' + p.pos + m + ' (median).';
+      var text = p.name + ' (' + p.pos + '): ' + NAME[src] + ' ranks them ' + p.pos + r + ', the other three ' + p.pos + m + ' (median).';
       tip.textContent = text; read.textContent = text;
       var cx = +c.getAttribute('cx'), cy = +c.getAttribute('cy');
       tip.style.left = Math.min(cx + 12, g.w - 200) + 'px'; tip.style.top = Math.max(0, cy - 44) + 'px';

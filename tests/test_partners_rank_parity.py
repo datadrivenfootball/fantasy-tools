@@ -41,6 +41,10 @@ ORACLE = r"""(league) => {
     const v = {...r.values}; CH.forEach(k => { if (est[k]) v[k] = 0; }); return {...r, values: v}; });
   // complete = every DDF starter has a value on that chart (a bench player without one adds nothing)
   const onChart = (t, rows, key) => t.L.starters.every(r => { const x = rows[t.rows.indexOf(r)]; return typeof x.values[key] === 'number' && isFinite(x.values[key]); });
+  // JEG-1862 (Jeremy 2026-11-18, option A): the current analyst charts, none below two of three.
+  const info = C.getSourceInfo();
+  const on = ['cbs', 'usatoday', 'fantasypros'].filter(k => info.some(x => x.key === k && x.available));
+  const current = on.length >= 2 ? on : [];
   const teams = league.teams.map((t, i) => {
     const got = [];
     t.players.forEach(e => {
@@ -49,7 +53,7 @@ ORACLE = r"""(league) => {
       if (r && !got.includes(r)) got.push(r);
     });
     const L = F.lineupValue(got, shape, 'ddf_value');
-    const chart = F.withChartAverage(listed(got), ['cbs', 'usatoday', 'fantasypros']);
+    const chart = F.withChartAverage(listed(got), current);
     const A = F.lineupValue(chart, shape, F.MARKET_KEY);
     return {i, name: t.name, rows: got, chart, L, A};
   }).filter(t => t.rows.length);

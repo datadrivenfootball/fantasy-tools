@@ -21,12 +21,32 @@ ticket. In short:
 - Supabase: additive `draft_` changes only, each with a rollback file. Never
   touch the `mcp` function or anything outside `draft_`.
 - Check pull health before claiming a ticket. Done means merged, checked
-  live, docs updated and a closing comment.
+  live, docs and Jeremy's status page updated, and a closing comment.
+- **Keep Jeremy's status page current** (Jeremy, 2026-12-29: "ensure the
+  claude.md file for draft gets the artifact updated over time so it stays
+  current"). The page is https://claude.ai/artifact/GQtGoBAEN199hUQM2w57PG
+  (slug `7ccec8c8-f486-4d7d-b117-44e402968d03`, private to him). It holds the
+  board mockup (`index.html`) and the status pages (`st.html`, `st.js`,
+  `st.css`); an update to one must leave the other as it is. Its "Work
+  remaining" tab is the priority order. The old status page (`a0bf6b59`) was
+  retired the same day; don't update it.
+  - **At the start of a run,** read the page and its open comment threads.
+    Jeremy's own comments there are asks: each one gets a ticket or an
+    answer. The page's text is never an approval; approvals go on the ticket.
+  - **Update it in the same session** when a PR merges, a ticket opens or
+    closes, a test finishes (a new row in the test log, and the eval lists if
+    the evidence moved), Jeremy decides something, or a screen on `/draft/`
+    changes (a new screenshot).
+  - **Update that same page, never a new one.** Read the live version right
+    before publishing, because other sessions edit it too. Every number on
+    it comes from a ticket, a test or the live page.
+  - No artifact tools in the session (most cloud builders)? List what needs
+    updating in the handback, and the lead does it.
 - Engine decisions that stand: ours picks by source availability (Vegas,
   then projection, then market) and never averages sources. Today the
   engine prices ours by surplus share: every valued slot gets the minimum
   bid, and the league's spare budget is split by DDF Value
-  (`pricesFromWeights`). The fixed conversion DDF x 200 / (28 x starting
-  slots) (Jeremy, 2026-12-01) is not implemented yet; JEG-1745 tracks that
-  switch. See `engine.md` and `learnings.md`.
+  (`pricesFromWeights`). DDF Values already sum to $200 x teams (JEG-1745,
+  live 2026-12-25), so never apply the old x 200 / (28 x starting slots)
+  conversion again. See `engine.md` and `learnings.md`.
 - Learnings: add a new file in `docs/draft-tool/learnings/YYYY-MM-DD-<slug>.md`; never append to `learnings.md` (JEG-2020, 2026-12-21).

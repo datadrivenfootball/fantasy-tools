@@ -2,13 +2,15 @@
 
 How a PR gets from green to merged. The rules themselves are in `AGENTS.md`
 (Review and merge). This file covers the mechanics. Rewritten on 2026-12-12
-(JEG-1949) for the local runner: GitHub Actions is off, and checks run on the
-Mac mini. Hot files and heavy suites: `heavy-suites-and-hot-files.md`. The
+(JEG-1949) for the local runner. Since 2026-12-23 (JEG-2101) either the
+Mac gate or GitHub's own checks can clear a PR. Hot files and heavy suites: `heavy-suites-and-hot-files.md`. The
 first version (JEG-874) is in git history.
 
 ## Before merging
 
-1. **Gate green on the exact head.** The poller starts a gate on open PRs by
+1. **Gate green on the exact head.** Either GitHub's `preview` and `v2-render`
+   checks (`gh pr checks <n>`; every push to a ready PR starts them, about 30
+   minutes) or the Mac gate. A Mac failure on that head blocks. The poller starts a gate on open PRs by
    itself (`ci/local/triggers.py`). To start one by hand, run this from a
    checkout of the repo:
    `bash ~/ddf-runner/ci/local/pr-gate.sh --pr <n> <head sha>`

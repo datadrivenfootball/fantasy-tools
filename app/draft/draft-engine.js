@@ -47,6 +47,62 @@
   };
   var STAT_KEYS = Object.keys(SCORING_BASE);
 
+  // ----------------------------------------------------------- roster slots
+  // Who each shared starting slot takes, in the order they fill. RBWR and WRTE
+  // (JEG-2305) overlap at WR, so filling slots one at a time can leave out a
+  // better lineup; every "can he start" question goes through lineupFits.
+  var FLEX_ELIGIBLE = { RBWR: ["RB", "WR"], WRTE: ["WR", "TE"], FLEX: ["RB", "WR", "TE"], SUPERFLEX: SKILL_POSITIONS };
+  var FLEX_SLOTS = Object.keys(FLEX_ELIGIBLE);
+  var ROSTER_SLOTS = SKILL_POSITIONS.concat(MIN_BID_POSITIONS, FLEX_SLOTS, ["BN"]);
+  var STARTING_SLOTS = SKILL_POSITIONS.concat(FLEX_SLOTS);
+  function slotN(slots, k) { return Math.max(0, Math.floor(Number(slots && slots[k]) || 0)); }
+  function hasNarrowFlex(slots) { return slotN(slots, "RBWR") + slotN(slots, "WRTE") > 0; }
+
+  // Can n = {QB, RB, WR, TE} players all start at once? Each position fills its
+  // own slots first; the rest fit when no group of positions has more players
+  // left over than there are flex slots that take any of them (Hall's theorem).
+  function lineupFits(slots, n) {
+    for (var group = 1; group < 1 << SKILL_POSITIONS.length; group += 1) {
+      var inGroup = function (pos) { return group & 1 << SKILL_POSITIONS.indexOf(pos); };
+      var over = SKILL_POSITIONS.reduce(function (t, pos) {
+        return t + (inGroup(pos) ? Math.max(0, (n[pos] || 0) - slotN(slots, pos)) : 0);
+      }, 0);
+      if (over && over > FLEX_SLOTS.reduce(function (t, s) { return t + (FLEX_ELIGIBLE[s].some(inGroup) ? slotN(slots, s) : 0); }, 0)) return false;
+    }
+    return true;
+  }
+  function startsToo(slots, n, pos) {
+    var more = Object.assign({}, n);
+    more[pos] = (more[pos] || 0) + 1;
+    return lineupFits(slots, more);
+  }
+
+  // The best lineup from positions listed best player first. Taking each player
+  // who still fits beside the ones already taken gives the highest total there
+  // is. -> {slots: [slot name, or null when he does not start], starts: {pos:
+  // true when one more player there would start, moving others if needed}}
+  function fillLineup(slots, positions) {
+    var n = {}, left = {}, out = positions.map(function () { return null; }), chosen = [];
+    positions.forEach(function (pos, i) {
+      if (SKILL_POSITIONS.indexOf(pos) === -1 || !startsToo(slots, n, pos)) return;
+      n[pos] = (n[pos] || 0) + 1; chosen.push(i);
+    });
+    STARTING_SLOTS.forEach(function (s) { left[s] = slotN(slots, s); });
+    var place = function (slot, takes) {
+      chosen.forEach(function (i) {
+        if (out[i] || left[slot] <= 0 || takes.indexOf(positions[i]) === -1) return;
+        out[i] = slot; left[slot] -= 1;
+      });
+    };
+    SKILL_POSITIONS.forEach(function (pos) { place(pos, [pos]); });
+    // RB and TE have one narrow slot each and WR has both, so WR goes last.
+    place("RBWR", ["RB"]); place("WRTE", ["TE"]);
+    FLEX_SLOTS.forEach(function (s) { place(s, FLEX_ELIGIBLE[s]); });
+    var starts = {};
+    SKILL_POSITIONS.forEach(function (pos) { starts[pos] = startsToo(slots, n, pos); });
+    return { slots: out, starts: starts };
+  }
+
   function scoringRules(scoring) {
     if (typeof scoring === "string") {
       if (!SCORING_PRESETS[scoring]) throw new Error("unknown scoring preset " + scoring);
@@ -64,6 +120,16 @@
     if (pos !== "TE" || !isFinite(bonus) || bonus === 0) return 0;
     var rec = Number(stats && stats.rec);
     return isFinite(rec) ? rec * bonus : 0;
+  }
+
+  // Points per carry (JEG-2305), Sleeper's key name; 0 or absent adds nothing.
+  // Carries come only from the projection: no book posts a season line on them.
+  // A player with no projected carries has unknown carries, never 0: he goes in
+  // carryMissed (ddfDraftValues) and his points leave them out.
+  var CARRY_KEY = "rush_att";
+  function carryPoints(stats, scoring) {
+    var per = Number(scoring && scoring[CARRY_KEY]), n = num(stats && stats[CARRY_KEY]);
+    return isFinite(per) && per !== 0 && !isNaN(n) ? n * per : 0;
   }
 
   function fantasyPoints(stats, scoring) {
@@ -116,11 +182,12 @@
 
   // ----------------------------------------------------------------- league
   // league = {teams, budget, minBid?, scoring, slots: {QB, RB, WR, TE, FLEX,
-  // SUPERFLEX, K, DST, BN}}. IR slots are filled after the draft and ignored.
+  // SUPERFLEX, K, DST, BN, and RBWR, WRTE when it has them}}. IR slots are
+  // filled after the draft and ignored.
   function leagueShape(league) {
     var s = league.slots || {};
-    var n = function (k) { return Math.max(0, Math.floor(Number(s[k]) || 0)); };
-    var rosterSize = SKILL_POSITIONS.concat(MIN_BID_POSITIONS, ["FLEX", "SUPERFLEX", "BN"])
+    var n = function (k) { return slotN(s, k); };
+    var rosterSize = ROSTER_SLOTS
       .reduce(function (t, k) { return t + n(k); }, 0);
     var minBidSlots = n("K") + n("DST");
     return {
@@ -131,7 +198,7 @@
       minBidSlotsPerTeam: minBidSlots,
       valuedSlotsPerTeam: rosterSize - minBidSlots,
       slots: { QB: n("QB"), RB: n("RB"), WR: n("WR"), TE: n("TE"), FLEX: n("FLEX"),
-        SUPERFLEX: n("SUPERFLEX"), K: n("K"), DST: n("DST"), BN: n("BN") }
+        SUPERFLEX: n("SUPERFLEX"), RBWR: n("RBWR"), WRTE: n("WRTE"), K: n("K"), DST: n("DST"), BN: n("BN") }
     };
   }
 
@@ -141,10 +208,90 @@
     return {
       teams: sh.teams,
       slots: { QB: sh.slots.QB, RB: sh.slots.RB, WR: sh.slots.WR, TE: sh.slots.TE },
-      flex: sh.slots.FLEX,
+      flex: sh.slots.FLEX + sh.slots.RBWR + sh.slots.WRTE, // who may fill the narrow ones: narrowFlexMix
       superflex: sh.slots.SUPERFLEX,
       bench_per_team: sh.slots.BN
     };
+  }
+
+  // League-wide seats with RBWR or WRTE slots. The value build knows one flex
+  // type, so this hands it the finished seat counts (its seatAllocation input)
+  // and it does everything after that: replacement lines, bench share, values.
+  // Same steps and same functions as its own vpAllocationMix, which this matches
+  // when every flex slot takes RB, WR and TE (tests/test_draft_league_settings.py);
+  // the one difference is that RBs can't sit in WR/TE slots, nor TEs in RB/WR.
+  // -> [[weight, {pos: seats}]]
+  function narrowFlexMix(ppg, players, setting, sh, sources) {
+    var F = ValueModel.seatFunctions, ORDER = ValueModel.POSITION_ORDER, teams = sh.teams;
+    // Own slots and superflex: the value build's own rule (superflex before flex).
+    var base = ValueModel.runValuePipeline({ setting: Object.assign({}, setting, { flex: 0, bench_per_team: 0, seat_sigma: 0 }),
+      players: players, sources: sources }).allocation;
+    var order = {};
+    ORDER.forEach(function (pos) {
+      order[pos] = Object.keys(ppg).filter(function (k) { return players[k].pos === pos; }).sort(function (a, b) { return ppg[b] - ppg[a]; });
+    });
+    var after = function (pos, seats) { return order[pos].slice(seats); };
+    var items = [];
+    FLEX_ELIGIBLE.FLEX.forEach(function (pos) {
+      after(pos, base[pos].dedicated + base[pos].superflex).forEach(function (k) { items.push([pos, ppg[k], F.SEAT_SIGMA]); });
+    });
+    // Most seats RBs, or TEs, can hold. They can't both be over: together they
+    // would need more than every flex seat. WR can sit in any of them.
+    var seats = teams * setting.flex, cap = { RB: seats - teams * sh.slots.WRTE, TE: seats - teams * sh.slots.RBWR };
+    var flex = F.softSelect(items, seats);
+    ["RB", "TE"].forEach(function (pos) {
+      if (!(flex[pos] > cap[pos])) return;
+      flex = F.softSelect(items.filter(function (x) { return x[0] !== pos; }), seats - cap[pos]);
+      flex[pos] = cap[pos];
+    });
+    var out = [];
+    F.decompose(flex).forEach(function (fv) {
+      var starters = {}, bench = [], benchSeats = {};
+      ORDER.forEach(function (pos) { starters[pos] = base[pos].dedicated + base[pos].superflex + fv[1][pos]; });
+      var usage = F.vorpBenchDiscount(starters, teams);
+      ORDER.forEach(function (pos) {
+        after(pos, starters[pos]).forEach(function (k, i) {
+          var u = usage(pos, i), worth = Math.max(0, ppg[k]) * u;
+          if (worth > 0 && u > 0) bench.push([pos, worth, F.SEAT_SIGMA * u]);
+        });
+      });
+      benchSeats = F.softSelect(bench, Math.min(Math.floor(teams * setting.bench_per_team + 0.5), bench.length));
+      F.decompose(benchSeats).forEach(function (bv) {
+        var alloc = {};
+        ORDER.forEach(function (pos) {
+          alloc[pos] = { dedicated: base[pos].dedicated, superflex: base[pos].superflex, flex: fv[1][pos], bench: bv[1][pos],
+            starters: starters[pos], rostered: starters[pos] + bv[1][pos] };
+        });
+        out.push([fv[0] * bv[0], alloc]);
+      });
+    });
+    var top = Math.max.apply(null, out.map(function (x) { return x[0]; }));
+    var kept = out.filter(function (x) { return x[0] >= Math.min(top, F.SEAT_PRUNE); });
+    var total = kept.reduce(function (t, x) { return t + x[0]; }, 0);
+    return kept.map(function (x) { return [x[0] / total, x[1]]; });
+  }
+
+  // DDF Values from season points per game. viaSeats: take the narrow-flex route
+  // whatever the slots (its test). -> {values, pipeline}
+  function valueBuild(ppg, players, league, lineup, viaSeats) {
+    var sh = leagueShape(league), setting = pipelineSetting(league);
+    var input = { setting: setting, players: players, lineup: lineup,
+      sources: { draft: { family: "projection", status: "included", values: ppg, label: "draft" } } };
+    var narrow = (viaSeats || hasNarrowFlex(sh.slots)) && Object.keys(ppg).length > 0;
+    var mix = narrow ? narrowFlexMix(ppg, players, setting, sh, input.sources) : [[1, null]];
+    var runs = mix.map(function (m) { return ValueModel.runValuePipeline(m[1] ? Object.assign({}, input, { seatAllocation: m[1] }) : input); });
+    var values = {}, heavy = 0;
+    mix.forEach(function (m, i) { if (m[0] > mix[heavy][0]) heavy = i; });
+    Object.keys(runs[heavy].rows || {}).forEach(function (k) {
+      var sum = 0, weight = 0;
+      runs.forEach(function (run, i) {
+        var entry = run.rows[k] && run.rows[k].ddfByVersion && run.rows[k].ddfByVersion.projections, v = entry ? entry.value : null;
+        if (typeof v === "number" && isFinite(v)) { sum += mix[i][0] * v; weight += mix[i][0]; }
+      });
+      if (weight > 0) values[k] = sum / weight;
+    });
+    var pipeline = narrow ? Object.assign({}, runs[heavy], { allocationMix: mix.map(function (m) { return { weight: m[0], allocation: m[1] }; }) }) : runs[0];
+    return { values: values, pipeline: pipeline };
   }
 
   // Preseason expected-starts parameters: the live page's lineup config with
@@ -310,6 +457,7 @@
     var source = {}, ppg = {};
     // TE premium 0 or absent leaves every number untouched (byte-identical).
     var tePremium = tePremiumPoints({ rec: 1 }, league.scoring, "TE") !== 0;
+    var carries = carryPoints({ rush_att: 1 }, league.scoring) !== 0, carryMissed = {}; // the same for points per carry
     var keys = {};
     var tePremiumMissed = {};
     Object.keys(proj).forEach(function (k) { keys[k] = 1; });
@@ -326,36 +474,30 @@
         if (!all) return; // no projection and partial props: the market fallback prices him
         var vpts = fantasyPoints(cov.line, league.scoring);
         if (tePremium) vpts += tePremiumPoints(cov.line, league.scoring, skill[k].pos);
+        if (carries) carryMissed[k] = "no-projection";
         if (isFinite(vpts)) { ppg[k] = vpts / SEASON_GAMES; source[k] = "vegas"; }
         return;
       }
       var pts;
       // A points-only row has no receptions, so a TE premium cannot reach it.
-      if (typeof row === "number") { pts = row; source[k] = "proj"; if (tePremium && skill[k].pos === "TE") tePremiumMissed[k] = "points-only"; }
+      if (typeof row === "number") { pts = row; source[k] = "proj"; if (tePremium && skill[k].pos === "TE") tePremiumMissed[k] = "points-only"; if (carries) carryMissed[k] = "points-only"; }
       else {
         var m = mergeStatLine(vegas[k], row);
         pts = fantasyPoints(m.line, league.scoring);
         if (tePremium) pts += tePremiumPoints(m.line, league.scoring, skill[k].pos);
         // No projected receptions and no receptions prop: the premium has nothing to multiply.
         if (tePremium && skill[k].pos === "TE" && !hasNum(row.rec) && !(vegas[k] && hasNum(vegas[k].rec))) tePremiumMissed[k] = "no-rec";
+        // From the projection even when every other stat of his came from Vegas.
+        if (carries && hasNum(row[CARRY_KEY])) pts += carryPoints(row, league.scoring);
+        else if (carries) carryMissed[k] = "no-carries";
         source[k] = m.source;
       }
       if (isFinite(pts)) ppg[k] = pts / SEASON_GAMES;
     });
     var players = {};
     Object.keys(ppg).forEach(function (k) { players[k] = skill[k]; });
-    var pipeline = ValueModel.runValuePipeline({
-      setting: pipelineSetting(league),
-      players: players,
-      sources: { draft: { family: "projection", status: "included", values: ppg, label: "draft" } },
-      lineup: preseasonLineup(input.lineupConfig, input.contentWeek)
-    });
-    var values = {};
-    Object.keys(pipeline.rows || {}).forEach(function (k) {
-      var entry = pipeline.rows[k].ddfByVersion && pipeline.rows[k].ddfByVersion.projections;
-      var v = entry ? entry.value : null;
-      if (typeof v === "number" && isFinite(v)) values[k] = v;
-    });
+    var built = valueBuild(ppg, players, league, preseasonLineup(input.lineupConfig, input.contentWeek));
+    var values = built.values, pipeline = built.pipeline;
     // Market fallback: players with no projection and no usable props.
     // Market values are dollars; the dollars above the minimum bid are mapped
     // into DDF units with the ratio of DDF Value to market surplus over the
@@ -373,11 +515,12 @@
     Object.keys(fill).forEach(function (k) {
       values[k] = fill[k]; source[k] = "market";
       if (tePremium && skill[k].pos === "TE") tePremiumMissed[k] = "market";
+      if (carries) carryMissed[k] = "market";
       if (mktDollars[k] != null) fixedDollars[k] = mktDollars[k];
     });
     Object.keys(input.overrides || {}).forEach(function (k) {
       var v = num(input.overrides[k]);
-      if (!isNaN(v) && v >= 0) { values[k] = v; delete fixedDollars[k]; delete tePremiumMissed[k]; }
+      if (!isNaN(v) && v >= 0) { values[k] = v; delete fixedDollars[k]; delete tePremiumMissed[k]; delete carryMissed[k]; }
     });
     var counts = {};
     SOURCE_LABELS.forEach(function (l) { counts[l] = 0; });
@@ -388,6 +531,7 @@
       vegasUsed: vegasOk && Object.keys(input.vegas || {}).length > 0 };
     // Only a TE premium league carries this key, so TE premium 0 output is unchanged.
     if (tePremium) out.tePremiumMissed = tePremiumMissed;
+    if (carries) out.carryMissed = carryMissed;
     return out;
   }
 
@@ -427,7 +571,7 @@
 
   // Board prices from a ddfDraftValues build: ours in dollars plus the source
   // of every price, so each board row carries where its price came from.
-  // market / platform: league dollars (rescaleDollars) or omitted.
+  // market / platform: league dollars (roomPrices, or rescaleDollars) or omitted.
   function boardPrices(build, league, market, platform) {
     if (!build || !build.source) throw new Error("boardPrices needs a ddfDraftValues build (values and source)");
     var out = { ours: pricesFromWeights(build.values, league, build.fixedDollars), source: Object.assign({}, build.source) };
@@ -455,6 +599,61 @@
       if (isFinite(v)) w[k] = Math.max(0, v - sh.minBid);
     });
     return pricesFromWeights(w, league);
+  }
+
+  // Rooms this size or bigger open at the published prices plus equal dollars
+  // (JEG-2353; Jeremy, 2026-12-31: "A"). Smaller rooms keep the stretch: no
+  // small auction was there to test on.
+  var EQUAL_DOLLARS_MIN_TEAMS = 10;
+  var REFERENCE_BUDGET = 200, REFERENCE_MIN_BID = 1; // what the published lists assume
+
+  // Dollars to add to each price so that, never below minBid, together they
+  // spend `surplus` dollars above minBid each. Exact, no search.
+  function equalDollars(prices, surplus, minBid) {
+    var p = prices.slice().sort(function (a, b) { return b - a; }), sum = 0, add = 0;
+    for (var n = 1; n <= p.length; n += 1) {
+      sum += p[n - 1] - minBid;
+      add = (surplus - sum) / n;
+      if (n === p.length || p[n] - minBid + add <= 0) break; // the first n stay above minBid
+    }
+    return add;
+  }
+
+  // The published price plus the opening dollars; undefined for a player the
+  // list does not price above the minimum.
+  function openingPrice(published, add, minBid) {
+    return published == null ? undefined : Math.max(minBid, published + add);
+  }
+
+  // Market or platform dollars for the room's side of the board. rawDollars:
+  // a published $200 list. -> {dollars: league dollars with nobody kept,
+  // published: the list at this league's budget, before the opening dollars, or
+  // null in a small room, where dollars is rescaleDollars}
+  // Market-only players in OUR prices (fixedDollars) stay on rescaleDollars.
+  function roomPrices(rawDollars, league) {
+    var sh = leagueShape(league), old = rescaleDollars(rawDollars, league);
+    if (sh.teams < EQUAL_DOLLARS_MIN_TEAMS) return { dollars: old, published: null };
+    var scale = (sh.budget - sh.minBid) / (REFERENCE_BUDGET - REFERENCE_MIN_BID), listed = {}, published = {}, dollars = {};
+    Object.keys(rawDollars).forEach(function (k) {
+      var v = Number(rawDollars[k]);
+      if (isFinite(v) && v > REFERENCE_MIN_BID && scale > 0) listed[k] = sh.minBid + (v - REFERENCE_MIN_BID) * scale;
+    });
+    // No more players than the room has spots for, as rescaleDollars does.
+    sortedKeys(listed).slice(0, sh.teams * sh.valuedSlotsPerTeam).forEach(function (k) { published[k] = listed[k]; });
+    var keys = Object.keys(published);
+    var add = equalDollars(keys.map(function (k) { return published[k]; }), sh.teams * (sh.budget - sh.rosterSize * sh.minBid), sh.minBid);
+    keys.forEach(function (k) { dollars[k] = openingPrice(published[k], add, sh.minBid); });
+    return { dollars: dollars, published: published };
+  }
+
+  // The opening dollars for a state at the first sale (keepers taken): the
+  // money above the minimum, shared by the listed players who will fill the
+  // open valued slots.
+  function openingDollars(state, published) {
+    var minBid = leagueShape(state.league).minBid, inf = inflation(state, published);
+    var prices = state.available.filter(function (k) { return MIN_BID_POSITIONS.indexOf(state.pos[k]) === -1 && published[k] > minBid; })
+      .map(function (k) { return published[k]; }).sort(function (a, b) { return b - a; }).slice(0, inf.openValuedSlots);
+    return equalDollars(prices, inf.surplusLeft, minBid);
   }
 
   // A published rank (FantasyPros ECR, ADP) has no dollars: the player at
@@ -493,11 +692,12 @@
   // --------------------------------------------------------- live auction
   // state = {league, me: teamId, teams: [{id, budgetLeft, open}], available:
   //   [playerKey], pos: {playerKey: pos}, prices: {ours, market, platform}}
-  // open is per-slot counts {QB, RB, WR, TE, FLEX, SUPERFLEX, K, DST, BN}
+  // open is per-slot counts {QB, RB, WR, TE, RBWR, WRTE, FLEX, SUPERFLEX, K, DST, BN}
   // (a plain count cannot tell K/DST slots from valued ones, so it is
   // refused). Any other key (IR, taxi) is not a draft slot and is ignored.
-  // prices are pre-draft league dollars.
-  var ROSTER_SLOTS = SKILL_POSITIONS.concat(MIN_BID_POSITIONS, ["FLEX", "SUPERFLEX", "BN"]);
+  // prices are pre-draft league dollars. With RBWR or WRTE slots a team also
+  // carries starts (fillLineup): its open slots alone can't say who still starts,
+  // because a WR it already has may be able to move.
   function openSlots(open) {
     if (!open || typeof open !== "object") throw new Error("open must be per-slot counts, e.g. {QB: 1, BN: 3}");
     return open;
@@ -509,13 +709,16 @@
   function openCount(open) { return slotCount(open, ROSTER_SLOTS); }
   function openMinBidSlots(open) { return slotCount(open, MIN_BID_POSITIONS); }
 
-  function canRoster(team, pos) {
+  // Would a player at pos start for this team?
+  function wouldStart(team, pos) {
     var o = openSlots(team.open);
     var has = function (k) { return (Number(o[k]) || 0) > 0; };
-    if (has(pos) || has("BN")) return true;
-    if (["RB", "WR", "TE"].indexOf(pos) !== -1 && has("FLEX")) return true;
-    return SKILL_POSITIONS.indexOf(pos) !== -1 && has("SUPERFLEX");
+    if (has(pos)) return true;
+    if (team.starts && SKILL_POSITIONS.indexOf(pos) !== -1) return !!team.starts[pos];
+    return FLEX_SLOTS.some(function (s) { return FLEX_ELIGIBLE[s].indexOf(pos) !== -1 && has(s); });
   }
+
+  function canRoster(team, pos) { return wouldStart(team, pos) || slotCount(team.open, ["BN"]) > 0; }
 
   // Most a team can bid and still fill every other open slot at the minimum.
   function maxBid(team, league) {
@@ -556,15 +759,78 @@
       var myOpen = openCount(mine.open), myValued = myOpen - openMinBidSlots(mine.open);
       var mySurplus = mine.budgetLeft - myOpen * minBid;
       personal = myValued > 0 && openValued > 0 ? mySurplus / (valueLeft * myValued / openValued) : null;
+      if (state.budgetRule === "need" && personal != null) {
+        var plan = plannedValue(state, mine, priceMap, avail.slice(0, openValued));
+        if (plan > 0) personal = mySurplus / plan;
+      }
     }
     return { moneyLeft: moneyLeft, openSlots: openTotal, openValuedSlots: openValued,
       surplusLeft: surplusLeft, valueLeft: valueLeft, factor: factor,
       inflation: factor == null ? null : factor - 1, personalFactor: personal };
   }
 
+  // JEG-2287 options, all off unless the state sets them (no board does yet):
+  //   upgradeRule: true     a player better than one of our starters is worth
+  //     what he adds to our lineup, not a flat bench share (needs myRoster).
+  //   budgetRule: "need"    the personal factor plans bench slots at the bench
+  //     share the buy limit really pays, starting slots at starter value.
+  //   benchWeight: number   the bench share itself (default benchStuckFactor).
+  function benchWeightOf(state) {
+    return state.benchWeight == null ? OPPONENT_DEFAULTS.benchStuckFactor : state.benchWeight;
+  }
+
+  // Value above the minimum we plan to buy: our share of the league's open
+  // starting slots (the best players left), plus benchWeight x our share of
+  // its open bench slots (the next best). pool: best first, one per open slot.
+  function plannedValue(state, mine, priceMap, pool) {
+    var minBid = leagueShape(state.league).minBid;
+    var sum = function (keys) { return keys.reduce(function (t, k) { return t + Math.max(0, priceMap[k] - minBid); }, 0); };
+    var starts = state.teams.reduce(function (t, x) { return t + slotCount(x.open, STARTING_SLOTS); }, 0);
+    var bench = state.teams.reduce(function (t, x) { return t + slotCount(x.open, ["BN"]); }, 0);
+    return (starts > 0 ? sum(pool.slice(0, starts)) * slotCount(mine.open, STARTING_SLOTS) / starts : 0) +
+      (bench > 0 ? benchWeightOf(state) * sum(pool.slice(starts)) * slotCount(mine.open, ["BN"]) / bench : 0);
+  }
+
+  // Best-lineup total of [{pos, price}] in the league's starting slots.
+  function lineupTotal(players, slots) {
+    var list = players.slice().sort(function (a, b) { return b.price - a.price; });
+    var at = fillLineup(slots, list.map(function (p) { return p.pos; })).slots;
+    return STARTING_SLOTS.reduce(function (total, slot) {
+      return list.reduce(function (t, p, i) { return at[i] === slot ? t + p.price : t; }, total);
+    }, 0);
+  }
+
+  // What a player at this inflated price is worth to our roster: all of it in
+  // an open starting slot, benchWeight of it when only the bench fits. With
+  // upgradeRule he also counts in full for what he adds to our best lineup, so
+  // the player he pushes to the bench is the one valued at benchWeight.
+  function ownRosterValue(state, me, key, price, factor) {
+    if (price == null || !canRoster(me, state.pos[key])) return 0;
+    var weight = benchWeightOf(state), minBid = leagueShape(state.league).minBid;
+    var need = needFactor(me, state.pos[key], { benchNeed: weight });
+    var benchOnly = needFactor(me, state.pos[key], { benchNeed: -1 }) === -1;
+    if (!benchOnly || state.upgradeRule !== true) return price * need;
+    var mine = (state.myRoster || []).map(function (k) {
+      var p = inflatedPrice(state.prices.ours[k], factor, minBid);
+      return { pos: state.pos[k], price: p == null ? minBid : p };
+    });
+    var gain = lineupTotal(mine.concat([{ pos: state.pos[key], price: price }]), state.league.slots) -
+      lineupTotal(mine, state.league.slots);
+    return weight * price + (1 - weight) * Math.max(0, gain);
+  }
+
   function inflatedPrice(price, factor, minBid) {
     if (!isFinite(price) || price <= 0 || factor == null) return null;
     return minBid + Math.max(0, price - minBid) * factor;
+  }
+
+  // A market or platform price now. c: that map's boardCache entry. With opening
+  // dollars (c.add) it is the published price plus them; otherwise price x factor.
+  function roomPriceNow(c, map, key, minBid) {
+    if (!c) return null;
+    if (c.add == null) return inflatedPrice(map && map[key], c.factor, minBid);
+    var v = openingPrice(c.published[key], c.add, minBid);
+    return v == null ? null : v;
   }
 
   function teamById(state, id) {
@@ -579,7 +845,8 @@
   //     outside our priced pool but we have a slot; 0 when we have no slot.
   //   buyLimit: what he is worth to our roster as it stands: walk-away when
   //     he fills an open starting slot, half his inflated price
-  //     (benchStuckFactor) when only the bench fits, 0 with no slot or no price.
+  //     (benchStuckFactor) when only the bench fits, 0 with no slot or no price
+  //     (ownRosterValue; state.upgradeRule adds what he improves our lineup by).
   //   pushFloor (rule B, Jeremy 2026-11-27: "Roster value (Recommended)"):
   //     the buy limit capped at the best rival max bid - $1 (above that no
   //     rival can top us, so the bid is a purchase, not a push); null below
@@ -602,8 +869,8 @@
     var ourFactor = usePersonal ? c.ours.personalFactor : c.ours.factor;
     var oursInfl = inflatedPrice(ours, ourFactor, minBid);
     var oursInflRoom = inflatedPrice(ours, c.ours.factor, minBid);
-    var marketInfl = c.market ? inflatedPrice(market, c.market.factor, minBid) : null;
-    var platformInfl = c.platform ? inflatedPrice(platform, c.platform.factor, minBid) : null;
+    var marketInfl = roomPriceNow(c.market, p.market, key, minBid);
+    var platformInfl = roomPriceNow(c.platform, p.platform, key, minBid);
     var myMax = maxBid(me, league);
     var rivalCeiling = 0;
     state.teams.forEach(function (t) {
@@ -614,8 +881,7 @@
       var own = oursInfl != null ? Math.floor(oursInfl + EPS) : minBid;
       walkAway = Math.max(minBid, Math.min(myMax, own, rivalCeiling + minBid));
     }
-    var myNeed = canRoster(me, pos) ? needFactor(me, pos, { benchNeed: OPPONENT_DEFAULTS.benchStuckFactor }) : 0;
-    var rosterVal = oursInfl == null ? 0 : oursInfl * myNeed;
+    var rosterVal = ownRosterValue(state, me, key, oursInfl, ourFactor);
     var buyLimit = Math.max(0, Math.min(walkAway, Math.floor(rosterVal + EPS)));
     var pushFloor = null;
     if (buyLimit >= minBid) {
@@ -642,11 +908,24 @@
     return a >= minBid ? a : null;
   }
 
+  // state.heldFactors {market, platform}: what the draft opened with (keepers
+  // counted): a multiplier, or in rooms of 10 or more {add: dollars}, which go on
+  // state.prices.published (JEG-2353). The board always sets them, so Should sell, Consensus and
+  // Draft site do not move with the money left (JEG-2311, Jeremy 2026-12-31:
+  // "A"). Ours never uses them. Without them, as in the simulators and
+  // backtests, both maps keep live inflation.
   function boardCache(state) {
-    var p = state.prices;
-    return { ours: inflation(state, p.ours || {}),
-      market: p.market ? inflation(state, p.market) : null,
-      platform: p.platform ? inflation(state, p.platform) : null };
+    var p = state.prices, held = state.heldFactors || {};
+    function room(id) {
+      if (!p[id]) return null;
+      var c = inflation(state, p[id]), h = held[id];
+      if (h == null) return c;
+      if (typeof h === "number") { c.factor = h; c.inflation = h - 1; return c; }
+      c.factor = c.inflation = null; // no multiplier to show or use
+      c.add = h.add; c.published = p.published[id];
+      return c;
+    }
+    return { ours: inflation(state, p.ours || {}), market: room("market"), platform: room("platform") };
   }
 
   // Whole board: inflation per price, max bid per team, a row per player.
@@ -672,16 +951,11 @@
     stuckAllowance: 1      // most expected $ loss we accept on one push (candidate C)
   };
 
-  // 1 when a starting slot (his position, FLEX, SUPERFLEX) is open for him,
+  // 1 when a starting slot (his position or a flex slot) is open for him,
   // benchNeed when only the bench fits, 0 when nothing does.
   function needFactor(team, pos, opts) {
-    var o = openSlots(team.open);
-    var has = function (k) { return (Number(o[k]) || 0) > 0; };
-    if (has(pos)) return 1;
-    if (["RB", "WR", "TE"].indexOf(pos) !== -1 && has("FLEX")) return 1;
-    if (SKILL_POSITIONS.indexOf(pos) !== -1 && has("SUPERFLEX")) return 1;
-    if (has("BN")) return (opts || OPPONENT_DEFAULTS).benchNeed;
-    return 0;
+    if (wouldStart(team, pos)) return 1;
+    return slotCount(team.open, ["BN"]) > 0 ? (opts || OPPONENT_DEFAULTS).benchNeed : 0;
   }
 
   function normCdf(z) { return 0.5 * (1 + ValueModel.esErf(z / Math.SQRT2)); }
@@ -707,8 +981,8 @@
     var c = (options && options.cache) || boardCache(state);
     var pos = state.pos[key];
     var p = state.prices;
-    var m = c.market ? inflatedPrice(p.market && p.market[key], c.market.factor, minBid) : null;
-    var pl = c.platform ? inflatedPrice(p.platform && p.platform[key], c.platform.factor, minBid) : null;
+    var m = roomPriceNow(c.market, p.market, key, minBid);
+    var pl = roomPriceNow(c.platform, p.platform, key, minBid);
     var room = m != null && pl != null ? m * (1 - opts.platformBlend) + pl * opts.platformBlend : (m != null ? m : pl);
     var rivals = [];
     var tendFn = tendencyOf(opts, key);
@@ -737,11 +1011,9 @@
   // Our value of him to our roster as it stands: his inflated price when he
   // starts for us, benchStuckFactor of it when only the bench fits, 0 when
   // nothing fits.
-  function rosterValue(state, key, model, cache) {
-    var me = teamById(state, state.me);
+  function rosterValue(state, key, _model, cache) {
     var row = boardRow(state, key, cache);
-    var need = needFactor(me, state.pos[key], { benchNeed: model.opts.benchStuckFactor });
-    var v = row.oursInflated == null ? 0 : row.oursInflated * need;
+    var v = row.rosterValue;
     return { value: v, buyLimit: Math.max(0, Math.min(row.walkAway, Math.floor(v + EPS))), row: row };
   }
 
@@ -932,6 +1204,12 @@
     fantasyPoints: fantasyPoints,
     tePremiumPoints: tePremiumPoints,
     TE_PREMIUM_KEY: TE_PREMIUM_KEY,
+    CARRY_KEY: CARRY_KEY,
+    FLEX_ELIGIBLE: FLEX_ELIGIBLE,
+    STARTING_SLOTS: STARTING_SLOTS,
+    hasNarrowFlex: hasNarrowFlex,
+    fillLineup: fillLineup,
+    _valueBuild: valueBuild,
     vegasStatLine: vegasStatLine,
     leagueShape: leagueShape,
     pipelineSetting: pipelineSetting,
@@ -946,6 +1224,8 @@
     boardPrices: boardPrices, MIN_FACTOR_N: MIN_FACTOR_N, STAT_TYPE: STAT_TYPE,
     marketFallbackValues: marketFallbackValues,
     rescaleDollars: rescaleDollars,
+    roomPrices: roomPrices,
+    openingDollars: openingDollars,
     rankImpliedDollars: rankImpliedDollars,
     blendDollars: blendDollars,
     snakeRanks: snakeRanks,

@@ -79,6 +79,7 @@ jobs:
           echo "publisher fingerprint, read first: ${fp:-none}"
 
       - name: Scrape ESPN projections
+        id: scrape
         # Read-only players-table access: names the identity snapshot misses
         # resolve through lib/canonical_players (JEG-480).
         env:
@@ -119,8 +120,11 @@ jobs:
       # takes this exact CSV: the table drops columns the bake needs (ESPN's
       # team, the eligible flag, display name), so it cannot be rebuilt from
       # Supabase alone. tests/test_rebuild_chain_bake.py pins this step.
+      # JEG-2109: from the season's cutoff on nothing is pulled. The bake looks at
+      # the newest 3 files only, so uploading main's CSV again and again would
+      # push out the last pull from before the cutoff.
       - name: Upload saved ESPN CSV for the anchor bake
-        if: github.event.inputs.dry_run != 'true'
+        if: github.event.inputs.dry_run != 'true' && steps.scrape.outputs.final != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: espn-projections

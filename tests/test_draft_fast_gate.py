@@ -5,12 +5,18 @@ widen or narrow the draft lane.
 """
 from __future__ import annotations
 
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci" / "local"))
-from draft_gate import DRAFT_PREFIXES, is_draft_only  # noqa: E402
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "ci" / "local"))
+from draft_gate import (  # noqa: E402
+    DRAFT_PREFIXES, REGISTRY_CHECK, SUPPORT_PREFIXES, draft_steps, is_draft_only,
+)
 
 
 class IsDraftOnlyTest(unittest.TestCase):
@@ -58,9 +64,26 @@ class IsDraftOnlyTest(unittest.TestCase):
     def test_ci_local_file(self):
         self.assertFalse(is_draft_only(["ci/local/pr-gate.sh"]))
 
-    def test_registry_draft_txt_not_covered(self):
-        # tests/registry/draft_*.txt starts with tests/registry/, not tests/draft_
+    def test_support_paths_pass_next_to_a_draft_path(self):
+        # PR 2720's shape: code, session log, registry entry, new suite.
+        self.assertTrue(is_draft_only([
+            "app/draft/draft-app.js",
+            "docs/claude-log/2026-12-22-jeg-2039-setup-while-loading.md",
+            "tests/registry/draft_setup_while_loading.txt",
+            "tests/test_draft_setup_while_loading.js",
+        ]))
+
+    def test_support_paths_alone_take_the_full_gate(self):
+        self.assertFalse(is_draft_only(["docs/claude-log/2026-12-23-x.md"]))
         self.assertFalse(is_draft_only(["tests/registry/draft_core.txt"]))
+        self.assertFalse(is_draft_only([
+            "docs/claude-log/2026-12-23-x.md", "tests/registry/draft_core.txt"]))
+
+    def test_other_registry_and_doc_paths_still_fail(self):
+        for path in ("tests/registry/trade_core.txt", "tests/registry/run.py",
+                     "tests/registry/README.md", "docs/claude-log.md", "docs/decisions.md"):
+            with self.subTest(path=path):
+                self.assertFalse(is_draft_only(["app/draft/draft-core.js", path]))
 
     def test_mixed_draft_and_non_draft_fails(self):
         self.assertFalse(is_draft_only([
@@ -85,6 +108,45 @@ class IsDraftOnlyTest(unittest.TestCase):
             "tools/draft_",
         }
         self.assertEqual(set(DRAFT_PREFIXES), expected)
+        self.assertEqual(set(SUPPORT_PREFIXES), {"docs/claude-log/", "tests/registry/draft_"})
+
+
+class RegistryCheckStepTest(unittest.TestCase):
+    """A bad registry entry breaks every shard on main, so the draft lane must catch it."""
+
+    def run_check(self, entry=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            reg = Path(tmp) / "tests" / "registry"
+            reg.mkdir(parents=True)
+            shutil.copy(ROOT / "tests" / "registry" / "run.py", reg / "run.py")
+            (Path(tmp) / "Makefile").write_text("test-core:\n\tpython3 -m unittest tests.test_listed\n")
+            (reg / "draft_ok.txt").write_text("shard: 1\nrun: true\n")
+            if entry is not None:
+                (reg / "draft_new.txt").write_text(entry)
+            return subprocess.run(REGISTRY_CHECK, shell=True, cwd=tmp, capture_output=True, text=True)
+
+    def test_runs_first_and_blocks(self):
+        first = draft_steps(ROOT)[0]
+        self.assertEqual(first["run"], REGISTRY_CHECK)
+        self.assertTrue(first["blocking"])
+
+    def test_valid_registry_passes(self):
+        out = self.run_check()
+        self.assertEqual(out.returncode, 0, out.stderr)
+
+    def test_missing_shard_fails(self):
+        out = self.run_check("run: true\n")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("missing shard", out.stderr)
+
+    def test_makefile_duplicate_fails(self):
+        out = self.run_check("shard: 2\nrun: python3 -m unittest tests.test_listed\n")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("already listed", out.stderr)
+
+    def test_this_repo_passes(self):
+        out = subprocess.run(REGISTRY_CHECK, shell=True, cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
 
 
 class RenameSourcePathTest(unittest.TestCase):

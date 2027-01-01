@@ -4,7 +4,9 @@ name: Record site deploy (monitoring)
 # check `site_deploy` in Supabase monitoring.check_observations, red or green.
 # It lives in its own event-driven workflow so pages.yml's build steps stay
 # identical to preview.yml (tests/test_preview_workflow_matches_pages.py). A
-# cancelled deploy (a newer push superseded it) records nothing. Declared in
+# cancelled deploy (a newer push superseded it) records nothing. While the Mac
+# publishes (DDF_DEPLOY_OWNER is not "github"), a GitHub run is only a check, so
+# this records nothing and the Mac runner records its own deploys. Declared in
 # config/monitoring_coverage.json.
 on:
   workflow_run:
@@ -17,6 +19,7 @@ permissions:
 
 jobs:
   record:
+    if: vars.DDF_DEPLOY_OWNER == 'github'
     runs-on: ${{ vars.DATA_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4

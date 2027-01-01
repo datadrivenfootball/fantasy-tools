@@ -178,7 +178,8 @@ def _run_python(doc: dict) -> dict:
     s = doc["setting"]
     league = vr.League(teams=s["teams"], slots=dict(s["slots"]), flex=s["flex"], superflex=s["superflex"],
                        bench=s["bench_per_team"], bench_share=s["bench_share"],
-                       flex_eligible=tuple(s["flex_eligible"]), seat_sigma=s.get("seat_sigma"))
+                       flex_eligible=tuple(s["flex_eligible"]), seat_sigma=s.get("seat_sigma"),
+                       pie_basis=s.get("pie_basis") or vr.DEFAULT_PIE_BASIS)
     sources = {k: vr.SourceInput(k, v["family"], {int(i): float(x) for i, x in v["values"].items()})
                for k, v in doc["inputs"].items()}
     pos_of = {int(i): p["pos"] for i, p in doc["players"].items()}

@@ -400,8 +400,7 @@ def check_market(where, values, our_key, used, market) -> list[str]:
         return []
     diff = ours - mean
     # JEG-977: the difference carries the Gap column's sign (market minus ours), so the two never read as opposites.
-    sign = "+" if diff < 0 else "−"
-    want_text = f"{sign}{abs(diff):.1f}"
+    want_text = fmt_gap(-diff)   # no sign on a gap that rounds to 0.0 (JEG-2199)
     if (market["equal"] or market["text"].removeprefix("Consensus ").strip() != fmt(mean) or market["n"] != str(len(priced)) or market["diff"] != f"{diff:.1f}"
             or market["diffText"] != want_text):
         return [f"{where}: market consensus {market}, expected {fmt(mean)} of {len(priced)}, difference {want_text}"]
@@ -1096,6 +1095,20 @@ def collect(targets_js=None, v2_js=None, v2_css=None, html_sub=None, viewports=F
     if numbers and not found["cards"] and any(w < 768 for w, _ in viewports):
         errors.append("no phone cards were checked")
     return errors
+
+
+class MarketCheckTest(unittest.TestCase):
+    def test_gap_under_a_tenth_has_no_sign(self):
+        """JEG-2199: 19.74 and 19.76 print as 19.7 and 19.8, and their gap as 0.0 with no sign, as fmtGap in v2.js does."""
+        def market(value, diff, text):
+            return {"equal": False, "missing": False, "note": None, "text": f"Consensus {value}", "n": "1", "diff": diff, "diffText": text, "count": "middle of 1 chart"}
+        for ours, chart, diff, text, right in (
+                (19.74, 19.76, "-0.0", "0.0", True), (19.76, 19.74, "0.0", "0.0", True), (19.74, 19.76, "-0.0", "+0.0", False),
+                (19.7, 21.2, "-1.5", "+1.5", True), (21.2, 19.7, "1.5", "−1.5", True),
+                (19.7, 21.2, "-1.5", "−1.5", False), (19.7, 21.2, "-1.5", "1.5", False)):
+            with self.subTest(ours=ours, chart=chart, text=text):
+                errors = check_market("row", {"ddf": ours, "cbs": chart}, "ddf", ["cbs"], market(fmt(chart), diff, text))
+                self.assertEqual(errors == [], right, errors)
 
 
 class TradeTargetsRenderTest(unittest.TestCase):

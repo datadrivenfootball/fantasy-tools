@@ -44,9 +44,9 @@ ORACLE = """(src) => {
     if (!(key in insp.players[src])) return;
     const fin = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
     // JEG-1546: since JEG-1335 (fractional allocations) the engine marks a source's estimates as the union over the
-    // allocations (inspection players[src][key].estimated, counted in nEstimated), while a row's estimated label is
-    // the heaviest allocation's only. This source-level view shows the union, so the oracle reads it there; the row
-    // label must still be a subset of it (rowEstimated, checked in check_source).
+    // allocations (inspection players[src][key].estimated, counted in nEstimated). This source-level view shows the
+    // union, so the oracle reads it there; since JEG-2143 the row label is the same union (rowEstimated, checked in
+    // check_source: never marked on the row and not in the view).
     const est = Boolean(insp.players[src][key].estimated);
     out[key] = {
       // A listed player's published number is the chart's own; an estimated one has none, only the engine's fill-in.

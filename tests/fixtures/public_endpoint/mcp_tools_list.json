@@ -1,0 +1,509 @@
+{
+ "jsonrpc": "2.0",
+ "id": 2,
+ "result": {
+  "tools": [
+   {
+    "name": "get_values",
+    "description": "Current fantasy football trade values for the user's league settings: Data Driven Football values. DDF Value is value above waivers, priced for the league; the result says when it is based on projections. Returns name, position, DDF Value, tier, Agreement (High, Medium or Low: how settled the player's value is this week) and Market Consensus, best first. Values have no fixed maximum.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {
+      "scoring": {
+       "type": "string",
+       "description": "Required unless a state is passed. League scoring: ppr, half_ppr, or standard (also PPR, 0.5ppr, half, non-ppr). Ask the user if unknown; never assume it."
+      },
+      "teams": {
+       "type": "integer",
+       "minimum": 4,
+       "maximum": 20,
+       "description": "Number of teams in the league (4 to 20; priced at the nearest of 8, 10, 12 or 14, and the answer says which)."
+      },
+      "superflex": {
+       "type": "boolean",
+       "description": "Required unless a state or a superflex slot is given. Whether the league has a superflex slot (yes/no and 1/0 also accepted). Ask the user if unknown."
+      },
+      "slots": {
+       "type": [
+        "object",
+        "string",
+        "array"
+       ],
+       "description": "Optional starting lineup and bench, in plain words: {QB:1, RB:2, WR:3, TE:1, FLEX:1, K:1, DEF:1, BN:5}, or the league's slot list as text (\"QB, RB, RB, WR, WR, WR, TE, W/R/T, K, DEF, BN, BN\"; Q/W/R/T or OP is superflex), or [QB, RB, WR, TE, FLEX, BENCH]. Kicker, defense and IR slots are read and left out. Saved in the state."
+      },
+      "state": {
+       "type": "string",
+       "description": "Optional: a DDF state from make_state or pasted from the site (a ```ddf-state block, JSON, or a site link). Supplies the league settings, slots and rosters it saved; explicit arguments win."
+      },
+      "week": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 22,
+       "description": "Optional: the NFL week to price. Leave it out for the site's default week. During a week transition two weeks can be asked for (the newest, and the week before); a week with no values is an error that lists the weeks there are."
+      },
+      "position": {
+       "type": "string",
+       "enum": [
+        "QB",
+        "RB",
+        "WR",
+        "TE",
+        "all"
+       ],
+       "default": "all",
+       "description": "Filter by position"
+      },
+      "limit": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 50,
+       "description": "Maximum players to return"
+      }
+     }
+    },
+    "annotations": {
+     "readOnlyHint": true,
+     "openWorldHint": true
+    }
+   },
+   {
+    "name": "get_player_value",
+    "description": "Look up one or more players by name and return their Data Driven Football values: DDF Value, tier, Agreement and Market Consensus. Partial names work. A name that fits more than one player is reported as ambiguous instead of guessed. Typos and missing hyphens are matched when only one player is close.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {
+      "scoring": {
+       "type": "string",
+       "description": "Required unless a state is passed. League scoring: ppr, half_ppr, or standard (also PPR, 0.5ppr, half, non-ppr). Ask the user if unknown; never assume it."
+      },
+      "teams": {
+       "type": "integer",
+       "minimum": 4,
+       "maximum": 20,
+       "description": "Number of teams in the league (4 to 20; priced at the nearest of 8, 10, 12 or 14, and the answer says which)."
+      },
+      "superflex": {
+       "type": "boolean",
+       "description": "Required unless a state or a superflex slot is given. Whether the league has a superflex slot (yes/no and 1/0 also accepted). Ask the user if unknown."
+      },
+      "slots": {
+       "type": [
+        "object",
+        "string",
+        "array"
+       ],
+       "description": "Optional starting lineup and bench, in plain words: {QB:1, RB:2, WR:3, TE:1, FLEX:1, K:1, DEF:1, BN:5}, or the league's slot list as text (\"QB, RB, RB, WR, WR, WR, TE, W/R/T, K, DEF, BN, BN\"; Q/W/R/T or OP is superflex), or [QB, RB, WR, TE, FLEX, BENCH]. Kicker, defense and IR slots are read and left out. Saved in the state."
+      },
+      "state": {
+       "type": "string",
+       "description": "Optional: a DDF state from make_state or pasted from the site (a ```ddf-state block, JSON, or a site link). Supplies the league settings, slots and rosters it saved; explicit arguments win."
+      },
+      "week": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 22,
+       "description": "Optional: the NFL week to price. Leave it out for the site's default week. During a week transition two weeks can be asked for (the newest, and the week before); a week with no values is an error that lists the weeks there are."
+      },
+      "names": {
+       "type": "string",
+       "minLength": 2,
+       "description": "Comma-separated player names"
+      }
+     },
+     "required": [
+      "names"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true,
+     "openWorldHint": true
+    }
+   },
+   {
+    "name": "trade_targets",
+    "description": "Find players whose value is close to a given player's, as realistic 1-for-1 trade partners. Without player_name but with the league (league_paste or league_teams with my_team, or a state that saved them): finds the user's weakest starting slot against the league's typical starter there and lists players on other teams who would upgrade it, closest value first, with the team that has each.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {
+      "scoring": {
+       "type": "string",
+       "description": "Required unless a state is passed. League scoring: ppr, half_ppr, or standard (also PPR, 0.5ppr, half, non-ppr). Ask the user if unknown; never assume it."
+      },
+      "teams": {
+       "type": "integer",
+       "minimum": 4,
+       "maximum": 20,
+       "description": "Number of teams in the league (4 to 20; priced at the nearest of 8, 10, 12 or 14, and the answer says which)."
+      },
+      "superflex": {
+       "type": "boolean",
+       "description": "Required unless a state or a superflex slot is given. Whether the league has a superflex slot (yes/no and 1/0 also accepted). Ask the user if unknown."
+      },
+      "slots": {
+       "type": [
+        "object",
+        "string",
+        "array"
+       ],
+       "description": "Optional starting lineup and bench, in plain words: {QB:1, RB:2, WR:3, TE:1, FLEX:1, K:1, DEF:1, BN:5}, or the league's slot list as text (\"QB, RB, RB, WR, WR, WR, TE, W/R/T, K, DEF, BN, BN\"; Q/W/R/T or OP is superflex), or [QB, RB, WR, TE, FLEX, BENCH]. Kicker, defense and IR slots are read and left out. Saved in the state."
+      },
+      "state": {
+       "type": "string",
+       "description": "Optional: a DDF state from make_state or pasted from the site (a ```ddf-state block, JSON, or a site link). Supplies the league settings, slots and rosters it saved; explicit arguments win."
+      },
+      "week": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 22,
+       "description": "Optional: the NFL week to price. Leave it out for the site's default week. During a week transition two weeks can be asked for (the newest, and the week before); a week with no values is an error that lists the weeks there are."
+      },
+      "league_paste": {
+       "type": "string",
+       "description": "The whole league as copied from the league's roster page (or typed): each team's name on a line, then its players one per line (\"WR George Pickens\" and \"K Brandon McManus\" are fine). Read by the site's paste reader. Use with my_team."
+      },
+      "league_teams": {
+       "type": "array",
+       "maxItems": 20,
+       "description": "Every team in the league: [{name, players}], players as a list or one text of names (commas or new lines).",
+       "items": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "players": {
+          "type": [
+           "array",
+           "string"
+          ],
+          "items": {
+           "type": "string"
+          }
+         }
+        },
+        "required": [
+         "name",
+         "players"
+        ]
+       }
+      },
+      "my_team": {
+       "type": [
+        "string",
+        "integer"
+       ],
+       "description": "Which team is the user's: its name, or its 0-based index in the league."
+      },
+      "player_name": {
+       "type": "string",
+       "minLength": 2,
+       "description": "Player to trade (or trade for). Leave out with a league for the user's weakest slot."
+      },
+      "range_pct": {
+       "type": "number",
+       "minimum": 1,
+       "maximum": 50,
+       "default": 15,
+       "description": "How close in value, in percent"
+      },
+      "position": {
+       "type": "string",
+       "enum": [
+        "QB",
+        "RB",
+        "WR",
+        "TE",
+        "all"
+       ],
+       "default": "all",
+       "description": "Filter targets by position"
+      }
+     }
+    },
+    "annotations": {
+     "readOnlyHint": true,
+     "openWorldHint": true
+    }
+   },
+   {
+    "name": "compare_trade",
+    "description": "Compare a trade for the user with Data Driven Football values: what they give against what they get, by the sum of DDF Values (a comma before Jr, Sr, II, III, IV or V stays with the name). The reply opens with one line: whether the user wins or loses and by how much. The verdict is a DDF Value sum: it is not lineup-aware. With the user's roster (mine, or a league with my_team, or a state that saved them) it adds how their starting lineup changes.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {
+      "scoring": {
+       "type": "string",
+       "description": "Required unless a state is passed. League scoring: ppr, half_ppr, or standard (also PPR, 0.5ppr, half, non-ppr). Ask the user if unknown; never assume it."
+      },
+      "teams": {
+       "type": "integer",
+       "minimum": 4,
+       "maximum": 20,
+       "description": "Number of teams in the league (4 to 20; priced at the nearest of 8, 10, 12 or 14, and the answer says which)."
+      },
+      "superflex": {
+       "type": "boolean",
+       "description": "Required unless a state or a superflex slot is given. Whether the league has a superflex slot (yes/no and 1/0 also accepted). Ask the user if unknown."
+      },
+      "slots": {
+       "type": [
+        "object",
+        "string",
+        "array"
+       ],
+       "description": "Optional starting lineup and bench, in plain words: {QB:1, RB:2, WR:3, TE:1, FLEX:1, K:1, DEF:1, BN:5}, or the league's slot list as text (\"QB, RB, RB, WR, WR, WR, TE, W/R/T, K, DEF, BN, BN\"; Q/W/R/T or OP is superflex), or [QB, RB, WR, TE, FLEX, BENCH]. Kicker, defense and IR slots are read and left out. Saved in the state."
+      },
+      "state": {
+       "type": "string",
+       "description": "Optional: a DDF state from make_state or pasted from the site (a ```ddf-state block, JSON, or a site link). Supplies the league settings, slots and rosters it saved; explicit arguments win."
+      },
+      "week": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 22,
+       "description": "Optional: the NFL week to price. Leave it out for the site's default week. During a week transition two weeks can be asked for (the newest, and the week before); a week with no values is an error that lists the weeks there are."
+      },
+      "league_paste": {
+       "type": "string",
+       "description": "The whole league as copied from the league's roster page (or typed): each team's name on a line, then its players one per line (\"WR George Pickens\" and \"K Brandon McManus\" are fine). Read by the site's paste reader. Use with my_team."
+      },
+      "league_teams": {
+       "type": "array",
+       "maxItems": 20,
+       "description": "Every team in the league: [{name, players}], players as a list or one text of names (commas or new lines).",
+       "items": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "players": {
+          "type": [
+           "array",
+           "string"
+          ],
+          "items": {
+           "type": "string"
+          }
+         }
+        },
+        "required": [
+         "name",
+         "players"
+        ]
+       }
+      },
+      "my_team": {
+       "type": [
+        "string",
+        "integer"
+       ],
+       "description": "Which team is the user's: its name, or its 0-based index in the league."
+      },
+      "give": {
+       "type": "string",
+       "minLength": 2,
+       "description": "Comma-separated names the user gives"
+      },
+      "get": {
+       "type": "string",
+       "minLength": 2,
+       "description": "Comma-separated names the user gets"
+      },
+      "side_a": {
+       "type": "string",
+       "minLength": 2,
+       "description": "Older name for give"
+      },
+      "side_b": {
+       "type": "string",
+       "minLength": 2,
+       "description": "Older name for get"
+      },
+      "mine": {
+       "type": "string",
+       "minLength": 2,
+       "description": "Optional: the user's roster, for the starting lineup change"
+      }
+     }
+    },
+    "annotations": {
+     "readOnlyHint": true,
+     "openWorldHint": true
+    }
+   },
+   {
+    "name": "read_state",
+    "description": "Read a DDF state pasted from the Data Driven Football site (a ```ddf-state block, JSON, or a site link): the league, rosters and trade the person was working on. Resolves names to players, prices them, and reports anything it could not match. Use this first when the user pastes site work.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {
+      "state": {
+       "type": "string",
+       "description": "The pasted block, JSON or site link (a link's wk= picks the week)"
+      },
+      "week": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 22,
+       "description": "Optional: the NFL week to price. Leave it out for the site's default week. During a week transition two weeks can be asked for (the newest, and the week before); a week with no values is an error that lists the weeks there are."
+      }
+     },
+     "required": [
+      "state"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true,
+     "openWorldHint": true
+    }
+   },
+   {
+    "name": "make_state",
+    "description": "Save the league from this chat as a Data Driven Football state: settings, slots, every team's roster (league_paste or league_teams, with my_team), and a trade or target player, by name. League settings plus a league and my_team is enough. Returns a site link and the same state as a block; pass the state to later calls instead of resending settings and rosters.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {
+      "scoring": {
+       "type": "string",
+       "description": "Required unless a state is passed. League scoring: ppr, half_ppr, or standard (also PPR, 0.5ppr, half, non-ppr). Ask the user if unknown; never assume it."
+      },
+      "teams": {
+       "type": "integer",
+       "minimum": 4,
+       "maximum": 20,
+       "description": "Number of teams in the league (4 to 20; priced at the nearest of 8, 10, 12 or 14, and the answer says which)."
+      },
+      "superflex": {
+       "type": "boolean",
+       "description": "Required unless a state or a superflex slot is given. Whether the league has a superflex slot (yes/no and 1/0 also accepted). Ask the user if unknown."
+      },
+      "slots": {
+       "type": [
+        "object",
+        "string",
+        "array"
+       ],
+       "description": "Optional starting lineup and bench, in plain words: {QB:1, RB:2, WR:3, TE:1, FLEX:1, K:1, DEF:1, BN:5}, or the league's slot list as text (\"QB, RB, RB, WR, WR, WR, TE, W/R/T, K, DEF, BN, BN\"; Q/W/R/T or OP is superflex), or [QB, RB, WR, TE, FLEX, BENCH]. Kicker, defense and IR slots are read and left out. Saved in the state."
+      },
+      "state": {
+       "type": "string",
+       "description": "Optional: a DDF state from make_state or pasted from the site (a ```ddf-state block, JSON, or a site link). Supplies the league settings, slots and rosters it saved; explicit arguments win."
+      },
+      "week": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 22,
+       "description": "Optional: the NFL week to price. Leave it out for the site's default week. During a week transition two weeks can be asked for (the newest, and the week before); a week with no values is an error that lists the weeks there are."
+      },
+      "league_paste": {
+       "type": "string",
+       "description": "The whole league as copied from the league's roster page (or typed): each team's name on a line, then its players one per line (\"WR George Pickens\" and \"K Brandon McManus\" are fine). Read by the site's paste reader. Use with my_team."
+      },
+      "league_teams": {
+       "type": "array",
+       "maxItems": 20,
+       "description": "Every team in the league: [{name, players}], players as a list or one text of names (commas or new lines).",
+       "items": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "players": {
+          "type": [
+           "array",
+           "string"
+          ],
+          "items": {
+           "type": "string"
+          }
+         }
+        },
+        "required": [
+         "name",
+         "players"
+        ]
+       }
+      },
+      "my_team": {
+       "type": [
+        "string",
+        "integer"
+       ],
+       "description": "Which team is the user's: its name, or its 0-based index in the league."
+      },
+      "give": {
+       "type": "string",
+       "minLength": 2,
+       "description": "Comma-separated names: what you give (Compare a trade)"
+      },
+      "get": {
+       "type": "string",
+       "minLength": 2,
+       "description": "Comma-separated names: what you get (Compare a trade)"
+      },
+      "mine": {
+       "type": "string",
+       "minLength": 2,
+       "description": "Your roster: names separated by commas or new lines (not needed with a league and my_team)"
+      },
+      "theirs": {
+       "type": "string",
+       "minLength": 2,
+       "description": "Their roster: names separated by commas or new lines"
+      },
+      "target": {
+       "type": "string",
+       "minLength": 2,
+       "description": "One player name (Trade targets)"
+      },
+      "view": {
+       "type": "string",
+       "enum": [
+        "compare",
+        "targets",
+        "finder"
+       ],
+       "description": "Which site view to open; inferred if omitted"
+      }
+     }
+    },
+    "annotations": {
+     "readOnlyHint": true,
+     "openWorldHint": true
+    }
+   },
+   {
+    "name": "explain",
+    "description": "Explain how Data Driven Football values work: methodology, value scale, scoring formats, superflex, tiers, Agreement, Market Consensus, how to use values in trades.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {
+      "topic": {
+       "type": "string",
+       "enum": [
+        "methodology",
+        "value_scale",
+        "scoring_formats",
+        "superflex",
+        "tiers",
+        "agreement",
+        "market_consensus",
+        "how_to_trade"
+       ]
+      }
+     },
+     "required": [
+      "topic"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true,
+     "openWorldHint": false
+    }
+   }
+  ]
+ }
+}
