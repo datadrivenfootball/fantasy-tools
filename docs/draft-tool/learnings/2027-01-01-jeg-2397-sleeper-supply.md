@@ -9,8 +9,8 @@ test used 318 sales from one league.
 | Two QB (QB and superflex spots add up to two) | 173 | 144 | 191 | 215 | 723 |
 
 **What counts:** redraft league, 10 to 14 teams, no keepers, finished, at least 90% of the roster spots sold and 90% of the money spent.
-Of 3,285 auctions found, 1,016 fit. Most of the rest (1,994) were keeper or dynasty leagues; 173 were the wrong size, and 44 were
-unfinished, unspent or had keepers.
+Of 3,285 auctions found, 1,016 fit. Most of the rest (1,994) were keeper or dynasty leagues; 173 were the wrong size, and 44 had
+too few players sold or too much money left.
 
 ### How it was done
 
@@ -24,7 +24,7 @@ member of a league. So: list one person's drafts, keep the auctions, then look u
 
 ### Do bench players sell before stars?
 
-Jeremy, 2026-12: "bench value level players could be drafted before star value level players, and the logic needs to account for this."
+Jeremy, on JEG-2372: "bench value level players could be drafted before star value level players, and the logic needs to account for this."
 
 Yes, a few times in most rooms. One-QB auctions, prices scaled to a $200 budget, cheap is $10 or less and star is $30 or more:
 
