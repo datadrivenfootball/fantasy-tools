@@ -49,21 +49,23 @@ export function decide(spots, key, pos, limit, gone) {
 // A plan's spots still open after the sales since it was made. A player we got
 // closes the spot he was bid on for. One we got without a bid (we nominated him,
 // passed, and so did the room) closes the cheapest spot he fits.
-// -> {open, misfits: buys that fit no open spot}
+// -> {open, misfits: buys that fit no open spot, unbid: [[key, spot he closed]]}
 export function openSpots(plan, at, sales, me, pos) {
   const sold = new Set(sales.slice(0, at).map(x => x.key));
   let open = plan.spots.filter(s => s.status !== "own" && s.slot !== "K" && s.slot !== "DST"), misfits = 0;
+  const unbid = [];
   sales.slice(at).forEach(x => {
     if (x.team === me) {
       const d = decide(open, x.key, pos[x.key], 1, k => sold.has(k)), cheap = open.slice().sort((a, b) => a.shouldSell - b.shouldSell);
       const fits = cheap.find(s => C.posInSlot(pos[x.key], s.slot));
       if (!d && !fits) misfits += 1;
       const taken = d ? d.spot : fits || cheap[0];
+      if (!d && taken) unbid.push([x.key, taken]);
       open = open.filter(s => s !== taken);
     }
     sold.add(x.key);
   });
-  return { open, misfits };
+  return { open, misfits, unbid };
 }
 
 // The plan to read after n sales, and the sale it was made at.
@@ -121,12 +123,17 @@ export function createAgent({ model: base, league, arm, replan = REPLAN[arm] }, 
     //   rule1-3  buys under each rule; unbid: got by nominating and passing
     //   fell     Stick's spots seen open with target and backups all gone. Follow's
     //            plan is new each sale, so read its rule3 instead.
+    //   unbidGot, unbidPlanned  Stick's: our dollars, added up, for the players it got
+    //            without a bid, and for those its plan had at the spots they closed
+    //            (unbidPlannedN of them). Reported only.
     //   misfits  Stick's buys that fit none of its plan's open spots
     //   target*  sales of a player who was a target then; over: past his Should sell
     report() {
       const c = must(G.check(first, state, model));
-      const stick = arm === "stick";
-      return { ...note, fell: stick ? fell.size : 0, misfits: stick ? openSpots(first, 0, sales, me, pos).misfits : 0,
+      const stick = arm === "stick", { misfits, unbid } = stick ? openSpots(first, 0, sales, me, pos) : { misfits: 0, unbid: [] };
+      const ours = k => model.prices.ours[k] || 0, planned = unbid.filter(([, s]) => s.key);
+      return { ...note, fell: stick ? fell.size : 0, misfits,
+        unbidGot: unbid.reduce((t, [k]) => t + ours(k), 0), unbidPlanned: planned.reduce((t, [, s]) => t + ours(s.key), 0), unbidPlannedN: planned.length,
         landed: c.landed.got, landedOf: c.landed.of, miss: c.miss.average, bias: c.miss.bias, planValue: c.value.plan, rosterValue: c.value.roster, blocks };
     },
   };

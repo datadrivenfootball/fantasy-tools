@@ -10,7 +10,7 @@ import test from "node:test";
 import { simulate } from "../tools/draft_sim.mjs";
 import { LEAGUE, ROOT, SKILL, SLOTS } from "../tools/draft_season_data.mjs";
 import * as A from "../tools/draft_gameplan_room.mjs";
-import { chunkList, PLAN, SEEDS, sizeFor, verdict } from "../tools/draft_gameplan_run.mjs";
+import { chunkList, finiteOnly, PLAN, SEEDS, sizeFor, verdict } from "../tools/draft_gameplan_run.mjs";
 
 const require = createRequire(import.meta.url), C = require("../app/draft/draft-core.js"), E = require("../app/draft/draft-engine.js");
 const bundle = JSON.parse(execFileSync("python3", ["-c", "import json; from tests.draft_app_fixture import bundle; print(json.dumps(bundle()))"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 }));
@@ -87,6 +87,22 @@ test("in a made-up world Should sell comes from the drawn prices, never the real
   assert.equal(A.modelFor(model, flat).prices.published, undefined);
 });
 
+test("a number that isn't finite is never saved", () => {
+  assert.ok(finiteOnly([{ draft: 0, follow: { points: 101.5, blocks: [{ n: 0 }] } }]));
+  for (const x of [NaN, Infinity, -Infinity, null, undefined, "7"]) assert.equal(finiteOnly([{ draft: 0, follow: { points: 1, blocks: [{ n: x }] } }]), false, String(x));
+  const r = spawnSync(process.execPath, [path.join(ROOT, "tools", "draft_gameplan_run.mjs"), "chunk", "wrong_230301_0"], { encoding: "utf8", env: { ...process.env, GAMEPLAN_DRY: "Infinity" } });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /other than finite numbers; refusing to write/);
+});
+test("Stick's players got without a bid, and who it had planned there", () => {
+  const { agent } = draft("stick", 2, true), r = agent.report(), s = agent.sales, me = agent.state.me;
+  const { unbid } = A.openSpots(agent.first, 0, s, me, agent.model.pos);
+  assert.equal(unbid.length, r.unbid);
+  const plan = { spots: SPOTS }, got = A.openSpots(plan, 0, [{ key: "te9", team: 0 }, { key: "rb1", team: 0 }], 0, { te9: "TE", rb1: "RB" });
+  assert.deepEqual(got.unbid, []); // the unplanned $1 spot is rule 3
+  assert.deepEqual(A.openSpots({ spots: SPOTS.slice(0, 4) }, 0, [{ key: "te9", team: 0 }], 0, { te9: "TE" }).unbid, [["te9", SPOTS[3]]]);
+});
+
 test("the plan's sizes and seeds", () => {
   assert.deepEqual(SEEDS, [230301, 230302]);
   const n = {};
@@ -111,7 +127,18 @@ test("the plan's marks", () => {
 
 test("the run script: spread check first, resumes, hides scores until done, then prints every table (made-up scores)", () => {
   const dir = path.join(ROOT, "data", "private", "jeg2399", "dry"), script = path.join(ROOT, "tools", "draft_gameplan_run.mjs");
-  const go = cmd => spawnSync(process.execPath, [script, cmd], { encoding: "utf8", env: { ...process.env, GAMEPLAN_DRY: "9", GAMEPLAN_PROCESSES: "4" } });
+  const go = (cmd, env) => spawnSync(process.execPath, [script, cmd], { encoding: "utf8", env: { ...process.env, GAMEPLAN_DRY: "9", GAMEPLAN_PROCESSES: "4", ...env } });
+  // start, with one saved file changed: refused at once, nothing run, no lock left
+  const refused = (file, edit) => {
+    const at = path.join(dir, file), was = fs.readFileSync(at, "utf8"), n = fs.readdirSync(dir).length;
+    fs.writeFileSync(at, JSON.stringify(edit(JSON.parse(was))));
+    const r = go("start");
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, new RegExp(`1 saved files came from different code \\(${file.replace(".", "\\.")}`));
+    assert.doesNotMatch(r.stdout, /chunks done|PASS/);
+    assert.equal(fs.readdirSync(dir).length, n);
+    fs.writeFileSync(at, was);
+  };
   fs.rmSync(dir, { recursive: true, force: true });
   try {
     const full = go("start").stdout, size = JSON.parse(fs.readFileSync(path.join(dir, "size.json"), "utf8"));
@@ -123,7 +150,13 @@ test("the run script: spread check first, resumes, hides scores until done, then
     assert.doesNotMatch(full, /NaN|undefined/);
     const names = fs.readdirSync(dir).filter(f => /_\d+\.json$/.test(f));
     assert.equal(names.length, 84 + 2 * (size.perSeed - 300) / PLAN.chunk);
+    assert.match(full, /^DRY RUN: made-up scores[\s\S]*DRY RUN: made-up scores, not a result\.\n$/);
+    assert.match(full, /\| Our values wrong \| \$2\.00 \| \$1\.50 \|/);
+    for (const n of ["0", "two"]) assert.match(go("start", { GAMEPLAN_PROCESSES: n }).stderr, /must be a whole number/);
     fs.rmSync(path.join(dir, names[3]));
+    refused(names[5], x => ({ ...x, code: "other" }));
+    refused("size.json", ({ spread, perSeed }) => ({ spread, perSeed })); // as saved before it named its code
+    refused("size.json", x => ({ ...x, code: "other" }));
     const early = go("summary");
     assert.equal(early.status, 1);
     assert.doesNotMatch(early.stdout, /PASS|FAIL|\+\/-/);

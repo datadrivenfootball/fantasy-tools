@@ -20,7 +20,7 @@ import { createRequire } from "node:module";
 import { simulate, truthWorld, uniform } from "./draft_sim.mjs";
 import { claimOrder, inputProblems, LEAGUE, madeUpSeason, market, REAL, realSeason, ROOT, sha256, SLOTS, worldPoints } from "./draft_season_data.mjs";
 import { playSeason, prepareSeason } from "./draft_season_judge.mjs";
-import { draftSeasons, isIgnored, numbersOnly, stats } from "./draft_season_run.mjs";
+import { draftSeasons, isIgnored, stats } from "./draft_season_run.mjs";
 import { ARMS, BLOCKS, draftArm, SAME } from "./draft_gameplan_room.mjs";
 
 const C = createRequire(import.meta.url)(path.join(ROOT, "app", "draft", "draft-core.js"));
@@ -36,6 +36,7 @@ const DATA = ["weekly_projections_sleeper.csv.gz", "weekly_actuals_nflverse_2015
 const TOOLS = ["gameplan_run", "gameplan_room", "sim", "planner", "season_run", "season_data", "season_judge", "backtest", "outcome"].map(f => `tools/draft_${f}.mjs`);
 const CODE = [...TOOLS, "app/draft/draft-gameplan.js", "app/draft/draft-plan.js", "config/lineup_parameters.json", ...DATA];
 const NAMED = ["app/draft/draft-plan.js", "app/draft/draft-gameplan.js"]; // what the plan is made with
+const NOT_REAL = "DRY RUN: made-up scores, not a result.";
 const git = (...args) => execFileSync("git", ["-C", ROOT, ...args], { encoding: "utf8" }).trim();
 // Every file the run reads in this repo: the lists above and all node has loaded.
 function codeHash() {
@@ -105,17 +106,20 @@ export function verdict({ follow: f, harm: h }) {
 
 // ------------------------------------------------------------------- commands
 const fileOf = id => path.join(RUNS, `${id}.json`), sizeFile = path.join(RUNS, "size.json");
+// Saved rows hold numbers only, so nothing about a player leaves the run. Finite
+// ones only: NaN is saved as null and would read back as 0 points.
+export const finiteOnly = x => (typeof x === "number" ? Number.isFinite(x) : !!x && typeof x === "object" && Object.values(x).every(finiteOnly));
 const have = c => fs.existsSync(fileOf(c.id)), load = c => JSON.parse(fs.readFileSync(fileOf(c.id), "utf8"));
 const chunksNow = () => chunkList(fs.existsSync(sizeFile) ? JSON.parse(fs.readFileSync(sizeFile, "utf8")).perSeed : PLAN.perSeed);
 const save = (file, data) => { fs.writeFileSync(`${file}.tmp`, JSON.stringify(data)); fs.renameSync(`${file}.tmp`, file); };
 const dryRows = c => Array.from({ length: PLAN.chunk }, (_, i) => ({ draft: c.from + i, ...Object.fromEntries(Object.keys(ARMS).map((a, j) => [a, {
-  points: 95 - 3 * j + (j ? DRY * Math.sqrt(12) * (uniform(c.id, i, a) - 0.5) : 0), filled: 1, unspent: 1, rule1: 8, rule2: 2, rule3: 2, unbid: 1, fell: 3, misfits: 0, targetSales: 20, targetOver: 10, plans: 155,
+  points: 95 - 3 * j + (j ? DRY * Math.sqrt(12) * (uniform(c.id, i, a) - 0.5) : 0), filled: 1, unspent: 1, rule1: 8, rule2: 2, rule3: 2, unbid: 1, fell: 3, misfits: 0, unbidGot: 2, unbidPlanned: 1.5, unbidPlannedN: 1, targetSales: 20, targetOver: 10, plans: 155,
   landed: 6, landedOf: 13, miss: 4, bias: -1, planValue: 240, rosterValue: 230, blocks: Array.from({ length: BLOCKS }, (_, b) => ({ n: b < 5 ? 30 : 6, off: 90, over: -30 })) }])) }));
 function chunk(id) {
   const c = chunkList(PLAN.maxPerSeed).find(x => x.id === id);
   if (!c) throw new Error(`no chunk ${id}`);
   const rows = DRY ? dryRows(c) : runChunk(c);
-  if (!numbersOnly(rows)) throw new Error("a row holds something other than numbers; refusing to write");
+  if (!finiteOnly(rows)) throw new Error("a row holds something other than finite numbers; refusing to write");
   save(fileOf(id), { id, code: codeHash(), rows });
 }
 // The spread of Follow minus Stick. Its mean is never printed or saved.
@@ -123,8 +127,13 @@ function spreadCheck() {
   const first = chunkList().filter(early);
   if (fs.existsSync(sizeFile) || !first.every(have)) return;
   const { sd } = stats(first.flatMap(c => load(c).rows.map(r => r.follow.points - r.stick.points)));
-  save(sizeFile, { spread: sd, perSeed: sizeFor(sd) });
+  save(sizeFile, { spread: sd, perSeed: sizeFor(sd), code: codeHash() });
   console.log(`Spread after ${first.length * PLAN.chunk} drafts: ${sd.toFixed(1)} points a week. Values-wrong drafts per seed: ${sizeFor(sd)}.`);
+}
+// Saved chunks and the saved size must come from the code that is here now.
+function refuseOldFiles() {
+  const code = codeHash(), old = fs.readdirSync(RUNS).filter(f => f.endsWith(".json") && JSON.parse(fs.readFileSync(path.join(RUNS, f), "utf8")).code !== code);
+  if (old.length) throw new Error(`${old.length} saved files came from different code (${old.slice(0, 3).join(", ")}): empty ${RUNS} and start again`);
 }
 function status() {
   const all = chunksNow(), done = all.filter(have);
@@ -132,6 +141,7 @@ function status() {
   return done.length === all.length && fs.existsSync(sizeFile);
 }
 async function start() {
+  if (!Number.isInteger(PROCESSES) || PROCESSES < 1) throw new Error("GAMEPLAN_PROCESSES must be a whole number, 1 or more");
   const bad = DRY ? [] : inputProblems();
   if (bad.length) throw new Error(`private inputs: ${bad.join("; ")}`);
   if (!isIgnored(path.join(RUNS, "x.json"))) throw new Error("the run folder is not git-ignored");
@@ -145,10 +155,12 @@ async function start() {
     try { process.kill(pid, 0); } catch { alive = false; }
     if (alive) throw new Error(`already running as process ${pid}`);
   }
+  refuseOldFiles();
   fs.writeFileSync(lock, String(process.pid));
   const running = new Map(), failed = {};
   const stop = () => { running.forEach(p => p.kill()); fs.rmSync(lock, { force: true }); };
   ["SIGINT", "SIGTERM", "SIGHUP"].forEach(s => process.on(s, () => { stop(); process.exit(130); }));
+  if (DRY) console.log(NOT_REAL);
   console.log(`Code ${git("rev-parse", "--short", "HEAD")}.\n${versions().join("\n")}`);
   status();
   try {
@@ -173,8 +185,9 @@ async function start() {
 const f2 = x => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`, mean = xs => stats(xs).mean, total = xs => xs.reduce((t, x) => t + x, 0);
 function summary() {
   if (!status()) { console.log("Not finished: no result yet."); process.exitCode = 1; return; }
-  const all = chunksNow().map(c => ({ ...c, ...load(c) })), codes = new Set(all.map(c => c.code));
-  if (codes.size !== 1 || !codes.has(codeHash())) throw new Error("the chunks did not all come from this code: start again in an empty run folder");
+  refuseOldFiles();
+  if (DRY) console.log(NOT_REAL);
+  const all = chunksNow().map(c => ({ ...c, ...load(c) }));
   const rows = (w, seed) => all.filter(c => c.world === w && (!seed || c.seed === seed)).flatMap(c => c.rows);
   const diff = (r, a, b) => stats(r.map(x => x[a].points - x[b].points));
   const { spread, perSeed } = JSON.parse(fs.readFileSync(sizeFile, "utf8"));
@@ -184,6 +197,7 @@ function summary() {
   console.log("\nPoints a week, difference +/- SE\n| World | Drafts | Follow - Stick | Follow - Bid to | Stick - Bid to | Follow | Stick | Bid to |\n| --- | --- | --- | --- | --- | --- | --- | --- |");
   worlds.forEach(([w, name]) => { const r = rows(w);
     console.log(`| ${name} | ${r.length} | ${show(diff(r, "follow", "stick"))} | ${show(diff(r, "follow", "bidto"))} | ${show(diff(r, "stick", "bidto"))} | ${Object.keys(ARMS).map(a => mean(r.map(x => x[a].points)).toFixed(1)).join(" | ")} |`); });
+  console.log("The +/- on a real season covers repeat drafts of that one season only, not how seasons differ, so it looks surer than it is. No pass mark uses it.");
   const d = { follow: { wrong: diff(rows("wrong"), "follow", "stick"), right: diff(rows("right"), "follow", "stick"), seeds: SEEDS.map(s => diff(rows("wrong", s), "follow", "stick").mean),
     real: REAL.map(y => diff(rows(`real${y}`), "follow", "stick").mean) }, harm: diff(rows("wrong"), "follow", "bidto") };
   const v = verdict(d), yes = x => (x ? "yes" : "no");
@@ -198,10 +212,14 @@ function summary() {
     + "| World | Arm | Rule 1 | Rule 2 | Rule 3 | Unbid | Fell | Misfits | Targets sold over Should sell | Money left | Landed | Roster value - plan | Not filled |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
   worlds.forEach(([w, name]) => Object.entries(ARMS).forEach(([a, arm]) => { const r = rows(w), plan = a !== "bidto", p = k => (plan ? avg(r, a, k) : "-");
     console.log(`| ${name} | ${arm} | ${p("rule1")} | ${p("rule2")} | ${p("rule3")} | ${avg(r, a, "unbid")} | ${a === "stick" ? p("fell") : "-"} | ${a === "stick" ? p("misfits") : "-"} | ${plan ? share(r, a, "targetOver", "targetSales") : "-"} | $${avg(r, a, "unspent")} | ${avg(r, a, "landed")} of ${avg(r, a, "landedOf")} | ${f2(mean(r.map(x => x[a].rosterValue - x[a].planValue)))} | ${r.filter(x => !x[a].filled).length} |`); }));
+  const each = (r, n, of) => { const k = total(r.map(x => x.stick[of])); return k ? `$${(total(r.map(x => x.stick[n])) / k).toFixed(2)}` : "-"; };
+  console.log("\nStick's players got without a bid, in our dollars a player. Not a pass mark.\n| World | Got | Planned at the spots they closed |\n| --- | --- | --- |");
+  worlds.forEach(([w, name]) => console.log(`| ${name} | ${each(rows(w), "unbidGot", "unbid")} | ${each(rows(w), "unbidPlanned", "unbidPlannedN")} |`));
   console.log(`\nAverage miss on the first plan's expected price, by 30-sale block (bias above 0: the room paid more)\n| World | Arm | Whole draft | ${Array.from({ length: BLOCKS }, (_, b) => `${b * 30 + 1}-${b * 30 + 30}`).join(" | ")} |\n| --- | --- | ---${" | ---".repeat(BLOCKS)} |`);
   worlds.forEach(([w, name]) => Object.entries(ARMS).forEach(([a, arm]) => { const r = rows(w);
     const at = b => { const n = total(r.map(x => x[a].blocks[b].n)); return n ? `$${(total(r.map(x => x[a].blocks[b].off)) / n).toFixed(2)} (${f2(total(r.map(x => x[a].blocks[b].over)) / n)})` : "-"; };
     console.log(`| ${name} | ${arm} | $${avg(r, a, "miss")} (${f2(mean(r.map(x => x[a].bias)))}) | ${Array.from({ length: BLOCKS }, (_, b) => at(b)).join(" | ")} |`); }));
+  if (DRY) console.log(`\n${NOT_REAL}`);
 }
 
 const options = args => { const o = {}; for (let i = 0; i < args.length; i += 2) o[args[i].replace(/^--/, "")] = args[i + 1]; return o; };
