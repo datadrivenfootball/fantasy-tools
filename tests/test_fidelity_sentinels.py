@@ -2,7 +2,7 @@
 
 Razzball printed Lamar Jackson at 7.1 and Mahomes at 10.5 per game; publisher, stored row and chart all agreed, so
 no transport check could see it. A sentinel outside its per-game band on a projection chart turns scrape_validity
-red (a holding stage). Negative test: with the sentinel call removed, the seeded bad rows stay green.
+red (a holding stage), except one low Razzball star, which is a label (JEG-2381). Negative test: with the sentinel call removed, the seeded bad rows stay green.
 """
 from __future__ import annotations
 
@@ -54,6 +54,21 @@ class Sentinels(unittest.TestCase):
         self.assertEqual({"Lamar Jackson", "Patrick Mahomes"}, names)
         self.assertIn("Lamar Jackson 7.1", s["summary"])
 
+    def test_one_low_razzball_star_labels_it_and_does_not_hold_it(self):
+        # JEG-2381: one star Razzball cuts must not take Razzball away from everyone. The hold is a label that names him.
+        for key, low in ((869, 9.0), (2227, 4.0), (51, 2.0)):
+            s = validity("razzball", {**GOOD, key: low})
+            self.assertEqual("amber", s["status"], s)
+            self.assertEqual(1, len(s["signals"]["sentinel_failures"]))
+            hold = fp.hold_decision({"stages": {"scrape_validity": s}}, "2026-10-12@x", None, NOW)
+            self.assertEqual(("amber", s["signals"]["sentinel_failures"][0]["name"]), (hold["hold_level"], hold["low_star"]["name"]))
+
+    def test_a_broken_razzball_feed_still_holds(self):
+        for bad in ({869: 0.0}, {869: 280.0}, {869: 9.0, 51: 2.0}, {869: 9.0, 51: 90.0}):
+            s = validity("razzball", {**GOOD, **bad})
+            self.assertEqual("red", s["status"], bad)
+            self.assertEqual("red", fp.hold_decision({"stages": {"scrape_validity": s}}, "2026-10-12@x", None, NOW)["hold_level"])
+
     def test_one_per_position_is_checked(self):
         for key, bad in ((2227, 4.0), (1370, 3.0), (51, 2.0), (869, 9.0)):
             s = validity("espn", {**GOOD, key: bad})
@@ -72,10 +87,10 @@ class Sentinels(unittest.TestCase):
         self.assertEqual([], s["signals"]["sentinel_failures"])
 
     def test_red_scrape_validity_holds_the_source(self):
-        s = validity("razzball", {**GOOD, 506: 7.1})
+        s = validity("razzball", {**GOOD, 506: 7.1, 3594: 10.5})
         result = {"stages": {"scrape_validity": s}}
         hold = fp.hold_decision(result, "2026-10-12@x", None, NOW)
-        self.assertEqual("fidelity: scrape_validity", hold["reason"])
+        self.assertEqual(("fidelity: scrape_validity", "red"), (hold["reason"], hold["hold_level"]))
 
     def test_negative_without_the_sentinel_call_the_bad_rows_pass(self):
         with mock.patch.object(fp, "sentinel_failures", return_value=[]):

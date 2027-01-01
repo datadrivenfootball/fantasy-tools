@@ -2312,13 +2312,15 @@ class Setting:
                 row = {**row, "first_load_excluded": False,
                        "older": bool(row.get("weekly") and row.get("week") is not None
                                      and row["week"] < view["week"])}
-            if hold:
+            if hold and (hold_level != "amber" or k not in self.divergence_exclusions):
                 # JEG-569 part 2: a held source with data stays in the pipeline
                 # (weights, pie, allocation) but is hidden: left out of the DDF
                 # blend, the Indexed basis and the bench-share readout.
                 # JEG-726: amber holds (merely lagging) are eligible and NOT
                 # hidden -- they stay in DDF/bench-share/indexed like a normal
                 # source.  Only red holds get JEG-569 hidden semantics.
+                # JEG-2381: nor does an amber bring back a source-week the
+                # divergence review excluded (the next branch hides it).
                 excluded[k] = f"held: {hold}"
                 if self.inp.section(k) is not None and current[k]:
                     eligible.append(k)

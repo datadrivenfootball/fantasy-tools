@@ -30,6 +30,7 @@ PRELUDE = r"""
 const C = require('./app/draft/draft-core.js');
 const A = require('./app/draft/draft-account.js');
 const U1 = '11111111-1111-4111-8111-111111111111', U2 = '22222222-2222-4222-8222-222222222222';
+const crypto2 = require('crypto');
 const logged = [];
 ['log', 'info', 'warn', 'error', 'debug'].forEach(k => { console[k] = (...a) => logged.push(a); });
 
@@ -55,7 +56,10 @@ function memStore() {
 // Auth and the table, enough to exercise the client. Row ownership itself is
 // tested on real Postgres below.
 function server() {
-  const s = { calls: [], rows: [], users: {}, refreshOk: true, n: 0, down: false, override: null };
+  const s = { calls: [], rows: [], users: {}, refreshOk: true, n: 0, down: false, override: null, flows: {} };
+  // Supabase after Google said yes: a code tied to the challenge in the address.
+  s.code = (url, id, email) => { const c = '77777777-7777-4777-8777-' + String(++s.n).padStart(12, '0');
+    s.flows[c] = { challenge: new URL(url).searchParams.get('code_challenge'), id, email }; return c; };
   s.issue = (id, email) => { const n = ++s.n; const t = { access_token: 'ACCESSTOKEN' + n, refresh_token: 'REFRESHTOKEN' + n, expires_in: 3600 };
     s.users[t.access_token] = { id, email }; s.users[t.refresh_token] = { id, email }; return t; };
   s.expire = t => { delete s.users[t]; };
@@ -67,6 +71,14 @@ function server() {
     if (s.override) { const r = s.override(u, init, body); if (r) return reply(r[0], r[1]); }
     if (u.pathname === '/auth/v1/otp') return reply(200, {});
     if (u.pathname === '/auth/v1/logout') return reply(204);
+    if (u.pathname === '/auth/v1/settings') return reply(200, { external: { google: true, apple: false, email: true } });
+    if (u.searchParams.get('grant_type') === 'pkce') {
+      const f = s.flows[body.auth_code];
+      if (!f) return reply(404, { error_code: 'flow_state_not_found' });
+      if (crypto2.createHash('sha256').update(body.code_verifier).digest('base64url') !== f.challenge) return reply(400, { error_code: 'bad_code_verifier' });
+      delete s.flows[body.auth_code];
+      return reply(200, Object.assign(s.issue(f.id, f.email), { user: { id: f.id, email: f.email }, provider_token: 'PROVIDERSECRET1', provider_refresh_token: 'PROVIDERSECRET2' }));
+    }
     if (u.pathname === '/auth/v1/token') {
       const who = s.users[body.refresh_token];
       if (!who || !s.refreshOk) return reply(400, { error_code: 'refresh_token_not_found' });
@@ -90,8 +102,8 @@ function server() {
   };
   return s;
 }
-function client(s, storage, clock) {
-  return A.create({ url: 'https://db.test', key: 'sb_publishable_x', fetch: s.fetch, storage, now: () => clock.t, locks: null });
+function client(s, storage, clock, tabStorage) {
+  return A.create({ url: 'https://db.test', key: 'sb_publishable_x', fetch: s.fetch, storage, tabStorage, now: () => clock.t, locks: null });
 }
 function hashOf(t) { return '#access_token=' + t.access_token + '&expires_in=3600&refresh_token=' + t.refresh_token + '&token_type=bearer&type=magiclink'; }
 async function signedIn(s, email = 'me@example.com', id = U1) {
@@ -198,7 +210,7 @@ class SignInTest(unittest.TestCase):
             const taken = a.takeRedirect(hashOf(s.issue(U1, 'me@example.com')));
             const before = a.user(), fin = await a.finishSignIn();
             return { taken, before, fin, user: a.user(), pending: st.getItem(A.PENDING_KEY) };""")
-        self.assertEqual({"found": True, "clean": ""}, r["taken"])
+        self.assertEqual({"found": True, "clean": "", "search": "", "back": ""}, r["taken"])
         self.assertIsNone(r["before"])
         self.assertEqual({"ok": True, "email": "me@example.com", "extra": "snake"}, r["fin"])
         self.assertEqual("me@example.com", r["user"]["email"])
@@ -229,6 +241,98 @@ class SignInTest(unittest.TestCase):
             a.takeRedirect('#access_token=FORGEDTOKEN&refresh_token=FORGEDTOKEN2&expires_in=3600');
             return [off.error, ok.ok, (await a.finishSignIn(true)).error, a.user()];""")
         self.assertEqual(["offline", True, "link_bad", None], r)
+
+
+class ProviderTest(unittest.TestCase):
+    """Google and Apple (JEG-2393): PKCE, one attempt per tab, used once."""
+
+    def test_providers_come_from_the_settings(self):
+        r = run("""const s = server(), a = client(s, memStore(), { t: 1 }), out = [await a.providers()];
+            for (const ext of [{ google: true, apple: true }, { google: 'true', apple: 1 }, {}, null, 'x']) {
+              s.override = () => [200, { external: ext }]; out.push(await a.providers()); }
+            s.override = () => [500, {}]; out.push(await a.providers());
+            s.override = null; s.down = true; out.push(await a.providers());
+            return { got: out.map(x => x.ok ? x.on : x.error), call: [s.calls[0].method, s.calls[0].url, 'authorization' in s.calls[0].headers] };""")
+        self.assertEqual([["google"], ["google", "apple"], [], [], "server", "server", "server", "offline"], r["got"])
+        self.assertEqual(["GET", "https://db.test/auth/v1/settings", False], r["call"])
+
+    def test_query_split(self):
+        r = run("""return ['', '?beta=snake', '?beta=snake&code=abcd-1234&x=1', '?code=%0d%0aX', '?code=', '?code', '?error=access_denied&sb=',
+            '?error=user_cancelled_authorize', '?error=access_denied&error_code=user_banned', '?error_code=otp_expired', '?code=abcd-1234&error=server_error'].map(A.takeAuthQuery);""")
+        self.assertEqual([
+            {"found": False, "clean": ""}, {"found": False, "clean": "?beta=snake"}, {"found": True, "clean": "?beta=snake&x=1", "code": "abcd-1234"},
+            *[{"found": True, "clean": "", "error": "provider_failed"}] * 3,
+            *[{"found": True, "clean": "", "cancelled": True, "error": "cancelled"}] * 2,
+            {"found": True, "clean": "", "cancelled": False, "error": "provider_failed"}, {"found": True, "clean": "", "cancelled": False, "error": "link_expired"},
+            {"found": True, "clean": "", "cancelled": False, "error": "provider_failed"}], r)
+
+    def test_sign_in_with_a_code(self):
+        r = run("""const s = server(), st = memStore(), tab = memStore(), a = client(s, st, { t: 1e12 }, tab);
+            const go = await a.startProvider('google', { extra: { beta: 'snake' }, back: '#s=abc-_1+xy' });
+            const kept = JSON.parse(tab.getItem(A.ATTEMPT_KEY)), calls = s.calls.length, code = s.code(go.url, U1, 'me@example.com');
+            const taken = a.takeRedirect('', '?code=' + code), left = tab.getItem(A.ATTEMPT_KEY);
+            const fin = await a.finishSignIn(), replay = (a.takeRedirect('', '?code=' + code), await a.finishSignIn(true));
+            return { url: go.url, go: Object.keys(go), kept, calls, taken, left, fin, replay: replay.error, user: a.user(), code,
+              seen: JSON.stringify([go, taken, fin, [...st.m.values()], s.calls.map(c => c.url)]), logged: logged.length, list: (await a.list()).ok };""")
+        q = dict(re.findall(r"[?&](\w+)=([^&]*)", r["url"]))
+        self.assertTrue(r["url"].startswith("https://db.test/auth/v1/authorize?"))
+        self.assertEqual({"provider": "google", "redirect_to": "https%3A%2F%2Fddf.galleryparkholdings.com%2Fdraft%2F", "code_challenge": q["code_challenge"],
+                          "code_challenge_method": "s256", "prompt": "select_account"}, q)
+        self.assertRegex(r["kept"]["verifier"], r"^[\w-]{43}$")
+        self.assertRegex(q["code_challenge"], r"^[\w-]{43}$")
+        self.assertNotEqual(r["kept"]["verifier"], q["code_challenge"])
+        self.assertEqual((0, None), (r["calls"], r["left"]))
+        self.assertEqual({"found": True, "clean": "", "search": "", "back": "#s=abc-_1+xy"}, r["taken"])
+        self.assertEqual({"ok": True, "email": "me@example.com", "extra": {"beta": "snake"}}, r["fin"])
+        self.assertEqual(("not_started", "11111111-1111-4111-8111-111111111111", True, 0), (r["replay"], r["user"]["id"], r["list"], r["logged"]))
+        for secret in (r["kept"]["verifier"], r["code"], "PROVIDERSECRET"):
+            self.assertNotIn(secret, r["seen"])
+
+    def test_stale_foreign_and_cancelled_returns_sign_nobody_in(self):
+        r = run("""const out = {}, theirs = 'https://x.test/?code_challenge=' + 'X'.repeat(43);
+            for (const name of ['nothing', 'foreign', 'otherTab', 'stale', 'clockBack', 'cancel', 'refused', 'edited', 'signedOut', 'tokens']) {
+              const s = server(), clock = { t: 1e12 }, st = memStore(), tab = memStore(), a = client(s, st, clock, tab);
+              const go = name === 'nothing' ? { url: theirs } : await a.startProvider('google', { back: '#s=abc' });
+              let b = a, hash = '', q = '?code=' + s.code(name === 'foreign' ? theirs : go.url, U2, 'evil@example.com');
+              if (name === 'otherTab') b = client(s, st, clock, memStore());
+              if (name === 'stale') clock.t += 600001;
+              if (name === 'clockBack') clock.t -= 1;
+              if (name === 'cancel') { q = '?error=access_denied'; hash = '#error=access_denied&sb='; }
+              if (name === 'refused') q = '?error=access_denied&error_code=user_banned';
+              if (name === 'edited') tab.setItem(A.ATTEMPT_KEY, '{"verifier":"x","at":' + clock.t + '}');
+              if (name === 'signedOut') await a.signOut();
+              if (name === 'tokens') { q = ''; hash = hashOf(s.issue(U2, 'evil@example.com')); }
+              const t = b.takeRedirect(hash, q), got = await b.finishSignIn();
+              out[name] = [got.error, b.user(), t.clean + t.search, s.calls.filter(c => c.url.includes('pkce')).length];
+            }
+            return out;""")
+        want = {"nothing": ("not_started", 0), "foreign": ("provider_failed", 1), "otherTab": ("not_started", 0), "stale": ("not_started", 0),
+                "clockBack": ("not_started", 0), "cancel": ("cancelled", 0), "refused": ("provider_failed", 0), "edited": ("not_started", 0),
+                "signedOut": ("not_started", 0), "tokens": ("confirm", 0)}
+        self.assertEqual({k: [e, None, "", n] for k, (e, n) in want.items()}, r)
+
+    def test_an_outage_keeps_the_code_and_a_bad_answer_does_not(self):
+        r = run("""const s = server(), a = client(s, memStore(), { t: 1e12 }, memStore());
+            const go = async () => { const g = await a.startProvider('google'); a.takeRedirect('', '?code=' + s.code(g.url, U1, 'me@example.com')); };
+            await go(); s.down = true; const off = await a.finishSignIn(); s.down = false; const ok = await a.finishSignIn();
+            await a.signOut(); const bad = [];
+            for (const body of [{}, { access_token: 'ACCESSTOKEN9', refresh_token: 'REFRESHTOKEN9', expires_in: 3600 },
+                { access_token: 'ACCESSTOKEN9', refresh_token: 'REFRESHTOKEN9', expires_in: 3600, user: { id: U1, email: '' } }]) {
+              await go(); s.override = () => [200, body]; bad.push((await a.finishSignIn()).error, (await a.finishSignIn()).error, a.user()); s.override = null; }
+            await go(); const p = a.finishSignIn(); a.dropSignIn(); const dropped = (await p).error;
+            return [off.error, ok.ok, bad, dropped, a.user()];""")
+        self.assertEqual(["offline", True, ["provider_failed", "signed_out", None] * 3, "signed_out", None], r)
+
+    def test_nothing_starts_when_the_tab_cannot_keep_it(self):
+        r = run("""const s = server(), no = () => { throw new Error('denied'); }, clock = { t: 1 };
+            const mk = o => A.create(Object.assign({ url: 'https://db.test', key: 'k', fetch: s.fetch, storage: memStore(), now: () => clock.t, locks: null }, o));
+            const lost = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+            const got = [await mk({ tabStorage: { getItem: no, setItem: no, removeItem: no } }).startProvider('google'), await mk({ tabStorage: null }).startProvider('google'),
+              await mk({ tabStorage: lost }).startProvider('google'), await mk({ tabStorage: memStore(), crypto: { getRandomValues: x => x } }).startProvider('google'),
+              await mk({ tabStorage: memStore() }).startProvider('github&x=1')];
+            const tab = memStore(); await mk({ tabStorage: tab }).startProvider('apple', { back: 'https://evil.test/' });
+            return [got.map(x => [x.error, x.url || null]), JSON.parse(tab.getItem(A.ATTEMPT_KEY)).back];""")
+        self.assertEqual([[["no_keep", None]] * 4 + [["provider_off", None]], ""], r)
 
 
 class SessionTest(unittest.TestCase):

@@ -4,9 +4,11 @@ config/security_approvals.json names findings that were approved on purpose. rev
 those and everything else. It fails closed: a list with any fault approves nothing, and whatever cannot be matched to
 an approval by exact category and exact name stays a finding.
 
-An approval covers the view as the repo's SQL has it: the entry lists every file that names the view, with its hash.
-When one of them changes, or another file names the view, load() raises until someone reviews the view again and updates
-the entry. A change made in the database without a file in the repo is not seen: the posture answer carries names only.
+An approval covers the view or table as the repo's SQL has it: the entry lists every file that names it, with its hash.
+When one of them changes, or another file names it, load() raises until someone reviews it again and updates the entry.
+A change made in the database without a file in the repo is not seen: the posture answer carries names only. For a table
+that means a policy loosened in the database, or a further privilege for the same role such as TRUNCATE (which skips
+row security), reads the same. Row security turned off is its own finding (tables_without_rls), never approved.
 """
 from __future__ import annotations
 
@@ -19,7 +21,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 LIST = "config/security_approvals.json"
 SQL_DIRS = ("supabase", "sql", "pipelines/sql")   # where the repo keeps SQL that gets applied
-APPROVABLE = "public_definer_views"
+# What can be approved, and how the function names it. A write grant only for a signed-in person, never for anon.
+APPROVABLE = {"public_definer_views": ("view", r"(\w+\.\w+)"),
+              "anon_or_auth_write_grants": ("table", r"(\w+\.\w+) \(authenticated\)")}
 FIELDS = {"kind", "object", "approved_on", "approved_by", "reason", "defined_in", "files"}
 # Every other key in a posture answer is a category of findings, known to this code or not.
 NOT_FINDINGS = {"schema", "checked_at", "ok", "details", "api_definer_views_accepted", "approved", "only_approved"}
@@ -45,7 +49,7 @@ def load():
 
 
 def _naming(name):
-    """{path: sha256} of every SQL file in the repo that names this view."""
+    """{path: sha256} of every SQL file in the repo that names this view or table."""
     bare, out = re.compile(rf"\b{re.escape(name.split('.')[-1])}\b", re.I), {}
     for path in (p for d in SQL_DIRS for p in (ROOT / d).rglob("*") if p.suffix.lower() == ".sql"):
         data = path.read_bytes()
@@ -59,16 +63,20 @@ def _check(entry):
             isinstance(v, str) and v.strip() for k, v in entry.items() if k != "files"):
         raise ValueError(f"an entry needs exactly these fields, all filled in: {', '.join(sorted(FIELDS))}")
     name, listed = entry["object"], entry["files"]
-    if entry["kind"] != APPROVABLE:
-        raise ValueError(f"{name}: {entry['kind']!r} cannot be approved, only {APPROVABLE}")
+    if entry["kind"] not in APPROVABLE:
+        raise ValueError(f"{name}: {entry['kind']!r} cannot be approved, only {', '.join(APPROVABLE)}")
+    what_it_is, form = APPROVABLE[entry["kind"]]
+    named = re.fullmatch(form, name)
+    if not named:
+        raise ValueError(f"{name}: not a name that can be approved as {entry['kind']}")
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", entry["approved_on"]):
         raise ValueError(f"{name}: approved_on is not a date")
-    found = _naming(name)
+    found = _naming(named[1])
     for rel in sorted(found.keys() | listed.keys()):
         if found.get(rel) != listed.get(rel):
             what = ("is not in the approval" if rel not in listed else "changed since the approval" if rel in found
                     else "is gone or no longer names it")
-            raise ValueError(f"{name}: {rel} {what}. Review the view again, then update its entry in {LIST}")
+            raise ValueError(f"{name}: {rel} {what}. Review the {what_it_is} again, then update its entry in {LIST}")
     if entry["defined_in"] not in listed:
         raise ValueError(f"{name}: defined_in is not one of its files")
     return entry["kind"], name
