@@ -160,6 +160,19 @@ test("the run script: spread check first, resumes, hides scores until done, then
     const early = go("summary");
     assert.equal(early.status, 1);
     assert.doesNotMatch(early.stdout, /PASS|FAIL|\+\/-/);
+    // A chunk that can't save fails: the run stops, keeps why, and start refuses until that is cleared.
+    const block = path.join(dir, `${names[3]}.tmp`), why = path.join(dir, names[3].replace(".json", ".failed.txt"));
+    fs.mkdirSync(block);
+    const broke = go("start");
+    assert.equal(broke.status, 1);
+    assert.equal(broke.stderr.match(/failed, so no more start/g).length, 1); // tried once
+    assert.doesNotMatch(broke.stdout, /PASS|FAIL:/);
+    assert.match(fs.readFileSync(why, "utf8"), /^exit 1[\s\S]*EISDIR/);
+    assert.equal(fs.existsSync(path.join(dir, "lock")), false);
+    fs.rmdirSync(block);
+    assert.match(go("start").stderr, /1 failed last time/);
+    assert.equal(fs.existsSync(path.join(dir, names[3])), false);
+    fs.rmSync(why);
     const kept = fs.statSync(path.join(dir, names[9])).mtimeMs;
     assert.match(go("start").stdout, /Following beats sticking: PASS/);
     assert.equal(fs.statSync(path.join(dir, names[9])).mtimeMs, kept); // finished chunks are not run again

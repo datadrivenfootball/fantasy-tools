@@ -5,7 +5,8 @@
 
 Run once, as the [test plan](2027-01-01-jeg-2303-game-plan-test-plan.md) was written, on commit 35648240c (`draft-plan.js` adb15e3ab, `draft-gameplan.js` c50e7145d).
 All 84 chunks came from the same code. The means and errors below were recomputed from the saved drafts with separate code and match.
-To run it again: `node tools/draft_gameplan_run.mjs start` in an empty run folder; `summary` prints the saved result.
+To run it again: `node tools/draft_gameplan_run.mjs start` in an empty run folder; `summary` prints the saved result, but only from commit
+466a6fc5a, because it refuses results from different code. No chunk failed or was run twice.
 
 ## The two questions
 

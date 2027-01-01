@@ -7,7 +7,7 @@
 //   node tools/draft_gameplan_run.mjs summary   the result; refuses until every chunk is in
 //   node tools/draft_gameplan_run.mjs check     the harness on private prices, seed 1, no scores
 //   node tools/draft_gameplan_run.mjs time --world wrong --arm follow --drafts 3    speed of ONE arm, seed 1
-// Ctrl-C stops it and start resumes. Each process runs 25 drafts at nice 19, and
+// Ctrl-C stops it and start resumes. A chunk that fails stops the run and saves why. Each process runs 25 drafts at nice 19, and
 // one starts only when the 1-minute load is under 30. GAMEPLAN_PROCESSES sets
 // how many at once (default 2). Output: data/private/jeg2399/runs (git-ignored).
 // Needs the JEG-2288 bundle in data/private/jeg2288/ and the fantasy-career-arc repo.
@@ -105,7 +105,7 @@ export function verdict({ follow: f, harm: h }) {
 }
 
 // ------------------------------------------------------------------- commands
-const fileOf = id => path.join(RUNS, `${id}.json`), sizeFile = path.join(RUNS, "size.json");
+const fileOf = id => path.join(RUNS, `${id}.json`), sizeFile = path.join(RUNS, "size.json"), FAILED = ".failed.txt";
 // Saved rows hold numbers only, so nothing about a player leaves the run. Finite
 // ones only: NaN is saved as null and would read back as 0 points.
 export const finiteOnly = x => (typeof x === "number" ? Number.isFinite(x) : !!x && typeof x === "object" && Object.values(x).every(finiteOnly));
@@ -156,8 +156,12 @@ async function start() {
     if (alive) throw new Error(`already running as process ${pid}`);
   }
   refuseOldFiles();
+  // A failed chunk is never run again by itself: read why, then delete its file.
+  const old = fs.readdirSync(RUNS).filter(f => f.endsWith(FAILED));
+  if (old.length) throw new Error(`${old.length} failed last time (${old.slice(0, 3).join(", ")}): read them in ${RUNS}, then delete them to resume`);
   fs.writeFileSync(lock, String(process.pid));
-  const running = new Map(), failed = {};
+  const running = new Map();
+  let failures = 0;
   const stop = () => { running.forEach(p => p.kill()); fs.rmSync(lock, { force: true }); };
   ["SIGINT", "SIGTERM", "SIGHUP"].forEach(s => process.on(s, () => { stop(); process.exit(130); }));
   if (DRY) console.log(NOT_REAL);
@@ -167,18 +171,25 @@ async function start() {
     for (;;) {
       spreadCheck();
       // Until the size is set, only the drafts the spread check needs.
-      const left = chunksNow().filter(c => !have(c) && !running.has(c.id) && (failed[c.id] || 0) < 3 && (fs.existsSync(sizeFile) || early(c)));
+      const left = failures ? [] : chunksNow().filter(c => !have(c) && !running.has(c.id) && (fs.existsSync(sizeFile) || early(c)));
       if (!left.length && !running.size) break;
       if (left.length && running.size < PROCESSES && (DRY || os.loadavg()[0] < PLAN.maxLoad)) {
         const { id } = left[0], p = spawn("nice", ["-n", "19", process.execPath, SELF, "chunk", id], { stdio: ["ignore", "ignore", "pipe"] });
         let err = "";
         p.stderr.on("data", x => { err += x; });
-        p.on("close", code => { running.delete(id); if (code !== 0) { failed[id] = (failed[id] || 0) + 1; console.error(`${id} failed: ${err.slice(-400)}`); } else status(); });
+        p.on("close", (code, signal) => {
+          running.delete(id);
+          if (code === 0) return void status();
+          failures++;
+          fs.writeFileSync(path.join(RUNS, id + FAILED), `exit ${code}, signal ${signal}, ${new Date().toISOString()}\n${err}`);
+          console.error(`${id} failed, so no more start: ${err.slice(-400)}`);
+        });
         running.set(id, p);
       }
       await new Promise(r => setTimeout(r, DRY ? 20 : 15000)); // lets the load average see the last start
     }
   } finally { stop(); }
+  if (failures) { process.exitCode = 1; console.log(`Stopped: ${failures} failed. Why is in ${RUNS}/*${FAILED}`); return; }
   summary();
 }
 
