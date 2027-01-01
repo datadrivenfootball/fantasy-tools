@@ -2461,14 +2461,27 @@
     mix.forEach(function (v, j) { if (v[0] > mix[heavy][0]) heavy = j; });
     var alloc = mix[heavy][1];
     var rows = out.rows, rowKeys = Object.keys(runs[heavy].rows);
-    // A row's estimate and reason labels are the heaviest allocation's, so
-    // they agree with each other (a union could say both "estimated" and
-    // "below rosterable depth" for one source).
+    // A row's estimate and reason labels start as the heaviest allocation's;
+    // the estimates made only in lighter ones are added below.
     Object.keys(rows).forEach(function (k) {
       var hr = runs[heavy].rows[k];
       if (!hr) return;
       ["estimated", "estimatedPath", "reasons"].forEach(function (f) {
         if (Object.prototype.hasOwnProperty.call(hr, f)) rows[k][f] = vpIsPlainObject(hr[f]) ? Object.assign({}, hr[f]) : hr[f];
+      });
+    });
+    // JEG-2143: a player one chart estimates only in a lighter allocation has part of that estimate in his blended value,
+    // so his row is marked too, with the label of the heaviest allocation that estimated him; the "below rosterable
+    // depth" reason is then no longer true. Labels only: no value is read or written here.
+    mix.map(function (v, j) { return j; }).sort(function (a, b) { return mix[b][0] - mix[a][0] || a - b; }).forEach(function (j) {
+      Object.keys(rows).forEach(function (k) {
+        var r = rows[k], lr = runs[j].rows[k];
+        Object.keys((lr && lr.estimated) || {}).forEach(function (src) {
+          if (r.estimated[src]) return;
+          r.estimated[src] = lr.estimated[src];
+          r.estimatedPath[src] = lr.estimatedPath[src];
+          delete r.reasons[src];
+        });
       });
     });
     rowKeys.forEach(function (k) { delete rows[k].tier; });

@@ -215,6 +215,23 @@ adds the wording. Do not re-derive the percent elsewhere: call one of the two. N
 seeded and two real league rosters (PR for JEG-1639).
 
 
+## A missing chart price is 0 in the fit check too (2026-12-29, JEG-2143)
+
+- One function decides it: `listedRows(rows, keys)` in `app/next/ddf-league.js` turns `row.estimated[k]` into 0 on the charts
+  named. `chartRows` (Team, Trading Partners, the ANALYST columns) names the three analyst charts and FantasyCalc and adds the
+  average; `fitRows` (trade suggestions, pickups, Team's best move, Build a Trade's checks and Why) names only the analyst
+  charts that are current. A late, held or failed chart is never in `fitRows`' list, so it never counts 0.
+- Pages must pass engine rows through one of the two before `tradeFit` or `withChartAverage`. Still on the raw rows: Buy /
+  Sell's natural-fit tag (`values-buysell.js fitCtx`) and the connector (`supabase/functions/mcp/fit.ts`).
+- `row.estimated` marks a player on a chart when any slot allocation estimated him there (JEG-2306). The engine blends several
+  allocations in a flex league, and `vpBlendRuns` (`value-model.js`) used to keep only the heaviest one's marks, so a player
+  estimated only in a lighter one had a value above 0 on a chart that does not list him, and no mark. The row's marks now equal
+  `getInspection().players[chart][key].estimated`. Both Python references carry the same rule: `value_check.py` compares the
+  marks pair by pair and holds a source when they differ, so change all three together.
+- Build a Trade's `otherRow` needs no rule: it only gets players with no engine row, who never carry an estimate.
+- To stage a league's roster, pass it to `DDF.engine.apply({..., roster})`. A bare `TradeValueCurveControls.setLeague` after
+  `apply` leaves the page's league rows on the old settings.
+
 ## Natural fit 2: one test for the card, the Why panel and the connector (2026-11-19)
 
 - The Why panel used to run its own stricter Natural test (need filled and surplus given on both sides) and passed 0 of
