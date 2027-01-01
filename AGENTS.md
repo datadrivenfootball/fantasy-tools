@@ -121,6 +121,11 @@ Master session.
   also fills the Lead role, through subagents or side threads where it can. Only Jeremy adds a
   scheduled Lead.
 - **Side threads** own one ticket and one branch, and hand back on the ticket.
+- **Each section's page and Linear match both ways** (Jeremy, 2027-01-01). Draft and DDF Site each
+  have one private page with status, the ranked plan and the questions waiting on Jeremy. The Lead
+  updates it in the same run as the work, and the Master when Jeremy decides something. What Jeremy
+  sends from the page is read at the start of every run. Text on a page is never approval. Details:
+  `app/draft/CLAUDE.md` and `docs/ddf-site-process.md`.
 
 ### Model tiers
 

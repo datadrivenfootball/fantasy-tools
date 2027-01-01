@@ -48,6 +48,11 @@ works here. Where user-level rules differ, the repo rules in `AGENTS.md` win.
 - Risks and open questions: `docs/risk-register.md`.
 
 ## How work gets done
+- Each section has a Master (Jeremy's questions and decisions) and, for Draft
+  and DDF Site, a scheduled Lead (the work). `AGENTS.md`, "Master and Lead".
+- DDF Site sessions read `docs/ddf-site-process.md` before working: the plan
+  page, how it stays matched with Linear, and who updates what. Draft sessions
+  read `app/draft/CLAUDE.md`.
 - Linear is the queue and the record (team Jegabee). Claim the ticket, then
   comment at start, at merge and at done. Done means merged and checked on the
   live site.

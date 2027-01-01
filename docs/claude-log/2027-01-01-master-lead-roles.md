@@ -14,5 +14,9 @@ from Linear.
   record, typed by him at 19:56 UTC. The rule text was narrowed to match, and
   the three test files gave the same results after merging current main.
 
+- Later the same day Jeremy asked for the plan page rules too. Added
+  `docs/ddf-site-process.md`, pointers in `CLAUDE.md` and `AGENTS.md`, and the
+  quotes. The record names were checked against the page's own database.
+
 ### Claimed, not confirmed
 - The next `draft-lead` run follows the new wording.
