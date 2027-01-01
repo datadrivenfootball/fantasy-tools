@@ -24,6 +24,7 @@ import {
 import { kdefLine, LeagueInputError, MAX_TEAMS, MIN_TEAMS, nearestTeams, type LeagueRead, parseSlots, partnerIndex, readLeague, type Roster, shapeFromRoster, stateTeams } from "./league.ts";
 import { askedWeek, type WeekFields, weekProp, withWeek } from "./week.ts";
 import { PUBLIC_EXPLAIN_TOPICS, PUBLIC_EXPLANATIONS, PUBLIC_TOOL_NAMES } from "./public-text.ts";
+import { EVEN_BAND_TEXT, isEven } from "./even-band.ts";
 import { type InjuryFlag, injuryLine, injuryMap, injuryTag, withoutInjury } from "./injury.ts";
 import {
   type AnalysisDeps,
@@ -1296,21 +1297,23 @@ async function runPricedTool(
       const out = compareBySource(data, s, a, b, finderDeps!.analysis!.modules!.trade, lineup, notes);
       return finish(out.result, { prepared, deps, settings: s, view: "compare", work, summary: out.summary });
     }
-    const sum = (rows: PlayerValue[]) => round1(rows.reduce((t, p) => t + p.value, 0));
+    const rawSum = (rows: PlayerValue[]) => rows.reduce((t, p) => t + p.value, 0);
+    const sum = (rows: PlayerValue[]) => round1(rawSum(rows));
+    const roughlyEven = isEven(rawSum(a.matched), rawSum(b.matched));   // unrounded, as the site judges it
     const sumA = sum(a.matched);
     const sumB = sum(b.matched);
     const diff = round1(sumA - sumB);
     const net = round1(sumB - sumA);
     const verdict = net === 0
       ? "even"
-      : Math.abs(diff) < 2
+      : roughlyEven
       ? `roughly even (you ${net >= 0 ? "gain" : "lose"} ${Math.abs(net).toFixed(1)})`
       : net > 0
       ? `you win by ${net.toFixed(1)}`
       : `you lose by ${(-net).toFixed(1)}`;
     const summary = net === 0
       ? `Even by DDF Value (give ${sumA.toFixed(1)}, get ${sumB.toFixed(1)}).`
-      : Math.abs(diff) < 2
+      : roughlyEven
       ? `Roughly even by DDF Value: you ${net >= 0 ? "gain" : "lose"} ${Math.abs(net).toFixed(1)} (give ${sumA.toFixed(1)}, get ${sumB.toFixed(1)}).`
       : `You ${net > 0 ? "win" : "lose"} ${Math.abs(net).toFixed(1)} by DDF Value (give ${sumA.toFixed(1)}, get ${sumB.toFixed(1)}).`;
     const fmt = (rows: PlayerValue[]) => rows.map((p) => `  ${p.name}${injuryTag(p)} (${p.pos}): ${p.value}`).join("\n");
@@ -1326,7 +1329,7 @@ async function runPricedTool(
       fmt(b.matched),
       ...(hurt ? [hurt] : []),
       "",
-      `Verdict: DDF Value sum${lineup ? "; the lineup line above is your starting lineup's change" : ", not lineup-aware (give your roster for the lineup change)"} (a gap under 2 points counts as roughly even, a rule of thumb). ${pub ? "Open the link below to keep working on the site." : "The site's Compare a trade shows the per-chart breakdown; open the link below."}`,
+      `Verdict: DDF Value sum${lineup ? "; the lineup line above is your starting lineup's change" : ", not lineup-aware (give your roster for the lineup change)"} (a gap under ${EVEN_BAND_TEXT}, counts as roughly even). ${pub ? "Open the link below to keep working on the site." : "The site's Compare a trade shows the per-chart breakdown; open the link below."}`,
     ].join("\n");
     // Every name matched (stopOnUnresolved), so not_found stays empty; kept for the reply's shape.
     const pack = (rows: PlayerValue[]) => ({
@@ -2232,7 +2235,7 @@ const EXPLANATIONS: Record<string, string> = {
   tiers:
     "Tier is where a player sits in the league: starter (fills a starting lineup slot), bench (worth rostering as depth) or waiver (replacement level, freely available). It is not a quality band, so two players in the same tier can have very different values; compare values, not tiers.",
   how_to_trade:
-    "1) Use compare_trade on both sides. 2) As a rough guide, a gap under about 2 points is roughly even and 5 or more is meaningful; this is a rule of thumb, not a measured threshold. 3) Use trade_targets to find similar-value partners. 4) Your own roster needs can outweigh the DDF Value sum. Values update weekly.",
+    `1) Use compare_trade on both sides. 2) A gap under ${EVEN_BAND_TEXT}, is roughly even; this is a rule of thumb, not a measured threshold. 3) Use trade_targets to find similar-value partners. 4) Your own roster needs can outweigh the DDF Value sum. Values update weekly.`,
 };
 
 function explain(topic: string): ToolResult {
