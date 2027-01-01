@@ -878,8 +878,11 @@ def _at_least(n: int, q: float, k: int) -> float:
 def chart_sigma(league: League, sources: dict, chart_keys: list, pos_of: dict,
                 *, flex_bench_seats: bool = True) -> dict:
     """ES-15.3: the chart family's relative spread per position, on the
-    included charts' listed natives put on one common scale."""
-    import statistics
+    included charts' listed natives put on one common scale.
+
+    Mean and spread are value-model.js esMean and esStdev step by step. `statistics` rounds once at the end instead: on
+    three or more charts that can split a tie the page sees, and move a player across the band edge (JEG-2255). The two
+    source orders (SOURCES here, PIPELINE_SOURCE_KEYS on the page) swap only the first two charts, so the sums match."""
     lists = [sources[k].values for k in chart_keys]
     shared = set.intersection(*(set(v) for v in lists)) if lists else set()
     factors = []
@@ -911,8 +914,12 @@ def chart_sigma(league: League, sources: dict, chart_keys: list, pos_of: dict,
             for i, x in v.items():
                 if pos_of.get(i) == p:
                     acc.setdefault(i, []).append(x * f)
-        rows = sorted(((statistics.mean(xs), statistics.stdev(xs), i) for i, xs in acc.items() if len(xs) >= 2),
-                      key=lambda r: (-r[0], r[2]))
+        rows = []
+        for i, xs in acc.items():
+            if len(xs) >= 2:
+                mu = sum(xs) / len(xs)
+                rows.append((mu, math.sqrt(sum((x - mu) * (x - mu) for x in xs) / (len(xs) - 1)), i))
+        rows.sort(key=lambda r: (-r[0], r[2]))
         dedicated = league.teams * int(league.slots.get(p, 0))
         extra = league.teams * int(league.superflex) + (
             league.teams * int(league.flex) if p in league.flex_eligible else 0)
