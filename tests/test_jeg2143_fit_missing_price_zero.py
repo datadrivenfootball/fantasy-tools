@@ -228,7 +228,7 @@ class MissingPriceTest(unittest.TestCase):
     def test_buy_sell_tags_count_a_missing_price_as_zero(self):
         page = self.open("values.html#buy-sell", "() => window.DDFValues && DDFValues.bs && DDFValues.bs.isLeague()"
                                                  " && document.querySelector('#bs-buy .bs-row')")
-        def tags(mode, current=ALL, on=("cbs",)):
+        def tags(mode, current=ALL, on=("cbs", "usatoday")):
             page.evaluate(PATCH, {"current": current, "mode": mode, "on": list(on), "settings": SETTINGS})
             page.evaluate("() => DDFValues.bs.refresh()")
             return page.evaluate(TAGS)
