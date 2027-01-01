@@ -19,5 +19,6 @@ and WRs worth $15 or more. The keepers are invented (every second RB or WR by ma
 
 - The board's own numbers (our price, Bid to, walk-away, max bid) are identical in every row. Without keepers, the heat is
   identical across 12 random drafts (1,440 readings).
-- No other code reads a keeper's price as market evidence. "Value gained" on the rosters counts keepers on purpose and says so.
+- No other code reads a keeper's price as market evidence. "Value gained" on the rosters and the
+  totals on Drafted count keepers on purpose and say so; they feed no price.
 - Only keepers marked as keepers are left out. One typed in as a plain sale still counts.
