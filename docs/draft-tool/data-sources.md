@@ -61,7 +61,7 @@ This tool runs by hand and records nothing. The monitor proves the pull ran with
 | Tables and view | `supabase/migrations/draft_tool_phase0_20261127.sql` (`draft_pulls`, `draft_market_values`, `draft_market_latest`) | Applied 2026-11-27 |
 | Original flat daily schedule | `supabase/migrations/draft_pull_schedule_20261127.sql` (pg_cron `draft-pull-daily`, `15 11 * * *`) | Applied 2026-11-27; superseded by cadence migration |
 | Seasonal cadence schedule | `supabase/migrations/draft_pull_cadence_20261217.sql` | Applied 2026-12-17 (JEG-1956) |
-| Carries in the projections view (JEG-2329) | `draft_projections_latest` with `rush_att` (`supabase/migrations/draft_projections_carries_20261230.sql`) | **Not applied**: approved by Jeremy 2027-01-01 (JEG-2329); apply after merging the PR |
+| Carries in the projections view (JEG-2329) | `draft_projections_latest` with `rush_att` (`supabase/migrations/draft_projections_carries_20261230.sql`) | Applied 2027-01-01, approved by Jeremy the same day |
 | ADP table and view (JEG-2156) | `supabase/migrations/draft_adp_20261224.sql` (`draft_adp`, `draft_adp_latest`) | Applied 2026-12-24; `draft-pull` v7 deployed the same day |
 | Local runner | `tools/draft_pull.mjs` | Ran once 2026-11-27 |
 | Health check | `tools/draft_pull_health.mjs` | Added 2026-12-17 (JEG-1956) |
