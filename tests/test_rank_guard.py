@@ -214,11 +214,7 @@ class TestEngineKeepsOrderEverySetting(unittest.TestCase):
         from tests.test_published_league_settings_render import _server
         cls.swept, errors = {}, []
         with _server() as url, sync_playwright() as pw:
-            try:
-                browser = pw.chromium.launch(args=_render_env.HERMETIC_ARGS,
-                                             executable_path=_render_env.chromium_executable(pw))
-            except Exception as exc:
-                raise _render_env.unavailable(f"Chromium is not available: {exc}") from exc
+            browser = _render_env.launch_chromium(pw)
             try:
                 for scoring, teams, roster in SWEEP:
                     page = browser.new_page()
@@ -330,11 +326,7 @@ class TestEngineKeepsOrderInTransition(unittest.TestCase):
         cls.lagging = ("cbs", "usatoday")
         cls.swept, cls.states, errors = {}, {}, []
         with W._server(cls.overrides) as url, sync_playwright() as pw:
-            try:
-                browser = pw.chromium.launch(args=_render_env.HERMETIC_ARGS,
-                                             executable_path=_render_env.chromium_executable(pw))
-            except Exception as exc:
-                raise _render_env.unavailable(f"Chromium is not available: {exc}") from exc
+            browser = _render_env.launch_chromium(pw)
             try:
                 for scoring, teams in cls.SETTINGS:
                     page = browser.new_page(viewport={"width": 1440, "height": 1000})

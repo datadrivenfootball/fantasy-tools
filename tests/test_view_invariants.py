@@ -160,20 +160,13 @@ def _sweep(settings, overrides=None, views=("indexed", "vorp", "adj")):
     in verify(), on the read that finished. Once a setting times out twice the page itself is broken, so the settings
     after it get one try."""
     try:
-        from playwright.sync_api import Error as PlaywrightError
         from playwright.sync_api import TimeoutError as PlaywrightTimeout
         from playwright.sync_api import sync_playwright
     except Exception as exc:
         raise _render_env.unavailable(f"Playwright is not available: {exc}") from exc
     out, errors = {"_lagging": {}}, []
     with _server() as url, sync_playwright() as playwright:
-        def launch():
-            return playwright.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_chromium(playwright))
-
-        try:
-            browser, retry = launch(), True
-        except PlaywrightError as exc:
-            raise _render_env.unavailable(f"Chromium is not available: {exc}") from exc
+        browser, retry = _render_env.launch_chromium(playwright, _chromium(playwright)), True
         try:
             for setting in settings:
                 for last in ((False, True) if retry else (True,)):
@@ -183,7 +176,9 @@ def _sweep(settings, overrides=None, views=("indexed", "vorp", "adj")):
                     except PlaywrightTimeout as exc:
                         why = str(exc).splitlines()[0]
                         browser.close()
-                        browser = launch()  # it started once, so a failure here fails the check: never a skip
+                        # It started once, so a failure here fails the check: never a skip.
+                        browser = playwright.chromium.launch(args=_render_env.HERMETIC_ARGS,
+                                                             executable_path=_chromium(playwright))
                         if last:
                             retry, got = False, {"_lagging": {}}
                             errors.append(f"{_label(*setting)}: timed out: {why}")
@@ -330,6 +325,13 @@ class ViewInvariants(unittest.TestCase):
         self.assertEqual(swept["_errors"], ["script error 1", "script error 2", f"{a}: timed out: {stall}",
                                             "script error 3", f"{b}: timed out: {stall}"])
         self.assertEqual((len(browsers), len({id(x) for x in browsers}), c in swept), (4, 4, True))
+
+    def test_only_a_timeout_is_read_again(self):
+        from playwright.sync_api import Error as PlaywrightError
+        with mock.patch(f"{__name__}._read_setting", side_effect=PlaywrightError("page crashed")) as reads:
+            with self.assertRaisesRegex(PlaywrightError, "page crashed"):
+                _sweep(SETTINGS[:1])
+        self.assertEqual(reads.call_count, 1)
 
     def test_a_browser_that_does_not_come_back_fails_and_never_skips(self):
         from playwright.sync_api import BrowserType

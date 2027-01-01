@@ -740,6 +740,9 @@ data-gate:
 	python3 -m unittest tests.test_page_load_no_404
 	python3 -m unittest tests.test_lineup_content_week_advance
 	python3 -m unittest tests.test_week_history.WeekFileSchemaTest tests.test_week_history.DeltaRecomputeTest.test_prior_week_is_engine_math_on_saved_inputs
+# JEG-2314: a browser that does not start stops the publish. On 2026-12-27 it skipped the view check and the site went
+# out unchecked. It stays below the recipe: tests/test_chain_data_gate.py reads the first data-gate line.
+data-gate: export RENDER_TESTS_REQUIRED=1
 
 value-check-compare:
 	python3 pipelines/value_check.py compare --rerun-engine --strict --report output/value-check.json

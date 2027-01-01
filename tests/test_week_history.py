@@ -1022,7 +1022,7 @@ def collect(overrides=None, read=None, prior_only=False):
     no other. prior_only: stop after the prior weeks, for a planted break that
     only those checks look for."""
     try:
-        from playwright.sync_api import Error as PlaywrightError, sync_playwright
+        from playwright.sync_api import sync_playwright
     except Exception as exc:
         raise _render_env.unavailable(f"Playwright is not available: {exc}") from exc
     if not (DIST / "assets" / "history" / "index.json").exists():
@@ -1044,11 +1044,7 @@ def collect(overrides=None, read=None, prior_only=False):
     if not expected:
         failures.append("no published chart has a saved prior week")
     with _server(overrides or {}) as url, sync_playwright() as playwright:
-        exe = _render_env.chromium_executable(playwright)
-        try:
-            browser = playwright.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=exe)
-        except PlaywrightError as exc:
-            raise _render_env.unavailable(f"Chromium is not available: {exc}") from exc
+        browser = _render_env.launch_chromium(playwright)
         try:
             page = browser.new_page(viewport={"width": 1440, "height": 1000})
             # Pin the content-week clock to the fixture's own week so the
