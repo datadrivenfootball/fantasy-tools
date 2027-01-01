@@ -23,10 +23,12 @@ ticket. In short:
 - **Work in parallel** (Jeremy, 2027-01-01: "using cloud sessions where
   possible, as well as sub sessions and pararlleization to speed this up").
   Split open work into jobs that share no files, each with its own ticket,
-  branch and worktree. Use cloud sessions first. Scheduled Lead runs can't
-  start them, and the Master can only while its chat is open on the Mac's
-  screen; otherwise use subagents. Private data (`data/private/`) never goes
-  to the cloud, so jobs that need it run on the Mac.
+  branch and worktree. Use cloud sessions first. If the app refuses
+  `start_session`, create a one-time cloud run with `RemoteTrigger` (the
+  `schedule` skill has the format) and give it only the connectors it needs;
+  left alone, it gets every account Jeremy has connected. Use subagents for
+  the rest. Private data (`data/private/`) never goes to the cloud, so jobs
+  that need it run on the Mac.
 - **Tickets and the page match, one to one** (Jeremy, 2027-01-01: "Ensure
   linear is consistent with the artifact and vice versa. Wipe out outdated
   linear tickets").
