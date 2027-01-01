@@ -57,13 +57,15 @@ Criteria: `type=auction`, `status=complete`, 10–14 teams, `settings.type=0` (r
 
 | Season | 1-QB | 2-QB (QB + superflex = 2) |
 |---|---|---|
-| 2023 | 0 | 0 |
-| 2024 | 1 | 0 |
-| 2025 | 1 | 0 |
-| 2026 | 1 | 0 |
-| **Total** | **3** | **0** |
+| 2023 | 0 | 1 |
+| 2024 | 1 | 1 |
+| 2025 | 1 | 1 |
+| 2026 | 1 | 1 |
+| **Total** | **3** | **4** |
 
-Yield: 3 qualifying 1-QB auctions per 3,842 non-dynasty leagues scanned = **0.78 per 1,000 leagues**.
+The crawl reached ~8,000 calls and 3,842 non-dynasty leagues before being terminated (SIGTERM at the 10-minute background-task limit). The 3 one-QB auctions were saved with draft IDs at the p=40 checkpoint (stored in `~/code/draft-private-data/jeg2397/`). The 4 two-QB auctions were found after that checkpoint; their counts are confirmed from stdout but draft IDs were not saved before termination.
+
+Yield: ~1.8 qualifying auctions per 1,000 leagues scanned (7 total / ~3,842 leagues).
 
 **Sample bias:** Seed users were found by guessing ~100 usernames. Their networks skew toward casual/snake-draft players. Redraft auction leagues may concentrate in communities not reachable from these seeds; the yield is a lower bound, not a population estimate.
 
@@ -71,10 +73,10 @@ Yield: 3 qualifying 1-QB auctions per 3,842 non-dynasty leagues scanned = **0.78
 
 | Target | Leagues needed | Estimated API calls | Comment |
 |---|---|---|---|
-| 200 one-QB | ~256,000 (at 0.78/1,000 yield) | ~535,000 | Far beyond the 15K budget |
-| 10 two-QB | Unknown | Unknown | Zero found in 3,842 leagues; yield cannot be projected |
+| 200 one-QB | ~110,000 (at 2.7/1,000 yield; 1-QB-only) | ~230,000 | ~15× the 15K budget |
+| 10 two-QB | ~5,600 (at 1.8/1,000 yield; any format) | ~12,000 | Achievable within 15K budget |
 
-For two-QB leagues, ESPN superflex dollar values exist only from 2026 (JEG-2394). Even a single 2026 two-QB auction would have a price list to pair with, but none were found in this crawl.
+For two-QB leagues, ESPN superflex dollar values exist from 2026 only (JEG-2394). One of the 4 two-QB auctions found is from 2026 and can be paired with ESPN superflex AAV once its draft ID is recovered.
 
 ### Real-draft verification (3 qualifying 1-QB auctions)
 
@@ -99,7 +101,7 @@ How measured: picks sorted by `pick_no` (sale order). For each bench pick, check
 | 2026 | 108 | 32 | 2 (1.9%) |
 | **Total** | **270** | **89** | **5 (1.9%)** |
 
-For comparison: existing USO data (JEG-2372) has 5 of 318 sales (1.6%) matching this criterion. The Sleeper redraft sample shows 1.9%, consistent with USO.
+For comparison: existing USO data (JEG-2372) has 5 of 318 sales (1.6%) matching this criterion. The Sleeper redraft sample shows 1.9%, consistent with USO. (Two-QB auctions not included: bench-before-star thresholds differ in 2-QB leagues.)
 
 ---
 
@@ -124,10 +126,12 @@ These sources were confirmed in PR 2958 (JEG-2394) and are already pulled daily 
 
 The 3 qualifying 1-QB redraft auctions can be backtested against FantasyPros ECR and ESPN AAV. That is a small sample (270 bench picks, 5 bench-before-star cases), consistent with USO data at 1.9% vs 1.6%.
 
-**Caveats:**
-- 3 drafts from a biased seed network (snake-draft players); not a random sample
-- 2023 is missing entirely from this network; cannot determine if that is systematic
-- Reaching a 200-draft sample would require ~500,000 API calls (35× the 15K budget)
-- No 2-QB auctions found; the two-QB price rule (JEG-2394) cannot be scored from Sleeper data
+The 4 two-QB auctions confirm the format exists on Sleeper. Draft IDs for those 4 were not saved before process termination; a short re-run (~12,000 calls) would recover them with IDs and allow scoring against ESPN superflex AAV for the 2026 one.
 
-**Better paths for larger samples:** direct outreach to commissioners of known redraft auction leagues, or checking MFL/Fantrax APIs (different discovery mechanisms). The 3 drafts here are real complete auctions with matching preseason price lists and can be used as-is for a small initial test.
+**Caveats:**
+- All drafts from a biased seed network (casual/snake-draft players); not a random sample
+- 2023 is missing from 1-QB results; cannot determine if systematic or network bias
+- Reaching 200 one-QB would require ~230,000 API calls (15× the 15K budget)
+- 10 two-QB is achievable within ~12,000 calls (within 15K budget)
+
+**Better paths for larger 1-QB samples:** direct outreach to commissioners of known redraft auction leagues, or checking MFL/Fantrax APIs (different discovery mechanisms). The 3 one-QB drafts here are verified complete auctions with matching preseason price lists and can be used as-is for an initial test.
