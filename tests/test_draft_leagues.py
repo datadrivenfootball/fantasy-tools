@@ -1,4 +1,4 @@
-"""Your leagues on the draft page (JEG-2283): app/draft/index.html in headless Chromium.
+"""Your leagues on the draft page (JEG-2283, Google and Apple JEG-2393): app/draft/index.html in headless Chromium.
 
 The account server is a fake behind Playwright routes: it keeps rows by owner, raises the version on every update and
 matches on it, like the table does (tests/test_draft_account.py checks the real policies on Postgres). Nothing here
@@ -6,6 +6,8 @@ reaches Supabase, and every address is at example.com.
 
 1. Signed out: the page of before. No request, nothing new in storage, the same link and saved draft.
 2. The sign-in link: tokens leave the address, #s= stays, another browser asks first, failures are said plainly.
+   Google and Apple: shown only when the project has them on, the code works in the tab that asked and once, the draft
+   comes back, cancelling and other people's returns change nothing.
 3. A draft made before signing in is offered, never dropped.
 4. Leagues: new, open, duplicate, delete with Enter, undo.
 5. Nothing is overwritten: two devices, two tabs, a link, another account, signed out, offline, expired, deleted elsewhere,
@@ -14,7 +16,9 @@ reaches Supabase, and every address is at example.com.
 """
 from __future__ import annotations
 
+import base64
 import copy
+import hashlib
 import json
 import re
 import unittest
@@ -43,6 +47,9 @@ class Server:
         self.down = False       # no answer at all
         self.fail = {}          # (method, path end) -> (status, body), until removed
         self.injury = []       # the public injury history (JEG-2342): on every page, never an account call
+        self.on = {"google": True, "email": True, "apple": False}  # /auth/v1/settings, which is public
+        self.challenges = {}    # code -> (S256 challenge, email)
+        self.back = None        # challenge -> the address Google's page goes to next; None: it stays there
         self.held = None        # a list: answers to a save or an add wait there until released
 
     def user(self, email):
@@ -57,6 +64,23 @@ class Server:
     def hash(self, email):
         t = self.issue(email)
         return f"#access_token={t['access_token']}&expires_in=3600&refresh_token={t['refresh_token']}&token_type=bearer&type=magiclink"
+
+    def code(self, challenge, email):
+        """What Supabase sends back after Google: a code tied to the challenge it was asked with."""
+        self.n += 1
+        code = str(uuid.UUID(int=9000 + self.n))
+        self.challenges[code] = (challenge, email)
+        return code
+
+    def exchange(self, body):
+        challenge, email = self.challenges.get(body["auth_code"], (None, None))
+        if not email:
+            return 404, {"code": 404, "error_code": "flow_state_not_found"}
+        sent = base64.urlsafe_b64encode(hashlib.sha256(body["code_verifier"].encode()).digest()).decode().rstrip("=")
+        if sent != challenge:
+            return 400, {"code": 400, "error_code": "bad_code_verifier"}
+        del self.challenges[body["auth_code"]]
+        return 200, {**self.issue(email), "user": {"id": self.user(email), "email": email}, "provider_token": "PROVIDERSECRET1", "provider_refresh_token": "PROVIDERSECRET2"}
 
     def expire(self):
         self.tokens = {}
@@ -90,6 +114,10 @@ class Server:
             return 200, {}
         if u.path == "/auth/v1/logout":
             return 204, None
+        if u.path == "/auth/v1/settings":
+            return 200, {"external": self.on, "disable_signup": False}
+        if u.path == "/auth/v1/token" and q["grant_type"] == "pkce":
+            return self.exchange(body)
         if u.path == "/auth/v1/token":
             email = self.tokens.pop(body["refresh_token"], None)
             return (200, self.issue(email)) if email else (400, {"error_code": "refresh_token_not_found"})
@@ -123,6 +151,9 @@ class Server:
         self.calls.append({"method": rq.method, "url": rq.url, "body": body})
         if self.down:
             return route.abort()
+        if urlparse(rq.url).path == "/auth/v1/authorize":  # the page itself goes there
+            to = self.back and self.back(parse_qs(urlparse(rq.url).query)["code_challenge"][0])
+            return route.fulfill(status=200, content_type="text/html", body=f"<title>Google</title><script>{'location.replace(' + json.dumps(to) + ')' if to else ''}</script>")
         status, out = self.answer(rq.method, rq.url, rq.headers, body)
         send = lambda: route.fulfill(status=status, headers={"access-control-allow-origin": "*"}, content_type="application/json", body="" if out is None else json.dumps(out))
         if self.held is not None and rq.method in ("PATCH", "POST") and "draft_leagues" in rq.url:
@@ -182,6 +213,25 @@ class Leagues(board.SnakeBoardPage):
         if open_:
             self.open_league(page, open_)
         return page
+
+    def open_sign_in(self, page):
+        page.click("nav [data-view=setup]")
+        page.wait_for_selector("#lg-sign-in, #lg-email")
+        if page.locator("#lg-sign-in").count():
+            page.click("#lg-sign-in")
+        page.wait_for_selector("#lg-email")
+
+    def with_google(self, page, query=None, email=ME):
+        """Google's page opens in this tab and comes straight back. query: what comes back instead of a code."""
+        here = self.base.rstrip("/") + "/" + PAGE
+        self.server.back = lambda ch: here + "?" + (query or "code=" + self.server.code(ch, email))
+        self.open_sign_in(page)
+        page.click("#lg-google")
+        page.wait_for_url(lambda u: "supabase" not in u and "code=" not in u and "error" not in u)
+        page.wait_for_function(board.READY)
+
+    def exchanges(self):
+        return [c for c in self.server.calls if "grant_type=pkce" in c["url"]]
 
     def idle(self, page):
         page.wait_for_function("() => !document.querySelector('#leagues-card [aria-disabled]') && !/Saving|Checking|Loading your leagues/.test(document.querySelector('#leagues-card').innerText)")
@@ -268,11 +318,11 @@ class Leagues(board.SnakeBoardPage):
     def test_link_asked_for_here_signs_in_and_cleans_the_address(self):
         ctx = self.device()
         first = self.tab(ctx, query="?beta=none", stored=state("Home", [sale(0)]))
-        first.click("nav [data-view=setup]")
+        self.open_sign_in(first)
         first.fill("#lg-email", ME)
         first.keyboard.press("Enter")
         self.assertIn(ME, first.inner_text("#lg-sent"))
-        otp = self.server.calls[0]
+        otp = next(c for c in self.server.calls if "/otp" in c["url"])
         self.assertEqual(parse_qs(urlparse(otp["url"]).query)["redirect_to"], ["https://ddf.galleryparkholdings.com/draft/"])
         second = self.tab(ctx, self.server.hash(ME))
         second.wait_for_selector("[data-league=sign-out]")
@@ -302,7 +352,7 @@ class Leagues(board.SnakeBoardPage):
                 self.assertNotIn("access_token", page.url)
                 page.focus(f"[data-league=confirm-{answer}]")
                 page.keyboard.press("Enter")
-                page.wait_for_selector("#lg-email" if answer == "no" else "[data-league=sign-out]")
+                page.wait_for_selector("#lg-sign-in" if answer == "no" else "[data-league=sign-out]")
                 self.assertEqual(self.picks(page), [sale(0)])
         self.assertEqual(self.writes(), [])
 
@@ -339,6 +389,154 @@ class Leagues(board.SnakeBoardPage):
         self.server.down = False
         page.click("[data-league=finish]")
         page.click("[data-league=confirm-yes]")
+        page.wait_for_selector("[data-league=sign-out]")
+
+    def test_only_the_ways_that_are_on_are_shown_and_only_when_asked(self):
+        for on, want in (({"google": True, "apple": False}, ["lg-google"]), ({"google": True, "apple": True}, ["lg-google", "lg-apple"]),
+                         ({"google": False, "apple": False}, []), ({"google": "yes", "apple": None}, [])):
+            with self.subTest(on):
+                self.server = Server()
+                self.server.on = on
+                page = self.tab(self.device())
+                page.click("nav [data-view=setup]")
+                self.assertEqual(self.server.calls, [])
+                page.focus("#lg-sign-in")
+                page.keyboard.press("Enter")
+                page.wait_for_selector("#lg-email")
+                self.assertEqual([c["url"].split("/auth/v1/")[1] for c in self.server.calls], ["settings"])
+                self.assertEqual(page.eval_on_selector_all(".lg-way", "b => b.map(x => x.id)"), want)
+                self.assertEqual(page.evaluate("document.activeElement.id"), (want + ["lg-email"])[0])
+                self.assertEqual(page.evaluate("Object.keys(sessionStorage)"), [])  # nothing kept until one is pressed
+                for i, way in enumerate(want):
+                    self.assertEqual(page.get_by_role("button", name="Continue with " + way[3:].title(), exact=True).count(), 1)
+                    self.assertEqual(page.evaluate("document.activeElement.id"), way)
+                    page.keyboard.press("Tab")
+                self.assertEqual(page.evaluate("document.activeElement.id"), "lg-email")
+                if "lg-apple" in want:
+                    self.assertIn("Share My Email", page.inner_text("#" + page.get_attribute("#lg-apple", "aria-describedby")))
+                    sizes = page.eval_on_selector_all(".lg-way", "b => b.map(x => { const r = x.getBoundingClientRect(); return [r.width, r.height]; })")
+                    self.assertEqual(sizes[0], sizes[1])
+                    self.assertGreaterEqual(sizes[0][1], 44)
+
+    def test_the_email_form_is_there_when_the_ways_cannot_be_read(self):
+        for name in ("down", "error", "odd", "silent"):
+            with self.subTest(name):
+                self.server = Server()
+                self.server.fail = {"error": {("GET", "/settings"): (500, {})}, "odd": {("GET", "/settings"): (200, [])}}.get(name, {})
+                self.server.down = name == "down"
+                ctx = self.device()
+                waiting = []
+                if name == "silent":
+                    ctx.route("**/auth/v1/settings", lambda route: waiting.append(route))  # never answers
+                page = self.tab(ctx)
+                self.open_sign_in(page)
+                self.assertEqual(page.locator(".lg-way, #lg-sign-error").count(), 0)
+                for route in waiting:
+                    route.abort()
+                if name != "silent":
+                    self.server.down = False
+                    page.fill("#lg-email", ME)
+                    page.keyboard.press("Enter")
+                    page.wait_for_selector("#lg-sent")
+
+    def test_google_signs_in_and_brings_the_open_draft_back(self):
+        ctx = self.device()
+        page = self.tab(ctx, query="?beta=none", stored=state("Home", [sale(0)]))
+        self.sell(page, 1)
+        self.open_sign_in(page)
+        page.click("#lg-google")
+        page.wait_for_function("document.title === 'Google'")
+        # Another tab leaves a different draft in this browser meanwhile.
+        other = ctx.new_page()
+        other.goto(self.base.rstrip("/") + "/tests/draft_app_fixture.py")
+        other.evaluate("t => localStorage.setItem('ddf:draft', t)", self.token(state("Other", [sale(7)])))
+        challenge = parse_qs(urlparse(page.url).query)["code_challenge"][0]
+        page.goto(self.base.rstrip("/") + "/" + PAGE + "?code=" + self.server.code(challenge, ME))
+        page.wait_for_function(board.READY)
+        page.wait_for_selector("[data-league=sign-out]")
+        self.idle(page)
+        self.assertEqual((self.name(page), self.picks(page)), ("Home", [sale(0), sale(1)]))
+        self.assertRegex(page.url, r"\?beta=none#s=[\w-]+\+[\w-]{2}$")
+        self.assertIn("Signed in as " + ME, self.card(page))
+        self.assertEqual(page.locator("#lg-confirm").count(), 0)
+        asked = parse_qs(urlparse(next(c["url"] for c in self.server.calls if "/authorize" in c["url"])).query)
+        self.assertEqual((asked["provider"], asked["redirect_to"], asked["code_challenge_method"]), (["google"], ["https://ddf.galleryparkholdings.com/draft/"], ["s256"]))
+        verifier = self.exchanges()[0]["body"]["code_verifier"]
+        seen = page.content() + page.url + " ".join(page.logs) + page.evaluate("JSON.stringify([DraftApp.app.state, DraftApp.app.token, history.state, sessionStorage])") + " ".join(c["url"] for c in self.server.calls)
+        self.assertIsNone(TOKEN.search(seen))
+        self.assertNotIn(verifier, seen)
+        self.assertNotIn("PROVIDERSECRET", seen + page.evaluate("JSON.stringify(localStorage)"))
+        # The sign-in is spent: loading or going back asks for nothing again.
+        page.reload()
+        page.wait_for_function(board.READY)
+        page.click("nav [data-view=setup]")
+        page.wait_for_selector("[data-league=sign-out]")
+        self.assertEqual(len(self.exchanges()), 1)
+        self.assertEqual(self.picks(page), [sale(0), sale(1)])
+
+    def test_google_from_a_signed_out_league_saves_its_changes(self):
+        row = self.server.add(ME, "Home")
+        page = self.signed_in(open_="Home")
+        self.server.expire()
+        self.sell(page, 0)
+        page.wait_for_selector("#lg-sign-in")
+        self.with_google(page)
+        page.wait_for_function("document.querySelector('#lg-bar-state').textContent === 'Saved to your account.'")
+        self.assertEqual(row["state"]["picks"], [sale(0)])
+
+    def test_cancelling_and_failing_at_google_change_nothing(self):
+        for query, words in (("error=access_denied&error_description=x#error=access_denied&error_description=x&sb=", "was cancelled"),
+                             ("error=user_cancelled_authorize#error=user_cancelled_authorize&sb=", "was cancelled"),
+                             ("error=access_denied&error_code=signup_disabled&error_description=%3Cimg%20src=x%3E#error=access_denied&error_code=signup_disabled&sb=", "did not work"),
+                             ("error=server_error&error_code=unexpected_failure#error=server_error&sb=", "did not work")):
+            with self.subTest(query):
+                page = self.tab(self.device(), stored=state("Home", [sale(0)]))
+                self.with_google(page, query)
+                page.wait_for_selector("#lg-google")
+                self.assertIn(words, page.inner_text("#lg-sign-error"))
+                self.assertEqual(self.picks(page), [sale(0)])
+                self.assertEqual(page.evaluate("[sessionStorage['ddf:draft:provider'] || null, localStorage['ddf:draft:session'] || null]"), [None, None])
+                self.assertEqual(self.exchanges(), [])
+                self.with_google(page)  # and it can be tried again
+                page.wait_for_selector("[data-league=sign-out]")
+                self.server.challenges, self.server.calls[:] = {}, []
+
+    def test_a_return_this_tab_did_not_start_is_refused(self):
+        """Someone else's code, as a link, in a browser with and without a session, and during a sign-in of its own."""
+        theirs = lambda: "?code=" + self.server.code("X" * 43, OTHER)
+        page = self.tab(self.device(), query=theirs(), stored=state("Home", [sale(0)]))
+        page.wait_for_selector("#lg-sign-error")
+        self.assertIn("not started in this tab", page.inner_text("#lg-sign-error"))
+        self.assertNotIn("code=", page.url)
+        self.assertEqual(self.picks(page), [sale(0)])
+        self.assertEqual(self.exchanges(), [])
+        mine = self.device()
+        self.signed_in(mine)
+        page = self.tab(mine, query=theirs())
+        page.wait_for_selector("#lg-sign-error")
+        self.assertIn("Signed in as " + ME, self.card(page))
+        page = self.tab(self.device())
+        self.with_google(page, theirs()[1:])
+        page.wait_for_selector("#lg-sign-error")
+        self.assertEqual([c["body"]["auth_code"] in self.server.challenges for c in self.exchanges()], [True])  # asked, and refused
+        self.assertIsNone(page.evaluate("localStorage['ddf:draft:session'] || null"))
+
+    def test_back_from_google_and_an_outage_on_the_way_in(self):
+        page = self.tab(self.device(), stored=state("Home", [sale(0)]))
+        self.open_sign_in(page)
+        page.click("#lg-google")
+        page.wait_for_function("document.title === 'Google'")
+        page.go_back()
+        page.wait_for_function(board.READY)
+        page.wait_for_function("!document.querySelector('#leagues-card [aria-disabled]')")
+        self.assertEqual(self.picks(page), [sale(0)])
+        page.reload()
+        page.wait_for_function(board.READY)
+        self.server.fail = {("POST", "/token"): (503, {})}
+        self.with_google(page)
+        page.wait_for_selector("[data-league=finish]")
+        self.server.fail = {}
+        page.click("[data-league=finish]")
         page.wait_for_selector("[data-league=sign-out]")
 
     # -------------------------------------------------------------------- 3
@@ -646,7 +844,7 @@ class Leagues(board.SnakeBoardPage):
         page = self.signed_in(ctx, open_="Home")
         self.server.expire()
         self.sell(page, 0)
-        page.wait_for_selector("#lg-email")
+        page.wait_for_selector("#lg-sign-in")
         self.assertIn("Sign in to save it", self.card(page))
         self.assertIn("Not saved", self.bar(page))
         self.assertEqual(row["state"]["picks"], [])
@@ -662,7 +860,7 @@ class Leagues(board.SnakeBoardPage):
         ctx = self.device()
         page = self.signed_in(ctx, open_="Home")
         page.click("[data-league=sign-out]")
-        page.wait_for_selector("#lg-email")
+        page.wait_for_selector("#lg-sign-in")
         self.sell(page, 9)
         self.assertEqual(row["version"], 1)
         page.close()
@@ -687,7 +885,7 @@ class Leagues(board.SnakeBoardPage):
         self.assertIsNotNone(page.evaluate("localStorage['ddf:draft:session'] || null"))
         page.click("[data-league=sign-out]")
         page.click("[data-league=sign-out-sure]")
-        page.wait_for_selector("#lg-email")
+        page.wait_for_selector("#lg-sign-in")
         self.assertIsNone(page.evaluate("localStorage['ddf:draft:session'] || null"))
         self.assertEqual(self.picks(page), [sale(0)])
         self.assertIn("still saved in this browser", self.card(page))
@@ -1006,6 +1204,9 @@ class Leagues(board.SnakeBoardPage):
             page.click("nav [data-view=setup]")
             check = lambda what: self.assertEqual(page.evaluate(WIDE), [], (width, what)) or self.assertLessEqual(page.evaluate("Math.max(0, document.querySelector('#league-bar').getBoundingClientRect().right - innerWidth)"), 0)
             check("signed out")
+            self.server.on["apple"] = True
+            self.open_sign_in(page)
+            check("ways to sign in")
             page = self.tab(ctx, self.server.hash("w" * 60 + "@example.com"))
             page.wait_for_selector("#lg-confirm")
             check("confirm")
