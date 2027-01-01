@@ -111,23 +111,7 @@ export class Room {
       const top = V[i] ? V[i].mb : 0;
       if ((i < 1 || V.length > i) && top + 1 <= Math.min(b, seat.mb) && top < room) out.q = { c: "v", k: i, at: top + 1 };
     }
-    if (!out.q || out.q.k) out.squeeze = this.squeeze(k, me, r, V);
     return out;
-  }
-  squeeze(k, me, r, V) {
-    const seat = this.teams[me], b = r.buy;
-    let p = Math.min(Math.floor(Math.min(r.mkt, r.plt, V[0] ? V[0].mb : 0) + 1e-6) - 1, seat.mb);
-    const mine = this.role(seat, k, true);
-    if (b < 1 || p <= b || (V[1] ? V[1].mb : 0) + 1 > b || !mine.c) return null;
-    const own = this.own(seat); own[r.pos] = (own[r.pos] || 0) + 1;
-    const rest = this.plan(this.rows(me), own, seat.left).L.filter(q => q.r.k !== k);
-    if (mine.c > 2) {
-      const same = rest.filter(q => q.s === r.pos || (q.s === "FLEX" && FLEX.test(r.pos)));
-      if (same.length) rest.splice(rest.indexOf(same[same.length - 1]), 1);
-    }
-    const cost = rest.reduce((t, q) => t + q.c, 0), spots = this.size - 1 - seat.L.length - rest.length;
-    p = Math.min(p, seat.left - cost - spots);
-    return p <= b ? null : { at: p, who: V[0].id, role: mine };
   }
   own(t) { const o = {}; t.L.forEach(x => { o[x.pos] = (o[x.pos] || 0) + 1; }); return o; }
   rows(me, without) {

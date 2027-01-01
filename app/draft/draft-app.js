@@ -510,7 +510,7 @@
 
   // The auction card, as in the approved mockup (v21): who is up, the answer,
   // two prices on one bar, the rivals on the same dollar scale, what happened.
-  // Only Bid to and Should sell are shown: opening, floor, squeeze and "rivals
+  // Only Bid to and Should sell are shown: opening, floor and "rivals
   // left" prices are untested on real sales, so they stay off the board.
   function blockHtml() {
     if (isSnakeDraft()) return snakeBlockHtml();
