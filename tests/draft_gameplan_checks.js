@@ -188,6 +188,8 @@ const CHECKS = {
     const ask = (slots, edit, extra) => { const { state, model } = setup(slots, [], edit), s = { ...state, ...extra }, f = G.first(s, model);
       assert.deepEqual(G.update(f, s, model), f); assert.deepEqual(G.check(f, s, model), f); return f; };
     assert.deepEqual(ask({ SUPERFLEX: 1 }), { available: false, reason: "superflex" });
+    [2, 3].forEach(QB => assert.deepEqual(ask({ QB }), { available: false, reason: "two_qb" }));
+    assert.equal(G.unavailable(...Object.values(setup({ QB: 1 }))), null);
     assert.deepEqual(ask({}, l => { l.minBid = 2; }), { available: false, reason: "min_bid" });
     assert.deepEqual(ask({}, () => {}, { snake: { draftType: "snake", draftOrder: [], thirdRoundReversal: false } }), { available: false, reason: "snake" });
     const { state, model } = setup(), first = G.first(state, model);
@@ -203,20 +205,13 @@ const CHECKS = {
     assert.deepEqual(d.now.spots.filter(s => s.status === "open").map(s => s.slot), ["QB", "K"]);
   },
 
-  // Two QB spots and two QBs left, each affordable alone but not both: one spot stays open at $1.
+  // When no plan fits, the planner hands back one that costs too much: the dearest spots stay open at $1.
   tooDearTogether() {
-    const { state, model } = setup({ QB: 2, BN: 5 }), first = G.first(state, model), real = P.bestPlan, at = p => model.order.filter(k => model.pos[k] === p), qbs = at("QB");
-    const mine = at("RB").slice(0, 5).concat(at("WR").slice(0, 5), at("TE")[0]);
-    let stuck = 0;
-    [6, 7, 8, 9].forEach(left => qbs.slice(0, 8).forEach((q, i) => {
-      let s = state, fits = true, u; mine.forEach((k, j) => { s = sell(s, k, 0, j ? 1 : 190 - left); });
-      qbs.filter((k, j) => j !== i && j !== i + 1).forEach((k, j) => { s = sell(s, k, 1 + j % 11, 1); });
-      P.bestPlan = (...x) => { const r = real(...x); fits = r.fits; return r; };
-      try { u = G.update(first, s, model); } finally { P.bestPlan = real; }
-      valid(u.now, s, model);
-      if (!fits) { stuck += 1; assert(u.now.spots.some(x => x.slot === "QB" && x.status === "open")); }
-    }));
-    assert(stuck > 0, "no case was too dear");
+    const { state, model } = setup(), fine = G.first(state, model), real = P.bestPlan;
+    let cut; P.bestPlan = (pool, open, budget, ...x) => ({ ...real({ ...pool, val: pool.cost }, open, 9999, ...x), fits: false, value: -1e6 });
+    try { cut = G.first(state, model); } finally { P.bestPlan = real; }
+    valid(cut, state, model);
+    assert(fine.spots.every(x => x.status === "target")); assert(cut.spots.some(x => x.status === "open"));
   },
 
   keptKicker() {

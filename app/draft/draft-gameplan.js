@@ -30,6 +30,9 @@ const none = reason => ({ available: false, reason });
 // Why there is no plan for this league, or null.
 function unavailable(state, model) {
   if (state.snake) return "snake";
+  // Should sell comes from one-QB drafts, so with two it prices QBs far too low
+  // and everyone else past our limit (learnings, JEG-2303).
+  if (model.league.slots.QB >= 2) return "two_qb";
   if (P.covers(model.league, "RB")) return null;
   if (model.league.slots.SUPERFLEX > 0) return "superflex";
   return E.leagueShape(model.league).minBid !== 1 ? "min_bid" : "not_covered";

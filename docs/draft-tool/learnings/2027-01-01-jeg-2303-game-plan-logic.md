@@ -14,7 +14,18 @@
 
   With two QBs our prices rise for QBs and fall for everyone else, while consensus and ESPN prices come from one-QB drafts. So almost every
   RB and WR should sell past our limit, and the plan is five QBs and $1 players. The rule isn't the real fault: Should sell is not right for
-  two-QB rooms. The planner covers two-QB leagues today, so this module does too, until someone decides otherwise.
+  two-QB rooms. **So the Game plan is off for leagues that start two or more QBs** (`two_qb`, 2027-01-01). Turn it back on once those prices are
+  fixed, and rerun this table. The RB/WR and WR/TE league without a FLEX loses $13 of value to the rule and stays on.
+- **The planner number on the card has the same fault in a two-QB league, and is still shown** (12 teams, start of the draft, same bundle).
+  It assumes rivals leave good QBs at $5 to $15, so it says to stop far below Bid to on all of the top 24 QBs ($32 below on average, against $3
+  with one QB). On RBs it flips from $13 below Bid to on average to $8 above.
+
+  | Player | One QB: planner / Bid to | Two QBs: planner / Bid to | Should sell, both |
+  | --- | --- | --- | --- |
+  | Joe Burrow | $11 / $13 | $11 / $45 | $14 |
+  | Patrick Mahomes | $3 / $8 | $3 / $41 | $5 |
+  | Baker Mayfield | $0 / $3 | $0 / $36 | $1 |
+  | Jahmyr Gibbs | $67 / $70 | $66 / $42 | $60 |
 - **The tab's price is not the planner's price.** The card's planner number uses the cost to beat the best rival, with room heat. The tab uses Should
   sell, or its dollars would not match the board or add up to the money left. Same picker, different cost.
 - **Say "takes over for" from the spot, not from a list of lost targets.** The mockup matched new targets to lost ones in order, so a $7 bench

@@ -703,7 +703,7 @@ data and remembers nothing, so an undo is just the earlier state.
 | `first(state, model, opts)` | The plan before the draft, keepers in. The same at any point of the draft |
 | `update(first, state, model, opts)` | The plan now with every spot, what each target became, money by position, lean into / ease off, groups, new and dropped targets |
 | `check(first, state, model)` | A mock against its plan: targets landed, miss on expected price, roster value. Plain data to save |
-| `unavailable(state, model)` | `snake`, `superflex`, `min_bid`, `not_covered`, or null. The others return `{available: false, reason}`; a team with under $1 a spot gives `no_money` |
+| `unavailable(state, model)` | `snake`, `two_qb`, `superflex`, `min_bid`, `not_covered`, or null. The others return `{available: false, reason}`; a team with under $1 a spot gives `no_money` |
 
 - **The picker is the roster planner's** (`DraftPlan.bestPlan`, `BENCH`), with two
   inputs of its own. A player costs his Should sell, not the planner's cost to
@@ -720,8 +720,10 @@ data and remembers nothing, so an undo is just the earlier state.
   not on that side.
 - **`opts.tendencyFor`** is the room heat the page gives Should sell when past
   auctions are loaded. `first` needs the heat before the first sale.
-- **Two-QB leagues get a poor plan** (see the
-  [learnings](learnings/2027-01-01-jeg-2303-game-plan-logic.md)).
+- **Off for leagues that start two or more QBs** (`two_qb`). Should sell comes from
+  one-QB drafts, so a 12-team plan took five QBs and left $92 unspent. Revisit
+  once those prices are fixed: numbers in the
+  [learnings](learnings/2027-01-01-jeg-2303-game-plan-logic.md).
 
 Whether following it beats sticking with the first plan is untested:
 [test plan](learnings/2027-01-01-jeg-2303-game-plan-test-plan.md).
