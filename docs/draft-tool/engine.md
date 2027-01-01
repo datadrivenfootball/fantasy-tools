@@ -932,9 +932,9 @@ as N2; Tier cliff skips a player the room would sell below our buy limit + $1
 
 ## No rival left (JEG-2400)
 
-`DraftEngine.noRivalLeft(teams, meId, league)` returns `{ winningPrice, ableCount }` or `null` when `meId` is null. An *able rival* has `openCount(t.open) > 0` (any slot including K and DST) and `maxBid(t, league) >= minBid`. The winning price is the richest able rival's max bid, or `minBid` ($1) when none are able. At a tie the first bidder holds him, so the winning price equals the rival's max bid (not +1). IR slots are excluded by `openCount`.
+`DraftEngine.noRivalLeft(teams, meId, league)` returns `{ winningPrice, ableCount }` or `null` when `meId` is null. An *able rival* has `openCount(t.open) > 0` (any slot including K and DST) and `maxBid(t, league) >= minBid`. The winning price = richest able rival's max bid + minBid (the minimum step above him); `minBid` when no able rival exists. A rival can bid his full max bid before us, so we must exceed it by one step — matching the Endgame (i): "Open $1 above the best of them." IR slots are excluded by `openCount`.
 
-The player card shows the "No rival left" line when: `winningPrice <= buyLimit`, `canRoster(me, pos)` is true, and `myMaxBid >= winningPrice`. It is suppressed for snake drafts, when the nominated player is unsold but we have no seat, and when opponents are off.
+The player card shows the "No rival left" line when: `winningPrice <= buyLimit`, `canRoster(me, pos)` is true, and `myMaxBid >= winningPrice`. Suppressed for snake drafts. Does not require the opponent model.
 
 **Mock auction.** `tests/test_draft_nominations.py` runs a whole auction in
 the USO XVIII room (12 teams, $200, its nomination order and the order its

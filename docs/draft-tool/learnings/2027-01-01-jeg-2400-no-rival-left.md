@@ -12,9 +12,9 @@ A "No rival left" line on the auction player card. It shows only when no other t
 
 The backtest (JEG-2372) found two misses where a player went to a team with only a kicker or defense slot left. The engine's `canRoster(t, pos)` check excludes these teams (K/DST slots don't fit a RB, so `needFactor` = 0). Counting any open slot via `openCount(t.open) > 0` — regardless of position — fixes the backtest misses. The condition is stricter, so the line shows less often, but it is correct when it does show.
 
-## Tie rule
+## Price rule
 
-The existing rivals picture shows "No rival can go past your $X" when no rival's max bid exceeds the buyLimit (strictly greater). This page already treats ties as belonging to the first bidder. The winning price for "No rival left" equals the richest able rival's max bid, not that value plus one.
+The winning price = richest able rival's max bid + minBid ($1 default). A rival can bid his full max bid before we do, so we must exceed it by the minimum step to be certain we win. This matches the Endgame (i): "Open $1 above the best of them." When no able rival exists, the price = minBid.
 
 ## Implementation notes
 

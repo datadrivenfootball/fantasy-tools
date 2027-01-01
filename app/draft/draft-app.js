@@ -610,23 +610,6 @@
   // The roster planner's number, beside Bid to (JEG-2288; Jeremy, 2027-01-01:
   // "A"). Shown only: no limit, verdict or nomination reads it. It takes longer
   // than the rest of the card, so it is worked out after the card is drawn.
-  // JEG-2400: show when no rival has both a roster slot (any slot) and the
-  // money to top buyLimit. Hidden when the player is unaffordable, our roster
-  // is full, rivals are off, or the price would exceed Bid to.
-  function noRivalLeftHtml(buyLimit, myMaxBid) {
-    if (!E() || app.state.me == null || !opponentsOn()) return "";
-    var s = app.state, league = s.league, teams = app.calc.derived.teams;
-    var r = E().noRivalLeft(teams, s.me, league);
-    if (!r) return "";
-    var p = r.winningPrice;
-    var me = teams[s.me];
-    var pos = app.model && app.model.pos && app.sel && app.model.pos[app.sel];
-    if (!me || myMaxBid < p || p > buyLimit || !E().canRoster(me, pos)) return "";
-    var msg = r.ableCount === 0
-      ? "No rival left: $" + p + " wins him. No other team has an open spot to bid on him."
-      : "No rival left: $" + p + " wins him. No other team has the money to top it.";
-    return '<p class="cn" id="no-rival">' + msg + " " + root.DraftCard.iBtn("no-rival-left") + "</p>";
-  }
   function planLineHtml() {
     var Pl = root.DraftPlan;
     if (!Pl || !opponentsOn() || !Pl.covers(app.model.league, app.model.pos[app.sel])) return "";
@@ -646,6 +629,24 @@
     $("plan-v").innerHTML = planText(value);
   }
   function toastHtml() { return app.toast ? '<p class="note toast" id="toast" role="status">' + esc(app.toast) + "</p>" : ""; }
+  // JEG-2400: certain win — no rival has both an open roster slot (any slot,
+  // K and DST included) and the money to match our bid. Does not need the
+  // opponent model: openCount and maxBid are always available. Shown only when
+  // the price fits our buyLimit and we can roster and afford him.
+  function noRivalLeftHtml(buyLimit, myMaxBid) {
+    if (!E() || app.state.me == null) return "";
+    var s = app.state, league = s.league, teams = app.calc.derived.teams;
+    var r = E().noRivalLeft(teams, s.me, league);
+    if (!r) return "";
+    var p = r.winningPrice;
+    var me = teams[s.me];
+    var pos = app.model && app.model.pos && app.sel && app.model.pos[app.sel];
+    if (!me || myMaxBid < p || p > buyLimit || !E().canRoster(me, pos)) return "";
+    var msg = r.ableCount === 0
+      ? "No rival left: $" + p + " wins him. No other team can bid on him."
+      : "No rival left: $" + p + " wins him. No other team has the money to top it.";
+    return '<p class="cn" id="no-rival">' + msg + " " + root.DraftCard.iBtn("no-rival-left") + "</p>";
+  }
 
   // ---- the two type-to-find fields. The list opens only while its field has focus.
   function buyerName() { return app.buyer == null ? "" : teamLabel(app.buyer); }
