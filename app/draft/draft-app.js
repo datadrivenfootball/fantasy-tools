@@ -587,7 +587,7 @@
     h += DC.priceBarHtml(bar) + planLineHtml() + DC.stepsHtml(bar) +
       (!oppData ? "" : DC.rivalsHtml(bar, oppData.rivals.map(function (rv) {
         return { name: teams.filter(function (t) { return t.id === rv.id; })[0].name, max: rv.maxBid, starts: rv.need >= 1 };
-      })));
+      }))) + noRivalLeftHtml(buyLimit, myMaxBid);
 
     h += '<div class="facts"><span><b>' + esc(p.pos + (p.team ? " " + p.team : "")) + "</b>" + (p.bye ? " \u00b7 bye " + p.bye : "") +
       (tier ? " \u00b7 tier " + tier + " " + iBtn("tier") : "") + "</span>" +
@@ -610,6 +610,23 @@
   // The roster planner's number, beside Bid to (JEG-2288; Jeremy, 2027-01-01:
   // "A"). Shown only: no limit, verdict or nomination reads it. It takes longer
   // than the rest of the card, so it is worked out after the card is drawn.
+  // JEG-2400: show when no rival has both a roster slot (any slot) and the
+  // money to top buyLimit. Hidden when the player is unaffordable, our roster
+  // is full, rivals are off, or the price would exceed Bid to.
+  function noRivalLeftHtml(buyLimit, myMaxBid) {
+    if (!E() || app.state.me == null || !opponentsOn()) return "";
+    var s = app.state, league = s.league, teams = app.calc.derived.teams;
+    var r = E().noRivalLeft(teams, s.me, league);
+    if (!r) return "";
+    var p = r.winningPrice;
+    var me = teams[s.me];
+    var pos = app.model && app.model.pos && app.sel && app.model.pos[app.sel];
+    if (!me || myMaxBid < p || p > buyLimit || !E().canRoster(me, pos)) return "";
+    var msg = r.ableCount === 0
+      ? "No rival left: $" + p + " wins him. No other team has an open spot to bid on him."
+      : "No rival left: $" + p + " wins him. No other team has the money to top it.";
+    return '<p class="cn" id="no-rival">' + msg + " " + root.DraftCard.iBtn("no-rival-left") + "</p>";
+  }
   function planLineHtml() {
     var Pl = root.DraftPlan;
     if (!Pl || !opponentsOn() || !Pl.covers(app.model.league, app.model.pos[app.sel])) return "";
