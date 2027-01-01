@@ -730,6 +730,35 @@ Whether following it beats sticking with the first plan is untested:
 `tests/test_draft_gameplan.py` replays whole mocks and checks the plan before
 every sale.
 
+## Playing a mock auction (JEG-2402, 2027-01-01)
+
+`app/draft/draft-mock-play.js` (`window.DraftMockPlay`) joins the rivals
+(`DraftMock`) to the Game plan (`DraftGamePlan`). **No page loads it yet.**
+
+| Function | What it does |
+| --- | --- |
+| `start(state, model, {seed})` | Makes the first plan, then the room. Returns `{available: false, reason}` where there is no plan (the reasons above) or when keepers leave a team unable to fill its roster (`keepers`) |
+| `next(mock)` | The sale that is up: nominator, the rival's player, our max bid, and whom we can put up on our turn |
+| `step(mock, {key, bid})` | One sale. `bid` is the most we will pay (0 or none: pass) |
+| `undo(mock)` | The mock before the last step |
+| `record(mock, model)` | Plain data: seed, setup, our choices, sales, the first plan and the result |
+| `load(record, model)` | The same mock again, or `bad_record`, `prices_changed`, `replay_differs` |
+| `compare(mock, model)` | `DraftGamePlan.check`, without counting an unpriced player as $0 |
+
+- **The real draft is left alone.** From its state the mock takes the league, our
+  team, the keepers, the value overrides and `ourFactor`. No sale and no past
+  auction goes in, and nothing is written.
+- **Our bid is a limit,** as in `DraftMock.auction`: one most-we-pay per player,
+  and the price is one minimum bid over the next limit.
+- **K and DST** are not auctioned. When the auction ends each open spot is filled
+  at the minimum bid, in seat order, best expert rank first. Nobody can nominate
+  one.
+- **The plan uses no past auctions** unless the caller passes `tendencyFor`.
+- **A saved mock replays from its seed and choices** only while prices, ranks and
+  rival rules are the same. The record itself stays readable when they move.
+- The rivals were tuned on a 12-team, one-QB league. Other shapes run by the
+  same rules but are not calibrated.
+
 ## Worked example (hand-checked; the test matches it to the dollar)
 
 **Pricing.** 2 teams, $10 each, slots RB, WR, BN (3), min $1. Weights a 30,
