@@ -463,7 +463,8 @@ class ValueLogicStates(unittest.TestCase):
                           f"state {state}, source {k}")
             self.assertIn("Every Razzball number counts, even one far below the other projections", card_text,
                           f"state {state}, source {k}")
-            self.assertNotIn("under 60%", card_text, f"state {state}, source {k}")
+            self.assertIn("The final 2026 values are the exception: they were set before this rule", card_text,
+                          f"state {state}, source {k}")
 
     # JEG-2110 Q6: Fixed league pie step mentions DD and the dollar amount.
     @each_state

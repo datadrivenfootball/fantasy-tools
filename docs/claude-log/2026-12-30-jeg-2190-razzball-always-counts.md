@@ -24,3 +24,9 @@ values. Draft PR; it merges only after his yes to the before-and-after list.
   that window is red (checked with the pulse's own stage on fixed inputs) and hides Razzball until the next run.
 - The pulse's star check (`SENTINEL_LOW_RATIO`, 55%) now sees a star Razzball cuts for missed games, and turns
   Razzball red for everyone. Lowest on this build: Josh Allen, 63%.
+
+### Decision, 2026-12-31
+Jeremy: "A", keep the 60% cutoff for the Week 17 final values and always count Razzball from next season. This merges only
+after those values are locked and live. No bake follows it: `players.json` is final, and its held players stay held. Do
+not merge a `bake-players.yml` branch this season either; it skips the lock. The value logic page says the final 2026
+values keep the 60% rule.
