@@ -791,7 +791,10 @@ auction loaded nothing changes (state, link and board are byte-identical;
     auction again to correct them. No real keeper page has been read yet, so
     the platforms' keeper marks and budget column are unconfirmed.
 - **Heat:** this draft's sales against the opponent model's clearing price
-  just before each sale, with no tendency in it (no compounding). Position
+  just before each sale, with no tendency in it (no compounding). Keepers
+  are not sales (JEG-2312; Jeremy, 2026-12-31: "A"): a league rule set the
+  price, so it moves neither the heat nor the settled count (36, or 6 at a
+  position). Their money, roster spots and absence still count. Position
   layer hp = f + (ratio - f) x n / (n + 3); tier layer on top with the
   same weight; clamped to 0.6-1.6. The tier layer reuses the position's
   sales, so one sale in the player's own tier moves his heat a quarter of

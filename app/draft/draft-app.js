@@ -1244,7 +1244,7 @@
     });
     h += "</tbody></table></div>" +
       '<p class="small muted">Paid vs market: what this league paid against this season\'s market at the same position rank. Prior: the same, shrunk toward market while past sales are few (n / (n + 4)). ' +
-      "This draft: what this room has paid against the opponent model's expected price so far, and how many sales. Heat now: the multiplier on the room's expected price for that band (within a band, a player's tier can move it further). " +
+      "This draft: what this room has paid against the opponent model's expected price so far, and how many sales (keepers are not counted). Heat now: the multiplier on the room's expected price for that band (within a band, a player's tier can move it further). " +
       "From history: the share of the heat still coming from past auctions. The board card's league-history note disappears once the draft settles (" + T.SETTLED_TOTAL + " sales, or " + T.SETTLED_AT_POS + " at a position). " +
       "Heat changes only the room's expected price; our prices, Bid to and Push to do not use it.</p>";
     return h + "</div>";

@@ -24,7 +24,8 @@
 //    the room's money like any other keeper's.
 // 3. heat (prototype heat()): this draft's own sales, each against the
 //    room's clearing price from the opponent model just before the sale,
-//    with no tendency in it (so heat never compounds on itself). Position
+//    with no tendency in it (so heat never compounds on itself). Keepers are
+//    not sales: a league rule set the price, not bidding (JEG-2312). Position
 //    layer: hp = prior + (ratio - prior) x n / (n + 3), n = this draft's
 //    sales at the position; tier layer on top: h = hp + (ratioTier - hp) x
 //    nT / (nT + 3); clamped to 0.6-1.6. With no sale yet the heat is the
@@ -318,8 +319,9 @@
   }
 
   // This draft's sales, each against the room's clearing price from the
-  // opponent model just before it, with no tendency in it. core: DraftCore
-  // (derive, engineState). -> {sales: [{key, pos, tier, paid, expected}],
+  // opponent model just before it, with no tendency in it. A keeper is not a
+  // sale, but his money, roster spot and absence count in the sales after him.
+  // core: DraftCore (derive, engineState, isKeeper). -> {sales: [{key, pos, tier, paid, expected}],
   //    count: {pos: n}, total}
   // Each pick's expected price depends only on the picks before it, the
   // league, my team and the model, so a cache keeps the replayed prefix and
@@ -335,7 +337,7 @@
     for (var i = keep; i < state.picks.length; i += 1) {
       var pick = state.picks[i], key = pick[0], p = model.pos[key];
       var step = null;
-      if (SKILL.indexOf(p) !== -1) {
+      if (SKILL.indexOf(p) !== -1 && !core.isKeeper(pick)) {
         var before = { v: 1, league: state.league, me: state.me, picks: state.picks.slice(0, i), overrides: state.overrides, ourFactor: state.ourFactor };
         var es = core.engineState(before, model, core.derive(before, model));
         step = { key: key, pos: p, tier: model.tiers ? model.tiers[key] : null, paid: pick[2], expected: E.opponentModel(es, key, {}).clearing };
@@ -350,8 +352,9 @@
       count[st.pos] += 1; total += 1;
       if (st.expected > 0) sales.push(st);
     });
-    // total: every sale this draft (K/DEF included), for the settled rule.
-    return { sales: sales, count: count, total: state.picks.length, skill: total };
+    // total: every sale this draft (K/DEF included, keepers not), for the settled rule.
+    var sold = state.picks.filter(function (p) { return !core.isKeeper(p); }).length;
+    return { sales: sales, count: count, total: sold, skill: total };
   }
 
   function clamp(h) { return Math.max(HEAT_MIN, Math.min(HEAT_MAX, h)); }
