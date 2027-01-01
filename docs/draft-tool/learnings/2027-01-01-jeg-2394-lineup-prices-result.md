@@ -22,12 +22,12 @@ The tools share one value build. The differences are in what goes into it and wh
 
 Where the same player and league get different answers:
 
-- **Should sell against everything else.** With two QBs, Burrow is $14 in Should sell and $45 in Bid to.
+- **Should sell against everything else.** With two QBs, good QBs are far lower in Should sell than in Bid to.
 - **Charts.** A one-QB chart run through the shared build for two QBs barely moves: FantasyCalc's QB share goes from 8.7% to 10.1%, and its
   own two-QB values say 27.0%. The chart already has one-QB scarcity inside its numbers. It shows wherever a chart has no two-QB
   values: saved past weeks (`get-values/pipeline.ts:355`), and every lineup that differs in some other way, such as three receivers.
-- **Default bench.** The site assumes 7 (`curve-widget.js:117`), the draft tool 6 (`draft-core.js:64`). On ESPN's projections, 12 teams, Gibbs is
-  82.4 with 7 and 85.8 with 6.
+- **Default bench.** The site assumes 7 (`curve-widget.js:117`), the draft tool 6 (`draft-core.js:64`). The same player gets a
+  slightly higher value with 6.
 - **Chance a QB is out.** 12% in the value build's bench rule (`value-model.js:434`), 6% in the snake board.
 - **Seat order.** The value build fills superflex before flex; the lineup pickers fill flex first. They can name different starters when a
   superflex spot would go to an RB or WR. Found by reading, not measured.
@@ -72,25 +72,12 @@ The method overshoots two of the four. On USA Today that is further off than doi
 
 ### Should sell before the first sale, 12 teams, two QBs, half PPR
 
-| | One QB | Two QB, today | Method | List swap | Bid to |
-| --- | --- | --- | --- | --- | --- |
-| Josh Allen | $34 | $34 | $51 | $62 | |
-| Joe Burrow | $14 | $14 | $33 | $52 | $45 |
-| Patrick Mahomes | $5 | $5 | $22 | $25 | $41 |
-| Baker Mayfield | $1 | $1 | $19 | $12 | $36 |
-| Jahmyr Gibbs | $60 | $60 | $43 | $59 | $42 |
-| Justin Jefferson | $51 | $51 | $37 | $38 | $21 |
-| Puka Nacua | $58 | $58 | $42 | $53 | |
-| Trey McBride | $37 | $37 | $27 | $31 | |
-| All players, above $1 | $2,247 | $2,234 | $2,229 | $2,250 | |
-
-Bid to is PR 2958's, which has five of the eight. It needs DDF's projections from Supabase, which this session was not asked to use. Today's
-prices and the swap match PR 2958 for all five.
+Player prices are on JEG-2394, not here: no number is quoted in research until the fix is live and this has been rerun. Today's prices and
+the swap match PR 2958 for all five players it lists. The room's total stays within 1% of today's.
 
 - **One-QB leagues:** Should sell is the same for all 927 players at 8, 10, 12 and 14 teams.
 - **Two receivers** is the lineup the lists are made for, so nothing moves.
-- **Three receivers, 12 teams:** WR money rises from $1,001 to $1,235, RB falls from $910 to $736, QB from $162 to $115, TE from $161 to $146.
-  Gibbs goes from $60 to $51, Allen from $34 to $27, Nacua stays at $58. No list exists to check this against.
+- **Three receivers, 12 teams:** WR money rises from $1,001 to $1,235, RB falls from $910 to $736, QB from $162 to $115, TE from $161 to $146. No list exists to check this against.
 
 ### Why it missed
 
@@ -98,11 +85,11 @@ prices and the swap match PR 2958 for all five.
 
 - **The spread comes from the shared logic.** The top six QBs hold 54% of QB money on ESPN's list and 36% with the method. DDF's own value
   logic, on ESPN's projections with no list involved, also gives 35%. Each QB gains about the same from a second QB spot, so cheap QBs rise
-  too much (Mayfield $0 to $16; ESPN $4) and stars too little (Lamar Jackson $18 to $40; ESPN $58).
+  too much and stars too little.
 - **The list's order is not the problem.** The best-fitting curve that keeps the one-QB list's QB order would miss by $2.7, against $11.6.
 - **The bench is only part of it.** With two QBs the value build pays for 33 QBs in a 10-team league, 20 of them starters. With no bench spots
   the top six rise to 44%, but QBs then come out $5.50 too low on average and the error is no better ($11.7).
-- **RBs and WRs show it too.** The method cuts them all by about a quarter. ESPN keeps its stars at full price (Gibbs $57 on both lists) and
+- **RBs and WRs show it too.** The method cuts them all by about a quarter. ESPN keeps its stars at full price and
   cuts the middle.
 - **ESPN may be the odd one out.** The top six hold 52% at CBS, 41% at FantasyCalc, 34% at USA Today and 26% at FantasyPros.
 

@@ -60,7 +60,7 @@ Burrow, Mahomes, Mayfield, Gibbs, Jefferson, Nacua, McBride); three-receiver lea
 ### What is already known, so this is not a blind check
 
 PR 2958 gives totals and five players from these lists: QBs hold $588 of $2,002 on the superflex list and $112 of $1,997 on the one-QB
-list, and the swap moves Burrow from $14 to $52. I had read those before writing the method. I had not looked at any player's superflex
+list, and shows what the swap does to five players. I had read those before writing the method. I had not looked at any player's superflex
 price in ESPN's file, and had run no version of the method on real lists.
 
 ESPN's list is an editor's view, not auction results. A pass says the method agrees with an editor, not with a room.
