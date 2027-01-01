@@ -50,7 +50,7 @@ const DRY = Number(process.env.DRAFT_SEASON_DRY || 0);
 // that are not in the test, and saves only that the rosters were filled.
 const SMOKE = !!process.env.DRAFT_SEASON_SMOKE;
 const RUNS = path.join(PRIVATE, SMOKE ? "smoke" : DRY ? "dry" : TEST.runs), SELF = new URL(import.meta.url).pathname;
-const CODE = ["tools/draft_season_run.mjs", "tools/draft_season_data.mjs", "tools/draft_season_judge.mjs", "tools/draft_sim.mjs", "tools/draft_planner.mjs",
+const CODE = ["tools/draft_season_run.mjs", "tools/draft_season_data.mjs", "tools/draft_season_judge.mjs", "tools/draft_sim.mjs", "tools/draft_planner.mjs", "app/draft/draft-plan.js",
   "app/draft/draft-engine.js", "app/draft/draft-core.js", "config/lineup_parameters.json", "data/inputs/weekly_projections_sleeper.csv.gz",
   "data/inputs/weekly_actuals_nflverse_2015_2025.csv.gz", "data/inputs/weekly_actuals_2024_2026.csv", "data/inputs/espn_weekly_projections_2026.csv",
   "data/inputs/sleeper_projection_idmap.csv", "data/inputs/nfl_schedule_2015_2025.json"];

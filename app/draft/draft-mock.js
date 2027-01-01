@@ -1,8 +1,8 @@
 // DDF draft tool, simulated rivals for a mock auction (JEG-2365). Pure
 // functions: no DOM, no network, no clock, no unseeded randomness. Runs in the
 // browser (window.DraftMock) and under Node (require). tools/draft_sim.mjs
-// drafts against the same rivals. No page loads this file yet, so it is not in
-// pipelines/build_draft_page.py's PAGE_FILES.
+// drafts against the same rivals. The page loads it for planSlot, which the
+// roster planner (draft-plan.js) shares; there is no mock draft screen yet.
 //
 //   var s = DraftMock.start({league, prices, pos, me, seed, keepers});
 //   while (s.nominator != null) {
