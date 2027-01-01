@@ -205,6 +205,10 @@ class AccentOnlyTieTest(unittest.TestCase):
                 nfl_universe.refused_accent_ties(players, reg))
         self.assertEqual({9011: ""}, clubs)
 
+    def test_a_record_outside_the_skill_positions_needs_no_name(self):
+        players = {"by_sleeper_id": {"1": {"pos": "K"}, "2": {"pos": None}}}
+        self.assertEqual({}, nfl_universe.refused_accent_ties(players, Registry([PENA])))
+
     def test_the_active_flag_follows_the_rows_own_player(self):
         """sync_players_active writes players.active: an inactive row isn't turned on for the
         new player, and the old player's row is still turned off."""

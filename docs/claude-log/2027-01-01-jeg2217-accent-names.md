@@ -39,6 +39,9 @@ Its output did not change, so no saved key changes.
 - `tests.test_jeg2217_accent_names`: 25 pass. The 10 tests of a refused tie fail at 23ca5a8fd (the idmap and club ones because the function they call does not exist there). The test that a name-only feed goes to review fails at 161c7a19c. The two exact-name tests also pass on main's code.
 - Correction, old (23ca5a8fd) against new code on the committed Sleeper base and `players_identity_snapshot.json` (every row taken as active, with and without Sleeper id 13356 on 3224): bake keys, listed clubs, insert plan and active-flag plan are identical, nothing is refused, and 13356 is on 3224.
 - Correction, 17 modules on the insert step, the bake keys, the id index and the name guards: one failure, `test_nfl_universe` `test_universe_count_is_reported` (880 players in the sealed file, 1,000 expected), already on main.
+- Second review finding, fixed: `refused_accent_ties` read the name before skipping records outside QB, RB, WR and TE, and a
+  record there can have no name. It now skips them first. All 55 non-browser test files that use this code, in three runs:
+  822 pass, 5 fail, all on main too (`test_nfl_universe` 1, `test_platform_spellings` 3, `test_static_export` 1).
 - The test modules that touch names, the bake, the savers or SQL files (no browser tests), in one pytest run: 2,240 pass, 21 fail, 1 error. Run one module at a time, 5 failures and 1 error are left, and main's code gives the same ones: `test_nfl_universe` (1), `test_platform_spellings` (3), `test_static_export` (1), `test_jeg1367_api_invoker_migration` (setup error). The other 16, in `test_jeg2258_complete_saves` and `test_jeg2271_save_count`, pass on their own.
 - `tests.test_security_approvals`, `test_supabase_naming`, `test_one_name_resolver`, `test_validate_shards`, `test_registry_runner`: pass.
 - `sync_universe_keys` on a copy in memory: no change today; with 4704 gone it drops only the slug "trebor peña".

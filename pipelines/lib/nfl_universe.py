@@ -263,9 +263,10 @@ def refused_accent_ties(base: dict, registry, id_keys: dict[str, int] | None = N
     claims: dict[int, set[str]] = {}
     ties: dict[str, tuple[list[dict], list[dict]]] = {}
     for sid, entry in (base.get("by_sleeper_id") or {}).items():
-        name, pos = entry["name"], entry.get("pos")
+        pos = entry.get("pos")
         if pos not in UNIVERSE_POSITIONS:
             continue
+        name = entry["name"]
         rows, by_accent = name_rows(name, registry)
         rows = [r for r in rows if r["position"] in UNIVERSE_POSITIONS]
         if by_accent and rows:
