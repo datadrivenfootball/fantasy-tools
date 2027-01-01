@@ -83,5 +83,6 @@ No result changes Bid to. A weight, a threshold or a rule is never changed and r
 ## 6. Before it runs
 
 The harness gets its own small PR: mirror each sale onto a board state (as `tests/test_draft_plan_board.py` does), a test that two arms with the same plan
-draft the same roster, and a review with no arms compared. Speed of one replan is in the JEG-2303 learnings; size the run from that, and start only when the
+draft the same roster, and a review with no arms compared. Speed of one replan is in the
+[JEG-2303 learnings](2027-01-01-jeg-2303-game-plan-logic.md); size the run from that, and start only when the
 Mac's 1-minute load is under 30.
