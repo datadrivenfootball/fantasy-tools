@@ -708,10 +708,13 @@ def update_chain_status(status: dict, report: dict, week: int | None) -> dict:
     detail = dict(status.get("held_detail") or {})
     for root in report.get("disagreeing_sources") or []:
         held.add(root)
-        detail[root] = {"reason": "validation hold: engine and Python reference disagree",
-                        "held_series": derived_series(root),
-                        "sections": report["hold"].get(root, []),
-                        "hold_severity": "amber", "week": week}
+        # JEG-2278: keep the chain hold's detail (stage, detail, etc.) if it already exists,
+        # matching fidelity_hold.py's pattern (PR 2795).
+        detail[root] = dict(detail.get(root) or {
+            "reason": "validation hold: engine and Python reference disagree",
+            "held_series": derived_series(root),
+            "sections": report["hold"].get(root, []),
+            "hold_severity": "amber", "week": week})
     status["held"] = sorted(held)
     status["held_detail"] = detail
     status["value_check"] = {"verdict": report.get("verdict"),

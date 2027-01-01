@@ -1,9 +1,31 @@
 """JEG-1522: terminal reports survive absent jobs and partial step timings."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 from pipelines.chain_run_feedback import report, markdown
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# Stands in for GitHub's CLI, including its refusal to combine --slurp with --jq.
+FAKE_GH = '''
+import json, os, sys
+args = sys.argv[1:]
+if '--slurp' in args and ('--jq' in args or '-q' in args):
+    sys.exit('the `--slurp` option is not supported with `--jq` or `--template`')
+jobs = any('/jobs?' in a for a in args)
+if os.environ.get('FAIL') == ('jobs' if jobs else 'run'):
+    sys.exit('HTTP 502')
+job = lambda name: dict(name=name, conclusion='success', steps=[])
+print(json.dumps([dict(jobs=[job('rebuild')]), dict(jobs=[job('second page')])] if jobs else
+                 dict(id=42, run_attempt=2, head_sha='exact-head', status='completed',
+                      conclusion='success', created_at='2026-11-05T00:00:00Z')))
+'''
 
 
 class FeedbackTest(unittest.TestCase):
@@ -54,3 +76,42 @@ class FeedbackTest(unittest.TestCase):
         self.assertIn('github.event.repository.default_branch', workflow)
         self.assertIn('/attempts/$RUN_ATTEMPT/jobs?per_page=100', workflow)
         self.assertNotIn('secrets.', workflow)
+
+    def run_step(self, fail=''):
+        """Run the workflow's own shell step with a stand-in `gh`."""
+        workflow = (ROOT / '.github/workflows/chain-run-feedback.yml').read_text()
+        step = workflow.split('- name: Attribute completed run latency')[1].split('      - uses:')[0]
+        self.assertIn('shell: bash', step)
+        script = textwrap.dedent(step.split('run: |\n')[1])
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            for name, body in (('gh', FAKE_GH), ('python3', None)):
+                exe = tmp / 'bin' / name
+                exe.parent.mkdir(exist_ok=True)
+                if body is None:
+                    exe.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+                else:
+                    exe.write_text(f'#!{sys.executable}\n{body}')
+                exe.chmod(0o755)
+            env = dict(os.environ, PATH=f"{tmp / 'bin'}{os.pathsep}{os.environ['PATH']}", FAIL=fail,
+                       PYTHONPATH=str(ROOT), GITHUB_REPOSITORY='o/r', RUN_ID='42', RUN_ATTEMPT='2',
+                       GITHUB_STEP_SUMMARY=str(tmp / 'summary.md'))
+            # The flags GitHub uses for `shell: bash`.
+            done = subprocess.run(['bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c', script],
+                                  cwd=tmp, env=env, capture_output=True, text=True)
+            out = tmp / 'output/chain-run-feedback.json'
+            return done, json.loads(out.read_text()) if out.exists() else None
+
+    @unittest.skipUnless(shutil.which('jq'), 'jq is not installed')
+    def test_the_step_runs_and_reads_every_page_of_jobs(self):
+        done, data = self.run_step()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual([j['name'] for j in data['jobs']], ['rebuild', 'second page'])
+
+    @unittest.skipUnless(shutil.which('jq'), 'jq is not installed')
+    def test_the_step_fails_when_github_cannot_be_read(self):
+        for call in ('run', 'jobs'):
+            with self.subTest(call):
+                done, data = self.run_step(fail=call)
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIsNone(data)

@@ -55,6 +55,13 @@ IMPUTE_MIN_FIT = 3
 ESTIMATE_FIT_N = 10
 DEFAULT_BENCH_SHARE = 0.15
 PIE_PER_STARTING_SLOT = 28.0
+# The pie's total basis (JEG-1745): "per_team" = budget_per_team x T, the
+# default since Jeremy, 2026-12-09 ("in a 12 team league, the whole pie is
+# 12 x 200"); "per_slot_28" = the old OC-1 total, 28 x T x starting slots.
+PIE_BASIS_PER_SLOT = "per_slot_28"
+PIE_BASIS_PER_TEAM = "per_team"
+DEFAULT_PIE_BASIS = PIE_BASIS_PER_TEAM
+BUDGET_PER_TEAM = 200.0
 
 PROJECTION = "projection"
 CHART = "chart"
@@ -94,6 +101,9 @@ class Setting:
     # "charts" = over the charts in I, no JEG-1366 rule, and the projections
     # priced on their own split over the projections in I.
     ddf_split: str = "charts"   # JEG-1569 flip (Jeremy's go: "Flip all now.", 2026-11-09 CT; "Flip now", 2026-11-11)
+    # JEG-1745: the pie's total basis; default $200 per team.
+    pie_basis: str = DEFAULT_PIE_BASIS
+    budget_per_team: float = BUDGET_PER_TEAM
 
     @classmethod
     def from_fixture(cls, s: dict) -> "Setting":
@@ -108,14 +118,21 @@ class Setting:
                                     if s.get("league_rostered") is not None else None),
                    bench_level=s.get("bench_level") or "ddf",
                    league_reserve=tuple(s.get("league_reserve") or ()),
-                   seat_sigma=s.get("seat_sigma"))
+                   seat_sigma=s.get("seat_sigma"),
+                   pie_basis=s.get("pie_basis") or DEFAULT_PIE_BASIS,
+                   budget_per_team=float(BUDGET_PER_TEAM if s.get("budget_per_team") is None
+                                         else s["budget_per_team"]))
 
     def starting_slots_per_team(self) -> int:
         return sum(int(self.slots.get(p, 0)) for p in POSITIONS) + self.flex + self.superflex
 
     def pie(self) -> float:
-        """VP-5.1 (OC-1): 28 per starting slot."""
-        return PIE_PER_STARTING_SLOT * self.teams * self.starting_slots_per_team()
+        """VP-5.1: budget x T (per_team, the default); per_slot_28: 28 per starting slot."""
+        if self.pie_basis == PIE_BASIS_PER_SLOT:
+            return PIE_PER_STARTING_SLOT * self.teams * self.starting_slots_per_team()
+        if self.pie_basis == PIE_BASIS_PER_TEAM:
+            return float(self.budget_per_team) * self.teams
+        raise ValueError(f"unknown pie basis {self.pie_basis!r}")
 
 
 # ---------------------------------------------------------------- helpers
@@ -1113,7 +1130,20 @@ def run_week(setting: Setting, pos_of: dict, sources: dict, included: list,
     else:
         S_raw, B_raw, bs_star, W = ddf_weights(priced, inc, bs, setting.position_shares,
                                                two_qb_native_share(setting.slots, setting.superflex))
-    W_proj = ddf_weights(priced, split_projs, bs, setting.position_shares, False)[3] if split_projs else None
+    W_proj = ddf_weights(priced, split_projs, bs, None, False)[3] if split_projs else None
+    # JEG-1616 (VP-4.6): reader shares scale W_proj by the change made to W
+    # (reader share / W's own share), renormalized to 1.
+    if W_proj is not None and setting.position_shares:
+        W_own = ddf_weights(priced, split_charts, bs, None, False)[3]
+        for p in POSITIONS:
+            own = W_own[f"{p}|starter"] + W_own[f"{p}|bench"]
+            if own > 0 and p in setting.position_shares:
+                change = float(setting.position_shares[p]) / own
+                for r in ("starter", "bench"):
+                    W_proj[f"{p}|{r}"] *= change
+        whole = fsum_in_order(W_proj[g] for g in GROUP_KEYS)
+        if whole > 0:
+            W_proj = {g: W_proj[g] / whole for g in GROUP_KEYS}
     for s in sources:
         adjust_source(priced[s], pie, W_proj if W_proj is not None and family[s] == PROJECTION else W)
 
@@ -1404,15 +1434,24 @@ def _blend_weeks(mix: list, runs: list, m: dict, pos_of: dict) -> dict:
     heavy = max(range(len(mix)), key=lambda j: mix[j][0])
     alloc = mix[heavy][1]
     rows = out["rows"]
-    # A row's estimate and reason labels are the heaviest vertex's, so they
-    # agree with each other (a union could say both "estimated" and "below
-    # rosterable depth" for one source).
+    # A row's estimate and reason labels start as the heaviest vertex's; the
+    # estimates made only at lighter ones are added below.
     for i, r in rows.items():
         hr = runs[heavy]["rows"].get(i)
         if hr is not None:
             for f in ("estimated", "reasons"):
                 if f in hr:
                     r[f] = dict(hr[f]) if isinstance(hr[f], dict) else hr[f]
+    # JEG-2143: a player one chart estimates only at a lighter vertex has part of
+    # that estimate in his blended value, so his row is marked too, with the label
+    # of the heaviest vertex that estimated him; the "below rosterable depth"
+    # reason is then no longer true. Labels only: no value is read or written.
+    for j in sorted(range(len(mix)), key=lambda j: (-mix[j][0], j)):
+        for i, r in rows.items():
+            for src, label in ((runs[j]["rows"].get(i) or {}).get("estimated") or {}).items():
+                if src not in r["estimated"]:
+                    r["estimated"][src] = label
+                    (r.get("reasons") or {}).pop(src, None)
     for r in rows.values():
         r.pop("ddf_tier", None)
     assign_tiers(rows, pos_of, alloc, m)

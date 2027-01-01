@@ -8,11 +8,11 @@ const appSource = fs.readFileSync(path.join(__dirname, '../app/draft/draft-app.j
 const start = appSource.indexOf('  function settingSourceTag(');
 const end = appSource.indexOf('  // ----------------------------------------------------------------- render', start);
 assert(start >= 0 && end > start);
-const render = new Function('app', 'C', 'SCORING_FIELDS', 'esc',
+const render = new Function('app', 'C', 'esc', 'Ke', 'Le',
   appSource.slice(start, end) + '\nreturn setupHtml();');
 const draw = league => render(
   {state: core.newState(league), setup: {}, calc: {derived: {teams: []}, board: {maxBids: []}}},
-  core, [['rec', 'Receptions']], String);
+  core, String, {html: () => ''}, {html: () => '', signedIn: () => false}); // the Keepers and Your leagues cards, not under test
 const assertTag = (html, caption, source) =>
   assert(html.includes('<label><span>' + caption + ' <span class="small muted" data-setting-source="'
     + source + '">(' + source + ')</span></span><input'), caption + ': ' + source);
@@ -26,9 +26,9 @@ const espn = leagueReader.parsePaste(fs.readFileSync(path.join(__dirname,
 assert(espn.ok);
 const imported = draw(espn.league);
 assertTag(imported, 'League name', 'imported');
-assertTag(imported, 'Budget per team', 'imported');
-assertTag(imported, 'Minimum bid', 'default');
-assertTag(imported, 'Receptions', 'assumed');
+assertTag(imported, 'Budget', 'imported');
+assertTag(imported, 'Smallest bid', 'default');
+assertTag(imported, 'Catch', 'assumed');
 assertTag(imported, 'WR', 'imported');
 assert(!imported.includes('not in values yet'));
 

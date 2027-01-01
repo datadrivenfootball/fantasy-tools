@@ -740,6 +740,9 @@ data-gate:
 	python3 -m unittest tests.test_page_load_no_404
 	python3 -m unittest tests.test_lineup_content_week_advance
 	python3 -m unittest tests.test_week_history.WeekFileSchemaTest tests.test_week_history.DeltaRecomputeTest.test_prior_week_is_engine_math_on_saved_inputs
+# JEG-2314: a browser that does not start stops the publish. On 2026-12-27 it skipped the view check and the site went
+# out unchecked. It stays below the recipe: tests/test_chain_data_gate.py reads the first data-gate line.
+data-gate: export RENDER_TESTS_REQUIRED=1
 
 value-check-compare:
 	python3 pipelines/value_check.py compare --rerun-engine --strict --report output/value-check.json
@@ -1011,9 +1014,13 @@ test-core:
 # to land at 16.0 / 21.8 / 21.2 / 21.5 / 20.7 before those PRs. Job timeouts raised from 30 to 40 minutes.
 # 2026-11-22: mean tests-only minutes over preview runs 44937904678, 44937945880, 44947279886 were 16.2 / 18.6 / 21.5 / 16.4 / 20.5
 # for shards 1-5 (job = tests + about 5.5 min setup). Moved three modules (about 4.9 min) to land at 17.9 / 18.6 / 18.4 / 19.6 / 18.7.
+# 2026-12-25 (JEG-2226): shard 1 ran into its 45-minute job limit (preview run 51861055120: over 45 / 30 / 24 / 37 / 27 minutes for jobs 1-5).
+# Six registry browser tests, about 10 min, moved to shards 3 and 5 (tests/registry/*.txt). Shard 2 is the shortest on average after that: add new tests there, not to 1.
+# 2026-12-27 (JEG-2116): test_week_history moved from shard 3 to 1. Mean job minutes before it, preview runs 52082640334, 52076578598, 52069584414,
+# 52062499151 and 52045192954: 30.4 / 34.7 / 36.5 / 31.5 / 34.1 for shards 1-5. Add new tests to 4, not to 1.
 test-core-shard-1:
-	# 2026-11-25 rebalance (CI shard 1 hit its job limit): test_main_table_engine_parity, test_week_history and two v2_phone
-	# render modules (about 7 min) moved to shards 4, 3 and 2, leaving room for the league entry tests. test_seeded_hold_build is about 10.5 min alone.
+	# 2026-11-25 rebalance (CI shard 1 hit its job limit): test_main_table_engine_parity, test_week_history (back here since
+	# 2026-12-27) and two v2_phone render modules (about 7 min) moved to shards 4, 3 and 2, leaving room for the league entry tests. test_seeded_hold_build is about 10.5 min alone.
 	python3 -m unittest tests.test_seeded_hold_build
 	python3 -m unittest tests.test_isolate_post_validate
 	python3 -m unittest tests.test_post_validate_workflow_wiring
@@ -1066,6 +1073,8 @@ test-core-shard-1:
 	# Injury flags (Jeremy, 2026-11-22): light (unit map plus two render tests, about 35 s), so in shard 1.
 	python3 -m unittest tests.test_injury_flag
 	python3 -m unittest tests.test_injury_flag_render
+	# 2026-12-27 (JEG-2116): back from shard 3, which took 43.5 of its 45 minutes (preview run 52082640334; this shard took 26.7).
+	python3 -m unittest tests.test_week_history
 	# JEG-1755: new tests for shard 1 go in tests/registry/ with shard: 1.
 	python3 tests/registry/run.py --shard 1
 
@@ -1120,8 +1129,6 @@ test-core-shard-2:
 	python3 tests/registry/run.py --shard 2
 
 test-core-shard-3:
-	# 2026-11-25 rebalance: moved from shard 1 (about 3.6 min).
-	python3 -m unittest tests.test_week_history
 	python3 -m unittest tests.test_promotion_model_parity
 	python3 -m unittest tests.test_ppg_tie_parity
 	python3 -m unittest tests.test_source_curves_distinct

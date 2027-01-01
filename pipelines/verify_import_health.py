@@ -15,7 +15,8 @@ never ecr/vegas; unknown names are a hard error), the gate checks:
     Supabase table's LATEST vintage still matches the manifest, re-queried
     through the same skill path the importer used (sbclient.get_all).
     Tables keep every historical vintage (rows are never deleted); only the
-    newest vintage verifies, older rows are ignored in every check
+    newest vintage of this season (nfl_week.SEASON) verifies, older rows
+    are ignored in every check
     (defect guarded: partial/stale table treated as complete);
   - FRESHNESS on content vintage, never pull time. Week-designated trade
     charts (fantasycalc, usatoday, fantasypros, cbs, cbsros) are fresh iff
@@ -52,10 +53,12 @@ from typing import Any, Callable
 
 # Source-specific publication windows for yellow/red status
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lib import final_week, trade_value_reads  # noqa: E402
 from lib.publication_windows import get_publication_status  # noqa: E402
 # Content-week calendar (flips Tuesday). GAP-WEEK-CALENDARS: never the
 # Thursday-flip ops/watchdog/_common.nfl_week.
-from nfl_week import content_week_or_none, current_nfl_week  # noqa: E402
+import nfl_week as nfl_calendar  # noqa: E402
+from nfl_week import content_week_or_none, current_nfl_week, today_ny  # noqa: E402
 
 # Canonical bake-aware selection pattern (JEG-90): a week may hold multiple
 # immutable bakes; never blend them. Imported, not reimplemented -- single
@@ -94,7 +97,7 @@ RAZZBALL_WARN_DAYS = 6    # 3 <= age_days <= 6 -> warn
 SOURCE_CONFIGS = {
     "fantasycalc": {
         "api_table": "source_trade_values",
-        "params": "?select=player_key,source_content_date,week,created_at,bake_id,position&source=eq.fantasycalc&variant=eq.as_published&qb_slots=eq.1",
+        "params": "?select=player_key,source_content_date,season,week,created_at,bake_id,position&source=eq.fantasycalc&variant=eq.as_published&qb_slots=eq.1",
         "vintage_date_col": "source_content_date",
         # The saver writes only identity-matched rows, but the manifest's
         # review_count is the IMPORTER's: rows it read FROM this table and
@@ -104,13 +107,13 @@ SOURCE_CONFIGS = {
     },
     "usatoday": {
         "api_table": "source_trade_values",
-        "params": "?select=player_key,source_content_date,week,created_at,bake_id,position&source=eq.usatoday&variant=eq.as_published&qb_slots=eq.1",
+        "params": "?select=player_key,source_content_date,season,week,created_at,bake_id,position&source=eq.usatoday&variant=eq.as_published&qb_slots=eq.1",
         "vintage_date_col": "source_content_date",
         "table_holds_review_rows": True,
     },
     "fantasypros": {
         "api_table": "source_trade_values",
-        "params": "?select=player_key,source_content_date,week,created_at,bake_id,position&source=eq.fantasypros&variant=eq.as_published&qb_slots=eq.1",
+        "params": "?select=player_key,source_content_date,season,week,created_at,bake_id,position&source=eq.fantasypros&variant=eq.as_published&qb_slots=eq.1",
         "vintage_date_col": "source_content_date",
         "table_holds_review_rows": True,
     },
@@ -122,7 +125,7 @@ SOURCE_CONFIGS = {
     },
     "cbs": {
         "api_table": "cbs_trade_values",
-        "params": "?select=player_key,source_content_date,week,created_at,bake_id,position&source=eq.cbs&variant=eq.as_published&qb_slots=eq.1",
+        "params": "?select=player_key,source_content_date,season,week,created_at,bake_id,position&source=eq.cbs&variant=eq.as_published&qb_slots=eq.1",
         "vintage_date_col": "source_content_date",
         "table_holds_review_rows": False,
     },
@@ -271,9 +274,12 @@ def check_source(source: str) -> str:
 
 def _default_table_summary(table: str, params: str) -> list[dict[str, Any]]:
     sys.path.insert(0, os.path.expanduser("~/workspace/skills/supabase-football-signal/bin"))
-    from sbclient import get_all  # noqa: E402
+    from sbclient import get, get_all  # noqa: E402
 
-    rows = get_all(table, params=params)
+    if table == trade_value_reads.INDEXED_TABLE and "source=eq.fantasycalc" not in params:
+        rows = trade_value_reads.read_rows(lambda p: get(table, p), params)  # JEG-2047
+    else:  # FantasyCalc is about half of the table: walking it by id throws little away
+        rows = get_all(table, params=params)
     if not isinstance(rows, list):
         raise SystemExit(f"Unexpected Supabase response for {table}: {type(rows)}")
     return [row for row in rows if isinstance(row, dict)]
@@ -458,6 +464,20 @@ def _week_sort_key(week: Any) -> tuple[int, Any]:
         return (0, int(str(week).strip()))
     except (TypeError, ValueError):
         return (1, str(week))
+
+
+def this_season_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The rows of nfl_week.SEASON; all rows while that season has none yet.
+
+    JEG-2259: a week number says nothing across seasons (2026's Week 17 would beat
+    2027's Week 1). The fallback is the import's own (latest_week_param), so both
+    look at the same save before a season's first one. Only the trade charts ask for
+    `season`: the projection tables are ordered by a full date.
+
+    Filtered here, not in the request: with `season=eq.` and order=id the read of a
+    new season's few rows would walk the whole table (JEG-2047).
+    """
+    return [r for r in rows if r.get("season") == nfl_calendar.SEASON] or rows
 
 
 def latest_vintage_rows(
@@ -653,7 +673,10 @@ def verify_source(
     # 4. DB sources: table row count / vintage still matches the manifest -----
     # (All six dashboard sources are DB-backed as of 2026-10-01; cbsros was
     # snapshot-only until its public.cbs_ros_projections table was created.)
-    if source not in SNAPSHOT_ONLY_SOURCES:
+    # JEG-2109: from the season's cutoff on, the build uses the copy the site already has
+    # (lib/final_week.py), so the table's later saves are not compared with them.
+    final = source in final_week.PROJECTIONS and final_week.is_final() and check_date >= today_ny(final_week.cutoff())
+    if source not in SNAPSHOT_ONLY_SOURCES and not final:
         config = SOURCE_CONFIGS[source]
         table_label = f"public.{config['api_table']}"
         try:
@@ -668,7 +691,7 @@ def verify_source(
         # NEVER deleted), but only the newest vintage verifies against the
         # manifest -- older rows are ignored here and in every process.
         try:
-            live_vintage, latest_rows = latest_vintage_rows(rows, date_col=config["vintage_date_col"])
+            live_vintage, latest_rows = latest_vintage_rows(this_season_rows(rows), date_col=config["vintage_date_col"])
         except _NoVintage as exc:
             return fail("TABLE_DRIFT", f"table vintage undeterminable: {exc}")
         except SystemExit as exc:
@@ -758,6 +781,11 @@ def verify_source(
     # so its freshness window is the JEG-307 2d/6d bands driven from the snapshot
     # directory date, not the ESPN daily-live reference rule.
     verified_at = checked_at  # the snapshot landed and verified; record it
+    if final:
+        # The clock stops at the cutoff: a save that was current then stays so, and a source
+        # that had already stopped by then stays flagged.
+        entry["final_week"] = final_week.LAST_COUNTED_WEEK
+        check_date, nfl_week = min(check_date, today_ny(final_week.cutoff())), min(nfl_week, final_week.LAST_COUNTED_WEEK)
     if source == "razzball":
         # JEG-307: Razzball freshness. The DB-backed verification above can pass
         # while the snapshot itself is stale (GAP-024: no CI puller refreshes it).

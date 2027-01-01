@@ -33,6 +33,7 @@ sys.path.insert(0, str(REPO))
 
 from check_rank_guard import check_fixture, count_inversions, native_ranks  # noqa: E402
 from tests import _render_env  # noqa: E402
+from tests._holds import without_holds  # noqa: E402
 from tests._week_view import WEEK_STATE, lagging_week, own_week_reads  # noqa: E402
 
 FIXTURE = REPO / "data" / "fixtures" / "current" / "comparison-sources-data.json"
@@ -213,11 +214,7 @@ class TestEngineKeepsOrderEverySetting(unittest.TestCase):
         from tests.test_published_league_settings_render import _server
         cls.swept, errors = {}, []
         with _server() as url, sync_playwright() as pw:
-            try:
-                browser = pw.chromium.launch(args=_render_env.HERMETIC_ARGS,
-                                             executable_path=_render_env.chromium_executable(pw))
-            except Exception as exc:
-                raise _render_env.unavailable(f"Chromium is not available: {exc}") from exc
+            browser = _render_env.launch_chromium(pw)
             try:
                 for scoring, teams, roster in SWEEP:
                     page = browser.new_page()
@@ -253,6 +250,19 @@ class TestEngineKeepsOrderEverySetting(unittest.TestCase):
         # assertion read the served week and would have held the week).
         res = self.swept[("ppr", 12, "null")]
         doc = _fixture()
+        if "fantasycalc" in res["lagging"]:
+            # JEG-2116: a week behind the projections and red-held, it makes no transition, so the page has no view of its
+            # week and shows nobody from it. Its order is then read from the same data with no hold.
+            self.assertFalse(res["indexed"]["fantasycalc"])
+
+            class NothingHeld(TestEngineKeepsOrderInTransition):
+                @classmethod
+                def _overrides(cls, W):
+                    return {W.FIXTURE_ASSET: json.dumps(without_holds(doc), separators=(",", ":"))}
+            NothingHeld.setUpClass()
+            res = NothingHeld.swept[("ppr", 12, "null")]
+            if "fantasycalc" in res["lagging"]:
+                self.skipTest(f"FantasyCalc is two weeks behind or more: no view of Week {res['lagging']['fantasycalc']}")
         keys = doc["player_keys"]
         read_week = res["weeks"].get("fantasycalc")
         index = json.loads((REPO / "data/history/index.json").read_text(encoding="utf-8"))
@@ -316,11 +326,7 @@ class TestEngineKeepsOrderInTransition(unittest.TestCase):
         cls.lagging = ("cbs", "usatoday")
         cls.swept, cls.states, errors = {}, {}, []
         with W._server(cls.overrides) as url, sync_playwright() as pw:
-            try:
-                browser = pw.chromium.launch(args=_render_env.HERMETIC_ARGS,
-                                             executable_path=_render_env.chromium_executable(pw))
-            except Exception as exc:
-                raise _render_env.unavailable(f"Chromium is not available: {exc}") from exc
+            browser = _render_env.launch_chromium(pw)
             try:
                 for scoring, teams in cls.SETTINGS:
                     page = browser.new_page(viewport={"width": 1440, "height": 1000})

@@ -1,8 +1,8 @@
 {
- "run_at": "2026-12-24T12:44:22+00:00",
+ "run_at": "2027-01-01T12:41:16+00:00",
  "season": 2026,
  "dry_run": false,
- "pulled_at": "2026-12-24T12:43:49+00:00",
+ "pulled_at": "2027-01-01T12:40:28+00:00",
  "played_weeks": [
   1,
   2,
@@ -18,7 +18,8 @@
   12,
   13,
   14,
-  15
+  15,
+  16
  ],
  "actual_weeks": [
   1,
@@ -35,17 +36,19 @@
   12,
   13,
   14,
-  15
+  15,
+  16,
+  17
  ],
  "actuals": {
-  "rows_in": 5949,
-  "resolved": 5941,
+  "rows_in": 6391,
+  "resolved": 6380,
   "resolved_by": {
-   "espn_id->gsis_id": 859,
-   "espn_id->name": 647,
-   "name": 4435
+   "espn_id->gsis_id": 919,
+   "espn_id->name": 695,
+   "name": 4766
   },
-  "n_unresolved": 8,
+  "n_unresolved": 11,
   "unresolved": [
    {
     "espn_id": "4694237",
@@ -102,12 +105,33 @@
     "pos": "WR",
     "week": 15,
     "why": "name: inactive"
+   },
+   {
+    "espn_id": "4361100",
+    "name": "Jack Westover",
+    "pos": "RB",
+    "week": 16,
+    "why": "name: position_conflict"
+   },
+   {
+    "espn_id": "4379769",
+    "name": "Qadir Ismail",
+    "pos": "TE",
+    "week": 16,
+    "why": "name: position_conflict"
+   },
+   {
+    "espn_id": "4694237",
+    "name": "Max Hurleman",
+    "pos": "WR",
+    "week": 16,
+    "why": "name: inactive"
    }
   ],
   "n_no_game": 0,
   "no_game": [],
-  "to_upsert": 3100,
-  "no_offensive_line_skipped": 1386,
+  "to_upsert": 3422,
+  "no_offensive_line_skipped": 1503,
   "comparison_with_existing": {
    "by_position": {
     "QB": {
@@ -262,39 +286,38 @@
    13,
    14,
    15,
-   16
+   16,
+   17
   ],
-  "rows_written": 0,
-  "unchanged_skipped": 24906,
-  "unresolved_rows": 7,
-  "no_game_skipped": 1268
+  "rows_written": 185,
+  "unchanged_skipped": 26527,
+  "unresolved_rows": 9,
+  "no_game_skipped": 1311
  },
  "captures": {
   "target_weeks": [
-   16,
    17,
    18
   ],
-  "rows": 5787,
-  "unresolved_rows": 6,
-  "source_week": 16,
+  "rows": 3864,
+  "unresolved_rows": 4,
+  "source_week": 17,
   "phase": "midweek",
   "written": 0,
   "note": "capture for this content week and phase already stored; first one wins"
  },
- "resolved_share": 0.9987,
+ "resolved_share": 0.9983,
  "written": {
-  "player_game_stats": 3100,
-  "projection_snapshots": 0
+  "player_game_stats": 3422,
+  "projection_snapshots": 185
  },
  "warehouse": {
-  "unresolved_rows": 6,
-  "rows": 1935,
+  "unresolved_rows": 4,
+  "rows": 1292,
   "rows_by_week": {
-   "16": 645,
-   "17": 645,
-   "18": 645
+   "17": 646,
+   "18": 646
   },
-  "written": 1935
+  "written": 1292
  }
 }

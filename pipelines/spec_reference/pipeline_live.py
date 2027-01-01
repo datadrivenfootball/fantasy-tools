@@ -184,13 +184,16 @@ def projection_natives(data: dict, s: str, scoring: str) -> dict | None:
 
 def projection_holds(data: dict, s: str) -> set | None:
     """JEG-1992, JEG-2081: the players projection `s` prices but we hold back. ESPN and CBS rest of season have no
-    per-player hold; Razzball's are the players rows carrying rz_held (JEG-555, JEG-611). None = unknown (no row
-    carries it), and then nobody missing from it counts as 0. A saved week: saved_holds."""
+    per-player hold; Razzball's are the players rows with a reason in rz_held (JEG-555, JEG-611). Rows that carry it
+    as null and none with a reason = an empty set, nobody held (JEG-2190). None = unknown (no row carries the field),
+    and then nobody missing from it counts as 0. A saved week: saved_holds."""
     if s in ("espn", "cbsros"):
         return set()
     if s != "razzball":
         return None
-    return {int(p["player_key"]) for p in data["players"] if p.get("rz_held")} or None
+    if not any("rz_held" in p for p in data["players"]):
+        return None
+    return {int(p["player_key"]) for p in data["players"] if p.get("rz_held")}
 
 
 def saved_holds(data: dict, s: str, now: dict | None) -> set | None:
@@ -310,6 +313,9 @@ def run_setting(data: dict, scoring: str, teams: int, sf: int, dropped: dict,
         if s not in included:
             excluded.append({"key": s, "reason": "no prior week"})
             current[s]["status"] = "no prior week"
+    # JEG-2109: two weeks whose projections end at different NFL weeks are not compared; I does not change.
+    changed = ((data["index"].get("window_changes") or {}).get(str(data["content_week"])) or {})
+    has_prior = has_prior and not any(s in changed for s in included)
     res = vp.run(setting, data["pos_of"], current, prior if has_prior else None, included,
                  names=data["names"], lineup=lineup, hidden=hidden)
     cur = res["current"]
@@ -368,7 +374,10 @@ def run_setting(data: dict, scoring: str, teams: int, sf: int, dropped: dict,
     }
 
 
-def build(paths: dict | None = None, only: list | None = None) -> dict:
+def build(paths: dict | None = None, only: list | None = None,
+          setting_extra: dict | None = None) -> dict:
+    """setting_extra: Setting fields for every setting (JEG-1745: pie_basis,
+    budget_per_team); None = the defaults."""
     paths = {**default_paths(), **(paths or {})}
     data = load(paths)
     dropped: dict = {}
@@ -379,7 +388,7 @@ def build(paths: dict | None = None, only: list | None = None) -> dict:
         sid = setting_id(sc, t, sf)
         if only and sid not in only:
             continue
-        settings[sid] = run_setting(data, sc, t, sf, dropped, lineup)
+        settings[sid] = run_setting(data, sc, t, sf, dropped, lineup, setting_extra)
     return {
         "schema": SCHEMA,
         "version": "spec-reference/2",

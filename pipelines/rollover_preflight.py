@@ -51,7 +51,9 @@ def _gh_json(args: list[str]):
 
 
 def _get_json(url: str):
-    with urllib.request.urlopen(url, timeout=30) as resp:  # noqa: S310 (fixed https URLs)
+    # JEG-1604: Cloudflare refuses Python's default User-Agent on the live site (403), so name the monitor.
+    req = urllib.request.Request(url, headers={"User-Agent": "fantasy-tools-monitor/1.0"})
+    with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310 (fixed https URLs)
         return json.loads(resp.read().decode("utf-8"))
 
 

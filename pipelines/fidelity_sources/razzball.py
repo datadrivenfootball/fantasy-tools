@@ -201,6 +201,8 @@ def stored_chart_values(row: dict, ctx: dict) -> dict[str, float]:
 
 GUARD_SCORINGS = {"standard": "per_game_standard", "half_ppr": "per_game_half_ppr", "ppr": "per_game_ppr"}
 # The guard's reference rates: the chart section that prints them -> the players.json field the bake holds them in.
+# ESPN's are its published rates (JEG-2098): the section's native. A chart built from 2026-12-24 until then prints the
+# rate its own bake held against as hold_native (fidelity_pulse.live_chart_drops).
 GUARD_REFERENCES = {"espn": "espn_ppg", "cbsros": "cbsros_ppg"}
 
 
@@ -248,7 +250,7 @@ def chart_drops(rows: list[dict], players_path=None, refs: dict | None = None) -
                 pass
         if len(z) != len(GUARD_SCORINGS):
             continue
-        reason = bake_players.razzball_outlier_reason(z, ref.get("espn_ppg"), ref.get("cbsros_ppg"))
+        reason = bake_players.razzball_hold(z, ref)
         if reason:
             out[int(key)] = reason
     return out

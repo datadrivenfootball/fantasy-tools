@@ -19,7 +19,7 @@
  *     result: a DDF.leaguePaste result (teams, league {leagueName, leagueId, platform:'espn'}, fit, ...)
  *     settings: {scoring, teams, superflex, superflexSlots?, roster:{QB,RB,WR,TE,FLEX,BENCH,K,DST}} as sleeper-import.js
  *     code: 'invalid' | 'private' (401/403) | 'notfound' (404) | 'empty' | 'timeout' | 'network'
- *     opts: {fetch, rows, table, season, now, timeoutMs, onProgress} (fetch is injectable for tests)
+ *     opts: {fetch, rows, others (league-paste.js), table, season, now, timeoutMs, onProgress} (fetch is injectable for tests)
  *       onProgress({step:'settings', name, teams}) after the first call
  * DDF.espn.MESSAGES[code](info)  -> the plain-words message for an error
  */
@@ -133,7 +133,7 @@
       var name = teamName(t, i), key = name.toLowerCase(), k = 2;
       while (used[key]) { name = Array.from(name).slice(0, 36).join("") + " (" + k++ + ")"; key = name.toLowerCase(); }
       used[key] = 1;
-      var lines = [];
+      var lines = [], slots = {};   /* JEG-2198: a player in the IR slot holds no roster spot */
       ((t.roster && t.roster.entries) || []).forEach(function (e) {
         var p = e && e.playerPoolEntry && e.playerPoolEntry.player;
         if (!p) return;
@@ -141,9 +141,12 @@
         if (!pos) return;   /* defensive players (IDP), punters, head coaches: not valued, and not matched by name alone */
         if (pos === "DEF") { if (team) lines.push(team + " Defense DEF"); return; }
         var full = String(p.fullName || [p.firstName, p.lastName].filter(Boolean).join(" ")).replace(/\s+/g, " ").trim();
-        if (full) lines.push(full + (pos ? " " + pos : "") + (team ? " " + team : ""));
+        if (!full) return;
+        var line = full + (pos ? " " + pos : "") + (team ? " " + team : "");
+        lines.push(line);
+        if (e.lineupSlotId === SLOT.IR) slots[line] = "IR";
       });
-      return {name: name, text: lines.join("\n")};
+      return {name: name, text: lines.join("\n"), slots: slots};
     });
   }
 
@@ -153,7 +156,7 @@
     opts = opts || {};
     var blocks = asBlocks((body && body.teams) || []);
     if (blocks.filter(function (b) { return b.text; }).length < 2) return {ok: false, code: "empty"};
-    var res = root.DDF.leaguePaste.fromBlocks(blocks, opts.rows || [], {table: opts.table, site: "espn", strategy: opts.strategy || "espn-api"});
+    var res = root.DDF.leaguePaste.fromBlocks(blocks, opts.rows || [], {others: opts.others, table: opts.table, site: "espn", strategy: opts.strategy || "espn-api"});
     if (!res.ok) return {ok: false, code: "empty"};
     var name = lg && lg.settings && lg.settings.name;
     res.league = {leagueName: name ? String(name).slice(0, 60) : null, leagueId: id ? String(id) : null, platform: "espn", confidence: 1};

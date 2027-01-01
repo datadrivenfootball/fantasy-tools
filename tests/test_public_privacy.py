@@ -56,7 +56,7 @@ def _valid_data_docs():
         "grid": {
             "v": 1, "build": BUILD, "as_of": "2026-12-10T18:58:01+00:00",
             "week": 14, "prior_week": 13, "held": False, "stamp": None,
-            "cells": [CELL], "mkt_basis": MARKET_BASIS["basis"], "notice": MARKET_BASIS["notice"], "ddf_basis": "projections",
+            "cells": [CELL], "mkt_basis": MARKET_BASIS["basis"], "notice": MARKET_BASIS["notice"], "ddf_basis": "projections", "prior_note": None,
         },
         "players": {
             "v": 1, "build": BUILD, "fields": ["key", "name", "pos", "team", "status"],

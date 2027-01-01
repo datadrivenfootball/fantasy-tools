@@ -30,8 +30,9 @@ python3.12 pipelines/build_public_site.py --cells ppr-12-sf0-q1w2f1-b7 --out /tm
    `<!--<public>...</public>-->` and `/*<public>...</public>*/` are unwrapped.
 3. **String table** `config/public_build/strings.json`. Blocks are applied first, then text entries, longest `find`
    first.
-4. **Engine swap.** `<!-- ddf-engine -->` is dropped and `ddf-engine.js` becomes `ddf-engine-public.js`. There is no
-   engine block, no `players-data` island and no preloads.
+4. **Engine swap.** `<!-- ddf-engine -->` becomes `FETCH_SHARE_SHIM` alone and `ddf-engine.js` becomes `ddf-engine-public.js`. There is no
+   engine block, no `players-data` island and no preloads. The shim asks again for a data file
+   that hangs (JEG-2205).
 5. **Root-page steps** from `build_root_pages`: links (rewritten against the public route list, so nothing points at a
    private hash route), the icon, `?v=<tag>`, the data version shim and the build meta.
 6. **Placeholders.** `{{public.site_url}}`, `{{public.tool_url}}` and `{{public.skill_url}}` come from the manifest's

@@ -10,6 +10,11 @@
     var f = location.pathname.split('/').pop() || 'index.html';
     return f.indexOf('.') < 0 ? f + '.html' : f;
   };
+  /* JEG-2109: lib/final_week.py, set at publish. Final = data built after it. */
+  var LAST_WEEK = 17, FINAL_AT = '2027-01-01T01:15:00Z'; window.DDF.finalAt = FINAL_AT;
+  window.DDF.weekLabel = function(week, builtAt){
+    return (week === LAST_WEEK && new Date(builtAt) >= new Date(FINAL_AT) ? 'Final: ' : '') + 'Week ' + week;
+  };
   if(window.DDF.track) return;
   try{
     var raw = location.search.replace(/^\?/, ''), parts = raw ? raw.split('&') : [], kept = [], tag = null;
@@ -1209,17 +1214,17 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   var CLEARS = 'This clears your league, its teams, your picked team, the league name and settings, the waivers list and the roster date from this browser.';
   function wipe(opts){
     opts = opts || {};
-    var rm = function(store, k){ try{ store.removeItem(k); }catch(e){} };
+    var rm = function(store, k){ try{ window[store].removeItem(k); }catch(e){} };   /* by name: with storage blocked, reading the property throws */
     if(DDF.link && DDF.link.markConsumed) DDF.link.markConsumed();   /* before ddf:ctxlink goes */
-    KEYS.session.forEach(function(k){ rm(sessionStorage, k); });
+    KEYS.session.forEach(function(k){ rm('sessionStorage', k); });
     try{
       for(var i = sessionStorage.length - 1; i >= 0; i--){
         var k = sessionStorage.key(i);
-        if(k && KEYS.sessionPrefixes.some(function(p){ return k.indexOf(p) === 0; })) rm(sessionStorage, k);
+        if(k && KEYS.sessionPrefixes.some(function(p){ return k.indexOf(p) === 0; })) rm('sessionStorage', k);
       }
     }catch(e){}
-    KEYS.local.forEach(function(k){ rm(localStorage, k); });
-    if(opts.overrides){ KEYS.overridesSession.forEach(function(k){ rm(sessionStorage, k); }); KEYS.overridesLocal.forEach(function(k){ rm(localStorage, k); }); }
+    KEYS.local.forEach(function(k){ rm('localStorage', k); });
+    if(opts.overrides){ KEYS.overridesSession.forEach(function(k){ rm('sessionStorage', k); }); KEYS.overridesLocal.forEach(function(k){ rm('localStorage', k); }); }
     try{ if(/#/.test(location.href)) history.replaceState(history.state, '', location.pathname + location.search.replace(/([?&])edit=1(&|$)/, '$1').replace(/[?&]$/, '')); }catch(e){}
     try{ if(DDF.link && DDF.link.clear) DDF.link.clear(); }catch(e){}
     DDF.leagueKnown = false;
@@ -1312,8 +1317,8 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     return null;
   }
   function savedLeague(){
-    /*<public>try{ if(!localStorage) return null; }catch(e){ return null; }   // storage blocked: reading the property throws
-    </public>*/var data = json(localStorage, 'ddf.v2.workspaces');
+    try{ if(!localStorage) return null; }catch(e){ return null; }   // storage blocked: reading the property throws
+    var data = json(localStorage, 'ddf.v2.workspaces');
     if(!data || data.v !== 1 || !Array.isArray(data.workspaces)) return null;
     var ws = data.workspaces.filter(function(w){ return w && w.id === data.activeId; })[0] || data.workspaces[0];
     return ws && Array.isArray(ws.teams) && ws.teams.length ? ws : null;
@@ -1331,6 +1336,17 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   }
   function pastedReady(){ var p = pastedLeague(); return !!p && p.teams.length > 1; }
   DDF.pastedLeague = pastedLeague; DDF.pastedReady = pastedReady;
+  /* JEG-2238: the players on a kept team, for every page that shows the number: a paste keeps its kicker and defense lines
+     (reason kdef) apart, and a line that was also read as a player counts once. The rule of league-paste.js teamCount. */
+  DDF.rosterKdef = function(t){
+    var lines = {};
+    (Array.isArray(t && t.players) ? t.players : []).forEach(function(p){ if(p && p.line) lines[p.line] = 1; });
+    return (Array.isArray(t && t.unmatched) ? t.unmatched : []).filter(function(u){ return u && u.reason === 'kdef' && !(u.line && lines[u.line]); });
+  };
+  DDF.rosterCount = function(t){
+    var list = t && (t.players || t.entries);   /* entries: the saved copy; a number: a paste whose names were not kept */
+    return Array.isArray(list) ? list.length + DDF.rosterKdef(t).length : Number(list) || 0;
+  };
   function info(){
     var out = null;
     try{
@@ -1383,8 +1399,8 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   function title(i){
     i = i === undefined ? info() : i; if(!i) return null;
     var week = null;
-    try{ var m = DDF.engine && DDF.engine.meta && DDF.engine.meta(); week = m && m.week; }catch(e){ week = null; }
-    return [cut(i.name, 28), i.team ? cut(i.team, 22) : null, Number.isInteger(week) ? 'Week ' + week : null, BASE_TITLE].filter(Boolean).join(' – ');
+    try{ var m = DDF.engine.meta(); week = Number.isInteger(m.week) ? DDF.weekLabel(m.week, m.builtAt) : null; }catch(e){}
+    return [cut(i.name, 28), i.team ? cut(i.team, 22) : null, week, BASE_TITLE].filter(Boolean).join(' – ');
   }
   function applyTitle(){
     if(!workspacePage() && DDF.pageFile() !== 'settings.html') return;
@@ -1449,8 +1465,8 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   window.addEventListener('storage', soon);
   function init(){
     refresh();
-    if(DDF.engine && DDF.engine.ready && DDF.engine.ready.then) DDF.engine.ready.then(soon, function(){});
-    if(DDF.league && DDF.league.ready && DDF.league.ready.then) DDF.league.ready.then(soon, function(){});
+    if(DDF.engine && DDF.engine.ready && DDF.engine.ready.then) (DDF.engine.arrived || DDF.engine.ready).then(soon, function(){});
+    if(DDF.league && DDF.league.ready && DDF.league.ready.then) (DDF.league.arrived || DDF.league.ready).then(soon, function(){});
     if(DDF.link && DDF.link.ready && DDF.link.ready.then) DDF.link.ready.then(soon, function(){});
     if(window.MutationObserver) new MutationObserver(soon).observe(document.documentElement, {attributes: true, attributeFilter: ['data-league']});
   }
@@ -1602,7 +1618,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   window.addEventListener('pageshow', refresh);
   function init(){
     refresh();
-    if(DDF.league && DDF.league.ready && DDF.league.ready.then) DDF.league.ready.then(refresh, function(){});
+    if(DDF.league && DDF.league.ready && DDF.league.ready.then) (DDF.league.arrived || DDF.league.ready).then(refresh, function(){});
     if(window.MutationObserver) new MutationObserver(function(){ banner(); }).observe(document.documentElement, {attributes: true, attributeFilter: ['data-league']});
   }
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
@@ -1853,8 +1869,8 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   /* settings.html: Looks right / Settings saved = confirmed. Record the form's settings in the link state, then show the button. */
   var SC = {'PPR':'ppr','Half PPR':'half_ppr','Standard':'standard'};
   function confirmSettings(){
-    var g = function(id){ var e = document.getElementById(id); return e ? e.value : null; };
-    if(!g('scoring')) return;
+    var g = function(id){ var e = document.getElementById(id); return e ? e.value : null; }, ed = document.getElementById('editor');
+    if(!g('scoring') || (ed && ed.inert)) return;   /* inert: the form is not the reader's league yet */
     /* JEG-1571: the QB flex count (lineup-sf, 0-2) replaces the Superflex yes/no; 2 travels as superflexSlots */
     var sfn = Math.max(0, Math.min(2, Number(g('lineup-sf')) || 0));
     var form = {scoring:SC[g('scoring')] || g('scoring'), teams:Number(g('teams')), superflex:sfn > 0,
@@ -1949,15 +1965,20 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
       var cutoff = e.stale_after ? Date.parse(e.stale_after) : NaN;
       var stale = finalWeek === null && !fresh && served !== null && isFinite(cutoff) && now.getTime() >= cutoff;
       var isHeld = finalWeek === null && held.indexOf(k) >= 0 && !fresh;
+      /* JEG-2139/2277: stage hold. JEG-2278: also content_week>served; absent=old. */
+      var d=detail[k]||{},cvW=((status.source_vintages||{})[k]||{}).content_week;
+      var newWeekHeld=isHeld&&Boolean(d.stage)&&!/STALE_VINTAGE|MISSED_WINDOW/.test(d.detail||'')&&(cvW==null||cvW>served);
       var reason = '';
       if(fresh) reason = '';
-      else if(finalWeek !== null) reason = 'Final: Week ' + finalWeek + '. ' + (LABELS[k] || k) + ' has stopped publishing its chart for the season, so DDF Value leaves it out of later weeks.';
+      else if(finalWeek !== null) reason = 'Final: Week ' + finalWeek + (ORDER.indexOf(k) < 4 /* a chart */ ? '. ' + (LABELS[k] || k) + ' has stopped publishing its chart for the season, so DDF Value leaves it out of later weeks.'
+        : held.indexOf(k) >= 0 && d.hold_severity === 'red' ? ', but held: its last numbers did not pass our checks, so DDF Value leaves it out.'
+        : '. DDF Value keeps the projections from ' + LABELS[k] + ' saved before the first Week ' + finalWeek + ' kickoff.');
       else if(served === null) reason = 'No week reported for this source.';
-      else if(isHeld) reason = 'Week ' + expected + ' arrived but is held back until it passes our checks. Still on Week ' + served + (stale ? ' after Thursday 12:00 CT' : '') + '.';
+      else if(newWeekHeld) reason = 'Week ' + expected + ' arrived but is held back until it passes our checks. Still on Week ' + served + (stale ? ' after Thursday 12:00 CT' : '') + '.';
       else if(stale) reason = 'Still on Week ' + served + ' after Thursday 12:00 CT.';
       else reason = 'Not yet published for Week ' + expected + '.';
-      return {key:k, label:LABELS[k] || k, served:served, expected:expected, fresh:fresh, stale:stale, held:isHeld,
-        final:finalWeek !== null, finalWeek:finalWeek, reason:reason, updated:e.published_at || null};
+      return {key:k, label:LABELS[k] || k, served:served, expected:expected, fresh:fresh, stale:stale, held:isHeld, newWeekHeld:newWeekHeld,
+        final:finalWeek !== null, finalWeek:finalWeek, reason:reason, updated:e.published_at || null, iH:held.indexOf(k)>=0, hd:d};
     });
     /* Fresh is counted over the sources still publishing; final ones are named apart (JEG-1930). */
     var active = rows.filter(function(r){ return !r.final; });
@@ -2054,7 +2075,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     var E = window.DDF.engine;
     if(started || !E || !E.ready || !document.querySelector('[data-ddf-basis-notice]')) return;
     started = true;
-    E.ready.then(function(){ sync(); if(E.on) E.on(function(){ sync(); }); }, function(){});
+    (E.arrived || E.ready).then(function(){ sync(); if(E.on) E.on(function(){ sync(); }); }, function(){});
   }
   /* site.js is the first deferred script: the engine exists only once every deferred script has run */
   if(document.readyState === 'complete') start();

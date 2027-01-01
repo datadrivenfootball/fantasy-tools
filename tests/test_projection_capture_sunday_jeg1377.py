@@ -10,6 +10,7 @@ Pins (no network, no database):
     16:20 UTC run fails on a missing copy; the default (Monday 12:00 UTC) is unchanged;
   - the dry run builds both sources' rows, writes nothing, and fails under a row floor;
   - a refused source never costs the other its copy (JEG-2137), run on the workflows' own scripts;
+  - the regular CBS and Razzball syncs never save the Sunday copy (JEG-2270);
   - the capture workflow retries, and the ESPN Sunday run re-runs a missing capture and
     then checks with --pre-kickoff.
 """
@@ -98,7 +99,7 @@ class PreKickoffDueTests(unittest.TestCase):
         seen = {}
         def fake_counts(_sb, _season, cells):
             seen["cells"] = cells
-            return {s: {(wk, ph, h): pc.MIN_ROWS[(s, h)]
+            return {s: {(wk, ph, h): pc.min_rows(s, h, wk)
                         for wk, ph in cells if ph == "midweek" for h in pc.REQUIRED_HORIZONS[s]}
                     for s in pc.SOURCES}
         saved = pc.fetch_capture_counts
@@ -169,8 +170,8 @@ class OneSourceMissingTests(unittest.TestCase):
             return [], [], "2026-11-01"
 
         with tempfile.TemporaryDirectory() as t, \
-                mock.patch.object(sc, "save_captures", lambda *a: saved.append("cbs")), \
-                mock.patch.object(sr, "save_captures", lambda *a: saved.append("razzball")), \
+                mock.patch.object(sc, "save_captures", lambda *a, **k: saved.append("cbs")), \
+                mock.patch.object(sr, "save_captures", lambda *a, **k: saved.append("razzball")), \
                 mock.patch.object(sr, "build_razzball_rows", razzball_rows), \
                 mock.patch.object(cap, "_cbs_registry", lambda: None), \
                 redirect_stdout(io.StringIO()) as out:
@@ -206,6 +207,82 @@ class OneSourceMissingTests(unittest.TestCase):
         self.assertEqual((rc, saved), (1, []))
         self.assertIn("::error title=projection capture cbs::", out)
         self.assertIn("[dry-run] razzball ros:", out)
+
+
+class SundayCopyOwnerTests(unittest.TestCase):
+    """JEG-2270 (Jeremy 2026-12-29, "Use 9:30 AM copy"): on a New York Sunday only
+    capture_projections_only.py saves CBS and Razzball. Both savers' real code, a stand-in
+    database that keeps rows, and a set clock."""
+
+    SATURDAY_NIGHT, OVERNIGHT = "2027-01-03T03:25", "2027-01-03T07:25"
+    CAPTURE, BACKSTOP, AFTER_KICKOFF = "2027-01-03T15:30", "2027-01-03T16:20", "2027-01-03T19:25"
+    TUESDAY = "2027-01-05T15:25"
+
+    def setUp(self):
+        self.rows = []
+        db = mock.Mock()
+        db.get = lambda _table, params: [r for r in self.rows if all(
+            f"{k}=eq.{r[k]}" in params for k in ("source", "source_week", "capture_phase", "horizon"))][:1]
+        db.post = lambda _table, body, **_k: self.rows.extend(body)
+        men = [{"player_key": i, "full_name": f"P{i}"} for i in range(120)]  # 360 rows, floor 300
+        self.clean = [{**m, "per_game_standard": 10, "per_game_half_ppr": 11, "per_game_ppr": 12,
+                       "games_reported": 1} for m in men]
+        cbs = [{"player_name": m["full_name"], "pos": "RB", "player_norm": str(m["player_key"]), "gp": 1,
+                **{f"{k}_{f}": 9 for k in ("ros", "per_game", "points") for f in ("standard", "half_ppr", "ppr")}}
+               for m in men]
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        for name in ("cbs", "razzball"):
+            (self.dir / name).mkdir()
+            (self.dir / name / "snapshot.json").write_text(json.dumps({"vintage_date": "2027-01-03", "rows": cbs}))
+        (self.dir / "cbs" / "weekly_snapshot.json").write_text(json.dumps({"weeks": {"18": cbs}}))
+        for target, name, new in (
+                (sc, "_sb", lambda: db), (sr, "_sb", lambda: db), (sc, "fetch_players", lambda: []),
+                (sc, "build_registry", lambda _players: None),
+                (sc, "resolve_name", lambda _n, _p, _r, norm=None: (int(norm), None)),
+                (sr, "build_razzball_rows", lambda _path: (self.clean, [], "2027-01-03"))):
+            patcher = mock.patch.object(target, name, new)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def run_at(self, moment, job):
+        """Runs one job at a UTC time. -> {(source, phase, horizon)} it stored."""
+        class Clock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return utc(moment).astimezone(tz)
+        before = len(self.rows)
+        with mock.patch.object(sc, "datetime", Clock), mock.patch.object(sr, "datetime", Clock), \
+                redirect_stdout(io.StringIO()) as out:
+            if job == "sync":
+                sc.save_captures(self.dir / "cbs" / "snapshot.json", "2027-01-03")
+                sr.save_captures(self.clean, "2027-01-03")
+            else:
+                self.assertEqual(cap.main(["--cbs", f"{self.dir}/cbs", "--razzball", f"{self.dir}/razzball"]), 0)
+        self.assertNotIn("::error", out.getvalue())
+        return {(r["source"], r["capture_phase"], r["horizon"]) for r in self.rows[before:]}
+
+    @staticmethod
+    def every(phase):
+        return {("cbs", phase, "ros"), ("cbs", phase, "week"), ("razzball", phase, "ros")}
+
+    def test_an_overnight_sync_leaves_the_sunday_copy_to_the_morning_job(self):
+        self.assertEqual(self.run_at(self.OVERNIGHT, "sync"), set())
+        self.assertEqual(self.run_at(self.CAPTURE, "capture"), self.every("sunday"))
+        self.assertEqual(self.run_at(self.BACKSTOP, "capture"), set())  # first one wins
+
+    def test_the_backstop_fills_a_missed_morning_job(self):
+        self.assertEqual(self.run_at(self.OVERNIGHT, "sync"), set())
+        self.assertEqual(self.run_at(self.BACKSTOP, "capture"), self.every("sunday"))
+
+    def test_a_sync_after_kickoff_never_fills_the_sunday_copy(self):
+        self.assertEqual(self.run_at(self.AFTER_KICKOFF, "sync"), set())
+
+    def test_every_other_day_the_syncs_save_as_before(self):
+        for moment in (self.SATURDAY_NIGHT, self.TUESDAY):
+            with self.subTest(moment=moment):
+                self.assertEqual(self.run_at(moment, "sync"), self.every("midweek"))
 
 
 class RefusedSourceWorkflowTests(unittest.TestCase):

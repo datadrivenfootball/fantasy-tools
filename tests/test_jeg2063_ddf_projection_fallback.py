@@ -140,7 +140,8 @@ def run_ref(included: list, hidden: list) -> dict:
     s = fx["setting"]
     league = ref.League(teams=s["teams"], slots=dict(s["slots"]), flex=s["flex"], superflex=s["superflex"],
                         bench=s["bench_per_team"], bench_share=s["bench_share"],
-                        flex_eligible=tuple(s["flex_eligible"]), seat_sigma=s.get("seat_sigma"))
+                        flex_eligible=tuple(s["flex_eligible"]), seat_sigma=s.get("seat_sigma"),
+                        pie_basis=s.get("pie_basis") or ref.DEFAULT_PIE_BASIS)
     sources = {k: ref.SourceInput(k, v["family"], {int(i): float(x) for i, x in v["values"].items()})
                for k, v in fx["inputs"].items()}
     pos_of = {int(i): p["pos"] for i, p in fx["players"].items()}
@@ -451,9 +452,12 @@ class SiteNotice(unittest.TestCase):
         self.assertEqual(off, [{"text": "", "hidden": True}, {"text": "", "hidden": True}])
 
     def test_explainer_does_not_contradict_itself(self):
-        # Review of #2723: the kept "never a projection fallback" sentence is narrowed, not contradicted.
+        # Review of #2723, reworded in JEG-2110 (Jeremy, 2026-12-29): the page says it falls back, and never that it does not.
         text = (REPO / "app" / "values-explainer" / "template.html").read_text(encoding="utf-8")
-        self.assertIn("never a projection fallback. Since JEG-2063 that holds only when no projection is current either", text)
+        self.assertIn("With fewer than two current trade charts, DDF Value is the average of the projections until two charts "
+                      "publish again. With no current projection either, it stays on the charts, and with none of those it is "
+                      "blank.", text)
+        self.assertNotIn("never a projection fallback", text)
         self.assertNotIn("That holds while two or more trade charts are current", text)
 
     def test_public_cells_must_share_the_grid_basis(self):

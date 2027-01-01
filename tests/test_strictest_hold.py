@@ -1,4 +1,5 @@
 """JEG-2182: the strictest hold on a source stands, whoever set it. JEG-2183: a hold's new level starts a chain run.
+JEG-2184: so does a red that repeats on a build from a later save.
 
 Red takes a source out of DDF Value, amber is only a label. On 2026-12-13 (01:04Z) and 2026-12-14 (16:12Z) the chain
 held FantasyCalc red and the pulse's amber hold replaced it, so the held chart counted in DDF Value until the next
@@ -231,6 +232,103 @@ class ADispatchPerChange(unittest.TestCase):
         first = doc({"holds": {SRC: pulse_hold("amber")}})
         self.assertTrue(first["holds_changed"])
         self.assertFalse(doc(first)["holds_changed"])
+
+
+LATER = "2026-12-13T02:05:26+00:00"
+
+
+class ARedOnTheNextBuild(unittest.TestCase):
+    """JEG-2184: a red holds only builds from the save it measured. On 2026-11-11 and 2026-11-12 CBS rest of season,
+    ESPN and FantasyCalc were red again on the next save for the same reason, nothing asked for a chain run, and the
+    live build carried no hold for another 2 to 6 hours."""
+
+    asks = staticmethod(ADispatchPerChange.asks)
+
+    @staticmethod
+    def on(save, level="red", **more):
+        return {**pulse_hold(level), "measured_site": save, **more}
+
+    def test_red_then_red_on_a_later_save_asks_once(self):
+        for a, b, c in ((SAVE, LATER, "2026-12-13T09:05:27+00:00"), ("2026-12-12", "2026-12-13", "2026-12-14")):
+            with self.subTest(first=a):
+                self.assertEqual([False, True, False, False, True],
+                                 self.asks(*map(self.on, (a, a, b, b, b, c))))
+        self.assertEqual([True], self.asks(self.on(SAVE, None), self.on(LATER, None)), "no level means red")
+
+    def test_the_hold_step_leaves_that_build_unheld_until_then(self):
+        """Why it must ask: the hold of the save before does not reach the build, the new pulse's hold does."""
+        built = fixture()
+        built["sources"][SRC]["source_provenance"]["snapshot_fetched_at"] = LATER
+        for save, held in ((SAVE, None), (LATER, "red")):
+            out, _ = fh.apply_fidelity_holds(built, {SRC: self.on(save)}, 14)
+            self.assertEqual(held, level(out["sources"][SRC].get("validationHold")))
+
+    def test_the_same_save_never_asks_again(self):
+        """A rebuild of the same save moves only its build time. The hold already covers it."""
+        times = ("2026-12-13T01:00:00Z", "2026-12-13T01:30:00Z", "2026-12-13T02:00:00Z")
+        self.assertEqual([False, False], self.asks(*(self.on(SAVE, measured_built_at=t) for t in times)))
+
+    def test_amber_on_a_later_save_does_not_ask(self):
+        self.assertEqual([False, False], self.asks(self.on(SAVE, "amber"), self.on(LATER, "amber"),
+                                                   self.on("2026-12-13T09:05:27+00:00", "amber")))
+
+    def test_a_missing_measured_save_does_not_ask(self):
+        """Such a hold covers every build, so there is nothing to apply again."""
+        without = pulse_hold("red")
+        del without["measured_site"]
+        for missing in (self.on(None), without):
+            self.assertEqual([False, False, False], self.asks(self.on(SAVE), missing, missing, self.on(LATER)))
+
+    def test_an_older_or_unclear_save_does_not_ask(self):
+        for before, now in ((LATER, SAVE), (SAVE, "2026-12-13"), ("2026-12-13", "week 15")):
+            with self.subTest(before=before, now=now):
+                self.assertEqual([False], self.asks(self.on(before), self.on(now)))
+
+    def test_a_scoped_hold_is_not_about_the_live_build(self):
+        scoped = {"scope": fp.SCOPE_STORED_NEWER, "judged_save": "2026-12-13T09:05:27+00:00"}
+        self.assertEqual([False], self.asks(self.on(SAVE, **scoped), self.on(LATER, **scoped)))
+
+    def test_only_the_sources_this_pulse_read_count(self):
+        self.assertFalse(fp.holds_changed({SRC: self.on(LATER)}, {"holds": {SRC: self.on(SAVE)}}, ["espn"]))
+
+
+class NoDispatchLoop(unittest.TestCase):
+    """The pulse asks for a chain run, the run ends in a pulse, and so on, with a source that is red every time. Every
+    chain run rebuilds the section, so its build time is always new; its save is the newest one there is."""
+
+    def runs(self, saves_landing, judge=None):
+        """Chain runs until the pulses stop asking. saves_landing: {run number: the save that lands before it}."""
+        section = {"vintage": "2026-12-12", "lineage": {"raw_built_at": "2026-12-12T00:00:00Z"}, "combos": {}}
+        live, stored, runs = {"sources": {"razzball": section}}, "2026-12-13", 0
+
+        def pulse(previous):
+            measured = live["sources"]["razzball"]
+            result = {"source": "razzball", "status": "red", "stages": {}, "hold": {
+                **pulse_hold("red"), "measured_site": fp.measured_site_identity(live, "razzball"),
+                "measured_built_at": fp.measured_built_at(live, "razzball")}, "held": measured.get("validationHold")}
+            with mock.patch.object(fp, "check_source", return_value=(result, [])):
+                return fp.run(["razzball"], fetch=mock.Mock(log=[]), store=None, ident=None, site_doc=live,
+                              site_error=None, report=None, report_where="n/a", universe={}, previous=previous)[0]
+
+        doc = pulse({"holds": {}})
+        while doc["holds_changed"]:
+            runs += 1
+            self.assertLess(runs, 20, "the pulse and the chain keep starting each other")
+            stored = saves_landing.get(runs, stored)
+            built = {"sources": {"razzball": {**section, "vintage": stored, "lineage": {
+                "raw_built_at": f"2026-12-20T{runs:02d}:00:00Z"}}}}
+            live, _ = fh.apply_fidelity_holds(built, doc["holds"], 14, judge)
+            doc = pulse(doc)
+        return runs, level(live["sources"]["razzball"].get("validationHold"))
+
+    def test_one_run_per_save_then_it_stops_with_the_build_held(self):
+        # Run 1 starts because the hold is new and builds the next save, which the hold does not cover. Run 2 holds it.
+        self.assertEqual((2, "red"), self.runs({}))
+        self.assertEqual((4, "red"), self.runs({2: "2026-12-14", 3: "2026-12-15"}))
+
+    def test_a_rebuild_the_second_check_keeps_clearing_does_not_loop(self):
+        """JEG-2152's check can clear a rebuild the pulse still calls red. The build stays unheld, but no run is asked."""
+        self.assertEqual((2, None), self.runs({}, judge=lambda root, built: (True, "clean")))
 
 
 if __name__ == "__main__":

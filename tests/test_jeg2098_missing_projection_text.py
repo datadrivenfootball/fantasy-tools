@@ -20,7 +20,9 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "pipelines"))
 
+import bake_players  # noqa: E402
 import value_reference as ref  # noqa: E402
+from tests._razzball_hold import RATIO  # noqa: E402
 from tests.test_jeg2063_ddf_projection_fallback import _node  # noqa: E402
 
 ASSETS = REPO / "app" / "trade-value-chart" / "assets"
@@ -76,7 +78,8 @@ class HeldText(unittest.TestCase):
         fx = json.loads(FIXTURE.read_text(encoding="utf-8"))
         s = fx["setting"]
         league = ref.League(teams=s["teams"], slots=dict(s["slots"]), flex=s["flex"], superflex=s["superflex"],
-                            bench=s["bench_per_team"], bench_share=s["bench_share"])
+                            bench=s["bench_per_team"], bench_share=s["bench_share"],
+                            pie_basis=s.get("pie_basis") or ref.DEFAULT_PIE_BASIS)
         sources = {k: ref.SourceInput(k, v["family"], {int(i): float(x) for i, x in v["values"].items()},
                                       held=None if held is None or k != "p2" else frozenset(held))
                    for k, v in fx["inputs"].items()}
@@ -101,8 +104,9 @@ class HeldText(unittest.TestCase):
             self.assertEqual(widget_reason(player, held), "Razzball doesn't project this player")
 
     def test_the_stated_share_is_the_bake_rule(self):
-        bake = (REPO / "pipelines" / "bake_players.py").read_text(encoding="utf-8")
-        self.assertIn("RZ_OUTLIER_RATIO = 0.60", bake)
+        """The ratio of the bake that held him. The rule is off since JEG-2190; back on at another share, the text moves."""
+        self.assertIn(bake_players.RZ_OUTLIER_RATIO, (0, RATIO))
+        self.assertIn(f"under {RATIO:.0%} of the average", widget_reason(self.PLAYER, [337]))
 
     def test_the_public_build_ships_none_of_it(self):
         dropped = json.loads((REPO / "config/public_build/manifest.json").read_text(encoding="utf-8"))["dropped"]
