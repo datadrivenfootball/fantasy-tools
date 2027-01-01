@@ -50,6 +50,37 @@ const quantiles = Array.from({ length: 200 }, (_, i) => { // normal quantiles, b
   return (lo + hi) / 2;
 });
 
+// What squeezing would have done, given the last other team's limit H.
+function squeezeCase(room, k, me, card, sale) {
+  const { at: p } = card.squeeze, b = card.b, P = sale.price, r = card.r, seat = room.teams[me];
+  const base = Math.max(P, b + 1), rival = card.squeeze.who, rows = room.rows(me, k), own = room.own(seat);
+  const without = room.plan(rows, own, seat.left).v;
+  const memoStuck = {}, memoGain = {};
+  const stuck = x => (memoStuck[x] ??= (() => {
+    const role = card.squeeze.role, mine = room.o0(k) === 1 ? 1 : r.ours, o = { ...own, [r.pos]: (own[r.pos] || 0) + 1 };
+    const overNow = role.c === 2 ? room.row(k, me) && liveOurs(room, role.over.k, me) : 0;
+    const add = role.c === 3 ? mine : role.c === 2 ? mine - overNow + 0.35 * overNow : 0.35 * mine;
+    return add + room.plan(rows, o, seat.left - x).v - without;
+  })());
+  // The rival ends up paying p + 1 instead of base: our plan's value after each.
+  const after = paid => {
+    const t = room.teams[rival];
+    if (t.mb < paid) return null;
+    t.L.push({ k, pos: r.pos, p: paid }); room.gone.add(k); room.refresh();
+    const v = room.plan(room.rows(me), own, seat.left).v;
+    t.L.pop(); room.gone.delete(k); room.refresh();
+    return v;
+  };
+  const gain = () => (memoGain.v ??= (() => { if (p + 1 <= base) return 0; const x = after(p + 1), y = after(base); return x == null || y == null ? 0 : x - y; })());
+  const outcome = H => (H > p ? { s: 0, v: gain(), d: Math.max(0, p + 1 - base) } : H > b ? { s: 1, v: stuck(Math.min(p, H + 1)), d: 0 } : { s: 0, v: 0, d: 0 });
+  if (sale.buyer === me) { const o = outcome(P - 1), o2 = outcome(P); return { seen: true, best: o, middle: o, worst: o2, b, p, P }; }
+  if (P > p) return { past: true, best: { s: 0, v: 0, d: 0 }, middle: { s: 0, v: 0, d: 0 }, worst: { s: 0, v: 0, d: 0 }, b, p, P };
+  const mb = room.teams[sale.buyer].mb, mid = Math.min(r.mkt, r.plt);
+  let H = quantiles.map(z => Math.floor(Math.min(mb, mid * Math.exp(0.2 * z)))).filter(h => h >= P);
+  if (!H.length) H = [P];
+  const all = H.map(outcome), mean = f => all.reduce((t, o) => t + f(o), 0) / all.length;
+  return { best: mb > p ? outcome(p + 1) : outcome(mb), middle: { s: mean(o => o.s), v: mean(o => o.v), d: mean(o => o.d) }, worst: outcome(Math.max(P, Math.min(p, mb))), b, p, P };
+}
 const liveOurs = (room, k, me) => { const { c } = room.state(me); return 1 + Math.max(0, room.o0(k) - 1) * (c.ours.personalFactor ?? c.ours.factor); };
 
 function replay(auction, opts = {}) {
@@ -73,6 +104,7 @@ function replay(auction, opts = {}) {
       const c = room.card(k, t.id), V = c.V;
       const seat = { id: t.id, b: c.b, o: c.o, f: c.f, e: c.e, avg: (c.r.mkt + c.r.plt) / 2 };
       if (c.q) seat.q = { k: c.q.k, at: c.q.at, last: V.length > 0 && V[0].id === s.buyer };
+      if (c.squeeze) seat.sq = squeezeCase(room, k, t.id, c, s);
       return seat;
     });
     out.push(rec);
@@ -233,6 +265,19 @@ function scoreD(rows, ci = interval) {
   return out;
 }
 
+function scoreE(rows) {
+  const all = rows.flatMap(r => r.seats.filter(x => x.sq).map(x => ({ ...x.sq, seat: x.id, auction: r.auction, n: r.n, buyer: r.buyer })));
+  const drafts = new Set(rows.map(r => r.auction)).size, sum = (f, c) => all.reduce((t, x) => t + f(x[c]), 0);
+  const active = all.filter(x => !x.past);
+  const worst = w => ({ stuckShare: active.length ? round(100 * active.reduce((t, x) => t + x[w].s, 0) / active.length, 1) : null, stuckValue: round(mean(active.map(x => x[w].v))),
+    valueAllFires: round(sum(o => o.v, w) / Math.max(1, all.length)), valuePerTeamDraft: round(sum(o => o.v, w) / (12 * drafts), 3), drainedPerTeamDraft: round(sum(o => o.d, w) / (12 * drafts), 3) });
+  return { fires: all.length, players: new Set(all.map(x => `${x.auction}${x.n}`)).size, perTeamDraft: round(all.length / (12 * drafts)), byAuction: each(all, x => x.length), alreadyPast: all.filter(x => x.past).length,
+    seenFromBuyer: all.filter(x => x.seen).length, buyerStuck: all.filter(x => x.seen && x.middle.s > 0).length, gapOverLimit: all.length ? round(mean(all.map(x => x.p - x.b))) : null,
+    best: worst("best"), middle: worst("middle"), worst: worst("worst"),
+    stuckCost: (() => { const s = active.filter(x => x.worst.s > 0); return s.length ? round(mean(s.map(x => x.worst.v))) : null; })(),
+    drainGain: (() => { const s = active.filter(x => x.best.s === 0 && x.best.d > 0); return s.length ? [s.length, round(mean(s.map(x => x.best.d))), round(mean(s.map(x => x.best.v)))] : null; })() };
+}
+
 function scoreF(rows, books) {
   const names = [...new Set(rows.map(r => r.auction))], out = {};
   const compare = (today, options) => {
@@ -283,10 +328,12 @@ function startShares(rows, books) {
 }
 
 // Added after the scores were seen, so it explains them and decides nothing:
-// the same prices without live inflation (fixed at the draft's start).
+// the same prices without live inflation (fixed at the draft's start), and
+// how far each seat gets through the squeeze's conditions.
 function afterwards(auctions) {
+  const steps = ["seats", "limit of $1+", "price over our limit", "a rival can pay past it", "exactly one can", "the rest stop at or under it", "we could use him", "money still covers the plan"];
   const walk = (a, name) => {
-    const room = new Room(a), rows = [];
+    const room = new Room(a), rows = [], funnel = steps.map(() => 0);
     let at = null;
     a.sales.forEach(s => {
       const k = s.key;
@@ -295,17 +342,23 @@ function afterwards(auctions) {
         const pre = (map, f) => 1 + Math.max(0, (map[k] ?? 1) - 1) * f, m = pre(room.prices.market, at.market.factor), p = pre(room.prices.platform, at.platform.factor), r = room.row(k, null);
         const now = v => room.clearing(k, (t, q) => v * (q.c === 3 ? 1 : 0.6));
         rows.push({ auction: name, buyer: s.buyer, price: s.price, live: Math.max(1, r.clr), fixed: now((m + p) / 2), fixedLower: now(Math.min(m, p)), fixedConsensus: m, fixedSite: p, liveLower: now(Math.min(r.mkt, r.plt)) });
+        room.teams.filter(t => t.mb >= 1 && room.canRoster(t, s.pos)).forEach(t => {
+          const c = room.card(k, t.id), V = c.V, past = V.filter(v => v.mb > c.b).length;
+          const pass = [true, c.b >= 1, Math.min(c.r.mkt, c.r.plt) - 1 > c.b, past >= 1, past === 1, (V[1] ? V[1].mb : 0) + 1 <= c.b, room.role(t, k, true).c > 0, !!c.squeeze];
+          for (let i = 0; i < pass.length && pass[i]; i += 1) funnel[i] += 1;
+        });
       }
       room.sell(s);
     });
-    return { rows };
+    return { rows, funnel };
   };
   const got = ["uso25", "uso26"].map(n => walk(auctions[n], n)), rows = got.flatMap(g => g.rows);
   const deals = Array.from({ length: 20 }, (_, i) => walk(deal(auctions.keeper, 100 + i), "keeper"));
   const F = ["live", "fixed", "fixedLower", "fixedConsensus", "fixedSite", "liveLower"], gap = (a, b) => x => Math.sqrt(mean(x.map(r => (r[a] - r.price) ** 2))) - Math.sqrt(mean(x.map(r => (r[b] - r.price) ** 2)));
   return { rmseAndBias: Object.fromEntries(F.map(f => [f, { ...each(rows, x => [rmse(r => r[f])(x), bias(r => r[f])(x)]), keeper: [0, 1].map(i => round(mean(deals.map(d => [rmse, bias][i](r => r[f])(d.rows))))) }])),
     "fixed minus live": { ...each(rows, x => round(gap("fixed", "live")(x))), ci: interval(rows, gap("fixed", "live")) },
-    "lower minus average, both fixed": { ...each(rows, x => round(gap("fixedLower", "fixed")(x))), ci: interval(rows, gap("fixedLower", "fixed")) } };
+    "lower minus average, both fixed": { ...each(rows, x => round(gap("fixedLower", "fixed")(x))), ci: interval(rows, gap("fixedLower", "fixed")) },
+    squeeze: { steps, uso25: got[0].funnel, uso26: got[1].funnel, keeperAverage: steps.map((_, i) => round(mean(deals.map(d => d.funnel[i])), 1)) } };
 }
 
 function book22(rows) {
@@ -326,10 +379,10 @@ if (path.resolve(process.argv[1] || "") === path.resolve(new URL(import.meta.url
     const load = n => read(`replay_${n}.json`), tag = (rows, a) => rows.map(r => ({ ...r, auction: a }));
     const main = [...tag(load("uso25"), "uso25"), ...tag(load("uso26"), "uso26")];
     const books = { uso25: auctions.uso25, uso26: auctions.uso26 };
-    const out = { A: scoreA(main), B: scoreB(main), C: scoreC(main), D: scoreD(main), F: scoreF(main, books) };
+    const out = { A: scoreA(main), B: scoreB(main), C: scoreC(main), D: scoreD(main), E: scoreE(main), F: scoreF(main, books) };
     const espn = tag(load("uso26espn"), "uso26");
-    out.espnSite = { A: scoreA(espn), D: scoreD(espn) };
-    out.keeper = load("keeper").map((rows, i) => { const x = tag(rows, `k${i}`); return { A: scoreA(x), B: scoreB(x), C: scoreC(x), D: scoreD(x), F: scoreF(x) }; });
+    out.espnSite = { A: scoreA(espn), D: scoreD(espn), E: scoreE(espn) };
+    out.keeper = load("keeper").map((rows, i) => { const x = tag(rows, `k${i}`); return { A: scoreA(x), B: scoreB(x), C: scoreC(x), D: scoreD(x), E: scoreE(x), F: scoreF(x) }; });
     out.book22 = book22(auctions.book22);
     fs.writeFileSync(path.join(DIR, "scores.json"), JSON.stringify(out, null, 1));
     console.log("scored", main.length, "sales; see data/private/jeg2290/scores.json");
@@ -337,4 +390,4 @@ if (path.resolve(process.argv[1] || "") === path.resolve(new URL(import.meta.url
     console.log(JSON.stringify(afterwards(auctions), null, 1));
   } else throw new Error("replay <auction>, score or after");
 }
-export { deal, fit, interval, lifts, random, replay, scoreA, scoreB, scoreC, scoreD, scoreF, solve };
+export { deal, fit, interval, lifts, random, replay, scoreA, scoreB, scoreC, scoreD, scoreE, scoreF, solve, squeezeCase };
