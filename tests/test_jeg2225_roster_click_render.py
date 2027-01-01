@@ -203,6 +203,20 @@ class RosterClickRenderTest(LeaguePages):
             self.arrive(page)
             self.assertEqual(page.evaluate(STATE), result(), "once")
 
+    def test_start_fresh_keeps_nothing(self):
+        kept = "sessionStorage.getItem('ddf:heldroster')"
+        with self.open(WHEN_TOLD) as pages:
+            page = pages[PAGE]
+            self.until(page, f"{STATUS} !== ''", "it does not say that the values did not load")
+            paste(page, ONE)
+            page.reload(wait_until="commit")   # the click is kept over a reload, so there is something to clear
+            self.until(page, f"{STATUS} !== ''", "it does not say that the values did not load")
+            self.assertEqual(page.evaluate(TEXT), ONE)
+            page.evaluate("DDF.startFresh.open()")
+            page.click(".ddf-sf-go")
+            page.wait_for_url("**/connect*", wait_until="load")
+            self.assertIsNone(page.evaluate(kept))
+
     def test_a_visit_that_is_not_a_reload_adds_nothing(self):
         with self.open(WHEN_TOLD) as pages:
             page = pages[PAGE]

@@ -1067,6 +1067,7 @@
   /* The message after a failed load says to reload the page: a reload keeps the text and the click. */
   function keepOverReload() {
     if (!(window.DDF && DDF.state)) return;
+    document.addEventListener('ddf-wiped', () => { EARLY.roster = false; $('wv-roster-paste').value = ''; });   // Start fresh: nothing is kept
     addEventListener('pagehide', () => { if (!L && EARLY.roster && S.kind === 'waivers' && S.mode !== 'league' && !hasLeague()) DDF.state.set('heldroster', $('wv-roster-paste').value); });
     const text = DDF.state.get('heldroster', ''), visit = performance.getEntriesByType('navigation')[0];
     DDF.state.remove('heldroster');

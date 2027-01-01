@@ -30,8 +30,9 @@ Not changed: after a success the panel folds itself, so its message is in the fo
 
 ### Two shared files
 
-- `app/next/site.js`, one list entry: Start fresh clears every key a page stores, and `test_edit_league` fails on a key that is not
-  listed. Nothing else in the file changed.
+- `app/next/site.js`, two lines. One list entry: Start fresh clears every key a page stores, and `test_edit_league` fails on a key that
+  is not listed. One event, `ddf-wiped`, sent after the clearing: Build a Trade saves the held text as the page closes, so without it
+  the text came back after Start fresh (found in review). The page now drops the click and empties the box when it hears it.
 - `tests/test_public_site_render.py`, one new test: the public build's tests live there (it needs `dist-public/`), as for JEG-2224.
 
 ### Verified (check named)
@@ -46,6 +47,9 @@ Not changed: after a success the panel folds itself, so its message is in the fo
   `test_public_site_render.test_values_a_search_has_a_range_of_its_own`.
 - `test_public_build` passed before the key was listed in `site.js`; not run again after.
 - In a picture at 375 px the message shows under the button and the name is still in the box.
+
+- After the review: `test_start_fresh_keeps_nothing` fails on the earlier `build-trade.js` ("Josh Allen" still stored) and passes now; all
+  10 private tests and `test_edit_league` (9) pass.
 
 ### Claimed, not confirmed
 

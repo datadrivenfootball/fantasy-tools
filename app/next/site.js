@@ -1230,6 +1230,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     DDF.leagueKnown = false;
     try{ if(DDF.refreshNav) DDF.refreshNav(); }catch(e){}
     document.title = 'Add your league rosters · Data Driven Football';
+    try{ document.dispatchEvent(new CustomEvent('ddf-wiped')); }catch(e){}   /* JEG-2225: a page drops what it would save as it closes */
   }
   var dlg, opener;
   function build(){
