@@ -88,7 +88,9 @@ function adds(sh, team, x, room, price) {
   let base;
   if (count && coming.length < room.start.length && sh.fits(n)) {
     const rest = fill(sh, team, [...team.own, x], count - 1, down, price).filter(y => y !== x);
-    base = fill(sh, team, rest, 1, left, price);
+    // He may already hold a spot: a team short of money goes down into `left` above.
+    const held = new Set(rest.map(y => y.key));
+    base = fill(sh, team, rest, 1, left.filter(y => !held.has(y.key)), price);
   } else base = fill(sh, team, team.own, count, down, price);
   const withHim = [...base, x];
   return { adds: Math.max(0, worth(sh, withHim) - worth(sh, base)), starts: lineup(sh, best(withHim)).start.includes(x) };

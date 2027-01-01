@@ -43,6 +43,11 @@ test("the same player late, with the better ones gone, is a starter for the team
   assert.ok(late.rivals[0].adds > first.rivals[0].adds);
   assert.deepEqual(late.rivals.slice(1).map(r => r.role), ["bench", "bench"]);
 });
+test("a team short of money fills its two spots with two different players", () => {
+  const s = state(); s.teams[2].budgetLeft = 20; // $9 a spot: Vance and Foy are the best it can afford
+  const poor = rivalLimits(readRoom(s, value, LIST), "Star").rivals.find(r => r.id === 2);
+  near(poor.adds, 28 + 7 + 5 * backupShare("RB", 2, 1) - (7 + 5)); // not Vance twice
+});
 test("the two prices: $1 past the second-highest limit, never past the highest; and $1 past the highest", () => {
   const q = ask("Vance", LATE), [a, b] = q.rivals;
   near(q.sells.price, Math.min(a.limit, b.limit + 1)); near(q.wins.price, a.limit + 1);

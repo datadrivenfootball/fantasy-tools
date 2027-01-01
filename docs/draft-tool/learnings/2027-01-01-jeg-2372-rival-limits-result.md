@@ -6,6 +6,9 @@ Rule, marks and scoring code were fixed first in the [plan](2027-01-01-jeg-2372-
 **Answer: it fails. Keep today's "Should sell".** The rule misses real sales by $0.31 more with Yahoo and $0.89 more with ESPN. It also names the real buyer less often than today's model. The likely reason: rivals bid
 mostly by list price. Prices moved only about a quarter to a third as far as the rule says they should when the room's money ran down.
 
+**Corrected after scoring, same verdict:** Codex's review found that a team short of money could fill two spots with one player. Fixed, with a test, and rescored. The ESPN scores are identical. With Yahoo the rule still misses by $4.02,
+$0.31 more than today. Other Yahoo figures for the rule move by at most $0.07, and no mark changes. The tables below are from before the fix.
+
 ## Scores
 
 "Sells without you" against the price paid. Miss is RMSE; miss / bias, in dollars. Intervals are 95%, by buying team or by sale, whichever is wider.
