@@ -39,6 +39,7 @@ import build_v2_page  # noqa: E402
 
 from tests.test_published_league_settings_render import _chromium_executable  # noqa: E402
 from tests import _render_env  # noqa: E402
+from tests._window_change import make_comparable  # noqa: E402
 
 
 def setUpModule():
@@ -53,6 +54,7 @@ def _built_dist(patches=()):
     with tempfile.TemporaryDirectory() as tmp:
         dist = Path(tmp) / "dist"
         shutil.copytree(DIST, dist, ignore=shutil.ignore_patterns("v2"))
+        make_comparable(dist)  # Risers needs a prior week (JEG-2109)
         build_v2_page.build(dist)
         for name, old, new in patches:
             target = dist / "v2" / name if name != "index.html" else dist / "v2" / "index.html"

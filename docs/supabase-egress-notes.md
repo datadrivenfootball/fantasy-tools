@@ -78,7 +78,7 @@ filtered table; `get(..., limit=1)` is one small page.
 | rebuild-chain | same script | `players` | `get_all` with `player_key=in.(...)` for names and positions |
 | rebuild-chain | `build_consolidated_values.py:480` | `players` | `get_all`, `select=player_key` |
 | rebuild-chain | `bake_players.py` `query_all` | `teams`, `games`, `players` | `get_all` (columns not checked) |
-| rebuild-chain | `check_espn_bake_csv.py` | `espn_season_projections` | `limit=1` |
+| rebuild-chain | `check_espn_bake_csv.py`, up to 6 files a run | `espn_season_projections` | `limit=1`, then, when the file's date matches, `get_all` of 9 columns for that date (about 640 rows) |
 | rebuild-chain | `verify_import_health.py`, `production_verify.py:151` | per verified table | `production_verify` uses `select=*` on whole tables |
 | rebuild-chain | `build_week_history.py:360-377` | week-history tables | manual paging, selected columns |
 | rebuild-chain | `load_value_check.py` | `value_check_runs`, `value_check_values` | writes only (value_check_values is never read) |

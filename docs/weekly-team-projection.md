@@ -1,7 +1,7 @@
 # Weekly team projection (JEG-1658, part of JEG-1653)
 
 Module: `app/next/weekly-team-projection.js` (`DDF.weeklyTeamProjection.project`). Test:
-`node tests/test_weekly_team_projection.js` (in `make test-core` and `test-core-shard-2`). Fixtures:
+`node tests/test_weekly_team_projection.js` (registered in `tests/registry/weekly_team_projection.txt`, shard 2). Fixtures:
 `tests/fixtures/weekly-team-projection/small.json` (regenerate with `generate_small.js` in the same folder) and the
 Sleeper producer fixture `tests/fixtures/sleeper-live/full.json`.
 

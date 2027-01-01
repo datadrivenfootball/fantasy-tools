@@ -42,7 +42,8 @@ sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
 import identity_queue  # noqa: E402 -- unresolved names, counted per source (JEG-438)
 import canonical_players  # noqa: E402 -- the one name -> player_key rule (JEG-438)
 import projection_capture as pc  # noqa: E402 -- JEG-944 append-only forward-projection history
-from nfl_week import current_nfl_week  # noqa: E402
+from nfl_week import current_nfl_week, today_ny  # noqa: E402
+from lib import final_week  # noqa: E402 -- the season's cutoff (JEG-2109)
 
 
 def season_for_vintage(vintage_date: date) -> int:
@@ -254,28 +255,39 @@ def capture_rows(snap_rows: list, weekly: dict | None, registry: "canonical_play
         **common)
 
 
-def save_captures(snapshot_path: Path, vintage: str) -> None:
+def capture_calendar(now: datetime) -> tuple[int, int]:
+    """(season, source_week) a capture made at `now` is filed under: the New
+    York day, the content week's own calendar (JEG-2044). The UTC day filed a
+    Monday-night capture under the next week."""
+    today = today_ny(now)
+    return season_for_vintage(today), current_nfl_week(today)
+
+
+def save_captures(snapshot_path: Path, vintage: str, *, sunday_copy: bool = False) -> None:
     """JEG-944: append CBS's ROS rows and per-week rows to source_projection_captures.
-    Never raises and never changes cbs_ros_projections (see pc.save_capture_or_flag)."""
+    Never raises and never changes cbs_ros_projections (see pc.save_capture_or_flag).
+    Saves nothing on a Sunday unless sunday_copy (see pc.skips_sunday)."""
     if upsert_rows is not _default_upsert:
         return  # the writer is stubbed (tests): never open a live client from here
     try:
+        now = datetime.now(timezone.utc)
+        phase = pc.capture_phase(now)
+        if pc.skips_sunday(phase, sunday_copy, "cbs"):
+            return
         snap = json.loads(snapshot_path.read_text(encoding="utf-8"))
         weekly_path = snapshot_path.with_name("weekly_snapshot.json")
         weekly = json.loads(weekly_path.read_text(encoding="utf-8")) if weekly_path.exists() else None
         registry = build_registry(fetch_players())
-        today = datetime.now(timezone.utc).date()
-        source_week = current_nfl_week(today)
-        phase = pc.capture_phase(datetime.now(timezone.utc))
+        season, source_week = capture_calendar(now)
         rows, rep = capture_rows(
             snap.get("rows", []), weekly, registry,
-            season=season_for_vintage(today), source_week=source_week, capture_at=utc_now(),
+            season=season, source_week=source_week, capture_at=utc_now(),
             phase=phase, batch_id=pc.new_batch(), vintage=vintage)
         print(f"capture plan: {json.dumps(rep, default=str)}")
         if weekly is None or not weekly.get("weeks"):
             print("::error title=projection capture cbs week::no CBS per-week pages in the pull "
                   f"({(weekly or {}).get('errors')}); only ROS is captured this run")
-        for line in pc.save_capture_or_flag(_sb(), rows, "cbs", season_for_vintage(today),
+        for line in pc.save_capture_or_flag(_sb(), rows, "cbs", season,
                                             source_week, phase, ("ros", "week")):
             print(line)
     except Exception as exc:  # noqa: BLE001
@@ -308,6 +320,10 @@ def main() -> None:
 
     if not clean:
         raise SystemExit("Fail closed: zero clean rows, not writing.")
+
+    if final_week.save_closed("cbsros", clean[0]["pulled_at"]):
+        save_captures(snapshot_path, vintage)  # the history of projections goes on
+        return
 
     # Upsert the clean rows first
     upsert_rows(table, clean, conflict)

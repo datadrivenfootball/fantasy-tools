@@ -11,7 +11,8 @@
  *                                   A settings-only state confirmed by hand (ddf:link source 'manual', no teams) is
  *                                   not a league here; the confirmed settings already went to the engine.
  *   2 sessionStorage ddf:pasted     connect/setup (JEG-1538): {v:1, teams:[{name, players:[{name,key,pos,..}] | count,
- *                                   unmatched}], me}
+ *                                   unmatched}], me}; read through DDF.pastedLeague() (site.js): one typed team is the
+ *                                   league only when no league is saved
  *   3 localStorage ddf.v2.workspaces the active saved league (read only; source 'saved', never copied into ddf:pasted)
  * Nothing here writes ddf:league or ddf:pasted, except setSettings() on a link league (DDF.link.update, as asked).
  *
@@ -19,9 +20,11 @@
  *
  * API: window.DDF.league
  *   ready            Promise<current()>, after DDF.engine.ready and DDF.link.ready (link decode); a link's settings applied
+ *   arrived          the same after DDF.engine.arrived: resolves even when ready was rejected, never rejects (JEG-2205)
  *   current()        {name, source:'link'|'pasted'|'saved', settings:{scoring, teams, superflex, superflexSlots?, slots:[qb,rb,wr,te,flex,bench], kdef?:[k,def]},
  *                     me:index|null, teams:[{index, name, players:[record | {name, key:null, pos, unpriced:true}],
- *                     unmatched:[{line|name, reason}], count}], waivers:[record], waiversFromLink:boolean} or null
+ *                     unmatched:[{line|name, reason}], count, rostered, notHeld?, kdef?, kdefLines?}], waivers:[record], waiversFromLink:boolean,
+ *                     sizeKnown:boolean (the league or the reader gave the roster size, JEG-2167)} or null
  *                     (record = DDF.engine record; waivers = state.waivers when the link has them, else every priced
  *                     player on no roster, "available players", best DDF Value first)
  *   applySettings()  the league's settings -> DDF.engine.apply (only a link league carries settings); true when changed
@@ -35,6 +38,8 @@
  *                     a value there, so only a real null (a chart that does not run) leaves it incomplete (JEG-1393 d4)
  *   chartRows(rows)  engine rows with each fill-in estimate on the Analyst charts and Live market set to 0 (no price is an
  *                     implied 0), plus the Analyst charts average (F.MARKET_KEY)
+ *   fitRows(rows)    engine rows with each fill-in estimate on a current analyst chart set to 0, no average added: what
+ *                     every trade search and fit check reads (find-engine.js, build-trade.js; JEG-2143)
  *   positionTiers()  {slots:{QB:[median..],..}, teams:[{index, positions:{QB:{ratio, tier, value, score, medianSum,
  *                     players:[record], empty}, ..}}]} — ratio = sum(min(v, 1.25 x slot median)) / sum(slot medians)
  *                     over the league's real per-slot medians from every team's starters; Strong >= 1.10, Average >= 0.90
@@ -60,7 +65,7 @@
   var CAP = 1.25, STRONG = 1.10, AVERAGE = 0.90, EDGE = 1.15;
   var POS_ROWS = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX"];
   var SLOT_KEYS = ["QB", "RB", "WR", "TE", "FLEX", "BENCH"];
-  var PASTED = "ddf:pasted", WS_KEY = "ddf.v2.workspaces";
+  var WS_KEY = "ddf.v2.workspaces";
   var finite = function (v) { return typeof v === "number" && isFinite(v); };
   var F = function () { return window.TradeValueFinder; };
   var listeners = [], cache = null, started = false;
@@ -73,12 +78,19 @@
     var recs = DDF.engine.players();
     return {recs: recs, rows: recs.map(function (r) { return r.row; }), byRow: new Map(recs.map(function (r) { return [r.row, r]; }))};
   }
-  function unpriced(name, pos) { return {name: String(name || ""), key: null, pos: String(pos || "").toUpperCase(), unpriced: true}; }
+  // heldKey (JEG-2218): the key of a player we hold but no source prices; key stays null, so nothing that values a team sees them.
+  function unpriced(name, pos, heldKey) {
+    var out = {name: String(name || ""), key: null, pos: String(pos || "").toUpperCase(), unpriced: true};
+    if (heldKey) out.heldKey = heldKey;
+    return out;
+  }
   // entry: {name, key?, pos?}. A key the engine prices wins; else the name, told apart by position (finder.matchNames).
   function resolve(entry, ix) {
     if (entry.key !== undefined && entry.key !== null && entry.key !== "") {
       var rec = DDF.engine.player(String(entry.key));
       if (rec) return rec;
+      // JEG-1505: a key we hold but do not price is that player, never a priced one with the same name.
+      if (DDF.engine.unpriced().some(function (p) { return p.key === String(entry.key); })) return unpriced(entry.name, entry.pos, String(entry.key));
     }
     if (entry.name) {
       var hit = F().matchNames([{name: entry.name, pos: entry.pos || ""}], ix.rows).matched[0];
@@ -110,29 +122,74 @@
     return {name: String(st.name || (st.league && st.league.name) || "Your league"), source: "link", manual: !!(info && info.source === "manual"),
       settings: st.settings || null, me: Number.isInteger(st.me) && teams[st.me] ? st.me : null, teams: teams, linkWaivers: waivers};
   }
+  // JEG-1759: what on a team holds no roster spot: players on IR or taxi (slot IR / IR+ / TAXI), and unmatched lines that are on IR
+  // or were read as a player too (a kicker's or defense's line; league-paste.js inferSettings drops the same repeats). Roster moves
+  // change the players, never the lines, so the lines are counted as read and the players after the moves (JEG-1773, build()).
+  function onIr(e) { return /^(?:IR|TAXI)/i.test(String((e && e.slot) || "")); }
+  function linesNotHeld(list, unmatched) {
+    var lines = {};
+    list.forEach(function (e) { if (e && e.line) lines[e.line] = 1; });
+    return (Array.isArray(unmatched) ? unmatched : []).filter(function (u) { return u && ((u.line && lines[u.line]) || onIr(u)); }).length;
+  }
+  // JEG-1867: the kicker and defense lines a paste keeps apart that hold a spot, as entries for find-engine.js entriesOf.
+  function kdefHeld(list, unmatched) {
+    return (Array.isArray(unmatched) ? unmatched : []).filter(function (u) { return u && /^(?:K|DEF|DST)$/.test(u.pos || "") && !linesNotHeld(list, [u]); })
+      .map(function (u) { var name = String(u.line || u.name || ""); return {key: String(u.key || "x:" + u.pos + ":" + name), name: name, pos: u.pos, team: u.team || "", from: u}; });
+  }
+  function notHeld(t) { return (t.linesNotHeld || 0) + t.players.filter(function (p) { return t.offSpot.indexOf(p) >= 0; }).length; }
+  // JEG-2196: the team's players on IR or taxi, by record, for find-engine.js entriesOf: they are never the drop of a pickup.
+  // -> {players, offSpot}
+  function rosterOf(list, ix) {
+    var off = [], recs = list.map(function (e) {
+      var rec = resolve({name: e && e.name, key: e && e.key, pos: e && e.pos}, ix);
+      if (onIr(e)) off.push(rec);
+      return rec;
+    });
+    return {players: dedupe(recs), offSpot: off};
+  }
+  // JEG-2167: does the settings' roster size come from the league or the reader? true: the import gave the lineup, the paste
+  // showed the whole lineup, or the reader changed a spot count. false: the standard roster nobody changed, even if the reader
+  // confirmed it (a 15-spot reader clicks through too; the QB flex spot alone says nothing of the size), or a link, whose teams
+  // leave out kickers and defenses. A saved league keeps the counts as rosterRead (setup-entry.js); one saved before that has
+  // none and is judged on its settings. Read by find-engine.js openSpots.
+  function sizeKnown(source, rec) {
+    if (source === "link") return false;
+    if (rec && rec.importSettings && rec.importSettings.roster) return true;
+    var read = (rec && (rec.rosterRead || (rec.pasteSettings && rec.pasteSettings.roster))) || {}, keys = SLOT_KEYS.concat(["K", "DST"]);
+    if (keys.every(function (k) { return Number.isInteger(read[k]); })) return true;
+    var base = DDF.engine.defaultRoster ? DDF.engine.defaultRoster() : null, now = DDF.engine.settings().roster;
+    return !!base && !!now && keys.some(function (k) { return now[k] !== (Number.isInteger(read[k]) ? read[k] : base[k]); });
+  }
   function fromPasted(ix) {
-    var p = DDF.state ? DDF.state.get("pasted", null) : readJSON(sessionStorage, PASTED);
-    if (!p || !Array.isArray(p.teams) || !p.teams.length) return null;
+    var p = DDF.pastedLeague ? DDF.pastedLeague() : null;   // site.js: the one rule for when the pasted league counts (JEG-1806)
+    if (!p) return null;
     var teams = p.teams.map(function (t, i) {
       var list = Array.isArray(t && t.players) ? t.players : [];
-      return {index: i, name: String((t && t.name) || ("Team " + (i + 1))),
-        players: dedupe(list.map(function (e) { return resolve({name: e && e.name, key: e && e.key, pos: e && e.pos}, ix); })),
-        unmatched: Array.isArray(t && t.unmatched) ? t.unmatched : [], count: Array.isArray(t && t.players) ? list.length : (Number(t && t.players) || 0)};
+      var own = rosterOf(list, ix);
+      return {index: i, name: String((t && t.name) || ("Team " + (i + 1))), players: own.players, offSpot: own.offSpot,
+        unmatched: Array.isArray(t && t.unmatched) ? t.unmatched : [], count: Array.isArray(t && t.players) ? list.length : (Number(t && t.players) || 0),
+        linesNotHeld: linesNotHeld(list, t && t.unmatched), kdef: kdefHeld(list, t && t.unmatched), kdefLines: DDF.rosterKdef(t)};
     });
-    return {name: String(p.name || "Your league"), source: "pasted", settings: null, me: Number.isInteger(p.me) && teams[p.me] ? p.me : null, teams: teams, linkWaivers: null};
+    return {name: String(p.name || "Your league"), source: "pasted", settings: null, me: Number.isInteger(p.me) && teams[p.me] ? p.me : null, teams: teams, linkWaivers: null, sizeKnown: sizeKnown("pasted", p)};
   }
   function fromSaved(ix) {
+    try { if (!localStorage) return null; } catch (e) { return null; }   // storage blocked: reading the property throws
     var data = readJSON(localStorage, WS_KEY);
     if (!data || data.v !== 1 || !Array.isArray(data.workspaces)) return null;
     var ws = data.workspaces.find(function (w) { return w && w.id === data.activeId; });
     if (!ws || !Array.isArray(ws.teams) || !ws.teams.length) return null;
     var me = null;
     var teams = ws.teams.map(function (t, i) {
-      if (String(t.id) === String(ws.myTeamId)) me = i;
+      t = t || {};   // a damaged saved league still loads
+      if (t.id && String(t.id) === String(ws.myTeamId)) me = i;
       var list = Array.isArray(t.entries) ? t.entries : [];
-      return {index: i, name: String(t.name || ("Team " + (i + 1))), players: dedupe(list.map(function (e) { return resolve({name: e && e.name, key: e && e.key, pos: e && e.pos}, ix); })), unmatched: [], count: list.length};
+      var own = rosterOf(list, ix);
+      // JEG-2197: lines that matched no player still hold a spot. unlisted (setup-entry.js) lists them; a league saved before it has the paste's own count.
+      var extra = Array.isArray(t.unlisted) ? t.unlisted.length : t.provenance && t.provenance.unresolved;
+      return {index: i, name: String(t.name || ("Team " + (i + 1))), players: own.players, offSpot: own.offSpot, unmatched: [], count: list.length,
+        unlisted: Number.isInteger(extra) && extra > 0 ? extra : 0};
     });
-    return {name: String(ws.name || "Your league"), source: "saved", settings: null, me: me, teams: teams, linkWaivers: null};
+    return {name: String(ws.name || "Your league"), source: "saved", settings: null, me: me, teams: teams, linkWaivers: null, sizeKnown: sizeKnown("saved", ws)};
   }
   // The league's settings in the link format; a pasted or saved league has none of its own, so they are the engine's.
   function engineSettings() {
@@ -156,6 +213,17 @@
     var m = DDF.state ? DDF.state.get("moves", []) : [];
     return Array.isArray(m) ? m.filter(function (x) { return x && x.add !== undefined && x.add !== null; }) : [];
   }
+  // JEG-2237: a kicker or defense leaves my team: the player entry of a saved league (entriesOf's x:POS:name), else the
+  // line a paste keeps apart. One on IR or taxi is never the drop, so his key never comes here.
+  function dropSpecial(mine, drop) {
+    var i = mine.players.findIndex(function (p) { return p.unpriced && /^(?:K|DEF|DST)$/.test(p.pos) && "x:" + p.pos + ":" + p.name === drop; });
+    if (i >= 0) { mine.players.splice(i, 1); return; }
+    var held = (mine.kdef || []).find(function (e) { return e.key === drop; });
+    if (!held) return;
+    mine.kdef = mine.kdef.filter(function (e) { return e !== held; });
+    mine.unmatched = mine.unmatched.filter(function (u) { return u !== held.from; });
+    mine.kdefLines = mine.kdefLines.filter(function (u) { return u !== held.from; });
+  }
   function applyMoves(lg, rostered) {
     var moves = readMoves();
     if (!moves.length || lg.me === null) return;
@@ -165,11 +233,14 @@
       var add = String(mv.add), drop = mv.drop === null || mv.drop === undefined ? null : String(mv.drop);
       var rec = DDF.engine.player(add);
       if (drop !== null && mine.players.some(function (p) { return !p.unpriced && p.key === drop; })) {
-        mine.players = mine.players.filter(function (p) { return p.unpriced || p.key !== drop; });
+        var stays = function (p) { return p.unpriced || p.key !== drop; };
+        mine.players = mine.players.filter(stays);
+        if (mine.offSpot) mine.offSpot = mine.offSpot.filter(stays);   // added back later, the player holds a spot
         rostered.delete(drop);
         if (lg.linkWaivers) { var dr = DDF.engine.player(drop); if (dr && dr.ddf !== null && !lg.linkWaivers.some(function (w) { return w.key === drop; })) lg.linkWaivers.push(dr); }
       }
       if (rec && !rostered.has(add)) {
+        if (drop !== null) dropSpecial(mine, drop);   // only with the add, so a repeated or unknown add loses nobody
         mine.players.push(rec);
         rostered.add(add);
         if (lg.linkWaivers) lg.linkWaivers = lg.linkWaivers.filter(function (w) { return w.key !== add; });
@@ -186,10 +257,15 @@
     var rostered = new Set();
     lg.teams.forEach(function (t) { t.players.forEach(function (p) { if (!p.unpriced) rostered.add(p.key); }); });
     applyMoves(lg, rostered);
+    lg.teams.forEach(function (t) {
+      if (t.offSpot) t.notHeld = notHeld(t);
+      t.rostered = t.players.length + (t.kdefLines || []).length;   // JEG-2238
+    });
     var waivers = lg.linkWaivers || ix.recs.filter(function (r) { return r.ddf !== null && !rostered.has(r.key); })
       .sort(function (a, b) { return b.ddf - a.ddf || a.key.localeCompare(b.key); });
     var value = {name: lg.name, source: lg.source, settings: lg.source === "link" && lg.settings ? lg.settings : engineSettings(),
-      me: lg.me, teams: lg.teams, waivers: waivers, waiversFromLink: !!lg.linkWaivers};
+      me: lg.me, teams: lg.teams, waivers: waivers, waiversFromLink: !!lg.linkWaivers,
+      sizeKnown: lg.sizeKnown === undefined ? sizeKnown(lg.source) : lg.sizeKnown};
     cache = {value: value};
     return value;
   }
@@ -261,17 +337,43 @@
   // chart's own number, so it never counts; the chart does not price him, which is an implied 0 (Jeremy, 2026-11-08,
   // JEG-1393 decision 4: "No price is an implied 0"). A real null (a chart that does not run) stays null. Then the
   // Analyst charts average (F.MARKET_KEY, withChartAverage) is added. DDF Value is untouched.
-  /*<private>*/function chartRows(rows) {
-    var keys = ANALYST.concat([LIVE]);
-    var listed = rows.map(function (r) {
+  /*<private>*/// The analyst charts that are current, when at least two of the three are (Jeremy 2026-11-18, option A; the rule of
+  // find-engine.js and build-trade.js). Below two there are none: the Analyst charts average has no value.
+  function currentAnalyst() {
+    var C = window.TradeValueCurveControls, info = C && C.getSourceInfo ? C.getSourceInfo() : [];
+    return ANALYST.filter(function (k) { return info.some(function (i) { return i.key === k && i.available; }); });
+  }
+  function analystCharts() { var on = currentAnalyst(); return on.length >= 2 ? on : []; }
+  // JEG-2139 (Jeremy, 2026-12-24: "Start on DDF Value, so both sides are judged on the same numbers"): what "Their valuation"
+  // starts on in Build a Trade and Trade & Waiver Recommendations. Below two current analyst charts it is DDF Value, with
+  // the line the page shows; at two it is the Analyst charts again. A start, never a pick: it is not saved or put in a link.
+  function theirStart() {
+    var C = window.TradeValueCurveControls, info = C && C.getSourceInfo ? C.getSourceInfo() : [];
+    if (!info.length || analystCharts().length) return {token: "Market", note: ""};
+    return {token: "DDF", note: "Their valuation starts on DDF Value right now, because fewer than two analyst charts are current."};
+  }
+  // The "Their valuation" the reader picked on this page, kept with this visit's history entry (a reload, Back). null: none.
+  function theirPick(value) {
+    var state = history.state && typeof history.state === "object" ? history.state : {};
+    if (value === undefined) return typeof state.theirValuation === "string" ? state.theirValuation : null;
+    try { history.replaceState(Object.assign({}, state, {theirValuation: value}), ""); } catch (e) { /* this visit only */ }
+    return value;
+  }
+  // The one place an estimate becomes the implied 0: rows with each chart in keys at 0 where it only has an estimate.
+  function listedRows(rows, keys) {
+    return rows.map(function (r) {
       var est = r.estimated || {};
       if (!keys.some(function (k) { return est[k]; })) return r;
       var v = Object.assign({}, r.values);
       keys.forEach(function (k) { if (est[k]) v[k] = 0; });
       return Object.assign({}, r, {values: v});
     });
-    return F().withChartAverage(listed, ANALYST);
-  }/*</private>*//*<public>// Market Consensus rows: the engine's own `perceived` value as it is (null when it has fewer than 2 current sources).
+  }
+  function chartRows(rows) { return F().withChartAverage(listedRows(rows, ANALYST.concat([LIVE])), analystCharts()); }
+  // JEG-2143 (Jeremy, 2026-12-29: "A: Count 0 there too"): the rows a trade search or fit check reads. Only a current analyst
+  // chart counts 0: one that is late, held or failed keeps its row as it is and is left out by the caller. Live market is
+  // not an analyst chart, so its estimate still counts in a fit.
+  function fitRows(rows) { return listedRows(rows, currentAnalyst()); }/*</private>*//*<public>// Market Consensus rows: the engine's own `perceived` value as it is (null when it has fewer than 2 current sources).
   function perceivedRows(rows) { return rows.slice(); }</public>*/
   function lineup(team) {
     var recs = priced(team), rows = recs.map(function (r) { return r.row; });
@@ -338,8 +440,11 @@
 /*<private>*/      return {index: t.index, name: t.name, mine: cur.me === t.index, starter: L.starterValue, roster: L.total,
         analystStarter: L.analyst.starterValue, analystRoster: L.analyst.total, analystComplete: L.analyst.complete, ranks: {}, tiers: {}};/*</private>*//*<public>      return {index: t.index, name: t.name, mine: cur.me === t.index, starter: L.starterValue, roster: L.total, ranks: {}, tiers: {}};</public>*/
     });
+    /*<private>*/// JEG-1862: with no analyst average every analyst lineup sums to 0. That is no data, never a 0: null, not ranked.
+    if (!rows.some(function (r) { return r.analystRoster > 0; })) rows.forEach(function (r) { r.analystStarter = r.analystRoster = null; r.analystHeld = true; });/*</private>*/
     COLUMNS.forEach(function (c) {
       rows.forEach(function (r) {
+        if (r[c] === null) { r.ranks[c] = r.tiers[c] = null; return; }
         r.ranks[c] = 1 + rows.filter(function (o) { return o[c] > r[c]; }).length;   // ties share the better rank
         r.tiers[c] = rankTier(r.ranks[c], rows.length);
       });
@@ -410,7 +515,9 @@
   function getList(key) { var v = DDF.state ? DDF.state.get(key, []) : []; return Array.isArray(v) ? v.map(String) : []; }
   function setList(key, list) { if (DDF.state) DDF.state.set(key, (list || []).map(String)); }
 
-  var ready = Promise.all([DDF.engine.ready, DDF.link && DDF.link.ready ? DDF.link.ready.catch(function () { return null; }) : null]).then(function () {
+  /*<public>// JEG-2161: settingsReady is the league and its settings, without waiting for the player values; ready waits for both.
+  </public>*/var /*<private>*/ready = Promise.all([DDF.engine.ready/*</private>*//*<public>settingsReady = Promise.all([DDF.engine.leagueReady</public>*/, DDF.link && DDF.link.ready ? DDF.link.ready.catch(function () { return null; }) : null]).then(begin);
+  function begin() {
     started = true;
     cache = null;
     applySettings();
@@ -420,11 +527,16 @@
     var cur = build();
     syncNav(cur);
     return cur;
+  }
+  /*<public>var ready = settingsReady.then(function () { return DDF.engine.ready; }).then(function () { return build(); });
+  </public>*/ready.catch(function (e) { console.error(e); });
+  /* JEG-2205: as DDF.engine.arrived. Resolves when the league is in, also after ready was rejected; never rejects. */
+  var arrived = new Promise(function (resolve) {
+    ready.then(resolve, function () { DDF.engine.arrived.then(function () { if (!started) resolve(begin()); }); });
   });
-  ready.catch(function (e) { console.error(e); });
 
   DDF.league = {
-    ready: ready,
+    ready: ready, arrived: arrived,/*<public> settingsReady: settingsReady,</public>*/
     current: function () { return started ? build() : null; },
     applySettings: applySettings,
     setSettings: setSettings,
@@ -437,14 +549,14 @@
     partnerRank: partnerRank,
     tierOf: tierOf,
     moves: function () { return readMoves(); },
-    setMoves: function (list) { if (DDF.state) DDF.state.set("moves", Array.isArray(list) ? list : []); changed(); },
+    setMoves: function (list) { var kept = !!DDF.state && DDF.state.set("moves", Array.isArray(list) ? list : []); changed(); return kept; },
     held: function () { return getList("hold"); },
     setHeld: function (keys) { setList("hold", keys); },
     skipped: function () { return getList("skip"); },
     setSkipped: function (names) { setList("skip", names); },
     waiversOn: function () { try { return sessionStorage.getItem("ddf:waivers") !== "0"; } catch (e) { return true; } },
     setWaiversOn: function (on) { try { sessionStorage.setItem("ddf:waivers", on ? "1" : "0"); } catch (e) { /* this visit only */ } },
-    /*<private>*/chartRows: chartRows,/*</private>*//*<public>perceivedRows: perceivedRows,</public>*/
+    /*<private>*/chartRows: chartRows, fitRows: fitRows, analystCharts: analystCharts, theirStart: theirStart, theirPick: theirPick,/*</private>*//*<public>perceivedRows: perceivedRows,</public>*/
     refresh: changed,
     on: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
     /*<private>*/RULES: {CAP: CAP, STRONG: STRONG, AVERAGE: AVERAGE, EDGE: EDGE, ANALYST: ANALYST, LIVE: LIVE, VALUE_KEY: VALUE_KEY}/*</private>*//*<public>RULES: {CAP: CAP, STRONG: STRONG, AVERAGE: AVERAGE, EDGE: EDGE, VALUE_KEY: VALUE_KEY}</public>*/

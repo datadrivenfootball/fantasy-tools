@@ -11,10 +11,25 @@ each topic.
 
 ## Merging
 
+- 2026-12-23: "Yes, either one counts (Recommended)" (Jeremy, multiple
+  choice, JEG-2101; answers JEG-2056). Either full gate clears a PR. GitHub
+  Actions works again and runs the same checks in parallel, while the Mac gates
+  one PR at a time. `merge-pr.sh` accepts GitHub's `preview` and `v2-render` on
+  the exact head when the Mac has no result there. This replaces the
+  2026-11-29 "Local gate is enough" setup as the only path.
+- 2026-12-23: "I don't want merges stopping overnight, fix whatever process is
+  causing that. I want merges to be able to flow without an artificial
+  bottleneck" (Jeremy, site-ticket session, JEG-2101). The overnight merge ban
+  is retired. The rule against asking Jeremy questions from 10 PM to 6 AM
+  Central is separate and still holds.
 - 2026-12-12: "I don't want to approve any merges" (Jeremy, Claude Duet chat,
-  JEG-1949). **This is the current rule.** A PR merges once the local gate is
-  green on its exact head and it has the review its risk tier requires, with
+  JEG-1949). **This is the current rule.** A PR merges once its gate is
+  green on its exact head (either gate since 2026-12-23, JEG-2101) and it has the review its risk tier requires, with
   no yes from Jeremy. This replaces the 2026-12-05 rule below.
+- 2026-12-12, retired 2026-12-23: the overnight merge ban (no merges from 10 PM to 6 AM Central) was
+  kept when merge approval was dropped. `AGENTS.md` stated it, dated
+  2026-11-16. The 2026-11-16 entry below is marked retired 2026-12-05 because
+  its auto-merge ended then; its overnight ban was not retired until 2026-12-23.
 - 2026-12-11: a merge is a deploy. Any push to `main` makes the local runner
   publish `dist/` to Cloudflare (ddf.galleryparkholdings.com). This still holds; the
   merge-yes part was replaced on 2026-12-12.
@@ -54,6 +69,28 @@ each topic.
 
 ## Coordination and providers
 
+- 2027-01-01: "apply this logic to all projects rules, not just arc :The
+  Master, for direction: it's where you ask questions and make decisions. Lead
+  does the work, running the tests, merging and updating the build map, and it
+  picks up your decisions from Linear." (Jeremy, Ops Master session, JEG-2395).
+  `AGENTS.md` had put questions to Jeremy on the lead and said ticket text is
+  never approval. A decision of his quoted with its date now counts as answered
+  for what it names, with the limit in the next entry.
+- 2027-01-01: "Yes, ask me directly" (Jeremy, multiple choice in the DDF Site
+  Master session, JEG-2395), to "Should database changes and deploys still need
+  your yes directly in the chat making the change?" All ticket comments post
+  under Jeremy's account, so a later session can't check who wrote a quote, and
+  one change was listed as approved that day before he had answered. A quote
+  therefore never covers the "Needs Jeremy's specific yes every time" list.
+- 2027-01-01: "set up a scheduled DDF Site Lead" (Jeremy, Ops Master session).
+  The `ddf-site-lead` runs work the site queue; the log ticket is JEG-2396.
+- 2027-01-01 (Jeremy, DDF Site Master session, JEG-2396): "build artifact for
+  managing and displaying project using the concepts in the draft and arc
+  artifacts"; "Ensure linear is consistent with the artifact and vice versa.
+  Wipe out outdated linear tickets"; "ensure the claude.md file keeps the
+  relationship between lead & master established, updating the artifact as
+  established, and other aspects of how we got organized today." The rules are
+  in `AGENTS.md`, "Master and Lead", and `docs/ddf-site-process.md`.
 - 2026-10-31 12:39 UTC (JEG-1445): "Muse should also be able to take over".
   PSpice is the default successor coordinator and Muse the second. Details are
   in `docs/agent-identities.md`.

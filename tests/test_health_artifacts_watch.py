@@ -3,6 +3,7 @@
 Negative cases prove discrimination: a stale, timestamp-less, unparseable
 or future-dated artifact must never evaluate as fresh.
 """
+import ast
 import contextlib
 import io
 import json
@@ -146,8 +147,8 @@ class PublicationArrivalTest(unittest.TestCase):
 
     def run_watch(self, served, published="published", extra=()):
         """served(name, n) -> fetch_json result for the n-th fetch of name
-        (1-based; polls first, the judging fetch last). Real defaults: 25-minute
-        window, 60-second interval, on a fake clock."""
+        (1-based; polls first, the judging fetch last). Real defaults: the
+        AWAIT_TIMEOUT_MINUTES window, 60-second interval, on a fake clock."""
         fc = FakeClock()
         counts = {CHECKPOINTS: 0, IMPORT_HEALTH: 0}
 
@@ -213,7 +214,7 @@ class PublicationArrivalTest(unittest.TestCase):
                  contextlib.redirect_stdout(io.StringIO()) as out, \
                  contextlib.redirect_stderr(io.StringIO()):
                 rc = w.main(argv)
-        self.assertEqual(25 * 60, fc.t, "the existing 25-minute window is used in full, unchanged")
+        self.assertEqual(w.AWAIT_TIMEOUT_MINUTES * 60, fc.t, "a stuck site is red only after the full window")
         self.assertIn("served_pipeline_checkpoints_fresh: ok", out.getvalue(),
                       "content freshness is unchanged: 386 min is under the 720-min limit")
         self.assertNotEqual(0, rc, "valid but older served copies must not count as this run's arrival")
@@ -240,6 +241,24 @@ class PublicationArrivalTest(unittest.TestCase):
         self.assertNotIn("RED: stale", err)
 
     # -- arrival, boundaries and the grace window --------------------------
+    def test_the_wait_covers_the_macs_deploy_spacing(self):
+        # JEG-1604: read ci/local/triggers.py as text; it needs PyYAML and the runner's folders to import.
+        source = (Path(__file__).resolve().parents[1] / "ci" / "local" / "triggers.py").read_text(encoding="utf-8")
+        spacing = next(ast.literal_eval(node.value) for node in ast.parse(source).body
+                       if isinstance(node, ast.Assign) and node.targets[0].id == "MIN_INTERVAL_MIN")["pages.yml"]
+        self.assertGreaterEqual(w.AWAIT_TIMEOUT_MINUTES, spacing + 15,
+                                "the watch must outlast the Mac's wait between deploys plus a slow build")
+        # The run's later steps push with a GitHub App token minted before the wait; it expires after 60 minutes.
+        self.assertLessEqual(w.AWAIT_TIMEOUT_MINUTES, 50, "a longer wait would leave the later publish steps no token")
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/health-artifacts.yml").read_text(encoding="utf-8")
+        self.assertNotIn("--await-timeout-minutes", workflow, "the workflow uses the limit checked here")
+
+    def test_a_deploy_held_back_by_the_spacing_is_green(self):
+        # Run 51950129359: the Mac had deployed 6 minutes before, so this run's files were live after 29.2 minutes.
+        served = self.lands_after({CHECKPOINTS: 30, IMPORT_HEALTH: 30})
+        self.assertEqual(w.EXIT_OK, self.run_watch(served)[0])
+        self.assertEqual(w.EXIT_NOT_ARRIVED, self.run_watch(served, extra=("--await-timeout-minutes", "25"))[0])
+
     def test_expected_arrival_is_green(self):
         rc, result, _, err, counts, t = self.run_watch(self.lands_after({CHECKPOINTS: 3, IMPORT_HEALTH: 1}))
         self.assertEqual(w.EXIT_OK, rc)
@@ -248,14 +267,16 @@ class PublicationArrivalTest(unittest.TestCase):
         self.assertEqual("", err)
 
     def test_arrival_on_the_last_poll_inside_the_window(self):
-        # Polls run at minutes 0..25 (26 polls); the 26th is at the boundary.
-        rc, result, _, _, _, t = self.run_watch(self.lands_after({CHECKPOINTS: 25, IMPORT_HEALTH: 25}))
-        self.assertEqual(25 * 60, t)
+        # Polls run every minute from 0 to the limit, both included; the last one is at the boundary.
+        last = int(w.AWAIT_TIMEOUT_MINUTES)
+        rc, result, _, _, _, t = self.run_watch(self.lands_after({CHECKPOINTS: last, IMPORT_HEALTH: last}))
+        self.assertEqual(last * 60, t)
         self.assertEqual(w.EXIT_OK, rc)
         self.assertEqual({"arrived"}, set(self.outcomes(result).values()))
 
     def test_late_arrival_seen_by_the_judging_fetch_recovers(self):
-        rc, result, _, _, _, _ = self.run_watch(self.lands_after({CHECKPOINTS: 26, IMPORT_HEALTH: 26}))
+        past = int(w.AWAIT_TIMEOUT_MINUTES) + 1
+        rc, result, _, _, _, _ = self.run_watch(self.lands_after({CHECKPOINTS: past, IMPORT_HEALTH: past}))
         self.assertEqual(w.EXIT_OK, rc, "a copy that lands after the window but before judging has arrived")
         self.assertEqual({"arrived"}, set(self.outcomes(result).values()))
 
@@ -374,6 +395,31 @@ class PublicationArrivalTest(unittest.TestCase):
             self.assertEqual((None, None), w.fetch_json("https://example.invalid/x.json")[:2])
 
     # -- compatibility -----------------------------------------------------
+    def test_both_request_paths_name_the_monitor(self):
+        # JEG-1604: Cloudflare answers Python's default User-Agent with 403 "error code: 1010", so a fresh file read
+        # as unreachable on every run. This stand-in does the same: only a request that names itself is served.
+        body = json.dumps({"generated_at": iso(5)}).encode()
+
+        def cloudflare(req, timeout=None):
+            agent = req.get_header("User-agent") or "Python-urllib/3.12"
+            if agent.startswith("Python-urllib"):
+                raise w.urllib.error.HTTPError(req.full_url, 403, "Forbidden", {}, None)
+            self.assertNotIn("Mozilla", agent, "the monitor never imitates a browser")
+            return contextlib.closing(mock.Mock(status=200, read=lambda: body, close=lambda: None))
+
+        def through_channel(_channel, _name, get):
+            return json.loads(get("https://objects.invalid/latest.json"))
+
+        import monitoring_publication
+        for channel in ("", "https://channel.invalid"):
+            with self.subTest(channel=channel), \
+                 mock.patch.dict(os.environ, {"MONITORING_PUBLICATION_URL": channel}), \
+                 mock.patch.object(monitoring_publication, "fetch_artifact", through_channel), \
+                 mock.patch.object(w.urllib.request, "urlopen", side_effect=cloudflare):
+                payload, status, _ = w.fetch_json("https://example.invalid/pipeline-checkpoints.json")
+            self.assertEqual(200, status)
+            self.assertEqual({"generated_at": iso(5)}, payload)
+
     def test_without_await_nothing_is_expected(self):
         out = io.StringIO()
         with tempfile.TemporaryDirectory() as td:

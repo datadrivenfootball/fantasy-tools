@@ -38,7 +38,7 @@ The durable docs live here as Markdown in GitHub (JEG-596 decision, Jeremy, 2026
 | [math-review-questions-2026-10-12.md](math-review-questions-2026-10-12.md) | Record | - | - | Judgment calls left for Jeremy after the 2026-10-15 verification of the math review agenda (JEG-450). |
 | [player-scenario-regression-tests.md](player-scenario-regression-tests.md) | Maintained | unknown | unknown | Football-question scenarios used as regression tests on current players. |
 | [QA_FRAMEWORKS.md](QA_FRAMEWORKS.md) | Maintained | unknown | unknown | Systematic QA frameworks for whole dimensions of the dashboard. |
-| [draft-tool/](draft-tool/README.md) | Proposal | JEG-1667 | 2026-11-27 | Draft tool Phase 0: price engine spec and worked example, daily pull and data sources, backtest, nomination and opponent research (JEG-1668), Yahoo app request draft. Not live. |
+| [draft-tool/](draft-tool/README.md) | Record | JEG-1667 | 2026-12-14 | Draft tool: development process (JEG-1952), accounts inventory, price engine, daily pull and data sources, backtest, Phase 1 page, research. Live at /draft/, unlinked. |
 | [product/methodology-outline.md](product/methodology-outline.md) | Proposal | - | - | Draft page list for a reader-facing Methodology section under "Learn" (JEG-1105); which pages wait for JEG-1081. |
 | [product/fit-label-glossary-draft.md](product/fit-label-glossary-draft.md) | Proposal | - | - | Draft plain definitions and numeric rules for Natural, Value, Market and Force fit, with code-vs-doc disagreements (JEG-1097). |
 | [product/ddf-two-views-article-outline.md](product/ddf-two-views-article-outline.md) | Proposal | - | - | Outline of the Trade Charts vs Projections view pros-and-cons article, with the JEG-1073 numbers and what is still to measure (JEG-1102). |
@@ -108,6 +108,7 @@ The durable docs live here as Markdown in GitHub (JEG-596 decision, Jeremy, 2026
 | [qa-report.md](qa-report.md) | Record | - | - | Generated contract QA report (2026-10-19, `scripts/contract_qa_report.py`); do not edit, rerun the script. |
 | [watchdog.md](watchdog.md) | Maintained | unknown | unknown | Every source-pulling job, who schedules it, and what watches it. |
 | [guard-harness.md](guard-harness.md) | Maintained | unknown | unknown | Node harness for the browser curve-widget guard math. |
+| [ddf-site-process.md](ddf-site-process.md) | Maintained | JEG-2395 | 2027-01-01 | DDF Site section: Master, Lead, the plan page, and how it stays matched with Linear. |
 | [wiring-through-process.md](wiring-through-process.md) | Maintained | unknown | unknown | Standing rule: a fix is not done until wired to the live path. |
 | [exemption-decision-policy.md](exemption-decision-policy.md) | Maintained | JEG-1518 | unknown | Scope ladder, decision owners, evidence and standing gates for validation-bound exemptions; decision registry/template in the week-transition runbook (placement JEG-1530). |
 | [week-transition-runbook.md](week-transition-runbook.md) | Maintained | JEG-1180 | 2026-10-28 | Week N to N+1 flip: what normal looks like Tuesday to Thursday, lagging vs stale (still on N after Thursday 12:00 CT; a warning, never a chain failure), where each check reports it, and when a person steps in. |

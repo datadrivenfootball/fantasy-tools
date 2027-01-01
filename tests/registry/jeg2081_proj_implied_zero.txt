@@ -1,0 +1,5 @@
+# JEG-2081: DDF Value's projection average counts a projection that prices the position but does not list the player
+# as 0 (Jeremy 2026-12-22, "Count it as 0"); value-model.js = value_reference.py = spec_reference, and the pre-change
+# engine byte-equal outside the projections version. Node, no dist. About 1 s.
+shard: 2
+run: python3 -m unittest tests.test_jeg2081_proj_implied_zero

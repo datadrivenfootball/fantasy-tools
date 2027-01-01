@@ -26,8 +26,9 @@ copy of the data:
          (default origin/main) into the snapshot. Refresh on purpose, in its own
          PR, never from the runner's data commits.
 
-Production builds (pages.yml, the rebuild chain, data jobs) never run --apply
-and keep reading live data.
+pages.yml's validate-shard job applies it too (JEG-1882): those code tests publish
+nothing. Production builds (pages.yml's build job, the rebuild chain, data jobs)
+never run --apply and keep reading live data.
 """
 from __future__ import annotations
 

@@ -55,6 +55,7 @@ from zoneinfo import ZoneInfo
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "pipelines"))
 import nfl_week  # noqa: E402
+from lib import final_week  # noqa: E402
 from lib.timestamps import parse_iso_timestamp  # noqa: E402
 
 CT = ZoneInfo("America/Chicago")
@@ -175,7 +176,9 @@ def judge(source: str, row: dict[str, Any] | None, served: int | None, now: date
     # Week checks run only inside the content week: after week 18 the week
     # stays 18, and an offseason with no new charts must not hold the alert.
     in_week = now.astimezone(CT).date() < nfl_week.content_week_start(week) + timedelta(days=7)
-    if due is not None and now >= due and week > 1 and in_week:
+    # JEG-2109: a projection on its final week is where it belongs; its saves are still checked above.
+    final = final_week.final_weeks(now).get(source)
+    if due is not None and now >= due and week > 1 and in_week and (final is None or served != final):
         if rule.kind == "weekly":
             seen = seen_week(row)
             if isinstance(seen, int) and seen < week:

@@ -1,0 +1,4 @@
+# JEG-2047: keyset pagination in build_week_history.fetch_supabase
+# Tests that no offset= is used and id=gt. cursors thread correctly across pages
+shard: 1
+run: python3 -m unittest tests.test_build_week_history_keyset

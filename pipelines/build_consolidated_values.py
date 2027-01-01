@@ -125,13 +125,14 @@ def current_season_week(detail):
     nothing has updated since Week 4, so every write from Week 5 on landed in
     week 4 and api.player_values never showed the current week.
     """
-    from nfl_week import current_nfl_week
+    from nfl_week import SEASON, current_nfl_week
     built_at = str(detail.get("built_at") or "")
     try:
         built = parse_iso_timestamp(built_at)
     except ValueError:
         built = datetime.now(timezone.utc)
-    return built.year, current_nfl_week(built.date())
+    # The season, not the calendar year: Week 17 runs into January (JEG-2374).
+    return SEASON, current_nfl_week(built.date())
 
 
 def combo_cell_field(cdata):

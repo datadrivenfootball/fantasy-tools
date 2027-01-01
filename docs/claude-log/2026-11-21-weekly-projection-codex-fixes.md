@@ -35,3 +35,17 @@ Linear was unavailable this session. Status to set when it is back: JEG-1658 sta
 - The live data rarely hits P1 (it needs a roster whose players all lack rows in a week that has rows); not measured
   on the warehouse.
 - `test_python_reference_flag_on_equals_baseline` passes when its build has time: left to CI on the new head.
+
+## 2027-01-01 - main merged in
+
+- `origin/main` merged in (1,173 commits), no conflicts. No change to the module or its rules.
+- The test moved from the Makefile to `tests/registry/weekly_team_projection.txt` (JEG-1755), same shard.
+
+### Verified (check named)
+- `node tests/test_weekly_team_projection.js`: 18 of 18 pass after the merge.
+- `node tests/test_league_state.js`, `test_sleeper_league_state.js`, `test_sleeper_import.js`: pass.
+- The module ships nowhere: no page loads it, and it is not in the public build's manifest.
+
+### Claimed, not confirmed
+- `preview-shard (1)` failed on GitHub on 2026-12-17; its log could not be read. The local gate passed on the same
+  commit (e3589b386) on 2026-12-22. The full gate on the new head decides.

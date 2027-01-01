@@ -2,10 +2,12 @@
 Pure functions on canned inputs; no network, gh or browser."""
 from __future__ import annotations
 
+import contextlib
 import sys
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipelines"))
 import rollover_preflight as P  # noqa: E402
@@ -92,6 +94,19 @@ class LiveAndConnector(unittest.TestCase):
         verdict, msg, week = P.check_live(self.STATUS, 10, self.THU)
         self.assertEqual((verdict, week), ("PASS", 10))
         self.assertIn("espn", msg)
+
+    def test_the_site_request_names_itself(self):
+        # JEG-1604: Cloudflare refuses Python's default User-Agent (403), which failed "live site week" on a good site.
+        seen = []
+
+        def opener(req, timeout=None):
+            seen.append(req)
+            return contextlib.nullcontext(mock.Mock(read=lambda: b"{}"))
+
+        with mock.patch.object(P.urllib.request, "urlopen", side_effect=opener):
+            P._get_json(P.SITE + "/modules/comparison-chain-status.json")
+        self.assertIsInstance(seen[0], P.urllib.request.Request)
+        self.assertEqual("fantasy-tools-monitor/1.0", seen[0].get_header("User-agent"))
 
     def test_connector_must_match_the_site(self):
         self.assertEqual(P.check_connector({"default_week": 10}, 10)[0], "PASS")

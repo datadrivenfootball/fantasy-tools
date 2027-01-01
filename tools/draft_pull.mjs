@@ -4,11 +4,11 @@
 // date, the season the sources state, per-source status and every row.
 // Writes nothing to Supabase.
 //
-// Usage: node tools/draft_pull.mjs --out <dir> [--sources fantasypros_ecr,espn]
+// Usage: node tools/draft_pull.mjs --out <dir> [--sources fantasypros_ecr,espn,ffc_adp]
 import fs from "node:fs";
 import path from "node:path";
 import {
-  ESPN_FILTER, ESPN_URL, FP_CRAWL_DELAY_MS, FP_ECR_PAGES, parseEspn, parseFpEcr, SEASON,
+  ESPN_FILTER, ESPN_URL, FP_CRAWL_DELAY_MS, FP_ECR_PAGES, parseEspn, parseFpEcr, pullFfcAdp, SEASON,
 } from "../supabase/functions/draft-pull/parse.js";
 
 const UA = "DDF-draft-pull/0";
@@ -39,15 +39,23 @@ async function espn() {
   return { rows: parseEspn(await r.json(), SEASON).rows, sourceUpdatedAt: null, detail: {} };
 }
 
+const ffcAdp = () => pullFfcAdp(async (url) => {
+  const r = await fetch(url, { headers: { "User-Agent": UA } });
+  if (!r.ok) throw new Error(`ffc: HTTP ${r.status}`);
+  return r.json();
+}, sleep, SEASON);
+const PULL = { fantasypros_ecr: fantasyPros, espn, ffc_adp: ffcAdp };
+
 async function main() {
   const out = arg("out");
   if (!out) throw new Error("--out <dir> is required");
-  const sources = arg("sources", "fantasypros_ecr,espn").split(",");
+  const sources = arg("sources", "fantasypros_ecr,espn,ffc_adp").split(",");
   const pullDate = new Date().toISOString().slice(0, 10);
   const pulls = [], rows = [];
   for (const source of sources) {
     try {
-      const got = source === "espn" ? await espn() : await fantasyPros();
+      if (!PULL[source]) throw new Error(`unknown source ${source}`);
+      const got = await PULL[source]();
       rows.push(...got.rows.map((r) => ({ ...r, pull_date: pullDate })));
       pulls.push({ pull_date: pullDate, source, season: SEASON, status: "ok", rows: got.rows.length,
         source_updated_at: got.sourceUpdatedAt, detail: got.detail, pulled_at: new Date().toISOString() });

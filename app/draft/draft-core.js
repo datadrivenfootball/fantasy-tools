@@ -16,11 +16,17 @@
 //      wrapper and check; format version 2 = a draft-tool state).
 //
 // state = {v: 1, league, me: team index, picks: [[playerKey, teamIndex,
-//   price]], overrides: {playerKey: DDF Value}, ourFactor: "personal"|"room",
+//   price, ?mark]] (see makePick), overrides: {playerKey: DDF Value}, pie: "per_team" (the unit the
+//   overrides are in, JEG-1745), ourFactor: "personal"|"room",
 //   tend (only when past auctions are loaded, JEG-1838): [{label, budget,
-//   QB, RB, WR, TE: [prices]}] (draft-tendencies.js)}
+//   QB, RB, WR, TE: [prices]}] (draft-tendencies.js),
+//   snake (only in a snake draft, JEG-1959): {draftType: "snake", draftOrder:
+//   [team index per round-1 slot], thirdRoundReversal}; picks then run in
+//   draft order with price 0, and a keeper holds his round there instead
+//   (snakeSeats, JEG-2296)}
 // league = {platform, leagueId, name, teams: [{name, budget}], budget, minBid,
-//   slots: {QB,RB,WR,TE,FLEX,SUPERFLEX,K,DST,BN}, scoring: {per-stat points},
+//   slots: {QB,RB,WR,TE,FLEX,SUPERFLEX,K,DST,BN, and RBWR,WRTE,IR when it has them},
+//   scoring: {per-stat points, and EXTRA_SCORING when set},
 //   scoringLabel, notes}
 (function (root) {
   "use strict";
@@ -29,12 +35,23 @@
   if (!E && typeof require === "function") E = require("./draft-engine.js");
 
   var SKILL = ["QB", "RB", "WR", "TE"];
-  var SLOT_KEYS = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "K", "DST", "BN"];
-  var STARTER_SLOTS = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "K", "DST"];
+  // Every spot that is drafted. RBWR and WRTE (JEG-2305) are kept in a league only
+  // when it has them, so league.slots[k] can be missing; IR is kept the same way
+  // and is never in this list, because nobody drafts for it.
+  var STARTER_SLOTS = E.STARTING_SLOTS.concat(["K", "DST"]);
+  var SLOT_KEYS = STARTER_SLOTS.concat(["BN"]);
+  var EXTRA_SLOTS = { RBWR: 1, WRTE: 1, IR: 1 };
   var SCORING_KEYS = ["pass_yds", "pass_tds", "ints", "rush_yds", "rush_tds", "rec", "rec_yds", "rec_tds", "fum_lost"];
   // TE premium (extra points per TE reception) is kept only when it is not 0,
   // so a league without one keeps the exact shape (and link) it had before.
   var TE_PREMIUM_KEY = E.TE_PREMIUM_KEY;
+  // Kept the same way (JEG-2305). Points per carry is priced. The rest are saved
+  // and shown but change no number: first downs, a 300-yard passing game, a
+  // 100-yard rushing or receiving game, and any 2-point play. No source we load
+  // projects them.
+  var NOT_IN_VALUES = ["pass_fd", "rush_fd", "rec_fd", "pass_300", "rush_100", "rec_100", "two_pt"];
+  var EXTRA_SCORING = [E.CARRY_KEY].concat(NOT_IN_VALUES);
+  function extraLimit(k) { return k === E.CARRY_KEY ? 10 : 100; } // more than this either way is a typing slip
   // A tier is a price band: it holds every player at the position priced
   // within the larger of $3 and 20% of the tier's best player.
   var TIER_GAP_DOLLARS = 3, TIER_GAP_SHARE = 0.2;
@@ -59,10 +76,17 @@
     l = l || {};
     var budget = int(l.budget, 1, 100000, d.budget);
     var teams = (Array.isArray(l.teams) && l.teams.length >= 2 && l.teams.length <= 32 ? l.teams : d.teams).map(function (t, i) {
-      return { name: String((t && t.name) || "Team " + (i + 1)).slice(0, 40), budget: int(t && t.budget, 0, 100000, budget) };
+      var out = { name: String((t && t.name) || "Team " + (i + 1)).slice(0, 40), budget: int(t && t.budget, 0, 100000, budget) };
+      // Kept only when there is one, so a league without managers is what it was. Never an email.
+      var manager = String((t && t.manager) || "").replace(/\S+@\S+\.\S+/g, "").replace(/\s+/g, " ").trim().slice(0, 40);
+      if (manager) out.manager = manager;
+      return out;
     });
     var slots = {};
-    SLOT_KEYS.forEach(function (k) { slots[k] = int(l.slots && l.slots[k], 0, 30, l.slots ? 0 : d.slots[k]); });
+    SLOT_KEYS.concat(["IR"]).forEach(function (k) {
+      var n = int(l.slots && l.slots[k], 0, 30, l.slots ? 0 : d.slots[k] || 0);
+      if (n || !EXTRA_SLOTS[k]) slots[k] = n;
+    });
     var scoring = {};
     SCORING_KEYS.forEach(function (k) {
       var v = Number(l.scoring && l.scoring[k]);
@@ -70,9 +94,13 @@
     });
     var tePremium = Number(l.scoring && l.scoring[TE_PREMIUM_KEY]);
     if (isFinite(tePremium) && tePremium !== 0 && Math.abs(tePremium) <= 10) scoring[TE_PREMIUM_KEY] = tePremium;
+    EXTRA_SCORING.forEach(function (k) {
+      var v = Number(l.scoring && l.scoring[k]);
+      if (isFinite(v) && v !== 0 && Math.abs(v) <= extraLimit(k)) scoring[k] = v;
+    });
     var p = {};
-    ["name", "teams", "budget", "minBid"].concat(SLOT_KEYS.map(function (k) { return "slot." + k; }),
-      SCORING_KEYS.concat([TE_PREMIUM_KEY]).map(function (k) { return "scoring." + k; })).forEach(function (k) {
+    ["name", "teams", "budget", "minBid"].concat(SLOT_KEYS.concat(["IR"]).map(function (k) { return "slot." + k; }),
+      SCORING_KEYS.concat([TE_PREMIUM_KEY], EXTRA_SCORING).map(function (k) { return "scoring." + k; })).forEach(function (k) {
       var source = l.provenance && l.provenance[k];
       if (["imported", "assumed", "default", "edited"].indexOf(source) >= 0) p[k] = source;
     });
@@ -81,8 +109,22 @@
       slots: slots, scoring: scoring, scoringLabel: String(l.scoringLabel || scoringLabel(scoring)),
       notes: capNotes((Array.isArray(l.notes) ? l.notes : []).map(String)) };
     if (Object.keys(p).length) result.provenance = p;
+    if (TEAMS_AS[l.teamsAs]) result.teamsAs = l.teamsAs; // the team name alone is the default, and is not kept
     return result;
   }
+
+  // How every screen shows a team (JEG-2305): tm "Team \u2013 Manager", mt the other
+  // way round, m the manager, else the team name. A team with no manager shows its
+  // name. Where one name alone would be the same for two teams, both names show.
+  var TEAMS_AS = { tm: 1, mt: 1, m: 1 };
+  function teamLabel(league, i) {
+    var t = league.teams[i], as = league.teamsAs;
+    if (!t.manager || same(t.manager, t.name)) return t.name;
+    var one = function (x) { return as === "m" && x.manager ? x.manager : x.name; };
+    if (as !== "tm" && as !== "mt" && !league.teams.some(function (x, j) { return j !== i && same(one(x), one(t)); })) return one(t);
+    return as === "m" || as === "mt" ? t.manager + " \u2013 " + t.name : t.name + " \u2013 " + t.manager;
+  }
+  function same(a, b) { return String(a).trim().toLowerCase() === String(b).trim().toLowerCase(); }
 
   // At most 20 notes; past that, 19 and a count of the rest, so none drop without a word.
   function capNotes(notes) {
@@ -131,7 +173,9 @@
     var marketRaw = E.rankImpliedDollars(ecr, curve);
     var build = E.ddfDraftValues({ league: el, players: enginePlayers, projections: { fp: proj }, vegas: vegas,
       markets: { fp_ecr: marketRaw }, lineupConfig: lineupConfig, overrides: overrides || {} });
-    var prices = E.boardPrices(build, el, E.rescaleDollars(marketRaw, el), E.rescaleDollars(platformRaw, el));
+    var market = E.roomPrices(marketRaw, el), platform = E.roomPrices(platformRaw, el);
+    var prices = E.boardPrices(build, el, market.dollars, platform.dollars);
+    if (market.published) prices.published = { market: market.published, platform: platform.published };
     var order = Object.keys(players).sort(function (a, b) {
       var d = (prices.ours[b] || 0) - (prices.ours[a] || 0);
       if (d) return d;
@@ -141,6 +185,14 @@
     var model = { league: el, players: players, pos: pos, prices: prices, values: build.values, tiers: tiersOf(prices.ours, pos),
       order: order, counts: build.counts, vegasUsed: build.vegasUsed, formats: { ecr: fmt, espn: efmt } };
     if (build.tePremiumMissed) model.tePremiumMissed = build.tePremiumMissed;
+    if (build.carryMissed) {
+      model.carryMissed = build.carryMissed;
+      // Positions with no projected carries at all: tight ends, or every one when
+      // the projections came without the column.
+      model.noCarries = SKILL.filter(function (ps) {
+        return !Object.keys(proj).some(function (k) { return pos[k] === ps && proj[k] && typeof proj[k][E.CARRY_KEY] === "number"; });
+      });
+    }
     return model;
   }
 
@@ -163,10 +215,14 @@
   // Does a player's position fit in a roster slot?
   function posInSlot(pos, slot) {
     if (slot === pos) return true;
-    if (slot === "FLEX") return pos === "RB" || pos === "WR" || pos === "TE";
-    if (slot === "SUPERFLEX") return SKILL.indexOf(pos) !== -1;
-    if (slot === "BN") return true;
-    return false;
+    if (E.FLEX_ELIGIBLE[slot]) return E.FLEX_ELIGIBLE[slot].indexOf(pos) !== -1;
+    return slot === "BN";
+  }
+
+  // Has this team (from derive) a spot for a player at pos? With RB/WR or WR/TE
+  // slots it also says yes when moving a WR it already has makes one.
+  function hasSpot(team, pos) {
+    return !!(team.starts && team.starts[pos]) || SLOT_KEYS.some(function (k) { return team.open[k] > 0 && posInSlot(pos, k); });
   }
 
   // Can the buyer at sale.teamIndex buy sale.pos for sale.price?
@@ -180,37 +236,77 @@
     if (sale.price > mb) {
       return { ok: false, reason: "Over " + team.name + "’s max bid of $" + mb + "." };
     }
-    var open = team.open;
-    for (var i = 0; i < SLOT_KEYS.length; i += 1) {
-      if ((open[SLOT_KEYS[i]] || 0) > 0 && posInSlot(sale.pos, SLOT_KEYS[i])) {
-        return { ok: true };
-      }
-    }
+    if (hasSpot(team, sale.pos)) return { ok: true };
     return { ok: false, reason: team.name + " has no open slot for a " + sale.pos + "." };
   }
 
   // ------------------------------------------------------------------ state
+  // DDF Value's total is $200 per team (JEG-1745). States saved before that
+  // carry no `pie` and hold overrides in the old unit, 28 per starting slot, so
+  // they are scaled once on load; otherwise the overridden players would move
+  // against everyone else.
+  var PIE_UNIT = "per_team";
+  function overrideScale(s, league) {
+    if (s && s.pie === PIE_UNIT) return 1;
+    var starters = SKILL.concat(["FLEX", "SUPERFLEX"]).reduce(function (n, k) { return n + (league.slots[k] || 0); }, 0);
+    return starters > 0 ? 200 / (28 * starters) : 1;
+  }
+
   function newState(league) {
-    return { v: 1, league: normalizeLeague(league), me: 0, picks: [], overrides: {}, ourFactor: "personal" };
+    return { v: 1, league: normalizeLeague(league), me: 0, picks: [], overrides: {}, pie: PIE_UNIT, ourFactor: "personal",
+      analystRanksPaste: "", manualTargets: {}, manualFades: {} };
+  }
+
+  // Round-1 order: team indices, each team once. Anything else becomes the
+  // order of the team list.
+  function normalizeDraftOrder(order, nTeams) {
+    var list = [], seen = {};
+    for (var i = 0; i < nTeams; i += 1) list.push(i);
+    var ok = Array.isArray(order) && order.length === nTeams && order.every(function (t) {
+      if (list.indexOf(t) === -1 || seen[t]) return false;
+      return (seen[t] = true);
+    });
+    return ok ? order.slice() : list;
+  }
+
+  // A pick is [playerKey, teamIndex, price], plus a mark when it has one:
+  // true = saved over the team's limit (as in every link so far), 2 = keeper,
+  // 3 = both. An older page reads 2 and 3 as a plain sale. In a snake draft a
+  // keeper's third entry is the round he costs, never money.
+  function isOverride(p) { return p[3] === true || p[3] === 1 || p[3] === 3; }
+  function isKeeper(p) { return p[3] === 2 || p[3] === 3; }
+  function makePick(key, team, price, override, keeper) {
+    var pick = [key, team, price];
+    if (override || keeper) pick.push(!keeper ? true : override ? 3 : 2);
+    return pick;
   }
 
   function normalizeState(s) {
-    var league = normalizeLeague(s && s.league);
+    var league = normalizeLeague(s && s.league), snake = !!(s && s.snake && s.snake.draftType === "snake");
     var seen = Object.create(null), picks = [];
     ((s && s.picks) || []).forEach(function (p) {
       if (!Array.isArray(p) || p.length < 3) return;
       var key = String(p[0]), team = int(p[1], 0, league.teams.length - 1, -1), price = int(p[2], 0, 100000, -1);
       if (team < 0 || price < 0 || seen[key]) return;
-      var override = p[3] === true || p[3] === 1;
-      seen[key] = 1; picks.push(override ? [key, team, price, true] : [key, team, price]);
+      // A snake keeper without a round is an ordinary pick.
+      seen[key] = 1; picks.push(makePick(key, team, price, isOverride(p), isKeeper(p) && !(snake && !price)));
     });
-    var overrides = {};
+    var overrides = {}, scale = overrideScale(s, league);
     Object.keys((s && s.overrides) || {}).sort().forEach(function (k) {
       var v = Number(s.overrides[k]);
-      if (isFinite(v) && v >= 0 && v <= 200) overrides[k] = Math.round(v * 10) / 10;
+      if (isFinite(v) && v >= 0 && v <= 200) overrides[k] = Math.min(200, Math.round(v * scale * 10) / 10);
     });
+    // Normalize manual targets/fades: keys must be non-empty strings.
+    function normKeySet(src) {
+      var out = {};
+      Object.keys(src || {}).forEach(function (k) { if (k) out[k] = 1; });
+      return out;
+    }
     var out = { v: 1, league: league, me: int(s && s.me, 0, league.teams.length - 1, 0), picks: picks,
-      overrides: overrides, ourFactor: s && s.ourFactor === "room" ? "room" : "personal" };
+      overrides: overrides, pie: PIE_UNIT, ourFactor: s && s.ourFactor === "room" ? "room" : "personal",
+      analystRanksPaste: String((s && s.analystRanksPaste) || ""),
+      manualTargets: normKeySet(s && s.manualTargets),
+      manualFades: normKeySet(s && s.manualFades) };
     // Past auctions (JEG-1838): kept only when there are some, so a state
     // without them is exactly what it was before.
     if (s && Array.isArray(s.tend) && s.tend.length) {
@@ -219,62 +315,136 @@
       var tend = T ? T.normalizeDrafts(s.tend) : [];
       if (tend.length) out.tend = tend;
     }
+    // Snake draft (JEG-1959): kept only when draftType is "snake", so an
+    // auction state is exactly what it was before. The field survives a link
+    // round trip whether the snake flag is on or off (the flag gates the
+    // board display, not the state). Picks still use [key, team, price]
+    // shape with price 0; the team is set by pick order, not by the user.
+    if (snake) {
+      out.snake = { draftType: "snake", draftOrder: normalizeDraftOrder(s.snake.draftOrder, league.teams.length),
+        thirdRoundReversal: !!s.snake.thirdRoundReversal };
+    }
     return out;
   }
 
-  // Fill a team's slots with the players it owns: each position's own slots
-  // take its best players, then FLEX (RB/WR/TE), then SUPERFLEX, then the
-  // bench. rank(key) orders "best" (our pre-draft price, else the price paid).
-  // -> {assigned: [{key, slot, price}], open: {slot: n}, overflow: n}
+  function rosterSpots(league) { return SLOT_KEYS.reduce(function (t, k) { return t + (league.slots[k] || 0); }, 0); }
+
+  // Snake: which pick of the draft each player holds (JEG-2296). A keeper holds
+  // his team's pick in his round; the other picks fill what is left, in order.
+  // draft: another {draftOrder, thirdRoundReversal} to try (default: the state's).
+  // -> {order: [team per pick], open: [pick numbers nobody was kept with],
+  //    at: {pick number: pick}, no: {player key: pick number}, live: [picks made
+  //    here], kept: [keepers], loose: [keepers whose round has no pick for them],
+  //    rounds: the league's, openTotal: open picks in those rounds, now: the pick
+  //    on the clock, last: the last pick made here (0: none)}
+  function snakeSeats(state, draft) {
+    var DS = root.DraftSnake;
+    if (!DS && typeof require === "function") DS = require("./draft-snake.js");
+    var sn = draft || state.snake, n = state.league.teams.length, rounds = rosterSpots(state.league);
+    var kept = state.picks.filter(isKeeper), live = state.picks.filter(function (p) { return !isKeeper(p); });
+    var r = Math.max(rounds, Math.ceil(live.length / n)), order, at, no, open, loose;
+    // Slots can be removed after picks were made: then the order runs on until it holds them all.
+    for (;; r += 1) {
+      order = DS.pickOrder(n, r, { draftOrder: sn.draftOrder, thirdRoundReversal: sn.thirdRoundReversal });
+      at = {}; no = {}; open = []; loose = [];
+      kept.forEach(function (p) {
+        var seat = p[2] >= 1 && p[2] <= r ? order.indexOf(p[1], (p[2] - 1) * n) + 1 : 0;
+        if (!seat || at[seat]) return loose.push(p);
+        at[seat] = p; no[p[0]] = seat;
+      });
+      for (var i = 1; i <= order.length; i += 1) if (!at[i]) open.push(i);
+      if (open.length >= live.length) break;
+    }
+    live.forEach(function (p, j) { at[open[j]] = p; no[p[0]] = open[j]; });
+    return { order: order, open: open, at: at, no: no, live: live, kept: kept, loose: loose, rounds: rounds,
+      openTotal: open.filter(function (x) { return x <= n * rounds; }).length,
+      now: live.length < open.length ? open[live.length] : order.length + 1, last: live.length ? open[live.length - 1] : 0 };
+  }
+
+  // Fill a team's slots with the players it owns: the best lineup starts
+  // (DraftEngine.fillLineup), each position's own slots taking its best players,
+  // and the rest go to the bench. rank(key) orders "best" (our pre-draft price,
+  // else the price paid).
+  // -> {assigned: [{key, slot, price}], open: {slot: n}, overflow: n, starts:
+  //    {pos: true when one more player there would start}}
   function assignSlots(slots, owned, pos, rank) {
     var open = {};
     SLOT_KEYS.forEach(function (k) { open[k] = Math.max(0, Math.floor(Number(slots[k]) || 0)); });
     var sorted = owned.slice().sort(function (a, b) { return rank(b) - rank(a) || (a.key < b.key ? -1 : 1); });
+    var line = E.fillLineup(slots, sorted.map(function (o) { return pos[o.key]; }));
     var slotOf = {};
-    function place(filter, slot) {
-      sorted.forEach(function (o) {
-        if (slotOf[o.key] || open[slot] <= 0 || !filter(pos[o.key])) return;
-        slotOf[o.key] = slot; open[slot] -= 1;
-      });
-    }
-    SKILL.concat(["K", "DST"]).forEach(function (ps) { place(function (p) { return p === ps; }, ps); });
-    place(function (p) { return p === "RB" || p === "WR" || p === "TE"; }, "FLEX");
-    place(function (p) { return SKILL.indexOf(p) !== -1; }, "SUPERFLEX");
-    place(function () { return true; }, "BN");
+    function take(o, slot) { slotOf[o.key] = slot; open[slot] -= 1; }
+    sorted.forEach(function (o, i) {
+      if (line.slots[i]) take(o, line.slots[i]);
+      else if ((pos[o.key] === "K" || pos[o.key] === "DST") && open[pos[o.key]] > 0) take(o, pos[o.key]);
+    });
+    sorted.forEach(function (o) { if (!slotOf[o.key] && open.BN > 0) take(o, "BN"); });
     var overflow = 0;
     var assigned = owned.map(function (o) {
       if (!slotOf[o.key]) overflow += 1;
       return { key: o.key, slot: slotOf[o.key] || "OVER", price: o.price };
     });
-    return { assigned: assigned, open: open, overflow: overflow };
+    return { assigned: assigned, open: open, overflow: overflow, starts: line.starts };
   }
 
-  // -> {teams: [{id, name, budget, spent, budgetLeft, open, roster, overflow}],
+  // -> {teams: [{id, name, budget, spent, budgetLeft, open, roster, overflow,
+  //    starts (only in a league with RB/WR or WR/TE slots)}],
   //    available: [keys in board order], sold: {key: [teamIndex, price]}}
+  // A snake draft has no money: a keeper's round is not a price.
   function derive(state, model) {
     var sold = {}, owned = state.league.teams.map(function () { return []; });
     state.picks.forEach(function (p) {
-      sold[p[0]] = [p[1], p[2]];
-      owned[p[1]].push({ key: p[0], price: p[2] });
+      var price = state.snake && isKeeper(p) ? 0 : p[2];
+      sold[p[0]] = [p[1], price];
+      owned[p[1]].push({ key: p[0], price: price });
     });
     var rank = function (o) { var v = model.prices.ours[o.key]; return isFinite(v) ? v : 0; };
+    var narrow = E.hasNarrowFlex(state.league.slots);
     var teams = state.league.teams.map(function (t, i) {
       var a = assignSlots(state.league.slots, owned[i], model.pos, rank);
       var spent = owned[i].reduce(function (s, o) { return s + o.price; }, 0);
-      return { id: i, name: t.name, budget: t.budget, spent: spent, budgetLeft: t.budget - spent,
+      var team = { id: i, name: teamLabel(state.league, i), budget: t.budget, spent: spent, budgetLeft: t.budget - spent,
         open: a.open, roster: a.assigned, overflow: a.overflow };
+      if (narrow) team.starts = a.starts;
+      return team;
     });
     return { teams: teams, sold: sold, available: model.order.filter(function (k) { return !sold[k]; }) };
   }
 
+  // Where the room's prices open: every keeper taken, nobody sold. A multiplier,
+  // or {add: dollars} in rooms of 10 or more (JEG-2353). Held for the whole
+  // draft (JEG-2311). One entry is cached, because each
+  // recompute and each replayed sale asks for the same one.
+  var opened = null;
+  function heldFactors(state, model) {
+    var keepers = state.picks.filter(isKeeper), p = model.prices;
+    var sig = JSON.stringify([state.league, keepers, !!state.snake]);
+    if (opened && opened.model === model && opened.prices === p && opened.sig === sig) return opened.held;
+    var derived = derive(Object.assign({}, state, { picks: keepers }), model);
+    var start = { league: model.league, teams: engineTeams(derived), available: derived.available, pos: model.pos };
+    var at = function (id) {
+      if (!p[id]) return null;
+      return p.published ? { add: E.openingDollars(start, p.published[id]) } : E.inflation(start, p[id]).factor;
+    };
+    var held = { market: at("market"), platform: at("platform") };
+    opened = { model: model, prices: p, sig: sig, held: held };
+    return held;
+  }
+
+  function engineTeams(derived) {
+    return derived.teams.map(function (t) { return Object.assign({ id: t.id, budgetLeft: t.budgetLeft, open: t.open }, t.starts && { starts: t.starts }); });
+  }
+
   function engineState(state, model, derived) {
-    return { league: model.league, me: state.me, ourFactor: state.ourFactor,
-      teams: derived.teams.map(function (t) { return { id: t.id, budgetLeft: t.budgetLeft, open: t.open }; }),
+    return { league: model.league, me: state.me, ourFactor: state.ourFactor, heldFactors: heldFactors(state, model),
+      myRoster: state.picks.filter(function (p) { return p[1] === state.me; }).map(function (p) { return p[0]; }),
+      teams: engineTeams(derived),
       available: derived.available, pos: model.pos, prices: model.prices };
   }
 
   // The whole board for a state: one call per sale. -> {derived, board,
-  // rows: {key: engine row}, inflation: {personal, room, market, platform}}
+  // rows: {key: engine row}, inflation: {personal, room, market, platform,
+  // added: {market, platform} opening dollars, or null in a small room}}
   function board(state, model) {
     var derived = derive(state, model);
     var b = E.board(engineState(state, model, derived));
@@ -284,6 +454,7 @@
     return { derived: derived, board: b, rows: rows,
       inflation: { personal: inf.ours.personalFactor, room: inf.ours.factor,
         market: inf.market ? inf.market.factor : null, platform: inf.platform ? inf.platform.factor : null,
+        added: inf.market && inf.market.add != null ? { market: inf.market.add, platform: inf.platform ? inf.platform.add : null } : null,
         moneyLeft: inf.ours.moneyLeft, valueLeft: inf.ours.valueLeft, openSlots: inf.ours.openSlots } };
   }
 
@@ -434,12 +605,13 @@
 
   var DraftCore = {
     SLOT_KEYS: SLOT_KEYS, STARTER_SLOTS: STARTER_SLOTS, SCORING_KEYS: SCORING_KEYS, TE_PREMIUM_KEY: TE_PREMIUM_KEY,
+    EXTRA_SCORING: EXTRA_SCORING, NOT_IN_VALUES: NOT_IN_VALUES, extraLimit: extraLimit, rosterSpots: rosterSpots,
     TIER_GAP_DOLLARS: TIER_GAP_DOLLARS, TIER_GAP_SHARE: TIER_GAP_SHARE,
-    defaultLeague: defaultLeague, normalizeLeague: normalizeLeague, scoringLabel: scoringLabel,
+    defaultLeague: defaultLeague, normalizeLeague: normalizeLeague, teamLabel: teamLabel, scoringLabel: scoringLabel,
     engineLeague: engineLeague, ecrFormat: ecrFormat, espnFormat: espnFormat,
     buildModel: buildModel, tiersOf: tiersOf,
-    posInSlot: posInSlot, checkSale: checkSale,
-    newState: newState, normalizeState: normalizeState, assignSlots: assignSlots, derive: derive,
+    posInSlot: posInSlot, hasSpot: hasSpot, checkSale: checkSale, makePick: makePick, isOverride: isOverride, isKeeper: isKeeper,
+    snakeSeats: snakeSeats, newState: newState, normalizeState: normalizeState, assignSlots: assignSlots, derive: derive,
     engineState: engineState, board: board, tierCliffs: tierCliffs, rosterSummary: rosterSummary,
     encodeState: encodeState, decodeLink: decodeLink, checkChars: checkChars, crc16: crc16,
     LINK_HEADER: LINK_HEADER
