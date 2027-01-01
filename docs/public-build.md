@@ -17,9 +17,27 @@ python3.12 pipelines/build_public_site.py --cells ppr-12-sf0-q1w2f1-b7 --out /tm
 - The full grid's data takes about 90 s uncached and 12 s from `build/public-cache/`.
 - A receipt goes to `build/public-check.json` (build tag, lane, pending files, a hash per file, `findings: 0`). It is
   written only for the default `dist-public/` output and is never uploaded.
-- `dist-public/` is not deployed. Deploying it needs Jeremy's yes (spec section 5, PR-E).
+- It is published, unlisted, at https://public.galleryparkholdings.com (JEG-2401, Jeremy 2027-01-01: "A. Yes, set it
+  up"). See "Publishing" below. Opening it to readers or search engines still needs his yes.
 - It is not hooked into `make sync` yet (optional in C1; the spec's fail-soft hook comes with a later lane, after
   `ci/local/pr-overlap.sh`).
+
+## Publishing (JEG-2401)
+
+- **Where.** Cloudflare Pages project `ddf-public`, apart from the private site's `ddf`. Every page carries noindex.
+- **When.** After each private publish, `ci/local/run-workflow.sh` runs `ci/local/deploy-public.sh` in the same checkout:
+  `make sync-public`, `public_privacy.py dist-public --launch`, then the upload. If any step fails, nothing is uploaded,
+  the last good public site stays up, the failure is logged and alerted, and the private site's result does not change.
+  Only the Mac does this. If `DDF_DEPLOY_OWNER` ever moves publishing to GitHub, `pages.yml` needs the same step.
+- **The upload runs from `public-host/`**, never the repo root: wrangler also publishes the `functions/` folder of the
+  folder it runs in, and the root's belongs to the private site.
+- **Its two addresses.** `public-host/functions/mcp.js` and `api/values.js` pass requests to `mcp-public` and
+  `get-values-public`, so no page, prompt or reply names the project behind them. They send the reader's address on for the
+  rate limit, drop cookies and sign-in headers, and replace the text of any server error.
+- **The AI skill.** `config/public_build/skill/SKILL.md` ships as `skill.zip`, and as `skill.txt` so the source-name
+  scans read the same text.
+- **Moving to its own domain:** change `addresses` in the manifest and the host in `public_privacy.ALLOWED_HOSTS`, set the
+  functions' `DDF_PUBLIC_SITE_URL` to the new address, and add the domain to `ddf-public`.
 
 ## What it does, in order
 
@@ -40,7 +58,7 @@ python3.12 pipelines/build_public_site.py --cells ppr-12-sf0-q1w2f1-b7 --out /tm
    `{{public.values_url}}` is the public endpoint's address, in `ddf-engine-public.js` only: null renders empty, and the
    engine then makes no request. A set address must be a plain `https` one (`load_manifest` checks); the denylist reads it
    as filler, that exact string, once, in that file only (`public_privacy.py`, `VALUES_URL_FILE`). Setting it needs the
-   deployed function and Jeremy's yes (`docs/public-endpoint.md`).
+   deployed function (`docs/public-endpoint.md`).
    `{{public.market_notice}}` is `grid.json`'s `notice`, HTML-escaped. Then the manifest's `derived` pages are written:
    `ai-instructions.html` is static HTML holding the finished prompt from the public `ai.html` (`guide_page()`).
 7. **Comments.** HTML comments outside `<script>`/`<style>` are removed. JS and CSS, inline ones included, go through

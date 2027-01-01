@@ -330,8 +330,8 @@ dist-public/                 (gitignored; also /build/public-cache/)
 - **C.** Preview branches of the same project (`--branch public`). It is cheap, but the address ties to the private
   project.
 
-Until launch, `dist-public` is built and checked on every sync but not deployed. It needs Jeremy's yes to deploy, the
-same as any deploy.
+Done 2027-01-01 as option A, unlisted, at https://public.galleryparkholdings.com (JEG-2401; `docs/public-build.md`,
+"Publishing"). Opening it to readers still needs Jeremy's yes.
 
 ## 6. Functions: what the public endpoint strips (feeds JEG-1906)
 

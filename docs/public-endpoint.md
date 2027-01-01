@@ -4,8 +4,13 @@ The public twins of `get-values` and `mcp`. Spec: `docs/public-build-spec.md` se
 2026-11-27). Their replies never name an input: no source keys, names, counts, families or reasons, in a field or in
 any message. The private functions answer exactly as before.
 
-**Not deployed.** Deploying either function waits for Jeremy's explicit yes. `supabase/config.toml` lists both with
-`verify_jwt = false` (like `get-values` and `mcp`) so a deploy, once approved, needs no flag.
+**Deployed 2027-01-01** (JEG-2401, Jeremy: "A. Yes, set it up"). Each later deploy still needs his yes. `supabase/config.toml`
+lists both with `verify_jwt = false` (like `get-values` and `mcp`), so a deploy needs no flag. Readers reach them as
+https://public.galleryparkholdings.com/api/values and `/mcp` (`docs/public-build.md`, "Publishing"). The function setting
+`DDF_PUBLIC_SITE_URL` holds the site's address for links and attribution.
+
+Measured live 2027-01-01: a league outside the grid takes 0.7 to 1.2 s alone and up to 1.8 s with three at once. Five at
+the same moment stopped the worker (HTTP 546), so the site's proxy asks again, twice at most.
 
 ## Layout
 

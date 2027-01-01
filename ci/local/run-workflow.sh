@@ -217,6 +217,19 @@ if [ "${WORKFLOW_NAME}" = "pages.yml" ]; then
     else
       log "Skipping record_monitor_check.py (secrets missing)"
     fi
+    # JEG-2401: then the public site, from the same checkout. Its result is logged and alerted on its own and never
+    # changes this run's: the private site is already live.
+    if [ -x "${RUN_DIR}/ci/local/deploy-public.sh" ]; then
+      log "Publishing the public site (deploy-public.sh)"
+      PUBLIC_RC=0
+      "${RUN_DIR}/ci/local/deploy-public.sh" >> "${LOG_FILE}" 2>&1 || PUBLIC_RC=$?
+      if [ "${PUBLIC_RC}" -eq 0 ]; then
+        log "deploy-public.sh succeeded"
+      else
+        log_err "deploy-public.sh failed (rc=${PUBLIC_RC}); the private site is live, the public site was not updated"
+        WORKFLOW_NAME="public-site" alert_on_failure "${PUBLIC_RC}"
+      fi
+    fi
   else
     log_err "deploy-cloudflare.sh failed (rc=${RC})"
     if [ -n "${SUPABASE_URL:-}" ] && [ -n "${SUPABASE_SERVICE_KEY:-}" ]; then

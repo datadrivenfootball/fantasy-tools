@@ -144,6 +144,7 @@ def check_search_range(test, page):
     page.fill("#high-number", "3")
     search(text, 1, hits, "another text starts again")
     page.fill("#low-number", "3")
+    page.fill("#search", text[:-1])   # its own number of hits, read after the search: it can have more than the longer one
     search(text[:-1], 1, min(25, page.evaluate("+document.getElementById('high').max")), "and so does a shorter one")
     page.fill("#search", "")
     shows(5, 12, "after three searches in a row")
