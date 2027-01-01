@@ -1,6 +1,6 @@
 ## 2027-01-01 - The Game plan test's harness / JEG-2399
 
-**Status:** built, not run. No two arms have been compared. The rules are in the [test plan](2027-01-01-jeg-2303-game-plan-test-plan.md).
+**Status:** run 2027-01-01: [result](2027-01-01-jeg-2399-game-plan-result.md). Written before any two arms were compared. The rules are in the [test plan](2027-01-01-jeg-2303-game-plan-test-plan.md).
 
 `tools/draft_gameplan_room.mjs` (what we bid) and `tools/draft_gameplan_run.mjs` (chunks, marks, tables). `node tools/draft_gameplan_run.mjs start` runs or
 resumes everything and prints the result. Needs the private JEG-2288 bundle and the fantasy-career-arc repo.
