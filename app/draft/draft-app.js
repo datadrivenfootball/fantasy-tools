@@ -183,7 +183,6 @@
     root.DraftCard.closeInfo();
     if (Dr) { Dr.reset(); if (!isSnakeDraft()) app.soldTeam = "ALL"; }
     if (Ke) Ke.reset();
-    if (Gp) Gp.reset();
     if (app.setup.teams) app.setup.teams.error = app.setup.teams.undone = app.setup.teams.ask = null;
     app.buyer = null; app.refusal = null; // a team picked for the old league may be another team in the new one, or none
     if (app.bundle && app.bundle.keyAliases && app.state) {
@@ -239,6 +238,7 @@
     // Snake marks the next player on the list. In an auction nobody is up until someone is nominated.
     if (!app.sel || app.calc.derived.sold[app.sel] || app.model.pos[app.sel] == null) setUp(snake ? visibleKeys()[0] || avail[0] || null : null);
     app.analystSignals = computeAnalystSignals();
+    if (Gp) Gp.keep();
   }
 
   // After any change to the draft state: recompute, redraw, time it, save.
@@ -1922,6 +1922,7 @@
     if (!main) return;
     if (!app.state) return; // still loading; loading message stays in DOM (JEG-2039)
     var focusId = doc.activeElement && doc.activeElement.id;
+    if (app.view === "gameplan" && isSnakeDraft()) app.view = "board"; // a snake draft has no Game plan
     var tabs = doc.querySelectorAll("nav.tabs button");
     for (var i = 0; i < tabs.length; i += 1) tabs[i].setAttribute("aria-pressed", String(tabs[i].getAttribute("data-view") === app.view));
     main.setAttribute("data-view", app.view);

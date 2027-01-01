@@ -567,7 +567,7 @@ tr.gp-open td{color:var(--muted);font-style:italic}
 .gp-ones{margin-top:0}.gp-ones p{margin:0;font-size:14px;line-height:1.6}
 /* Position shift table */
 .gp-pos{font-size:14px}
-.gp-pos-hdr,.gp-pos-row{display:grid;grid-template-columns:2.5rem 3rem 3rem 5rem 3.5rem 1fr;gap:4px 12px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--border)}
+.gp-pos-hdr,.gp-pos-row{display:grid;grid-template-columns:5rem 3rem 3rem 7rem 3.5rem 1fr;gap:4px 12px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--border)}
 .gp-pos-hdr{font:600 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding-bottom:6px}
 .gp-pos-row:last-of-type{border-bottom:0}
 .gp-pos-note{font-size:12px;color:var(--muted);margin:6px 0 0}
@@ -580,6 +580,13 @@ tr.gp-open td{color:var(--muted);font-style:italic}
 .gp-new{font-style:normal;font:600 10px var(--mono);border-radius:4px;padding:1px 5px;background:var(--selected);color:var(--primary-hover);margin-right:4px}
 /* Phone layout */
 @media(max-width:700px){
-  .gp-pos-hdr,.gp-pos-row{grid-template-columns:2.5rem 3rem 3rem 3.5rem 3rem 1fr;gap:4px 8px}
+  /* Why takes its own line: beside five numbers it had room for one word. */
+  .gp-pos-hdr,.gp-pos-row{grid-template-columns:3.4rem 2.6rem 2.6rem minmax(0,1fr) 2.8rem;gap:2px 6px}
+  .gp-pos-hdr{font-size:10px;letter-spacing:0}
+  .gp-pos-hdr span:last-child{display:none}
+  .gp-pos-row small{grid-column:1/-1}
   .gp-bu{display:none}
+  /* Names and headings wrap, so Bid to stays on screen. */
+  .gp-wrap th{white-space:normal}
+  .gp-wrap td:nth-child(2){white-space:normal;overflow-wrap:anywhere}
 }

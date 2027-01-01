@@ -2,16 +2,21 @@
 // snake drafts. Loaded before draft-app.js, which calls create() and adds
 // the "gameplan" view to its render switch.
 //
-// DraftGameplanScreen.create(host) -> { html, leave, reset }
+// DraftGameplanScreen.create(host) -> { html, keep }
 //   host: { app }   (DraftCore, DraftGamePlan, DraftTendencies already on root)
+//   keep() holds the plan from before the draft; draft-app.js calls it after
+//   every change.
 (function (root) {
   "use strict";
 
   var T = root.DraftTendencies;
 
+  // The plans held for drafts under way, newest first, in localStorage.
+  var STORE_KEY = "ddf:draft:gameplan", HELD_MAX = 4;
+
   // Unavailability reason -> user-facing text.
   var WHY = {
-    two_qb:       "Game plan is not available in two-QB leagues. The expected prices come from one-QB drafts, so the planner picks five QBs and leaves too much money unspent.",
+    two_qb:       "Game plan is not available in two-QB leagues yet. Our expected prices come from one-QB drafts, so they are far too low for quarterbacks.",
     superflex:    "Game plan is not available for superflex leagues yet.",
     min_bid:      "Game plan requires a $1 minimum bid.",
     not_covered:  "Game plan is not available for this league shape.",
@@ -54,6 +59,29 @@
 
     function teamLabel(idx) { return esc(C.teamLabel(league, idx) || "a rival"); }
 
+    // "Was ..." under a spot that no longer has its first player.
+    function wasHtml(w) {
+      if (!w.key) return "<small class=\"gp-was\">Was open</small>";
+      var fate = "";
+      if (w.status === "lost") fate = ", " + teamLabel(w.team) + " paid " + money(w.price);
+      else if (w.status === "got") fate = " \u2013 yours";
+      return "<small class=\"gp-was\">Was " + pname(w.key) + " " + money(w.shouldSell) + fate + "</small>";
+    }
+
+    // A player we have: a keeper, or bought.
+    function ownRow(spot) {
+      var changed = spot.changed && spot.was;
+      return "<tr class=\"gp-own" + (changed ? " gp-changed" : "") + "\"><td><em>" + esc(spot.slot) + "</em></td>" +
+        "<td colspan=\"3\"><b>" + playerLabel(spot.key) + "</b> <b class=\"up\">" + money(spot.paid) + " \u2013 yours</b>" +
+        (changed ? wasHtml(spot.was) : "") + "</td><td class=\"gp-bu\"></td></tr>";
+    }
+
+    function openRow(spot) {
+      return "<tr class=\"gp-open\"><td><em>" + esc(spot.slot) + "</em></td>" +
+        "<td colspan=\"2\"><em>Open \u2013 no target available</em></td>" +
+        "<td class=\"r\"><b>" + money(spot.bidTo) + "</b></td><td class=\"gp-bu\"></td></tr>";
+    }
+
     function backups(list) {
       if (!list || !list.length) return "<span class=\"gp-mut\">None close</span>";
       return list.map(function (b) {
@@ -61,58 +89,22 @@
       }).join(", ");
     }
 
-    // Pre-draft row: full info, no change markers.
-    function preDraftRow(spot) {
-      if (spot.status === "open") {
-        return "<tr class=\"gp-open\"><td><em>" + esc(spot.slot) + "</em></td>" +
-          "<td colspan=\"2\"><em>Open \u2013 no target available</em></td>" +
-          "<td class=\"r\"><b>" + money(spot.bidTo) + "</b></td><td></td></tr>";
-      }
-      var tr = spot.slot === "K" || spot.slot === "DST";
-      return "<tr><td><em>" + esc(spot.slot) + "</em></td><td>" + playerLabel(spot.key) + "</td>" +
-        "<td class=\"r\">" + (tr ? "<em>$1</em>" : money(spot.shouldSell)) + "</td>" +
-        "<td class=\"r\"><b>" + (tr ? "<em>$1</em>" : money(spot.bidTo)) + "</b></td>" +
+    // A target, before or during the draft (with .changed, .was from update()).
+    function targetRow(spot) {
+      var changed = spot.changed && spot.was;
+      var kd = spot.slot === "K" || spot.slot === "DST";
+      var name = spot.key ? playerLabel(spot.key) : "<em>Open</em>";
+      return "<tr" + (changed ? " class=\"gp-changed\"" : "") + "><td><em>" + esc(spot.slot) + "</em></td>" +
+        "<td>" + name + (changed ? wasHtml(spot.was) : "") + "</td>" +
+        "<td class=\"r\">" + (kd ? "<em>$1</em>" : money(spot.shouldSell)) + "</td>" +
+        "<td class=\"r\"><b>" + (kd ? "<em>$1</em>" : money(spot.bidTo)) + "</b></td>" +
         "<td class=\"gp-bu\">" + backups(spot.backups) + "</td></tr>";
     }
 
-    // Live row during the draft (with .changed, .was from update().spots).
-    function liveDraftRow(spot, soldMap) {
-      if (spot.status === "own") {
-        return "<tr class=\"gp-own\"><td><em>" + esc(spot.slot) + "</em></td>" +
-          "<td colspan=\"4\"><b>" + playerLabel(spot.key) + "</b> <b class=\"up\">" + money(spot.paid) + " \u2013 yours</b></td></tr>";
-      }
-      if (spot.status === "open" && !spot.changed) {
-        return "<tr class=\"gp-open\"><td><em>" + esc(spot.slot) + "</em></td>" +
-          "<td colspan=\"2\"><em>Open \u2013 no target available</em></td>" +
-          "<td class=\"r\"><b>" + money(spot.bidTo) + "</b></td><td></td></tr>";
-      }
-      var changed = spot.changed && spot.was;
-      var cls = changed ? " class=\"gp-changed\"" : "";
-      var tr = spot.slot === "K" || spot.slot === "DST";
-
-      var wasLine = "";
-      if (changed) {
-        var w = spot.was;
-        var wasName = w.key ? pname(w.key) : "open spot";
-        var wasPrice = w.shouldSell != null ? money(w.shouldSell) : "";
-        var wFate = "";
-        if (w.status === "lost" && w.price != null) {
-          var soldEntry = soldMap[w.key];
-          var paidBy = soldEntry ? teamLabel(soldEntry[0]) : "a rival";
-          wFate = ", " + paidBy + " paid " + money(w.price);
-        } else if (w.status === "got") {
-          wFate = " \u2013 yours";
-        }
-        wasLine = "<small class=\"gp-was\">Was " + wasName + " " + wasPrice + wFate + "</small>";
-      }
-
-      var name = spot.key ? playerLabel(spot.key) : "<em>Open</em>";
-      var tr2 = spot.slot === "K" || spot.slot === "DST";
-      return "<tr" + cls + "><td><em>" + esc(spot.slot) + "</em></td>" +
-        "<td>" + name + wasLine + "</td>" +
-        "<td class=\"r\">" + (tr2 ? "<em>$1</em>" : money(spot.shouldSell)) + "</td>" +
-        "<td class=\"r\"><b>" + (tr2 ? "<em>$1</em>" : money(spot.bidTo)) + "</b></td>" +
-        "<td class=\"gp-bu\">" + backups(spot.backups) + "</td></tr>";
+    function spotRow(spot) {
+      if (spot.status === "own") return ownRow(spot);
+      if (spot.status === "open" && !spot.changed) return openRow(spot);
+      return targetRow(spot);
     }
 
     // "$1 targets" list.
@@ -146,7 +138,7 @@
           "<span class=\"r\">" + money(x.spent) + "</span>" +
           "<span class=\"r\">" + money(x.next) + "</span>" +
           "<span class=\"r\">" + dText + "</span>" +
-          "<small>" + reasonsText(x.reasons) + "</small>" +
+          "<small>" + reasonsText(x.reasons, d) + "</small>" +
           "</div>";
       });
       h += "<p class=\"gp-pos-note\">Recommended now is what to spend from here. Shift compares it with what the first plan had left for that position.</p>";
@@ -154,10 +146,10 @@
       return h;
     }
 
-    function reasonsText(reasons) {
-      if (!reasons) return "No change.";
+    // Escaped here, once: pname() escapes, and the rest is our words and numbers.
+    function reasonsText(reasons, shift) {
       var parts = [];
-      if (reasons.lost && reasons.lost.length) {
+      if (reasons.lost.length) {
         var lnames = reasons.lost.slice(0, 2).map(function (x) {
           return pname(x.key) + " ($" + x.price + ")";
         });
@@ -165,7 +157,7 @@
           (reasons.lost.length > 2 ? " and " + (reasons.lost.length - 2) + " more" : "") +
           " went to rivals.");
       }
-      if (reasons.bought && reasons.bought.length) {
+      if (reasons.bought.length) {
         var bnames = reasons.bought.slice(0, 2).map(function (x) {
           return pname(x.key) + " for $" + x.price;
         });
@@ -173,13 +165,16 @@
           (reasons.bought.length > 2 ? " and " + (reasons.bought.length - 2) + " more" : "") +
           ", not in the plan.");
       }
-      if (reasons.rivals && reasons.rivals.sales > 0 && reasons.rivals.perSale !== 0) {
+      if (reasons.rivals.sales > 0 && reasons.rivals.perSale !== 0) {
         var diff = reasons.rivals.perSale;
         parts.push("Rivals paid about $" + Math.abs(diff) +
-          (diff > 0 ? " more" : " less") + " than expected on " + reasons.rivals.sales +
-          (reasons.rivals.sales === 1 ? " sale." : " sales."));
+          (diff > 0 ? " more" : " less") + (reasons.rivals.sales === 1
+            ? " than expected on 1 sale." : " a sale than expected, on " + reasons.rivals.sales + " sales."));
       }
-      return esc(parts.join(" ") || "No change.");
+      if (parts.length) return parts.join(" ");
+      if (shift > 0) return "More of your money goes here now.";
+      if (shift < 0) return "Less of your money goes here now.";
+      return "No change.";
     }
 
     // One group row (go after / back off).
@@ -194,7 +189,7 @@
       var more = g.players.length > 3 ? " and " + (g.players.length - 3) + " more" : "";
       return "<div class=\"gp-grp\"><b>" + esc(g.pos) + (g.tier ? " tier " + g.tier : "") + "</b>" +
         "<span class=\"r\">" + gapText + "</span>" +
-        "<small>" + newTag + esc(players.join(", ") + more) + "</small></div>";
+        "<small>" + newTag + players.join(", ") + more + "</small></div>";
     }
 
     // New or dropped target row.
@@ -208,10 +203,10 @@
       if (!r) return "";
       switch (r.code) {
         case "price_fell":    return "Expected price fell from $" + r.from + " to $" + r.to;
-        case "replaces":      return "Takes over for " + esc((model.players[r.key] || {}).name || r.key) + ", who went to a rival ($" + r.price + ")";
+        case "replaces":      return "Takes over for " + ((model.players[r.key] || {}).name || r.key) + ", who went to a rival ($" + r.price + ")";
         case "limit_rose":    return "Your limit rose from $" + r.from + " to $" + r.to;
         case "fits_money":    return "Fits the money you have left";
-        case "no_spot":       return "Your starters are set";
+        case "no_spot":       return "You have no spot left at this position";
         case "starters_set":  return "Your starters are set, so your limit fell from $" + r.from + " to $" + r.to;
         case "past_limit":    return "Should sell past your limit";
         case "price_rose":    return "Expected price rose from $" + r.from + " to $" + r.to;
@@ -222,7 +217,7 @@
 
     function groupsHtml(goAfter, backOff, added, dropped, hasSales) {
       var gA = (goAfter || []).slice(0, 4);
-      var gB = (backOff || []).slice(0, 4).slice().reverse();
+      var gB = (backOff || []).slice(0, 4);
       var h = "<div class=\"grid2\">";
 
       h += "<div class=\"card stack\">";
@@ -249,39 +244,85 @@
       return h;
     }
 
-    return { preDraftRow: preDraftRow, liveDraftRow: liveDraftRow,
+    return { spotRow: spotRow,
       oneDollarHtml: oneDollarHtml, positionsHtml: positionsHtml,
       groupsHtml: groupsHtml };
   }
 
-  // Table header (built once with i-buttons).
-  var HDR_PRE  = "<thead><tr><th>Slot</th><th>Target</th><th class=\"r\">Should sell " + iBtn("clr") + "</th><th class=\"r\">Bid to " + iBtn("buy") + "</th><th>Backups</th></tr></thead>";
-  var HDR_LIVE = "<thead><tr><th>Slot</th><th>Now</th><th class=\"r\">Should sell " + iBtn("clr") + "</th><th class=\"r\">Bid to " + iBtn("buy") + "</th><th>Backups</th></tr></thead>";
+  // Built at each draw: draft-card.js, which makes the (i) buttons, loads later.
+  function tableHead(col) {
+    return "<thead><tr><th>Slot</th><th>" + col + "</th><th class=\"r\">Should sell " + iBtn("clr") +
+      "</th><th class=\"r\">Bid to " + iBtn("buy") + "</th><th class=\"gp-bu\">Backups</th></tr></thead>";
+  }
 
   function create(host) {
     var app = host.app;
     var C = root.DraftCore, GP = root.DraftGamePlan;
+    var held = {}; // this page's copy, for a browser with no storage
 
-    // First plan cache: keyed by calc + heat so prices trigger a refresh.
-    var _first = null, _firstCalc = null, _firstHeat = null;
-
-    function tendOpts() {
-      var opts = {};
-      if (app.heat && T) opts.tendencyFor = function (k) { return T.hookFor(app.heat, k); };
-      return opts;
+    function tendOpts(heat) {
+      return heat && T ? { tendencyFor: function (k) { return T.hookFor(heat, k); } } : {};
     }
 
-    function getFirst() {
-      if (_firstCalc !== app.calc || _firstHeat !== app.heat) {
-        _first = GP.first(app.state, app.model, tendOpts());
-        _firstCalc = app.calc;
-        _firstHeat = app.heat;
+    function salesOf(state) { return state.picks.filter(function (p) { return !C.isKeeper(p); }); }
+
+    // What makes it the same draft. Prices, value edits and past auctions are
+    // left out on purpose: none of them may replace the plan once sales start.
+    function draftId(state) {
+      var lg = state.league;
+      return JSON.stringify([state.me, lg.slots, lg.scoring, lg.minBid, lg.teams.map(function (t) { return t.budget; }),
+        state.picks.filter(C.isKeeper).map(function (p) { return p[0] + "|" + p[1] + "|" + p[2]; }).sort()]);
+    }
+
+    function saved() {
+      try {
+        var list = JSON.parse(root.localStorage.getItem(STORE_KEY));
+        return Array.isArray(list) ? list : [];
+      } catch (e) { return []; }
+    }
+    function save(list) { try { root.localStorage.setItem(STORE_KEY, JSON.stringify(list)); } catch (e) { /* no storage */ } }
+    function others(list, id) { return list.filter(function (x) { return x && x.id !== id; }); }
+
+    // The plan as it was before any sale: keepers in, and the room heat from
+    // past auctions alone (app.heat moves with this draft's sales).
+    function build() {
+      var state = app.state, model = app.model;
+      var before = Object.assign({}, state, { picks: state.picks.filter(C.isKeeper) });
+      var heat = T && before.tend && before.tend.length ? T.heat(before, model, C) : null;
+      return GP.first(before, model, tendOpts(heat));
+    }
+
+    function forget(id) {
+      var list = saved(), rest = others(list, id);
+      delete held[id];
+      if (rest.length !== list.length) save(rest);
+    }
+
+    // Until the first sale the plan follows today's prices. From then on it is
+    // held, through reloads, new prices and undo, until no sale is left.
+    function firstPlan() {
+      var state = app.state, id = draftId(state);
+      if (!salesOf(state).length) { forget(id); return build(); }
+      if (held[id]) return held[id];
+      var list = saved();
+      var hit = list.filter(function (x) { return x && x.id === id; })[0];
+      if (hit) return (held[id] = hit.plan);
+      var plan = build();
+      if (plan.available) {
+        held[id] = plan;
+        save([{ id: id, plan: plan }].concat(list).slice(0, HELD_MAX));
       }
-      return _first;
+      return plan;
     }
 
-    function reset() { _first = null; _firstCalc = null; _firstHeat = null; }
-    function leave() {}
+    // Called after every change, so the plan is held from the first sale even
+    // if the tab is not opened until later.
+    function keep() {
+      var state = app.state;
+      if (!state || !app.model || state.snake || GP.unavailable(state, app.model)) return;
+      if (salesOf(state).length) firstPlan();
+      else forget(draftId(state));
+    }
 
     function html() {
       var state = app.state, model = app.model;
@@ -293,15 +334,14 @@
         return "<main class=\"gp-wrap\"><div class=\"card\"><p class=\"gp-unavail\">" + unavailMsg(why) + "</p></div></main>";
       }
 
-      var first = getFirst();
+      var first = firstPlan();
       if (!first.available) {
         return "<main class=\"gp-wrap\"><div class=\"card\"><p class=\"gp-unavail\">" + unavailMsg(first.reason) + "</p></div></main>";
       }
 
       var B = makeBuilder(model, state.league);
 
-      var sales = state.picks.filter(function (p) { return !C.isKeeper(p); });
-      var hasSales = sales.length > 0;
+      var hasSales = salesOf(state).length > 0;
 
       var h = "<main class=\"gp-wrap\">";
 
@@ -313,21 +353,22 @@
         if (spend.starters.n) summaryParts.push(money(spend.starters.cost) + " on " + spend.starters.n + (spend.starters.n === 1 ? " starter" : " starters"));
         if (spend.bench.n) summaryParts.push(money(spend.bench.cost) + " on " + spend.bench.n + " bench " + (spend.bench.n === 1 ? "spot" : "spots"));
         if (spend.kd.n) summaryParts.push(money(spend.kd.cost) + " on kicker and defense");
-        var total = spend.starters.cost + spend.bench.cost + spend.kd.cost;
-        var summary = summaryParts.length ? "All " + spots.length + " spots for about " + money(total) + ": " + summaryParts.join(", ") + ". Every target is someone we expect to sell at or under our limit." : "";
+        var open = spots.filter(function (x) { return x.status !== "own"; }).length;
+        var lead = open === spots.length ? "All " + open + " spots" : open === 1 ? "The other spot" : "The other " + open + " spots";
+        var summary = summaryParts.length ? lead + " for about " + money(spend.total) + ": " + summaryParts.join(", ") + ". Every target is someone we expect to sell at or under our limit." : "";
 
         h += "<div class=\"card stack\">";
         h += "<h3>Who we expect to get</h3>";
         if (summary) h += "<p class=\"note\">" + summary + "</p>";
-        h += "<div class=\"tw\"><table>" + HDR_PRE + "<tbody>";
-        spots.forEach(function (spot) { h += B.preDraftRow(spot); });
+        h += "<div class=\"tw\"><table>" + tableHead("Target") + "<tbody>";
+        spots.forEach(function (spot) { h += B.spotRow(spot); });
         h += "</tbody></table></div>";
         h += "</div>";
         h += B.oneDollarHtml(first.oneDollar);
 
       } else {
         // ---- During the draft ----
-        var view = GP.update(first, state, model, tendOpts());
+        var view = GP.update(first, state, model, tendOpts(app.heat));
         if (!view.available) {
           h += "<div class=\"card\"><p class=\"gp-unavail\">" + unavailMsg(view.reason) + "</p></div>";
           h += "</main>";
@@ -335,9 +376,6 @@
         }
 
         var now = view.now;
-        var derived = C.derive(state, model);
-        var soldMap = derived.sold || {};
-
         var nc = view.changed;
         var openCount = now.spots.filter(function (s) { return s.status !== "own"; }).length;
         var summaryMsg = nc + " of " + view.spots.length + " spots " + (nc === 1 ? "has" : "have") + " changed since the first plan.";
@@ -348,8 +386,8 @@
         h += "<div class=\"card stack\">";
         h += "<div class=\"gp-plan-hdr\"><h3>Your plan now</h3></div>";
         h += "<p class=\"note\">" + summaryMsg + "</p>";
-        h += "<div class=\"tw\"><table>" + HDR_LIVE + "<tbody>";
-        view.spots.forEach(function (spot) { h += B.liveDraftRow(spot, soldMap); });
+        h += "<div class=\"tw\"><table>" + tableHead("Now") + "<tbody>";
+        view.spots.forEach(function (spot) { h += B.spotRow(spot); });
         h += "</tbody></table></div>";
         h += "</div>";
 
@@ -368,7 +406,7 @@
       return h;
     }
 
-    return { html: html, leave: leave, reset: reset };
+    return { html: html, keep: keep };
   }
 
   var DraftGameplanScreen = { create: create };
