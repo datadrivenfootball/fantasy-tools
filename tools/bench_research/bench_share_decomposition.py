@@ -46,10 +46,10 @@ def decompose(inp, scoring: str, teams: int, params: dict, names_map: dict | Non
     chart_sigma = es.chart_sigma_from(sources, teams)
     tiers = es.tiers_on_mean(sources, teams)
     keys = sorted(tiers)
-    pie = es.PIE_PER_STARTING_SLOT * teams * es._starters_per_team()
 
     # Run with full parameters (recommended)
     rec_run = es.run_setting(sources, teams, params, chart_sigma, "A")
+    pie = rec_run["pie"]
     rec_ddf = es.ddf_mean(rec_run["adjusted"], keys)
 
     # Run with sigma=0 (fill-in only)

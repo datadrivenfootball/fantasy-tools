@@ -28,4 +28,6 @@ Prints the HTTP status, the live build tag and PASS or FAIL per marker. Exit 0 =
 
 ## 4. The scheduled live check
 
-`live-page-synthetic.yml` runs a synthetic check of the live page on a schedule (the `live_page_checks` heartbeat, JEG-339). A red there means the page is up but broken; open that run's log.
+`live-page-synthetic.yml` runs a synthetic check of the live page on a schedule (the `live_page_checks` heartbeat, JEG-339). A red there means the page is up but broken; open that run's log. It accepts the build of any commit that was main's tip in the last 2 hours, so a build-tag failure means that the site has stopped updating, or that an update went live during the run. Run it again: if it fails again, the site is behind.
+
+Cloudflare refuses Python's default User-Agent on the live site (403, "error code: 1010"), so a script that reads the site must name itself, for example `fantasy-tools-monitor/1.0` (JEG-1604).

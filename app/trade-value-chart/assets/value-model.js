@@ -69,6 +69,19 @@
   // (Node: the DDF_VALUE_SPLIT environment variable, as the Python reference).
   var DDF_VALUE_SPLIT_DEFAULT = "charts";  // JEG-1569 flip (Jeremy's go: "Flip all now.", 2026-11-09 CT; "Flip now", 2026-11-11)
   var DDF_VALUE_SPLITS = ["all", "charts"];
+  // JEG-2063 (Jeremy, 2026-12-22, "Under 2 charts"): DDF Value (blended)
+  // averages the trade charts only while at least this many are current (in I
+  // and not on a red hold; the week view already left out a chart on an older
+  // week). Under it, DDF Value is the projections version (the current
+  // projections, the same DDF weights) and says so. Twins:
+  // value_reference.MIN_CURRENT_CHARTS, spec_reference MIN_CURRENT_CHARTS.
+  var MIN_CURRENT_CHARTS = 2;
+  // "charts" | "projections": the family DDF Value averages, given the current
+  // (in I, not hidden) chart and projection counts. With no current projection
+  // the charts stay (a projections fallback would leave every value blank).
+  function vpDdfBasis(currentCharts, currentProjections) {
+    return currentCharts < MIN_CURRENT_CHARTS && currentProjections > 0 ? "projections" : "charts";
+  }
   function vpDdfSplit(setting) {
     var asked = setting && setting.ddf_split;
     if (DDF_VALUE_SPLITS.indexOf(asked) >= 0) return asked;
@@ -193,7 +206,10 @@
   // input = {
   //   setting: {teams, slots: {QB,RB,WR,TE}, flex, superflex, bench_per_team,
   //             bench_share (optional; 0.15 default), position_shares
-  //             (optional {pos: share})},
+  //             (optional {pos: share}), pie_basis (optional; "per_team"
+  //             default = budget_per_team x teams, "per_slot_28" = the old
+  //             28 x teams x starting slots, JEG-1745), budget_per_team
+  //             (optional; 200)},
   //   players: {key: {pos, name?}},
   //   sources: {key: {family: "projection"|"chart", status: "included" |
   //             <exclusion reason>, values: {playerKey: native}, label?}},
@@ -220,6 +236,23 @@
   var VP_ESTIMATE_FIT_N = 10;
   var VP_DEFAULT_BENCH_SHARE = 0.15;
   var VP_PIE_PER_STARTING_SLOT = 28;
+  // JEG-1745 (Jeremy, 2026-12-09): "in a 12 team league, the whole pie is
+  // 12 x 200". The default pie is $200 per team; "per_slot_28" keeps the old
+  // OC-1 total (28 x teams x starting slots) to reproduce earlier results.
+  // A pure scale: every value is the old one times 200 / (28 x starters).
+  var VP_PIE_BASIS_PER_SLOT = "per_slot_28";
+  var VP_PIE_BASIS_PER_TEAM = "per_team";
+  var VP_DEFAULT_PIE_BASIS = VP_PIE_BASIS_PER_TEAM;
+  var VP_BUDGET_PER_TEAM = 200;
+
+  function vpPieTotal(teams, startingSlots, basis, budgetPerTeam) {
+    var b = basis || VP_DEFAULT_PIE_BASIS;
+    if (b === VP_PIE_BASIS_PER_SLOT) return VP_PIE_PER_STARTING_SLOT * teams * startingSlots;
+    if (b === VP_PIE_BASIS_PER_TEAM) {
+      return (Number.isFinite(budgetPerTeam) ? budgetPerTeam : VP_BUDGET_PER_TEAM) * teams;
+    }
+    throw new Error("unknown pie basis " + b);
+  }
   var VP_FLEX_ELIGIBLE = ["RB", "WR", "TE"];
   var VP_ROLES = ["starter", "bench"];
 
@@ -1320,6 +1353,61 @@
     return entry;
   }
 
+  // The players a projection prices but we hold back, one by one, as a pipeline source's `held` list: an array when
+  // the holds are known, null when they are not. A projection's missing player is an implied 0 only when he is not
+  // held, so null means nobody missing from it counts (skipped, never 0).
+  //   ESPN, CBS rest of season: no per-player hold rule, so [] always.
+  //   Razzball: the bake can hold a rate far below the ESPN/CBS mean and writes why in rz_held on the player's row
+  //   (bake_players.razzball_outlier_reason, JEG-555, JEG-611: "never filled, never zero"). `rows` = the players
+  //   rows its values were read from; none for a saved week (savedWeekHolds). The hold is off since JEG-2190
+  //   (2026-12-30): rows that carry rz_held as null say nobody is held, and the list is empty. No row with the
+  //   field at all reads as unknown: a bake from before it.
+  function projectionHolds(source, rows) {
+    if (source === "espn" || source === "cbsros") return [];
+    if (source !== "razzball" || !rows) return null;
+    var keys = [], known = false;
+    rows.forEach(function (p) {
+      if (p.rz_held !== undefined) known = true;
+      if (p.rz_held) keys.push(Number(p.player_key));
+    });
+    return known ? keys : null;
+  }
+
+  // JEG-2105: `held` for a source priced on its saved copy of the week shown (it already serves a later week).
+  // saved = the week entry's own `held`. A week saved without one is unknown (null): nobody missing from it counts 0.
+  function savedWeekHolds(source, saved) {
+    return projectionHolds(source, null) || (Array.isArray(saved) ? saved.map(Number) : null);
+  }
+
+  // JEG-2100: the prior week's `held` for the same source, so the week-over-week change compares like with like.
+  // saved = the week entry's own `held` (build_week_history.py writes Razzball's), or undefined when it was saved
+  // without one. current = the source as this week prices it, {values: {key: native}, held}.
+  //   Saved holds known: they are used, so a player unlisted then counts 0 then.
+  //   Not known: a player missing then counts 0 then only if he is unlisted now too. Missing then and listed or held
+  //   now stays skipped, because the saved week cannot say which he was. The implied 0 alone never makes a move.
+  //   This week's own holds unknown: unknown, because this week skips its missing players as well.
+  function savedProjectionHolds(source, saved, current) {
+    var always = projectionHolds(source, null);
+    if (always) return always;
+    if (!current || !Array.isArray(current.held)) return null;
+    if (Array.isArray(saved)) return saved.map(Number);
+    return Object.keys(current.values || {}).map(Number).concat(current.held);
+  }
+
+  // Why a projection we hold back for a player is missing, in plain words, or null when we do not hold it (JEG-2098:
+  // the page said "doesn't project this player"). `player` = his players row. The hold: bake_players.py
+  // razzball_outlier_reason (JEG-555), off since JEG-2190: only a row baked before that has rz_held.
+  function projectionMissReason(source, label, player) {
+    if (source === "razzball" && player && player.rz_held) {
+      // JEG-2174: a number kept after Razzball dropped him is held by the same rule.
+      return label + (player.rz_carried_from
+        ? " last projected this player on " + player.rz_carried_from + ", but we hold that number back: it is"
+        : " projects this player, but we hold its number back: it is")
+        + " under 60% of the average of the other projections, most likely because it assumes he misses games";
+    }
+    return null;
+  }
+
   function runValuePipeline(input) {
     var setting = input.setting || {};
     var players = input.players || {};
@@ -1447,7 +1535,7 @@
     var startingSlots = POSITION_ORDER.reduce(function (s, p) { return s + (Number(slots[p]) || 0); }, 0)
       + (Number(setting.flex) || 0) + (Number(setting.superflex) || 0);
     var pie = vpFinite(input.pie) ? input.pie
-      : VP_PIE_PER_STARTING_SLOT * (Number(setting.teams) || 0) * startingSlots;
+      : vpPieTotal(Number(setting.teams) || 0, startingSlots, setting.pie_basis, setting.budget_per_team);
     var bsInput = vpFinite(setting.bench_share) ? setting.bench_share : VP_DEFAULT_BENCH_SHARE;
     // ES-5 / ES-14: with lineup parameters the parts replace the slices and
     // the bench share is computed unless the reader's override is set.
@@ -1842,17 +1930,24 @@
     Object.keys(W).forEach(function (g) { WBase[g] = W[g]; });
     var shares = setting.position_shares;
     if (shares && typeof shares === "object") {
-      [W, Wp].forEach(function (Wx) {
-        if (!Wx) return;
-        POSITION_ORDER.forEach(function (pos) {
-          if (!vpFinite(shares[pos])) return;
-          var st = Wx[vpGroupKey(pos, "starter")], be = Wx[vpGroupKey(pos, "bench")];
-          var sum = st + be;
-          if (!(sum > 0)) return;
-          Wx[vpGroupKey(pos, "starter")] = st * shares[pos] / sum;
-          Wx[vpGroupKey(pos, "bench")] = be * shares[pos] / sum;
-        });
+      // JEG-1616: W takes the reader's shares as they are. The projections keep
+      // their own split, scaled by the change the reader made to W (share / W's
+      // own share) and renormalized to 1, so a small edit is a small change.
+      var wpTotal = 0;
+      POSITION_ORDER.forEach(function (pos) {
+        var stKey = vpGroupKey(pos, "starter"), beKey = vpGroupKey(pos, "bench");
+        var sum = WBase[stKey] + WBase[beKey];
+        if (vpFinite(shares[pos]) && sum > 0) {
+          W[stKey] = WBase[stKey] * shares[pos] / sum;
+          W[beKey] = WBase[beKey] * shares[pos] / sum;
+          if (Wp) {
+            Wp[stKey] = Wp[stKey] * shares[pos] / sum;
+            Wp[beKey] = Wp[beKey] * shares[pos] / sum;
+          }
+        }
+        if (Wp) wpTotal += Wp[stKey] + Wp[beKey];
       });
+      if (Wp && wpTotal > 0) Object.keys(Wp).forEach(function (g) { Wp[g] /= wpTotal; });
     }
 
     // --- VP-5 budgets, rates, Adjusted, VORP display.
@@ -1926,13 +2021,29 @@
     // (FantasyCalc, USA Today, FantasyPros, CBS), equal weight. The projections
     // version is the alternate. This reverses JEG-804. With no chart in I the
     // blended value is unavailable (null), never a fallback to projections
-    // (Jeremy, 2026-10-25).
-    var blendedI = chartsI;
+    // (Jeremy, 2026-10-25). JEG-2063 narrows that to weeks with
+    // MIN_CURRENT_CHARTS current charts: under it, blended = the projections.
+    var notHidden = function (k) { return !isHidden[k]; };
+    var ddfBasis = vpDdfBasis(chartsI.filter(notHidden).length, projI.filter(notHidden).length);
+    var blendedI = ddfBasis === "projections" ? projI : chartsI;
     var versionSources = {
       blended: blendedI,
       charts: chartsI,
       projections: projI
     };
+    // Per projection: its held players {key: true}, or null when unknown (projectionHolds).
+    var heldBy = {};
+    sourceKeys.forEach(function (src) {
+      if (familyOf(src) !== "projection") return;
+      heldBy[src] = Array.isArray(sources[src].held) ? {} : null;
+      if (heldBy[src]) sources[src].held.forEach(function (k) { heldBy[src][k] = true; });
+    });
+    // A current, not hidden projection that prices the position, does not list him and does not hold him: his implied
+    // 0 there (JEG-1992). The row lists the ones in the reader's selection, only when there is one; the Indexed basis
+    // ignores the selection (VP-6.4).
+    function isImpliedZero(src, key, status) {
+      return status === "unlisted" && Boolean(heldBy[src]) && !heldBy[src][key] && Boolean(inI[src]) && !isHidden[src];
+    }
     function rowCell(src, key) {
       var o = out[src];
       var pos = posOf(key);
@@ -1944,6 +2055,10 @@
         return { status: "no_players", reason: o.label + " doesn't price " + pos };
       }
       if (o.family === "projection") {
+        // Held is not unlisted (JEG-2098); the page adds why (projectionMissReason).
+        if (heldBy[src] && heldBy[src][key]) {
+          return { status: "held", reason: o.label + " projects this player, but we hold its number back" };
+        }
         return { status: "unlisted", reason: o.label + " doesn't project this player" };
       }
       return { status: "below_depth", reason: "Below rosterable depth; " + o.label + " doesn't list him" };
@@ -1970,6 +2085,7 @@
           row.adjusted[src] = null;
           row.vorp[src] = null;
           row.reasons[src] = c.reason;
+          if (isImpliedZero(src, key, c.status) && (!selection || selection.indexOf(src) !== -1)) (row.impliedZero = row.impliedZero || []).push(src);
         }
       });
       // ES-10: the blended mean over I of the sources' lineup share of his
@@ -2024,6 +2140,10 @@
         keys.forEach(function (k) {
           if (isHidden[k]) return;
           var v = row.adjusted[k];
+          // JEG-2081 (Jeremy, 2026-12-22, "Count it as 0"): a projection that prices the position but does not list
+          // him counts 0 in DDF Value, the implied 0 a chart already gets (VP-6.2). One held for him, or whose holds
+          // are unknown, is not in impliedZero and is skipped (projectionHolds). row.adjusted stays null.
+          if (!vpFinite(v) && row.impliedZero && row.impliedZero.indexOf(k) !== -1) v = 0;
           if (!vpFinite(v)) return;
           used.push(k); sum += v;
         });
@@ -2064,6 +2184,8 @@
       versionSources.blended.forEach(function (k) {
         if (isHidden[k]) return;
         var v = rows[key].adjusted[k];
+        // JEG-2081: the implied 0 DDF Value counts, so the basis (and the bench-share readout) is DDF Value.
+        if (!vpFinite(v) && isImpliedZero(k, key, rowCell(k, key).status)) v = 0;
         if (!vpFinite(v)) return;
         sum += v; n += 1;
       });
@@ -2164,6 +2286,8 @@
         weights: basisPlan ? Object.assign({}, basisPlan.weights) : {},
         fellBackToDefault: !basisPlan } : null,
       degenerate: degenerate,
+      // JEG-2063: the family DDF Value (blended) averages this run.
+      ddfBasis: ddfBasis,
       meanPpg: meanPpg,
       allocation: allocation,
       slotFill: slotFill,
@@ -2341,14 +2465,27 @@
     mix.forEach(function (v, j) { if (v[0] > mix[heavy][0]) heavy = j; });
     var alloc = mix[heavy][1];
     var rows = out.rows, rowKeys = Object.keys(runs[heavy].rows);
-    // A row's estimate and reason labels are the heaviest allocation's, so
-    // they agree with each other (a union could say both "estimated" and
-    // "below rosterable depth" for one source).
+    // A row's estimate and reason labels start as the heaviest allocation's;
+    // the estimates made only in lighter ones are added below.
     Object.keys(rows).forEach(function (k) {
       var hr = runs[heavy].rows[k];
       if (!hr) return;
       ["estimated", "estimatedPath", "reasons"].forEach(function (f) {
         if (Object.prototype.hasOwnProperty.call(hr, f)) rows[k][f] = vpIsPlainObject(hr[f]) ? Object.assign({}, hr[f]) : hr[f];
+      });
+    });
+    // JEG-2143: a player one chart estimates only in a lighter allocation has part of that estimate in his blended value,
+    // so his row is marked too, with the label of the heaviest allocation that estimated him; the "below rosterable
+    // depth" reason is then no longer true. Labels only: no value is read or written here.
+    mix.map(function (v, j) { return j; }).sort(function (a, b) { return mix[b][0] - mix[a][0] || a - b; }).forEach(function (j) {
+      Object.keys(rows).forEach(function (k) {
+        var r = rows[k], lr = runs[j].rows[k];
+        Object.keys((lr && lr.estimated) || {}).forEach(function (src) {
+          if (r.estimated[src]) return;
+          r.estimated[src] = lr.estimated[src];
+          r.estimatedPath[src] = lr.estimatedPath[src];
+          delete r.reasons[src];
+        });
       });
     });
     rowKeys.forEach(function (k) { delete rows[k].tier; });
@@ -2419,7 +2556,8 @@
       benchShareOverride: result.benchShareOverride, lineup: result.lineup, chartSigma: result.chartSigma,
       benchShareApplied: result.benchShareApplied, included: result.included, excluded: result.excluded,
       basis: result.basis || null,
-      degenerate: result.degenerate, ddfWeights: result.ddfWeights, allocation: result.allocation,
+      degenerate: result.degenerate, ddfBasis: result.ddfBasis || null,
+      ddfWeights: result.ddfWeights, allocation: result.allocation,
       slotFill: result.slotFill, fillSets: result.fillSets,
       allocationMix: result.allocationMix || null, allocationExpected: result.allocationExpected || null,
       seatSigma: vpSeatSigma(result.setting || {}),
@@ -2493,6 +2631,15 @@
     PROMOTION_MODEL_ENABLED: PROMOTION_MODEL_ENABLED,
     VP_DEFAULT_BENCH_SHARE: VP_DEFAULT_BENCH_SHARE,
     VP_PIE_PER_STARTING_SLOT: VP_PIE_PER_STARTING_SLOT,
+    VP_PIE_BASIS_PER_SLOT: VP_PIE_BASIS_PER_SLOT,
+    VP_PIE_BASIS_PER_TEAM: VP_PIE_BASIS_PER_TEAM,
+    VP_DEFAULT_PIE_BASIS: VP_DEFAULT_PIE_BASIS,
+    VP_BUDGET_PER_TEAM: VP_BUDGET_PER_TEAM,
+    vpPieTotal: vpPieTotal,
+    projectionHolds: projectionHolds,
+    savedProjectionHolds: savedProjectionHolds,
+    savedWeekHolds: savedWeekHolds,
+    projectionMissReason: projectionMissReason,
     runValuePipeline: runValuePipeline,
     applyDdfOverride: applyDdfOverride,
     normalizeOverride: normalizeOverride,
@@ -2527,6 +2674,8 @@
     usesTwoQbNativeShare: usesTwoQbNativeShare,
     DDF_VALUE_SPLIT_DEFAULT: DDF_VALUE_SPLIT_DEFAULT,
     ddfSplit: vpDdfSplit,
+    MIN_CURRENT_CHARTS: MIN_CURRENT_CHARTS,
+    ddfBasis: vpDdfBasis,
     stableTiebreak: stableTiebreak,
     assignTiers: vpAssignTiers,
     TIER_ZERO: VP_TIER_ZERO,

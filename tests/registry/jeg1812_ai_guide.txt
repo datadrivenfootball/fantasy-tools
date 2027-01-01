@@ -1,0 +1,4 @@
+# JEG-1812: the page the short "Copy AI prompt" line links to holds the whole prompt in plain HTML on both builds, and
+# every AI section copies that line. Sources only: no dist/, npx or browser. Needs node. About 1 s.
+shard: 5
+run: python3 -m unittest tests.test_muse_ai_guide

@@ -49,6 +49,10 @@ class LoadValueCheckRows(unittest.TestCase):
         self.assertEqual((r["season"], r["week"], r["scoring"], r["teams"], r["roster"], r["view"], r["player"]),
                          (2026, 5, "half", 10, "superflex", "indexed", "some player"))
 
+    def test_january_is_still_the_same_season(self):
+        self.assertEqual(lv.season_week({"today": "2026-12-31"}), (2026, 17))
+        self.assertEqual(lv.season_week({"today": "2027-01-01"}), (2026, 17), "JEG-2374")
+
     def test_player_names_prefer_the_lowercased_name(self):
         fixture = {"player_keys": {"ja'marr chase": 1, "jamarr chase": 1, "x": 2}}
         players = {1: {"name": "Ja'Marr Chase"}, 2: {"name": "Somebody"}, 3: {"name": "No Slug"}}

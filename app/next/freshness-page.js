@@ -11,6 +11,40 @@
     var s = d.toLocaleString('en-US', opt);
     return dateOnly || !withTime ? s : s + ' CT';
   }
+  /* JEG-2102: what DDF Value averages this week, from the build's own answer (answers/data/grid.json ddf_basis). Unknown
+     or unreadable: null, and the page claims neither. */
+  function loadBasis(){
+    return fetch('answers/data/grid.json', {credentials:'omit'}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function(j){ return (j && j.ddf_basis) || null; }).catch(function(){ return null; });
+  }
+  var CHARTS = ['cbs', 'usatoday', 'fantasypros', 'fantasycalc'];
+  var PROJ = ['espn', 'cbsros', 'razzball'];
+  /* JEG-2278: projection sources missing from DDF Value's shown week when on projections mode.
+     Mirrors weekState: every row still in DDF Value counts toward the majority (final sources
+     included; final charts leave through their red holds). Only projection sources are flagged.
+     A source with no known week counts in total but not on newest. */
+  function projMissing(sum){
+    if(!sum) return [];
+    /* Only an amber fidelity hold keeps a source in DDF Value; every other hold takes it out. */
+    var eligible = sum.rows.filter(function(r){ return !r.iH || (r.hd.hold_severity === 'amber' && /^fidelity:/.test(r.hd.reason || '')); });
+    if(!eligible.length) return [];
+    var newest = eligible.reduce(function(m,r){ return r.served !== null && r.served > m ? r.served : m; }, 0);
+    if(!newest) return [];
+    var onNewest = eligible.filter(function(r){ return r.served === newest; }).length;
+    if(onNewest * 2 <= eligible.length) return []; /* <=half on newer: site still on old week */
+    return eligible.filter(function(r){ return PROJ.indexOf(r.key) >= 0 && r.served !== null && r.served !== newest; }).map(function(r){ return r.key; });
+  }
+  function renderBasis(basis, sum){
+    var on = basis === 'projections', line = document.getElementById('fresh-basis');
+    line.textContent = on ? 'Right now DDF Value uses only the projections, because too few trade charts are still publishing.' : '';
+    line.hidden = !on;
+    if(!on) return;
+    var missing = projMissing(sum);
+    Array.prototype.forEach.call(document.querySelectorAll('#fresh-list .fresh-item'), function(li){
+      var src = li.getAttribute('data-source');
+      if(CHARTS.indexOf(src) >= 0 || missing.indexOf(src) >= 0) li.appendChild(el('p', 'fresh-reason', 'Not in DDF Value right now.'));
+    });
+  }
   function render(sum){
     var dot = document.getElementById('fresh-sum-dot'), t = document.getElementById('fresh-sum-t'), s = document.getElementById('fresh-sum-s');
     var list = document.getElementById('fresh-list'), checked = document.getElementById('fresh-checked');
@@ -25,16 +59,18 @@
     var label = DDF.freshness.dotLabel(sum);
     dot.setAttribute('data-state', sum.state); dot.setAttribute('role', 'img'); dot.setAttribute('aria-label', label); dot.removeAttribute('aria-hidden');
     t.textContent = label;
-    s.textContent = ' ' + sum.fresh + ' of ' + sum.total + ' are on ' + (sum.expected ? 'Week ' + sum.expected : 'the newest week') + '.';
+    s.textContent = ' ' + sum.fresh + ' of ' + sum.total + ' are on ' + (sum.expected ? 'Week ' + sum.expected : 'the newest week') + '.'
+      /* JEG-2109: projections are final by the calendar; their publishers have not stopped. */
+      + (sum.rows.some(function(r){ return r.final && /^(espn|cbsros|razzball)$/.test(r.key); }) ? ' ' + sum.final + ' are final for the season.' : sum.final ? ' ' + sum.final + (sum.final === 1 ? ' has' : ' have') + ' stopped publishing for the season (final).' : '');
     sum.rows.forEach(function(r){
       var li = el('li', 'fresh-item'); li.setAttribute('data-source', r.key);
       var head = el('div', 'fresh-head'); head.appendChild(el('h2', '', r.label));
-      var chip = el('span', 'fresh-chip'); chip.setAttribute('data-fresh', r.fresh ? 'yes' : (r.stale ? 'stale' : 'no'));
-      chip.textContent = r.fresh ? 'Fresh' : (r.stale ? 'Stale' : 'Behind');
+      var chip = el('span', 'fresh-chip'); chip.setAttribute('data-fresh', r.final ? 'final' : (r.fresh ? 'yes' : (r.stale ? 'stale' : 'no')));
+      chip.textContent = r.final ? 'Final: Week ' + r.finalWeek : (r.fresh ? 'Fresh' : (r.stale ? 'Stale' : 'Behind'));
       head.appendChild(chip); li.appendChild(head);
       var dl = el('dl', 'fresh-facts');
       [['Data is on', r.served === null ? 'Not reported' : 'Week ' + r.served],
-       ['Newest expected', r.expected === null ? 'Not reported' : 'Week ' + r.expected],
+       ['Newest expected', r.final ? (/^(espn|cbsros|razzball)$/.test(r.key) ? 'None, final for the season' : 'None, season over') : (r.expected === null ? 'Not reported' : 'Week ' + r.expected)],
        ['Last updated', fmt(r.updated, true)]].forEach(function(f){
         var d = el('div'); d.appendChild(el('dt', '', f[0])); d.appendChild(el('dd', '', f[1])); dl.appendChild(d);
       });
@@ -44,6 +80,6 @@
     });
     checked.textContent = sum.runAt ? 'Status checked ' + fmt(sum.runAt, true) + '. It refreshes whenever the site data updates.' : '';
   }
-  function go(){ DDF.freshness.load().then(render); }
+  function go(){ DDF.freshness.load().then(function(sum){ render(sum); return loadBasis().then(function(basis){ renderBasis(basis, sum); }); }); }
   if(window.DDF && DDF.freshness) go(); else window.addEventListener('load', go);
 })();

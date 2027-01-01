@@ -61,4 +61,4 @@ def bundle() -> dict:
                                  "espn": {"pullDate": "2026-11-28", "pulledAt": PULLED_AT}},
                      "projections": "2026-09-11", "vegas": "2026-09-12", "vegasSource": "paste"},
             "credits": ["Synthetic test data"], "players": players,
-            "dropped": {"unnamedProjections": 0, "vegasUnmatched": 0}}
+            "dropped": {"unnamedProjections": 0, "vegasUnmatched": 0, "vegasRejected": 0}}

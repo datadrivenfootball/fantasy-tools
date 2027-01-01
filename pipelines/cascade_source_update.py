@@ -25,6 +25,7 @@ if str(PIPELINES) not in sys.path:
     sys.path.insert(0, str(PIPELINES))
 
 import build_comparison_source_section as section_stage  # noqa: E402
+from lib import final_week  # noqa: E402
 import build_source_reference as reference_stage  # noqa: E402
 import import_source_snapshot as file_import_stage  # noqa: E402
 import import_supabase_references as supabase_import_stage  # noqa: E402
@@ -223,7 +224,7 @@ class Cascade:
         return output
 
     def import_supabase_source(self, source: str) -> Path:
-        result = supabase_import_stage.import_source(source, output_dir=self.raw_dir)
+        result = supabase_import_stage.import_source(source, output_dir=self.raw_dir, final=final_week.FinalWeek())
         snapshot_path = Path(result["snapshot_path"])
         self.steps.append(
             {

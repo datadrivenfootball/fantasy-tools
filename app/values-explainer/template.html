@@ -272,6 +272,7 @@ html[data-design="fieldnotes"].embed { --font-display: Fraunces, Georgia, serif;
     <div class="eyebrow"><a href="../#writing/how-values">Data Driven Football · How values work</a></div>
     <h1>DDF Value Logic</h1>
     <p class="lede">How each source turns into a value on the trade chart, with the chart engine's own numbers. Read it to decide whether you agree with each step, and use the checks and the list at the bottom to spot what looks wrong.</p>
+    <p class="lede" id="finalNote" hidden></p>
     <div class="strip" id="strip"></div>
     <div class="chips" id="weeks"></div>
   </header>
@@ -292,8 +293,8 @@ html[data-design="fieldnotes"].embed { --font-display: Fraunces, Georgia, serif;
     <header>
       <div class="eyebrow">1 · The pipeline</div>
       <h2>One recipe for all seven sources</h2>
-      <p class="muted">Three projections (ESPN, CBS rest of season, Razzball), three published charts (USA Today, FantasyPros, CBS) and one observed-trade estimate (FantasyCalc, estimated from completed fantasy trades) all go through the same steps. No source is an anchor. DDF Value is the mean of the four trade charts' Adjusted values (the three published charts and FantasyCalc) and the projections are the alternate version; Indexed exists only to show the charts on one scale and never feeds DDF Value.</p>
-      <p class="muted">Sources publish a new week at different times, so every source carries its own week. While some are on week N and others on N+1, the values are priced one week at a time: the N+1 view uses only the sources that have published N+1, and the week N view uses only week N data (a source that already moved on is read from its saved week N). A source still on N is left out of the N+1 view and named, never mixed in. The page opens on N+1 once more than half of the sources feeding DDF Value at your league setting have published it; at exactly half it stays on N.</p>
+      <p class="muted">Three projections (ESPN, CBS rest of season, Razzball), three published charts (USA Today, FantasyPros, CBS) and one observed-trade estimate (FantasyCalc, estimated from completed fantasy trades) all go through the same steps. No source is an anchor. DDF Value is the mean of the four trade charts' Adjusted values (the three published charts and FantasyCalc) while at least two of them are current, and the projections are the alternate version; Indexed exists only to show the charts on one scale and never feeds DDF Value.<span id="basisMap"></span></p>
+      <p class="muted">Sources publish a new week at different times, so every source carries its own week. While some are on week N and others on N+1, the values are priced one week at a time: the N+1 view uses only the sources that have published N+1, and the week N view uses only week N data (a source that already moved on is read from its saved week N). A source still on N is left out of the N+1 view and named, never mixed in. The page opens on N+1 once more than half of the sources with current values at your league setting have published it; at exactly half it stays on N.</p>
     </header>
     <div class="panel"><ol class="recipe" id="pipeSteps"></ol></div>
     <h3>What each view shows</h3>
@@ -334,8 +335,8 @@ html[data-design="fieldnotes"].embed { --font-display: Fraunces, Georgia, serif;
   <section class="sec" id="weights">
     <header>
       <div class="eyebrow">4 · Weights</div>
-      <h2>How each source would split the pie, and the average that does</h2>
-      <p class="muted">Each source's own split of its value above waivers into eight groups (position × starter/bench). With expected starts, a group is the sum of its start-worthy or fill-in parts and the bench share comes out of them; otherwise bench is normalized to the set bench share. DDF weights are the average of the sources' mixes. Every source's Adjusted values are paid out on the DDF weights, so these rows show how far each source's own view is moved. Cells are tinted by the gap to the DDF weight: red where the source gives more, blue where less.</p>
+      <h2>How each source would split the pie, and the average<span id="weightsPlural"></span> that do<span id="weightsVerb">es</span></h2>
+      <p class="muted">Each source's own split of its value above waivers into eight groups (position × starter/bench). With expected starts, a group is the sum of its start-worthy or fill-in parts and the bench share comes out of them; otherwise bench is normalized to the set bench share. <span id="weightsRule"></span> These rows show how far each source's own view is moved. Cells are tinted by the gap to the weight the source is paid on: red where the source gives more, blue where less.</p>
     </header>
     <div class="tablewrap"><table id="weightTable"></table></div>
     <div id="benchTerms"></div>
@@ -381,7 +382,7 @@ html[data-design="fieldnotes"].embed { --font-display: Fraunces, Georgia, serif;
     <header>
       <div class="eyebrow">8 · League settings</div>
       <h2>What moves when the league changes</h2>
-      <p class="muted">The pie, the DDF weights and the top value per position at other team counts and scorings (standard roster). The charts' lists are saved at 12 teams; at every other team count the same lists are deconstructed for that league.</p>
+      <p class="muted">The pie, the DDF weights<span id="setWeightsNote"></span> and the top value per position at other team counts and scorings (standard roster). The charts' lists are saved at 12 teams; at every other team count the same lists are deconstructed for that league.</p>
     </header>
     <div class="tablewrap"><table id="setPieTable"></table></div>
     <div class="controls"><div class="seg" role="group" aria-label="View" id="setView"></div><div class="seg" role="group" aria-label="Position" id="setPos"></div></div>
@@ -399,6 +400,7 @@ html[data-design="fieldnotes"].embed { --font-display: Fraunces, Georgia, serif;
     </header>
     <div class="obs" id="obsList"></div>
     <h3>Open questions in the math review</h3>
+    <p class="muted small">Only questions that are still open are listed.</p>
     <div class="mr" id="mrList"></div>
   </div>
 
@@ -431,6 +433,9 @@ const SRC_KEYS = [...PROJ, ...CHARTS];
 const DDF = [["blended", "ddf_value"], ["charts", "ddf_value_charts"], ["projections", "ddf_value_projections"]];
 const VS = D.versionSources || {};
 const heldIn = v => (VS[v]?.inputs || []).filter(k => !(VS[v]?.series || VS[v]?.inputs || []).includes(k));
+// JEG-2110: the sources left out of this week's values because they still serve an older week (curve-widget.js computePipeline).
+const OLDER = (D.info || []).filter(x => (D.publishedKeys || []).concat(["espn", "cbsros", "razzball"]).includes(x.key)
+  && !VP.sources[x.key] && /^not yet published/.test(x.excludedReason || ""));
 const HIDDEN = new Set([...(D.hidden || []).map(h => h.key), ...DDF.flatMap(([v]) => heldIn(v)),
   ...(D.composite?.inputs || []).filter(k => !(D.composite?.series || D.composite?.inputs || []).includes(k))].filter(k => VP.sources[k]));
 const COUNTED = (VP.included || []).filter(k => !HIDDEN.has(k));
@@ -450,17 +455,19 @@ const reasonHtml = r => r ? `${esc(plainReason(r))} <span class="muted mono smal
 const hiddenTxt = k => { const r = hiddenReason(k); return esc(nameOf(k)) + (r ? ` (${reasonHtml(r)})` : ""); };
 // What a hidden source is held back from: a chart from DDF Value, a
 // projection from DDF Value · projections (projections never feed DDF Value).
-const heldFrom = k => isChart(k) ? "DDF Value" : "DDF Value · projections";
+// JEG-2102: on the projections basis (JEG-2063) the projections are DDF Value, so a held one is left out of it too.
+const ON_PROJ = VP.ddfBasis === "projections";
+const heldFrom = k => isChart(k) || ON_PROJ ? "DDF Value" : "DDF Value · projections";
 const heldNote = k => {
   const why = plainReason(hiddenReason(k));
   const lead = `Held this week${why ? ` (${esc(why)})` : ""}: left out of ${heldFrom(k)}`;
   return isChart(k)
-    ? `${lead}, the Indexed basis and the bench-weight readout, but still counted in the league allocation, the DDF weights and the pie.`
-    : `${lead} (projections never feed DDF Value), but still counted in the league allocation and the DDF weights, so it still moves DDF Value.`;
+    ? `${lead}, the Indexed basis and the bench-weight readout, but still counted in the DDF weights and the pie.`
+    : `${lead}${ON_PROJ ? "" : " (projections never feed DDF Value)"}, but still counted in the league allocation and ${VP.ddfSplit === "charts" ? "the projections' own weights" : "the DDF weights"}, so it still moves DDF Value.`;
 };
 // The sources each DDF Value version averages: the engine's display series,
 // else the included, non-hidden members of the version's family.
-const famOf = v => v === "projections" ? PROJ : CHARTS;
+const famOf = v => v === "projections" || (v === "blended" && ON_PROJ) ? PROJ : CHARTS;
 const versionUses = v => VS[v]?.series ? VS[v].series.filter(k => VP.sources[k]) : famOf(v).filter(k => COUNTED.includes(k));
 const versionHeld = v => famOf(v).filter(k => HIDDEN.has(k) && (VP.included || []).includes(k));
 const DDF_KEYS = DDF.map(([, k]) => k);
@@ -527,7 +534,8 @@ const waiverSeat = (src, pos, x) => {
 const store = {get(k, d) { try { return localStorage.getItem("ddfvl2:" + k) ?? d; } catch (e) { return d; } },
                set(k, v) { try { localStorage.setItem("ddfvl2:" + k, v); } catch (e) {} }};
 const weekOf = {};
-(D.info || []).forEach(s => { weekOf[s.key] = s.week; });
+// The week each source is priced on: one already on the next week is read from its saved copy of the week shown.
+(D.info || []).forEach(s => { weekOf[s.key] = VP.sources[s.key] && s.week && D.viewWeek ? Math.min(s.week, D.viewWeek) : s.week; });
 const segmented = (host, options, current, onPick) => {
   host.innerHTML = options.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === current}">${esc(l)}</button>`).join("");
   host.addEventListener("click", e => {
@@ -540,14 +548,27 @@ const posKeys = pos => Object.keys(P).filter(k => P[k].p === pos);
 const median = a => { const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : NaN; };
 const groupName = g => { const [p, r] = g.split("|"); return `${p} ${r}`; };
 const W = VP.ddfWeights || {};
+// JEG-1569: on the charts-only split the charts are paid on W (their own average) and the projections on theirs, WP.
+// Null when one average pays every source (the old split, or a week with no trade chart).
+const WP = (VP.ddfSplit === "charts" && VP.ddfWeightsProjections) || null;
+const paidOn = k => WP && !isChart(k) ? WP : W;
 const ALLOC = VP.allocation || {};
 const MIX = [...(VP.allocationMix || [])].sort((x, y) => y.weight - x.weight);
 // One weight set per allocation (each vertex run computes its own VP-4 weights; vpBlendRuns averages them).
 const WEIGHT_SETS = MIX.length > 1
   ? `One weight set per allocation, shared by all three DDF Value versions. The DDF weights shown are their allocation-weighted average; each allocation's rates use its own set (each source card's "Rates by allocation").`
   : "One weight set per setting and week, shared by all three DDF Value versions.";
-// JEG-1569: the engine reports ddfSplit only on the charts-only split (the default since the flip).
-const SPLIT_NOTE = VP.ddfSplit === "charts" ? "" : ` This is the old all-source split (<span class="mono">DDF_VALUE_SPLIT=all</span>); the default averages the included trade charts only.`;
+// JEG-1569: the engine reports ddfSplit only on the charts-only split (the default since the flip): "charts", or "all" in a
+// week no chart has values. Absent = the old all-source split.
+// JEG-2063 (Jeremy, 2026-12-22): under 2 current trade charts DDF Value is the projections version; said only while it is on.
+// The trade charts' formula, while DDF Value is on the projections.
+const WITH_TWO = ON_PROJ ? "With two or more current trade charts: " : "";
+// How a hidden projection still reaches DDF Value: the allocation, and the weights DDF Value is paid on if projections set them.
+const HIDDEN_PROJ_SETS = "the allocation" + (!WP ? " and the DDF weights" : ON_PROJ ? " and the projections' own weights" : "");
+const DDF_BASIS_NOTE = ON_PROJ ? "<b>Right now DDF Value is the average of the projections, because too few trade charts are still publishing.</b> " : "";
+const SPLIT_NOTE = VP.ddfSplit === "charts" ? "" : VP.ddfSplit === "all" ? " No trade chart has values here, so the projections set the split." : ` This is the old all-source split (<span class="mono">DDF_VALUE_SPLIT=all</span>); the default averages the included trade charts only.`;
+const BSP = WP ? POS.reduce((s, p) => s + (WP[p + "|bench"] || 0), 0) : null;
+const BS_ALSO = WP ? ` for the trade charts, ${pct(BSP, 1)} for the projections` : "";
 const EXP = VP.allocationExpected || {};
 const SEAT_SIGMA = VP.seatSigma;
 // JEG-1393 R2 (CX-03): the usage discount of the k-th bench candidate at a
@@ -632,14 +653,19 @@ const isEst = (k, pk) => !!SRC[k]?.[pk]?.[1];
   const rosterTxt = `QB ${R.QB} · RB ${R.RB} · WR ${R.WR} · TE ${R.TE} · Flex ${R.FLEX}${R.SUPERFLEX ? ` · Superflex ${R.SUPERFLEX}` : ""} · Bench ${R.BENCH}`;
   $("strip").innerHTML = [
     `<span><b>${S.teams} teams</b> · ${SCORING[S.scoring] || S.scoring} · ${rosterTxt}</span>`,
-    `<span>Pie <b class="num">${fmt(PIE, 0)}</b> · bench groups' share of the pie <b>${pct(BS, 1)}</b>${HIDDEN.size ? ` <span class="muted">(hidden sources included)</span>` : ""}</span>`,
+    `<span>Pie <b class="num">${fmt(PIE, 0)}</b> · bench groups' share of the pie <b>${pct(BS, 1)}</b>${BS_ALSO}${HIDDEN.size ? ` <span class="muted">(hidden sources included)</span>` : ""}</span>`,
     `<span><b>${(VP.included || []).length}</b> of ${SRC_KEYS.length} sources included · <b>${COUNTED.length}</b> counted in DDF Value's versions${HIDDEN.size ? ` · held back: ${[...HIDDEN].map(k => `${esc(nameOf(k))} from ${heldFrom(k)}${hiddenReason(k) ? ` (${esc(plainReason(hiddenReason(k)))})` : ""}`).join(", ")}` : ""}</span>`,
     `<span>Commit <b class="mono">${esc(m.commit)}</b> · build <span class="mono">${esc(m.build_tag || "—")}</span></span>`,
     `<span>Generated <b>${esc(new Date(m.generated_at).toLocaleString("en-US", {dateStyle: "medium", timeStyle: "short"}))}</b></span>`
   ].join("");
+  if (D.final) {   // JEG-2109: from the first Week 17 kickoff on
+    const at = o => new Date(D.final.cutoff).toLocaleString("en-US", {...o, timeZone: "America/Chicago"});
+    $("finalNote").textContent = `DDF Value is final for the season. It uses the projections saved before the first Week ${D.final.week} kickoff (${at({weekday: "long", month: "long", day: "numeric"})}, ${at({hour: "numeric", minute: "2-digit"})} CT).`;
+    $("finalNote").hidden = false;
+  }
   $("weeks").innerHTML = [...CHARTS, ...PROJ].map(k => {
     const s = (D.info || []).find(x => x.key === k) || {};
-    const wk = s.week ? `Week ${s.week}` : "projections";
+    const wk = s.week ? `Week ${weekOf[k]}` : "projections";
     const inc = COUNTED.includes(k);
     return `<span class="chip">${sw(k)}${esc(NAME[k])} <span class="muted">${wk}${s.stale ? " · stale" : ""}${HIDDEN.has(k) ? " · hidden" : inc ? "" : " · not included"}${s.waiverNote ? " · " + esc(s.waiverNote) : ""}</span></span>`;
   }).join("");
@@ -753,7 +779,7 @@ const ORDER = (() => {
       <p class="muted small">The fill-in part the source panel and the trace show for ${who} (${fmt(b.blended, 2)}) combines this number with the other allocations' (${MIX.length || 1} in all): Σ weight × that allocation's bench rate × its fill-in part, ÷ the averaged bench rate, so the averaged rate × the shown part gives the averaged Adjusted share (value-model.js vpBlendSourcePlayers; each source card's "Rates by allocation" lists the rates and restates one player's parts).${isFinite(D.heavyRun.check) && D.heavyRun.check !== null ? ` Over all of ${nm}'s players in this allocation, this band arithmetic ${D.heavyRun.check < 0.00005 ? "matches the engine's fill-in part to 4 decimals" : `lands within ${fmt(D.heavyRun.check, 4)} of the engine's fill-in part`}.` : ""}</p></div>`;
   })() : "";
   const steps = [
-    ["Which sources count", `Every source that is current this week, has values at this setting and has a prior-week snapshot is <i>included</i>: ${(VP.included || []).map(nameOf).join(", ")}.${ex.length ? ` Not included: ${ex.map(e => `${esc(nameOf(e.key))} (${esc(e.reason)})`).join(", ")}.` : ""} A source outside that set is still shown on the same scale but never feeds the allocation, the weights or DDF Value. Two cases are <i>hidden</i> instead of dropped: a <b>red-held</b> source (it failed source validation or carries a red hold) and a source-week that a divergence review resolved as <b>exclude</b> (<span class="mono">data/source-divergence-resolutions.json</span>). A hidden source stays in the pipeline, so it still counts toward the allocation (a projection's points help set the slots), the DDF weights and the pie, and no other source's values move. So the bench groups' share of the pie (${pct(BS, 1)} at this setting, the DDF weights' bench total) includes hidden sources. What a hidden source is left out of depends on its family: a hidden trade chart is left out of DDF Value, the Indexed basis and the <b>bench-weight readout</b> (the share of each position's DDF Value held by its bench tier, the bench weight used in Team's best-move size and in the Natural fit check of Trade &amp; Waiver Recommendations, Build a Trade and Buy / Sell${BW ? `: overall ${pct(BW.overall, 1)}, ${POS.filter(p => isFinite(BW[p])).map(p => `${p} ${pct(BW[p], 1)}`).join(", ")} at this setting; see Weights` : ""}); a hidden projection is left out of DDF Value · projections only (projections never feed DDF Value), and since it still helps set the allocation and the DDF weights it still moves DDF Value. An <b>amber</b> hold (the source is merely lagging, a refresh is pending) only labels the source: it stays in DDF Value, the Indexed basis, the bench-weight readout and projection ordering like any other included source. Hidden at this setting: ${HIDDEN.size ? [...HIDDEN].map(hiddenTxt).join(", ") : "none"}. So DDF Value averages ${versionUses("blended").map(nameOf).join(", ") || "no trade chart"}${versionHeld("blended").length ? ` (${versionHeld("blended").map(nameOf).join(", ")} held back)` : ""}, and DDF Value · projections averages ${versionUses("projections").map(nameOf).join(", ") || "no projection"}${versionHeld("projections").length ? ` (${versionHeld("projections").map(nameOf).join(", ")} held back)` : ""}. ESPN has no special role; any source can drop out.`],
+    ["Which sources count", `Every source that is current this week, has values at this setting and has a prior-week snapshot is <i>included</i>: ${(VP.included || []).map(nameOf).join(", ")}.${ex.length ? ` Not included: ${ex.map(e => `${esc(nameOf(e.key))} (${esc(e.reason)})`).join(", ")}.` : ""} A source outside that set is still shown on the same scale but never feeds the allocation, the weights or DDF Value; one still on an older week is not shown.${OLDER.length ? ` On an older week now: ${OLDER.map(x => `${esc(nameOf(x.key))}${isFinite(x.week) && x.week ? ` (Week ${x.week})` : ""}`).join(", ")}.` : ""} Two cases are <i>hidden</i> instead of dropped: a <b>red-held</b> source (it failed source validation or carries a red hold) and a source-week that a divergence review resolved as <b>exclude</b> (<span class="mono">data/source-divergence-resolutions.json</span>). A hidden source stays in the pipeline, so it still counts toward ${WP ? "its own family's weights (a chart in the DDF weights, a projection in the projections' own) and the pie, a projection's points still help set the slots" : "the allocation (a projection's points help set the slots), the DDF weights and the pie"}, and no other source's values move. So the bench groups' share of the pie (${pct(BS, 1)}${BS_ALSO} at this setting, the DDF weights' bench total) includes hidden sources. What a hidden source is left out of depends on its family: a hidden trade chart is left out of DDF Value, the Indexed basis and the <b>bench-weight readout</b> (the share of each position's DDF Value held by its bench tier, the bench weight used in Team's best-move size and in the Natural fit check of Trade &amp; Waiver Recommendations, Build a Trade and Buy / Sell${BW ? `: overall ${pct(BW.overall, 1)}, ${POS.filter(p => isFinite(BW[p])).map(p => `${p} ${pct(BW[p], 1)}`).join(", ")} at this setting; see Weights` : ""}); a hidden projection is left out of ${ON_PROJ ? "DDF Value and DDF Value · projections" : "DDF Value · projections only (projections never feed DDF Value while two trade charts are current)"}, and since it still helps set ${HIDDEN_PROJ_SETS} it still moves DDF Value. An <b>amber</b> hold (the source is merely lagging, a refresh is pending) only labels the source: it stays in DDF Value, the Indexed basis, the bench-weight readout and projection ordering like any other included source. Hidden at this setting: ${HIDDEN.size ? [...HIDDEN].map(hiddenTxt).join(", ") : "none"}. So DDF Value averages ${versionUses("blended").map(nameOf).join(", ") || "no trade chart"}${versionHeld("blended").length ? ` (${versionHeld("blended").map(nameOf).join(", ")} held back)` : ""}, and DDF Value · projections averages ${versionUses("projections").map(nameOf).join(", ") || "no projection"}${versionHeld("projections").length ? ` (${versionHeld("projections").map(nameOf).join(", ")} held back)` : ""}. ESPN has no special role; any source can drop out.`],
     ["One league allocation for every source", `Slots are filled by <i>mean projected points per game</i> across the included projections (hidden ones too), and every source uses the same counts. Dedicated starters come first. Flex seats are <i>shared</i> by the players near the cutoff: each candidate holds a share of a seat that rises smoothly with the candidate's projected points (a normal curve, spread ${fmt(SEAT_SIGMA, 2)} PPG; 0 would be the old all-or-none rule), so a player just above or below the line holds part of a seat instead of all or none. The <b>cutoff</b> is the PPG level τ at which the candidates' shares add up to exactly the ${S.teams} × ${R.FLEX || 0} flex seats (found by bisection; Φ(z) is the standard normal cumulative probability, the chance a standard normal variable is at or below z, so a candidate exactly at τ holds Φ(0) = 0.5 of a seat; the candidates are the flex-eligible players past each position's dedicated and superflex seats, and the shares are then scaled to sum to the seats exactly).${FLEX ? ` At this setting τ = <b>${fmt(FLEX.tau, 2)} PPG</b>, giving ${FLEX_POS.map(p => `${p} ${fmt(FLEX.share[p], 2)}`).join(", ")} flex seats.` : ""} With no league loaded, the ${S.teams} × ${R.BENCH} bench seats are shared the same way, in one pass across positions, but on <i>discounted</i> projected points: the k-th bench candidate at a position (k = 0 is the first non-starter) scores mean projected points × a <b>usage discount</b> that depends on the position and the depth, and its spread is ${fmt(SEAT_SIGMA, 2)} PPG × the same discount. The discount is c for the first t1 candidates, c² for the next t1, and so on, with c = (starters at the position ÷ teams) × (bye rate 1/17 + the position's bench missed-game rate${BD ? `: ${POS.map(p => `${p} ${fmt(BD.miss[p], 2)}`).join(", ")}` : ""}); a position whose starters miss more games needs more backups. These are <i>fixed</i> constants: a full-season bye rate (1/17) and the missed-game rates rounded to two places, kept equal to the Python reference (value-model.js vpVorpBenchDiscount, roster_convention.py). Availability in the expected-starts step below uses a different set on purpose: this window's own bye share${LINEUP ? ` (${pct(LINEUP.bye, 2)})` : ""} and the unrounded missed-game rates.${BENCH_EX.length ? ` In the heaviest allocation the first bench candidate at each position scores ${BENCH_EX.map(x => `${x.p}: ${esc(P[x.k].n)} (${x.p}${x.st + 1}) ${fmt(x.m, 2)} PPG × ${fmt(x.d, 3)} = <b>${fmt(x.score, 2)}</b> (c = ${x.st} ÷ ${S.teams} × (${fmt(BD.bye, 4)} + ${fmt(BD.miss[x.p], 2)}), t1 = ${x.t1})`).join("; ")}, so bench seats do not follow raw points.` : ""} A loaded league takes its bench from the real rosters. Superflex stays whole. The shared counts become whole allocations by <i>systematic rounding</i> (value-model.js vpDecompose): each position keeps the whole part of its count; the leftover fractions are laid end to end on a line whose length k is their sum, rounded; k pointers one unit apart, starting at an offset u between 0 and 1, each give one extra seat to the position whose stretch they land in; an allocation's weight is the share of offsets u that produce it. Flex is split first, then the bench within each flex allocation, and the two weights multiply; allocations under 0.1% are dropped and the rest rescaled to sum to 1. The pipeline below runs once per allocation and every number is the weighted average, except Indexed, which stays each chart's own value times one averaged factor so it keeps the chart's order.${MIX.length > 1 ? ` At this setting: ${MIX.length} allocations, the heaviest weighing ${pct(MIX[0].weight, 0)}; expected flex ${POS.filter(p => EXP[p]?.flex).map(p => `${p} ${fmt(EXP[p].flex, 1)}`).join(", ") || "none"}.` : ""} The alternative, not used at this setting: with discounted bench seats switched off (<span class="mono">flex_bench_seats = false</span>, kept for older fixtures) the ${S.teams} × ${R.BENCH} seats are shared over positions by D'Hondt, each position weighted by its starting slots × its backups per starter (measured from real drafts, frozen in <span class="mono">config/market_bench.json</span>; the 2-QB set when the league has 2 QB slots or a superflex); those D'Hondt counts still set the depth band the charts' spread is measured on. Counts, tiers and labels come from the heaviest allocation (flex went to ${flexTxt}): ${allocTxt}. A source's own values never move a slot.`, `flex share = Φ((mean PPG − τ) ÷ ${fmt(SEAT_SIGMA, 2)}), τ: Σ flex shares = flex seats\nbench score = mean PPG × usage discount, spread ${fmt(SEAT_SIGMA, 2)} × usage discount\nusage discount = c^(1 + floor(k ÷ t1))\nc = (starters ÷ teams) × (1/17 + missed-game rate)\nt1 = max(1, round(2 × c × teams))`, allocTable],
     ["Fill in what a chart doesn't list", `A chart that lists some players at a position gets an <i>estimate</i> for each rosterable player it skips (the first rostered + 1 by projected points; ${POS.map(p => `${p} ${D.fillSets?.[p] ?? "—"}`).join(", ")}). The estimate scales the other charts' values on the 10 lowest players they share (median over those charts), or, when no other chart is usable, comes from the chart's own curve (its values fitted against projected points). It is capped at the chart's lowest listed player at that position, so the chart's order is kept. Estimated values are shown, marked, and counted. Projections are not filled in. The next step reads the waiver and starter lines from this filled-in list, so an estimate can set a chart's waiver line.`],
     ["Native to value above waivers, per source", `Each source in its own units (points per game, or trade value). The lines are read from the source's work list (for a chart, the filled-in list: listed plus estimated players). Waiver line = for a chart, the value of the first player past the rostered count, which can be an estimate; for a projection, the average of the 7 players around that seat; starter line = the midpoint of the last starter and the first non-starter (never below the waiver line).` + (ES
@@ -764,23 +790,29 @@ const ORDER = (() => {
     ...(ES ? [
     ["Each source's own weights", `Sum the parts into eight groups (position × starter/bench; bench = the fill-in parts). Each group's share of the source's total is its own weight. The bench share is not set: it comes out of the parts.`, `source weight[group] = group total ÷ source total`],
     VP.ddfSplit === "charts"
-      ? ["DDF weights = the charts' average", `Average each group's weight over the included <i>trade charts</i> that price that position (hidden ones too), then renormalize to 1. The charts' superflex and 2-QB lists set the QB share, in every league. The projections' adjusted values, and so DDF Value (projection based), use their own average: the same average over the included projections. The bench groups' share of the pie is their total: <b>${pct(BS, 1)}</b> at this setting. It is not the bench weight Team uses (the bench-weight readout in Weights). ${MIX.length > 1 ? "One weight set per allocation for the charts and one for the projections; the DDF weights shown are their allocation-weighted average." : "One weight set per setting and week for the charts, one for the projections."}`, `W[group] = mean chart weight[group] ÷ Σ\nW_proj[group] = mean projection weight[group] ÷ Σ\nbench groups' share of the pie = Σ W[pos, bench]`]
+      ? ["DDF weights = the charts' average", `Average each group's weight over the included <i>trade charts</i> that price that position (hidden ones too), then renormalize to 1. The charts set the QB share in every league, from their superflex and 2-QB lists where the league has those slots. The projections' adjusted values, and so DDF Value (projection based), use their own average: the same average over the included projections.${ON_PROJ && WP ? " That is the one DDF Value is paid on right now." : ""} The bench groups' share of the pie is their total: <b>${pct(BS, 1)}</b>${BS_ALSO} at this setting. It is not the bench weight Team uses (the bench-weight readout in Weights). ${MIX.length > 1 ? "One weight set per allocation for the charts and one for the projections; the DDF weights shown are their allocation-weighted average." : "One weight set per setting and week for the charts, one for the projections."}`, `W[group] = mean chart weight[group] ÷ Σ\nW_proj[group] = mean projection weight[group] ÷ Σ\nbench groups' share of the pie = Σ W[pos, bench]`]
       : ["DDF weights = the average", `Average each group's weight over the included sources that price that position (hidden ones too), then renormalize to 1. <b>2-QB league, no superflex slot</b>: the two QB groups instead take the included <i>projections'</i> mean QB weight (the league's own points above its 2-QB waiver line) and RB/WR/TE keep their relative shares of the rest. The bench groups' share of the pie is their total: <b>${pct(BS, 1)}</b> at this setting, an average over every source above, hidden ones included. It is not the bench weight Team uses (the bench-weight readout in Weights). ${WEIGHT_SETS}${SPLIT_NOTE}`, `W[group] = mean source weight[group] ÷ Σ\nbench groups' share of the pie = Σ W[pos, bench]`],
     ] : [
     ["Each source's own weights", `Sum the slices into eight groups (position × starter/bench). The starter groups give the source's <i>starter mix</i>, the bench groups its <i>bench mix</i>. Bench is normalized to the bench share (${pct(BS, 0)}).`, `source weight[pos, starter] = (1 − ${BS}) × starter mix[pos]\nsource weight[pos, bench]   = ${BS} × bench mix[pos]`],
     ["DDF weights = the average", `Average the mixes over the included sources (hidden ones too), then put bench back at ${pct(BS, 0)}. <b>2-QB league, no superflex slot</b>: the two QB groups instead take the included <i>projections'</i> mean QB weight (the league's own points above its 2-QB waiver line) and RB/WR/TE keep their relative shares of the rest, starters and bench rescaled separately. ${WEIGHT_SETS}${SPLIT_NOTE}`, `W[pos, starter] = (1 − ${BS}) × mean starter mix[pos] ÷ Σ\nW[pos, bench]   = ${BS} × mean bench mix[pos] ÷ Σ`],
     ]),
-    ["Fixed league pie, paid on the DDF weights", `Pie = 28 per starting slot = 28 × ${S.teams} teams × ${POS.reduce((s, p) => s + (R[p] || 0), 0) + (R.FLEX || 0) + (R.SUPERFLEX || 0)} starters = <b>${fmt(PIE, 0)}</b>. It depends on neither scoring nor bench size. Each group's budget is pie × W; each source pays its group's budget out in proportion to its ${ES ? "parts" : "slices"}. So every source spends exactly the pie, split exactly by the DDF weights. ${orderTxt}`, `Adjusted = (budget[pos, bench] ÷ group total[pos, bench]) × ${ES ? "fill-in part" : "bench slice"}\n         + (budget[pos, starter] ÷ group total[pos, starter]) × ${ES ? "start-worthy part" : "starter slice"}`],
+    [WP ? "Fixed league pie, paid on the DDF weights (projections: on their own average)" : "Fixed league pie, paid on the DDF weights", `Pie = ${fmt(PIE / S.teams, 0)} per team × ${S.teams} teams = <b>${fmt(PIE, 0)}</b>. It depends on neither scoring nor roster shape. Each group's budget is pie × W; each source pays its group's budget out in proportion to its ${ES ? "parts" : "slices"}. So every source spends exactly the pie, split exactly by ${WP ? "the weights it is paid on: a trade chart by the charts' average, a projection by the projections' average" : "the DDF weights"}. ${orderTxt} Values are in DD: $200 per team, 2,400 in a 12-team league.`, `Adjusted = (budget[pos, bench] ÷ group total[pos, bench]) × ${ES ? "fill-in part" : "bench slice"}\n         + (budget[pos, starter] ÷ group total[pos, starter]) × ${ES ? "start-worthy part" : "starter slice"}`],
     ["Value above waivers (display)", `One factor per source puts its raw total value above waivers (v summed over its work list, before any expected-start weighting) on the pie, keeping the source's own weighting.${MIX.length > 1 ? ` The factor is set in each allocation and then weight-averaged, like every other number.` : ""}`, `Value above waivers = v × ${fmt(PIE, 0)} ÷ source's raw total value above waivers${MIX.length > 1 ? " (per allocation, then averaged)" : ""}`],
-    ["DDF Value", `The equal-weight mean of the Adjusted values of the included, non-hidden trade charts that price the player's position. Zeros count: a chart whose list ends before this player counts 0 (an implied 0; the player is past its waiver line), and an estimate counts. Only a chart that does not price the position at all (it lists nobody there) or is held is left out. Three versions: blended (the default, DDF Value: the trade charts' Adjusted values only), trade charts only (the same set), projections only (the alternate: the included, non-hidden projections, averaged the same way). With no trade chart available DDF Value is unavailable, never a projection fallback. Option value and the timing horizon also leave hidden sources out. One number in every view. Tiers rank DDF Value and cut at the allocation's counts. Option value (convex upside) and the timing horizon are separate series and do not change DDF Value. A reader's own override (Overrides tab, off by default) replaces DDF Value on that player's row only, in that reader's browser: either an absolute value or an adjustment (+/-) added to DDF Value, both put on the 0-100 value scale; it never feeds the pipeline, Indexed, tiers, the trade chart average or the prior week.`, `DDF Value = mean(Adjusted over included, non-hidden trade charts that price the player's position; a chart that does not list the player counts 0)`],
+    ["DDF Value", `${DDF_BASIS_NOTE}${ON_PROJ ? "With two or more current trade charts it is the" : "The"} equal-weight mean of the Adjusted values of the included, non-hidden trade charts that price the player's position. Zeros count: a chart whose list ends before this player counts 0 (an implied 0; the player is past its waiver line), and an estimate counts. Only a chart that does not price the position at all (it lists nobody there) or is held is left out. Three versions: blended (the default, DDF Value: the trade charts' Adjusted values only), trade charts only (the same set), projections only (the alternate: the included, non-hidden projections, averaged the same way). With fewer than two current trade charts, DDF Value is the average of the projections until two charts publish again. With no current projection either, it stays on the charts, and with none of those it is blank. Option value and the timing horizon also leave hidden sources out. One number in every view. Tiers rank DDF Value and cut at the allocation's counts. Option value (convex upside) and the timing horizon are separate series and do not change DDF Value. A reader's own override (Overrides tab, off by default) replaces DDF Value on that player's row only, in that reader's browser: either an absolute value or an adjustment (+/-) added to DDF Value, both put on the 0-100 value scale; it never feeds the pipeline, Indexed, tiers, the trade chart average or the prior week.`, `${ON_PROJ ? "Right now: DDF Value = mean(Adjusted over included, non-hidden projections that price the player's position; a projection that does not project the player counts 0)\n" : ""}${WITH_TWO}DDF Value = mean(Adjusted over included, non-hidden trade charts that price the player's position; a chart that does not list the player counts 0)`],
     ["Indexed (display only)", `Each trade chart's own values (a published chart's published values, or FantasyCalc's observed-trade estimate) times one factor, set so the chart's total over the players it lists equals DDF Value's total over the same players. It shows each source's own shape on our scale and never feeds DDF Value.`, `Indexed = own value × (Σ DDF Value ÷ Σ own value, over listed players)`],
   ];
+  $("weightsRule").innerHTML = WP
+    ? "DDF weights are the average of the trade charts' mixes, and every trade chart's Adjusted values are paid out on them. The projections' Adjusted values are paid out on the projections' own average (its shares are in each projection's source card)."
+    : "DDF weights are the average of the sources' mixes. Every source's Adjusted values are paid out on the DDF weights.";
+  if (WP) { $("weightsPlural").textContent = "s"; $("weightsVerb").textContent = ""; }
+  $("setWeightsNote").textContent = WP ? " (the trade charts' average)" : "";
+  $("basisMap").innerHTML = DDF_BASIS_NOTE ? ` ${DDF_BASIS_NOTE.trim()}` : "";
   $("pipeSteps").innerHTML = steps.map(([t, body, f, extra]) => `<li><div><b>${t}</b><p class="muted small">${body}</p>${f ? `<div class="formula">${esc(f)}</div>` : ""}${extra || ""}</div></li>`).join("");
 
   const rows = [
     ["Trade charts", CHARTS, ["Own value (published, or observed-trade for FantasyCalc) × one factor against DDF Value", "v × pie ÷ the chart's raw total v", "Paid on the DDF weights from the chart's slices"]],
-    ["Projections", PROJ, ["Their Adjusted values, off by default", "v × pie ÷ the projection's raw total v", "Paid on the DDF weights from the projection's slices"]],
-    ["DDF Value (three versions)", DDF_KEYS, ["Mean of the trade charts' Adjusted values (projections version: the projections')", "Same", "Same"]],
+    ["Projections", PROJ, ["Their Adjusted values, off by default", "v × pie ÷ the projection's raw total v", WP ? "Paid on the projections' own average weights from the projection's slices" : "Paid on the DDF weights from the projection's slices"]],
+    ["DDF Value (three versions)", DDF_KEYS, [ON_PROJ ? "Mean of the projections' Adjusted values (trade charts version: the charts')" : "Mean of the trade charts' Adjusted values (projections version: the projections')", "Same", "Same"]],
   ];
   $("mapTable").innerHTML = `<thead><tr><th>Series</th>${VIEWS.map(([, l]) => `<th>${l}</th>`).join("")}</tr></thead><tbody>${rows.map(([fam, who, cells]) => `<tr><td><div class="fam">${fam}</div><div class="who">${who.map(k => `<span class="chip">${sw(k)}${esc(nameOf(k))}</span>`).join("")}</div></td>${cells.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody>`;
 })();
@@ -906,25 +938,27 @@ const ORDER = (() => {
     const a = Math.min(1, Math.abs(diff) / 0.06);
     return `background: color-mix(in srgb, ${diff > 0 ? "var(--div-pos)" : "var(--div-neg)"} ${Math.round(a * 45)}%, transparent)`;
   };
-  const row = (lab, w, cls, compare) => `<tr class="${cls || ""}"><td>${lab}</td>${GROUPS.map(g => {
-    const v = w?.[g], d = compare ? v - W[g] : NaN;
-    return `<td class="r num" style="${tint(d)}" title="${isFinite(d) ? (d > 0 ? "+" : "") + (d * 100).toFixed(1) + " points vs DDF weight" : ""}">${pct(v)}</td>`;
+  const row = (lab, w, cls, compare, base = W) => `<tr class="${cls || ""}"><td>${lab}</td>${GROUPS.map(g => {
+    const v = w?.[g], d = compare ? v - base[g] : NaN;
+    return `<td class="r num" style="${tint(d)}" title="${isFinite(d) ? (d > 0 ? "+" : "") + (d * 100).toFixed(1) + ` points vs ${base === W ? "DDF weight" : "the projections' average"}` : ""}">${pct(v)}</td>`;
   }).join("")}</tr>`;
   const prior = D.prior?.ddfWeights;
   const body = [
-    row(`<b>DDF weights</b> <span class="muted small">(the average, used by every source)</span>`, W, "anchor", false),
+    row(`<b>DDF weights</b> <span class="muted small">(${WP ? "the trade charts' average, used by every trade chart" : "the average, used by every source"})</span>`, W, "anchor", false),
     `<tr><td><span class="muted">Budget (pie × weight)</span></td>${GROUPS.map(g => `<td class="r num">${fmt(PIE * (W[g] || 0), 1)}</td>`).join("")}</tr>`,
+    WP ? row(`<span class="muted">Projections' own average (used by every projection)</span>`, WP, "", false) : "",
     prior ? row(`<span class="muted">DDF weights, prior week</span>`, prior, "", true) : "",
     `<tr class="groupline"><td colspan="${GROUPS.length + 1}">${ES ? "Each source's own weights (bench share from its parts)" : `Each source's own weights (bench normalized to ${pct(BS, 0)})`}</td></tr>`,
-    ...SRC_KEYS.map(k => row(label(k) + (VP.sources[k].included ? "" : ` <span class="pill none">not in the average</span>`), VP.sources[k].weights, "", true)),
+    ...SRC_KEYS.map(k => row(label(k) + (VP.sources[k].included ? "" : ` <span class="pill none">not in the average</span>`), VP.sources[k].weights, "", true, paidOn(k))),
   ];
   $("weightTable").innerHTML = `<thead><tr><th>Source</th>${GROUPS.map(g => `<th class="r">${g.replace("|starter", " start").replace("|bench", " bench")}</th>`).join("")}</tr></thead><tbody>${body.join("")}</tbody>`;
   // JEG-1393 R4 (OP-01): the three bench numbers side by side.
   const wb = p => W[p + "|bench"] || 0, ws = p => W[p + "|starter"] || 0;
   const bwRows = POS.map(p => `<tr><td>${p}</td><td class="r num">${pct(wb(p), 2)}</td><td class="r num">${pct(wb(p) / ((wb(p) + ws(p)) || NaN), 1)}</td><td class="r num">${BW ? pct(BW[p], 1) : "—"}</td></tr>`).join("");
   const bwAll = `<tr class="anchor"><td><b>All</b></td><td class="r num"><b>${pct(POS.reduce((s, p) => s + wb(p), 0), 2)}</b></td><td class="r num">—</td><td class="r num"><b>${BW ? pct(BW.overall, 1) : "—"}</b></td></tr>`;
+  const averagedHidden = [...HIDDEN].filter(k => VP.ddfSplit !== "charts" || isChart(k));   // the ones in this average
   $("benchTerms").innerHTML = `<h3>Three bench numbers</h3>
-    <p class="muted small"><b>Bench groups' share of the pie</b> = Σ W[pos, bench] = ${POS.map(p => pct(wb(p), 2)).join(" + ")} = <b>${pct(BS, 2)}</b> (the header's ${pct(BS, 1)}). It averages ${VP.ddfSplit === "charts" ? "every included trade chart" : "every included source"}, hidden ones too${HIDDEN.size ? ` (${[...HIDDEN].map(nameOf).join(", ")})` : ""}. Each source card below shows the same groups as <b>bench group shares</b> of the pie, its own and the DDF one. <b>Bench weight</b> (the glossary's term) is a different number. Team's best-move size, the Natural fit check (Trade &amp; Waiver Recommendations, Build a Trade, Buy / Sell) and Waivers' choice of whom to drop count starters in full and bench players at their position's bench weight × their DDF Value (finder.js tradeFit, ddf-opportunity.js worth, waivers.js marginalValue); Team's "Your roster" and ROSTER DDF totals count every player in full (finder.js lineupValue). The bench weight is the bench-weight readout: rank a position's players by mean projected points per game, and divide the DDF Value of those past the starters and within the rostered count by the position's total DDF Value. It is read off DDF Value, so hidden sources are left out of it; it is set in each allocation and weight-averaged.</p>
+    <p class="muted small"><b>Bench groups' share of the pie</b> = Σ W[pos, bench] = ${POS.map(p => pct(wb(p), 2)).join(" + ")} = <b>${pct(BS, 2)}</b> (the header's ${pct(BS, 1)}). It averages ${VP.ddfSplit === "charts" ? "every included trade chart" : "every included source"}, hidden ones too${averagedHidden.length ? ` (${averagedHidden.map(nameOf).join(", ")})` : ""}.${WP ? ` The projections have their own average, with bench at ${pct(BSP, 2)}${ON_PROJ ? "; DDF Value is paid on that one right now" : ""}.` : ""} Each source card below shows the same groups as <b>bench group shares</b> of the pie, its own and the DDF one. <b>Bench weight</b> (the glossary's term) is a different number. Team's best-move size, the Natural fit check (Trade &amp; Waiver Recommendations, Build a Trade, Buy / Sell) and Waivers' choice of whom to drop count starters in full and bench players at their position's bench weight × their DDF Value (finder.js tradeFit, ddf-opportunity.js worth, waivers.js marginalValue); Team's "Your roster" and ROSTER DDF totals count every player in full (finder.js lineupValue). The bench weight is the bench-weight readout: rank a position's players by mean projected points per game, and divide the DDF Value of those past the starters and within the rostered count by the position's total DDF Value. It is read off DDF Value, so hidden sources are left out of it; it is set in each allocation and weight-averaged.</p>
     <div class="tablewrap" id="benchWeightTable"><table><thead><tr><th>Pos</th><th class="r">Bench group share of the pie (W)</th><th class="r">Bench group, share of the position's budget</th><th class="r">Bench weight (glossary): bench tier's share of the position's DDF Value</th></tr></thead><tbody>${bwRows}${bwAll}</tbody></table></div>`;
 })();
 
@@ -983,7 +1017,7 @@ const ORDER = (() => {
         <div class="formula">${esc(`fill-in part shown = Σ weight × bench rate_a × fill-in_a ÷ ${sig(rb, 6)}\n${partLines(1, 3)}\n÷ ${sig(rb, 6)} = ${fmt(fillShown, 4)}   (shown ${fmt(a[5], 4)})\n\nstart-worthy part shown = Σ weight × starter rate_a × start-worthy_a ÷ ${sig(rs, 6)}\n${partLines(2, 4)}\n÷ ${sig(rs, 6)} = ${fmt(startShown, 4)}   (shown ${fmt(a[6], 4)})\n\nAdjusted = ${sig(rb, 6)} × ${fmt(fillShown, 4)} + ${sig(rs, 6)} × ${fmt(startShown, 4)} = ${fmt(rb * fillShown + rs * startShown, 3)}   (shown ${fmt(a[7], 3)})`)}</div>`;
     }
     return `<details class="fold rates" id="rateRuns-${esc(k)}"><summary>Rates by allocation (${MIX.length} allocations)</summary>
-      <p class="muted small">A rate is set in each allocation as that allocation's budget ÷ its group total, budget = pie × that allocation's DDF weight, then weight-averaged over the allocations (the same as the value-above-waivers factor). An average of divisions is not a division of averages, so pie × W ÷ the averaged group total does not give the averaged rate.${gs.some(g => !rr.groups[g].budget) ? " Where a group had no parts in some allocation its budget moved to the other role there, so those groups show the rate only." : ""}</p>
+      <p class="muted small">A rate is set in each allocation as that allocation's budget ÷ its group total, budget = pie × that allocation's ${WP && !isChart(k) ? "weight in the projections' average" : "DDF weight"}, then weight-averaged over the allocations (the same as the value-above-waivers factor). An average of divisions is not a division of averages, so pie × W ÷ the averaged group total does not give the averaged rate.${gs.some(g => !rr.groups[g].budget) ? " Where a group had no parts in some allocation its budget moved to the other role there, so those groups show the rate only." : ""}</p>
       ${gs.map(g => `<div class="formula">${esc(lines(g))}</div>`).join("")}
       ${exTxt}</details>`;
   }
@@ -996,7 +1030,7 @@ const ORDER = (() => {
       const gs = s.groups?.[p + "|starter"], gb = s.groups?.[p + "|bench"];
       return `<tr><td>${p}</td><td class="r num">${x.listed ?? "—"}${chart ? ` + ${x.nEstimated ?? 0}` : ""}</td><td class="r num">${x.starters ?? "—"} / ${x.rostered ?? "—"}</td><td class="r num">${fmtN(x.starterLine)}</td><td class="r num">${fmtN(x.waiver)}</td><td>${methodPill(x.method)}</td><td class="r num">${fmtN(gs)}</td><td class="r num">${fmtN(gb)}</td><td class="r num">${sig(s.rates?.[p + "|starter"])}</td><td class="r num">${sig(s.rates?.[p + "|bench"])}</td></tr>`;
     }).join("");
-    const mix = POS.map(p => `<tr><td>${p}</td><td class="r num">${pct(s.starterMix?.[p])}</td><td class="r num">${pct(s.benchMix?.[p])}</td><td class="r num">${pct(s.weights?.[p + "|starter"])}</td><td class="r num">${pct(W[p + "|starter"])}</td><td class="r num">${pct(s.weights?.[p + "|bench"])}</td><td class="r num">${pct(W[p + "|bench"])}</td></tr>`).join("");
+    const mix = POS.map(p => `<tr><td>${p}</td><td class="r num">${pct(s.starterMix?.[p])}</td><td class="r num">${pct(s.benchMix?.[p])}</td><td class="r num">${pct(s.weights?.[p + "|starter"])}</td><td class="r num">${pct(paidOn(k)[p + "|starter"])}</td><td class="r num">${pct(s.weights?.[p + "|bench"])}</td><td class="r num">${pct(paidOn(k)[p + "|bench"])}</td></tr>`).join("");
     let estBlock = "";
     if (chart) {
       const ests = [];
@@ -1011,17 +1045,17 @@ const ORDER = (() => {
       <h3>${label(k)} <span class="muted small">${chart ? `Week ${weekOf[k] ?? "?"} · ` : ""}${Object.keys(SRC[k] || {}).length} players on its work list${s.included ? "" : " · not included"}${HIDDEN.has(k) ? ` · held back from ${heldFrom(k)} (${reasonHtml(hiddenReason(k)) || "held"})` : ""}</span></h3>
       ${HIDDEN.has(k) ? `<p class="muted small">${heldNote(k)}</p>` : ""}
       <ol class="recipe">
-        <li><div><b>${chart ? (isObserved(k) ? "Take the observed-trade value" : "Take the published trade value") : "Take the per-game projection"}</b><p class="muted small">${chart ? (isObserved(k) ? `The source's own trade values, estimated from completed fantasy trades, from its saved 12-team ${SCORING[S.scoring]} list, in its own units.` : `The publisher's own trade values from its saved 12-team ${SCORING[S.scoring]} list, in its own units.`) : `Rest-of-season points per game for ${SCORING[S.scoring]}, at full precision.`}${chart ? " Rosterable players it doesn't list get an estimate, scaled from the other charts or, when none is usable, from the chart's own curve against projected points (list below). The lines in the next step are read from this filled-in list." : ""}</p></div></li>
+        <li><div><b>${chart ? (isObserved(k) ? "Take the observed-trade value" : "Take the published trade value") : "Take the per-game projection"}</b><p class="muted small">${chart ? (isObserved(k) ? `The source's own trade values, estimated from completed fantasy trades, from its saved 12-team ${SCORING[S.scoring]} list, in its own units.` : `The publisher's own trade values from its saved 12-team ${SCORING[S.scoring]} list, in its own units.`) : `Rest-of-season points per game for ${SCORING[S.scoring]}, at full precision. ESPN: the average of its weekly projections through Week 17. CBS: its rest-of-season total spread over all the games the team has left. Razzball: its own per-game number, which can include Week 18. Every Razzball number counts, even one far below the other projections, which often means Razzball expects the player to miss time. The final 2026 values are the exception: they were set before this rule, and leave out a Razzball number that is under 60% of the average of the other projections.`}${chart ? " Rosterable players it doesn't list get an estimate, scaled from the other charts or, when none is usable, from the chart's own curve against projected points (list below). The lines in the next step are read from this filled-in list." : ""}</p></div></li>
         <li><div><b>Read the waiver and starter lines at the league's counts</b><p class="muted small">Counts come from the one league allocation (by mean projected points), not from this source. Waiver line = ${chart ? "this source's own value at the first rank past the rostered count" : "the average of this source's 7 players around the first rank past the rostered count"}; starter line = the midpoint of its last starter and first non-starter, in ${unit}.</p></div></li>
         <li><div><b>${ES ? "Split by expected starts and group" : "Slice and group"}</b><p class="muted small">${ES ? `Expected-start-weighted parts total ${fmtN(s.totalVorp)} ${unit}, in eight groups below (raw value above waivers before that weighting: ${fmtN(s.surplusTotal)}).` : `Total value above waivers ${fmtN(s.totalVorp)} ${unit}, in eight groups below.`}</p></div></li>
-        <li><div><b>Pay the pie on the DDF weights</b><div class="formula">rate[group] = pie × W[group] ÷ group total${MIX.length > 1 ? `   (in each allocation, then weight-averaged: Rates by allocation, below)` : ""}\nAdjusted = rate[pos, bench] × ${ES ? "fill-in part" : "bench slice"} + rate[pos, starter] × ${ES ? "start-worthy part" : "starter slice"}</div></div></li>
+        <li><div><b>Pay the pie on the DDF weights${WP && !chart ? " (the projections' own average)" : ""}</b><div class="formula">rate[group] = pie × ${WP && !chart ? "W_proj" : "W"}[group] ÷ group total${MIX.length > 1 ? `   (in each allocation, then weight-averaged: Rates by allocation, below)` : ""}\nAdjusted = rate[pos, bench] × ${ES ? "fill-in part" : "bench slice"} + rate[pos, starter] × ${ES ? "start-worthy part" : "starter slice"}</div></div></li>
         <li><div><b>Value above waivers</b>${vorpRecipe(k, s)}</div></li>
         ${chart ? `<li><div><b>Indexed</b><div class="formula">${ownValue(k)} × ${sig(s.indexedFactor, 5)}</div></div></li>` : ""}
       </ol>
       <div class="tablewrap"><table><thead><tr><th>Pos</th><th class="r">Listed${chart ? " + estimated" : ""}</th><th class="r">Starters / rostered</th><th class="r">Starter line</th><th class="r">Waiver line</th><th>Waiver player</th><th class="r">Starter group</th><th class="r">Bench group</th><th class="r">Starter rate</th><th class="r">Bench rate</th></tr></thead><tbody>${rows}</tbody></table></div>
       ${MIX.length > 1 ? `<p class="muted small">Counts are the heaviest allocation's; the lines and rates are weight-averaged over the ${MIX.length} allocations, so a line need not equal this source's value at one rank. Waiver line read at: ${POS.map(p => `${p} ${waiverSeat(k, p, s.positions?.[p] || {})}`).join("; ")}.</p>` : ""}
       <div class="tablewrap"><table><thead><tr><th>Pos</th><th class="r">Starter mix</th><th class="r">Bench mix</th><th class="r">Own starter group share</th><th class="r">DDF starter group share</th><th class="r">Own bench group share</th><th class="r">DDF bench group share</th></tr></thead><tbody>${mix}</tbody></table></div>
-      <p class="muted small">Group shares are shares of the pie (the DDF ones are the DDF weights W). Not the bench weight Team uses, which is a share of the position's DDF Value (Weights, "Three bench numbers").</p>
+      <p class="muted small">Group shares are shares of the pie (the DDF ones are ${WP && !chart ? "the projections' average, W_proj, which pays this source" : "the DDF weights W"}). Not the bench weight Team uses, which is a share of the position's DDF Value (Weights, "Three bench numbers").</p>
       ${rateBlock(k, s)}
       ${(s.unfundedGroups || []).length || (s.unfundedMoved || []).length ? `<p class="small"><span class="pill warn">unfunded</span> ${esc(JSON.stringify(s.unfundedGroups))} moved: ${esc(JSON.stringify(s.unfundedMoved))}</p>` : ""}
       ${estBlock}
@@ -1034,9 +1068,10 @@ const ORDER = (() => {
     DDF.forEach(([v]) => { counts[v] = {n: 0, zero: 0, low: 0}; Object.values(P).forEach(p => { const d = p.ddf?.[v]; if (d && d[0] !== null) { counts[v].n++; if (d[0] === 0) counts[v].zero++; if (d[2]) counts[v].low++; } }); });
     return `<div class="panel cards">
       <h3>DDF Value</h3>
-      <div class="formula">DDF Value = mean(Adjusted value of each included, non-hidden trade chart that prices the player's position; a chart that does not list the player counts 0)\nDDF Value · projections = mean(Adjusted value of each included, non-hidden projection that projects the player)</div>
-      <p>Trade charts in use: ${versionUses("blended").map(label).join(" ") || "none"}.${versionHeld("blended").length ? ` Held back: ${versionHeld("blended").map(hiddenTxt).join(", ")}.` : ""} Projections in use: ${versionUses("projections").map(label).join(" ") || "none"}.${versionHeld("projections").length ? ` Held back: ${versionHeld("projections").map(hiddenTxt).join(", ")}.` : ""}</p>
-      <p class="muted small">${c.isDefault ? "These are the defaults: every included trade chart; hidden ones are then left out of the mean." : "The reader changed the inputs."} The reader's selection only narrows the averaging; it never changes the weights or any source's values. A trade chart whose list ends before a player counts as 0 in that player's mean (an implied 0: below its rosterable depth). Only a chart that does not price the position at all, or is held, is left out; a projection that does not project the player is left out. One number in every view.</p>
+      <div class="formula">${WITH_TWO}DDF Value = mean(Adjusted value of each included, non-hidden trade chart that prices the player's position; a chart that does not list the player counts 0)\nDDF Value · projections = mean(Adjusted value of each included, non-hidden projection that prices the player's position; a projection that does not project the player counts 0 (Razzball: after 3 days on the last number), one we hold for that player is left out)</div>
+      ${DDF_BASIS_NOTE ? `<p>${DDF_BASIS_NOTE}The formula for DDF Value · projections is the one DDF Value uses, and the two are the same number.</p>` : ""}
+      <p>Trade charts in use: ${versionUses(ON_PROJ ? "charts" : "blended").map(label).join(" ") || "none"}.${versionHeld(ON_PROJ ? "charts" : "blended").length ? ` Held back: ${versionHeld(ON_PROJ ? "charts" : "blended").map(hiddenTxt).join(", ")}.` : ""} Projections in use: ${versionUses("projections").map(label).join(" ") || "none"}.${versionHeld("projections").length ? ` Held back: ${versionHeld("projections").map(hiddenTxt).join(", ")}.` : ""}</p>
+      <p class="muted small">${c.isDefault ? `These are the defaults: every included ${ON_PROJ ? "projection" : "trade chart"}; hidden ones are then left out of the mean.` : "The reader changed the inputs."} The reader's selection only narrows the averaging; it never changes the weights or any source's values. A trade chart whose list ends before a player counts as 0 in that player's mean (an implied 0: below its rosterable depth). Only a chart that does not price the position at all, or is held, is left out. A projection that does not project the player counts as 0 too; one whose number for that player we hold is left out. One number in every view.</p>
       <div class="tablewrap"><table><thead><tr><th>Version</th><th>Sources</th><th class="r">Players with a value</th><th class="r">At 0</th><th class="r">One source only</th></tr></thead><tbody>${DDF.map(([v, k]) => `<tr><td>${label(k)}</td><td class="small">${versionUses(v).map(nameOf).join(", ") || "none"}${versionHeld(v).length ? ` <span class="muted">(held back: ${versionHeld(v).map(hiddenTxt).join(", ")})</span>` : ""}</td><td class="r num">${counts[v].n}</td><td class="r num">${counts[v].zero}</td><td class="r num">${counts[v].low}</td></tr>`).join("")}</tbody></table></div>
       <p class="muted small">Tiers: within a position, rank by blended DDF Value; the first ${POS.map(p => `${ALLOC[p]?.starters} ${p}`).join(", ")} are starters, then bench to the rostered count; DDF Value 0 is waiver. Tiers follow seats, not the sign of the value: a player past the rostered count is waiver even with a small positive DDF Value.</p>
       <p class="codepath">value-model.js · compositeValue · curve-widget.js · getCompositeInputs, getCompositeValues</p>
@@ -1068,14 +1103,16 @@ const ORDER = (() => {
     const pos = p.p;
     const b = p.ddf?.blended || [];
     const blocks = [];
-    blocks.push(`<div class="panel"><h3>${esc(p.n)} <span class="muted small">${pos}${p.t ? " · " + esc(p.t) : ""} · mean projection ${fmt(p.m, 2)} ppg · tier ${esc(p.tier || "—")} · DDF Value <b class="num">${fmt(b[0])}</b> from ${b[1] ?? 0} trade chart${b[1] === 1 ? "" : "s"}${isFinite(b[3]) && b[3] !== null ? ` · last week ${fmt(b[3])}` : ""}</span></h3></div>`);
+    blocks.push(`<div class="panel"><h3>${esc(p.n)} <span class="muted small">${pos}${p.t ? " · " + esc(p.t) : ""} · mean projection ${fmt(p.m, 2)} ppg · tier ${esc(p.tier || "—")} · DDF Value <b class="num">${fmt(b[0])}</b> from ${b[1] ?? 0} ${ON_PROJ ? "projection" : "trade chart"}${b[1] === 1 ? "" : "s"}${isFinite(b[3]) && b[3] !== null ? ` · last week ${fmt(b[3])}` : ""}</span></h3></div>`);
     const adjs = [];
     SRC_KEYS.forEach(src => {
       const s = VP.sources[src], x = s.positions?.[pos] || {};
       const a = SRC[src]?.[k];
+      const zero = (p.zero || []).includes(src); // JEG-2081: not listed, not held: an implied 0
       let chain;
       if (!a) {
-        chain = step(isChart(src) ? (isObserved(src) ? "Observed-trade value" : "Published value") : "Projection", esc(p.why?.[src] || "not on its list")) + op("→") + step("Adjusted", (valueOf("adj", src, k) ?? "—") === "—" ? "—" : fmt(valueOf("adj", src, k)), true);
+        chain = step(isChart(src) ? (isObserved(src) ? "Observed-trade value" : "Published value") : "Projection", esc(p.why?.[src] || "not on its list")) + op("→") + step("Adjusted", (valueOf("adj", src, k) ?? "—") === "—" ? "—" : fmt(valueOf("adj", src, k)), true)
+          + (zero ? `<span class="muted small">Counts 0 in the average.</span>` : "");
       } else {
         const [nat, est, rank, role, v, bsl, ssl, A, Vd, Ix] = a;
         const rb = s.rates?.[pos + "|bench"], rs = s.rates?.[pos + "|starter"];
@@ -1097,6 +1134,7 @@ const ORDER = (() => {
       }
       const av = valueOf("adj", src, k);
       if (av !== null && isFinite(av)) adjs.push([src, av]);
+      else if (zero) adjs.push([src, 0]);
       blocks.push(`<div class="panel"><div class="steps">${label(src)}${HIDDEN.has(src) ? ` <span class="pill none">held back from ${heldFrom(src)}</span>` : ""}</div><div class="steps">${chain}</div>${HIDDEN.has(src) ? `<p class="muted small">${heldNote(src)} <span class="mono">· ${esc(hiddenReason(src))}</span></p>` : ""}</div>`);
     });
     // JEG-1393: each version averages only its own sources (DDF Value: the
@@ -1110,7 +1148,7 @@ const ORDER = (() => {
       return `<div class="steps">${label(kk)}</div><div class="steps">${xs.length ? xs.map(([s, x]) => step(nameOf(s), fmt(x))).join(op("+")) + op("÷ " + xs.length + " =") : ""}${step(nameOf(kk), fmt(xs.length ? mean : eng), true)}${off ? ` <span class="pill bad">engine shows ${fmt(eng)}</span>` : ""}${held.length ? `<span class="muted small">${held.map(nameOf).join(", ")} held back this week, not counted</span>` : ""}</div>`;
     };
     blocks.push(`<div class="panel">${chain("blended", "ddf_value")}<p class="muted small">Inputs are unrounded; the shown values are rounded.</p></div>`);
-    blocks.push(`<div class="panel">${chain("projections", "ddf_value_projections")}<div class="steps">${step(nameOf("ddf_value_charts"), fmt(p.ddf?.charts?.[0]), true)}<span class="muted small">the same trade charts as DDF Value at the default inputs</span></div></div>`);
+    blocks.push(`<div class="panel">${chain("projections", "ddf_value_projections")}<div class="steps">${step(nameOf("ddf_value_charts"), fmt(p.ddf?.charts?.[0]), true)}<span class="muted small">${ON_PROJ ? (versionUses("charts").length ? "the trade charts' average; DDF Value does not use it right now" : "no trade chart has values this week") : "the same trade charts as DDF Value at the default inputs"}</span></div></div>`);
     $("traceBody").innerHTML = blocks.join("");
   }
   show(store.get("player", null) && P[store.get("player")] ? store.get("player") : quick[0]);
@@ -1169,18 +1207,18 @@ const ORDER = (() => {
   const fp = D.fixedPie || {};
   const failing = (fp.checks || []).filter(c => !c.ok);
   add(fp.ok ? "info" : "check", fp.ok ? "Deploy gate on the pie holds" : "Deploy gate on the pie fails",
-    fp.ok ? `All ${(fp.checks || []).length} sources sum to the ${fmt(PIE, 0)} pie with every group on its budget, and the Indexed charts match DDF Value on their shared players.`
+    fp.ok ? `All ${(fp.checks || []).length} sources sum to the ${fmt(PIE, 0)} pie with every group on its budget${CHARTS.length ? ", and the Indexed charts match DDF Value on their shared players" : ""}.`
       : `Off the pie: ${failing.map(c => `${esc(nameOf(c.source))} ${fmt(c.total, 2)}`).join(", ")}.`);
   const io = D.indexedOrder;
-  if (io) {
+  if (io && Object.keys(io.sources || {}).length) {
     const bad = Object.entries(io.sources || {}).filter(([, s]) => s.inversions > 0);
     add(bad.length ? "check" : "info", bad.length ? "Indexed breaks a publisher's order" : "Indexed keeps every publisher's order",
-      bad.length ? bad.map(([k, s]) => `${esc(nameOf(k))}: ${s.inversions} of ${s.pairs} pairs`).join("; ") + "." : `0 inversions over ${Object.values(io.sources || {}).reduce((s, x) => s + x.pairs, 0).toLocaleString()} ranked pairs across the four charts.`);
+      bad.length ? bad.map(([k, s]) => `${esc(nameOf(k))}: ${s.inversions} of ${s.pairs} pairs`).join("; ") + "." : `0 inversions over ${Object.values(io.sources || {}).reduce((s, x) => s + x.pairs, 0).toLocaleString()} ranked pairs across ${Object.keys(io.sources || {}).length === 1 ? "the one chart" : `the ${Object.keys(io.sources || {}).length} charts`} in this week's values.`);
   }
   if ((VP.excluded || []).length) add("check", "Sources left out this week",
     VP.excluded.map(e => `${esc(nameOf(e.key))}: ${esc(e.reason)}`).join("; ") + ". They are shown on the same scale but feed neither the weights nor DDF Value.");
   if (HIDDEN.size) add("check", "Hidden sources this week",
-    [...HIDDEN].map(hiddenTxt).join(", ") + ". Each carries a red hold or was excluded by a divergence review (amber holds are never hidden). They stay in the allocation, the DDF weights (so in the bench groups' share of the pie) and the pie, so no other source moves, but are left out of the DDF Value version they would feed: a hidden chart from DDF Value, the Indexed basis and the bench-weight readout; a hidden projection from DDF Value · projections only, and since it still helps set the allocation and the weights it still moves DDF Value.");
+    [...HIDDEN].map(hiddenTxt).join(", ") + `. Each carries a red hold or was excluded by a divergence review (amber holds are never hidden). They stay in ${WP ? "their own family's weights (so in its bench groups' share of the pie) and the pie, and a projection stays in the allocation" : "the allocation, the DDF weights (so in the bench groups' share of the pie) and the pie"}, so no other source moves, but are left out of the DDF Value version they would feed: a hidden chart from DDF Value, the Indexed basis and the bench-weight readout; a hidden projection from ` + (ON_PROJ ? "DDF Value and DDF Value · projections" : "DDF Value · projections only") + ", and since it still helps set " + HIDDEN_PROJ_SETS + " it still moves DDF Value.");
   if (D.priorAvailable === false) add("check", "No prior week", `The change since last week is not available: ${esc(D.priorReason || "no reason given")}.`);
   // methods that are not roster_determined / estimated
   SRC_KEYS.forEach(k => {
@@ -1206,17 +1244,17 @@ const ORDER = (() => {
   });
   // each source's own weights vs DDF weights
   const devs = [];
-  SRC_KEYS.forEach(k => GROUPS.forEach(g => { const d = (VP.sources[k].weights?.[g] ?? NaN) - (W[g] ?? NaN); if (isFinite(d)) devs.push({k, g, d}); }));
+  SRC_KEYS.forEach(k => GROUPS.forEach(g => { const d = (VP.sources[k].weights?.[g] ?? NaN) - (paidOn(k)[g] ?? NaN); if (isFinite(d)) devs.push({k, g, d}); }));
   devs.sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
   const big = devs.filter(x => Math.abs(x.d) >= 0.05);
-  add(big.length ? "check" : "info", big.length ? "Some sources' own weights sit far from the DDF weights" : "Every source's own weights are within 5 points of the DDF weights",
-    `Largest gaps: ${devs.slice(0, 4).map(x => `${esc(nameOf(x.k))} ${groupName(x.g)} ${pct(VP.sources[x.k].weights[x.g])} vs ${pct(W[x.g])}`).join("; ")}. Adjusted values pay every source on the DDF weights, so a source's value at a position moves by about the ratio of the two.`);
+  add(big.length ? "check" : "info", big.length ? "Some sources' own weights sit far from the weights they are paid on" : "Every source's own weights are within 5 points of the weights it is paid on",
+    `Largest gaps: ${devs.slice(0, 4).map(x => `${esc(nameOf(x.k))} ${groupName(x.g)} ${pct(VP.sources[x.k].weights[x.g])} vs ${pct(paidOn(x.k)[x.g])}`).join("; ")}. Adjusted values pay ${WP ? "every trade chart on the charts' average and every projection on the projections' average" : "every source on the DDF weights"}, so a source's value at a position moves by about the ratio of the two.`);
   // projections vs charts on the starter mix
   const fam = ks => Object.fromEntries(POS.map(p => [p, ks.reduce((s, k) => s + (VP.sources[k].starterMix?.[p] || 0), 0) / ks.length]));
   const fc = fam(CHARTS), fpj = fam(PROJ);
   const gapPos = POS.map(p => [p, fc[p] - fpj[p]]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
   if (gapPos && Math.abs(gapPos[1]) >= 0.03) add("info", "Trade charts and projections disagree most on " + gapPos[0],
-    `Average starter mix at ${gapPos[0]}: trade charts ${pct(fc[gapPos[0]])}, projections ${pct(fpj[gapPos[0]])}. The DDF weights average all ${(VP.included || []).length} included sources (hidden ones too), one vote each: ${(VP.included || []).filter(isChart).length} charts and ${(VP.included || []).filter(k => !isChart(k)).length} projections.`);
+    `Average starter mix at ${gapPos[0]}: trade charts ${pct(fc[gapPos[0]])}, projections ${pct(fpj[gapPos[0]])}. ${WP ? `Each family has its own average (hidden sources too), one vote each. In the DDF weights: ${(VP.included || []).filter(isChart).map(nameOf).join(", ")}. In the projections' own: ${(VP.included || []).filter(k => !isChart(k)).map(nameOf).join(", ")}.` : `The DDF weights average all ${(VP.included || []).length} included sources (hidden ones too), one vote each: ${(VP.included || []).filter(isChart).length} charts and ${(VP.included || []).filter(k => !isChart(k)).length} projections.`}`);
   // DDF weights week over week
   const pw = D.prior?.ddfWeights;
   if (pw) {
@@ -1242,7 +1280,7 @@ const ORDER = (() => {
   const s12 = (D.sensitivity || []).filter(s => s.teams === S.teams);
   if (s12.length > 1) {
     const rb = s12.map(s => `${SCORING[s.scoring]} ${pct((s.ddfWeights?.["RB|starter"] || 0) + (s.ddfWeights?.["RB|bench"] || 0), 0)}`).join(", ");
-    add("info", "Scoring moves the position split, not the pie", `RB share of the pie at ${S.teams} teams: ${rb}. The pie stays ${fmt(PIE, 0)}.`);
+    add("info", "Scoring moves the position split, not the pie", `RB share of the pie at ${S.teams} teams${WP ? " on the trade charts' average" : ""}: ${rb}. The pie stays ${fmt(PIE, 0)}.`);
   }
   $("obsList").innerHTML = obs.sort((a, b) => (a.kind === "check" ? 0 : 1) - (b.kind === "check" ? 0 : 1)).map(o =>
     `<div class="item ${o.kind}"><span class="pill ${o.kind === "check" ? "warn" : "info"}">${o.kind === "check" ? "check" : "context"}</span><div><b>${esc(o.title)}</b><p class="small muted">${o.body}</p></div></div>`).join("");

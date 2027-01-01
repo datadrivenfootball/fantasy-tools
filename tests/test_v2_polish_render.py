@@ -35,6 +35,7 @@ import build_v2_page  # noqa: E402
 from tests.test_published_league_settings_render import _chromium_executable  # noqa: E402
 from tests import _render_env  # noqa: E402
 from tests._holds import pin_holds_in_dist  # noqa: E402
+from tests._window_change import make_comparable  # noqa: E402
 
 V2_JS = ROOT / "app" / "v2" / "v2.js"
 V2_CSS = ROOT / "app" / "v2" / "v2.css"
@@ -62,6 +63,7 @@ def _built_dist():
         dist = Path(tmp) / "dist"
         shutil.copytree(DIST, dist, ignore=shutil.ignore_patterns("v2"))
         pin_holds_in_dist(dist)
+        make_comparable(dist)  # Risers needs a prior week (JEG-2109)
         build_v2_page.build(dist)
 
         class Quiet(http.server.SimpleHTTPRequestHandler):

@@ -12,6 +12,7 @@ from pathlib import Path as _Path  # noqa: E402
 # `lib` lives in pipelines/; make it importable whatever the CWD, checkout path or
 # import order (tests import this module as pipelines.X without pipelines/ on sys.path).
 _sys.path.insert(0, str(_Path(__file__).resolve().parent))
+from lib import final_week  # noqa: E402
 from lib.timestamps import parse_iso_timestamp  # noqa: E402
 from pathlib import Path
 from typing import Any
@@ -291,9 +292,11 @@ def build_report(
     player_meta = players.get("meta", {})
     enforced_set = set(enforced_keys)
     chart_input_set = set(chart_input_keys)
+    # JEG-2109: once the season's values are final players.json is not baked again, so its age stops at the cutoff.
+    players_day = min(today, final_week.judged_at(now or judging_instant(today)).date())
     items = [
-        make_item("players.as_of", "Players artifact as_of", player_meta.get("as_of"), today, previous, max_age_days, enforced_set),
-        make_item("players.espn_snapshot", "ESPN projection snapshot", player_meta.get("espn_snapshot"), today, previous, max_age_days, enforced_set),
+        make_item("players.as_of", "Players artifact as_of", player_meta.get("as_of"), players_day, previous, max_age_days, enforced_set),
+        make_item("players.espn_snapshot", "ESPN projection snapshot", player_meta.get("espn_snapshot"), players_day, previous, max_age_days, enforced_set),
         make_item("comparison.built_at", "Comparison fixture last rebuilt (any source promotion; not input freshness)", comparison.get("built_at"), today, previous, max_age_days, enforced_set),
     ]
     if import_health.get("schema") == "trade-value-import-health-v1":

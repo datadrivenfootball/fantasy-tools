@@ -52,3 +52,15 @@ a subsequent Sleeper import was refused ("set by the reader").
   description. No change made here.
 - Known CI failures on main: `test_v2_waterfall_render` and preview-shard 5
   timeout — not introduced by this PR. CI on c8369a0 pending.
+
+## 2027-01-01 - main merged in, public build fixed
+
+- The 2026-12-22 gate failed on `tests.test_public_build` `test_local_links_resolve`:
+  `settings.html` links `league-state.js`, which `config/public_build/manifest.json` listed as
+  dropped. It was dropped on 2026-12-17 (JEG-1908) because no root page loaded it. Two do now, so
+  it moved to `files`, and `docs/public-build-spec.md` says so.
+- `origin/main` merged in. Four conflicts (`connect-entry.js`, `ddf-engine.js`, `ddf-league.js`,
+  `settings.html`), each resolved by keeping both sides.
+- The two new tests moved from the Makefile to `tests/registry/` (JEG-1755), same shards.
+- On the public site the week fill does nothing: `ddf-engine-public.js` has no `weeks()` or
+  `weeksFilled()`, so `fillWeeks` and `showWeeks` return early. The season state is still saved.

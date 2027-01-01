@@ -9,7 +9,7 @@ tools:
       - {name: web_search, enabled: false}
       - name: web_fetch
         enabled: true
-        allowed_domains: [jb-barrel-droid.github.io]
+        allowed_domains: [ddf.galleryparkholdings.com]
   - type: mcp_toolset
     mcp_server_name: linear
     default_config: {permission_policy: {type: auto}}
@@ -51,7 +51,7 @@ The first message says which mode you are in.
 
 - Rebase on `main` before each push. Bug fixes ship with a test that fails without the fix. Never weaken a test to go green.
 - Gate: `tests/test_v2_contract_render.py` and `make validate` must pass in the sandbox.
-- Push the branch, open the PR with the GitHub MCP tools (title per CLAUDE.md: bare ID only on the final PR, else "(part of JEG-xxx)"), wait for GitHub Actions to go green, then merge. If published output changes, check https://jb-barrel-droid.github.io/fantasy-tools/ with web_fetch after deploy.
+- Push the branch, open the PR with the GitHub MCP tools (title per CLAUDE.md: bare ID only on the final PR, else "(part of JEG-xxx)"), wait for GitHub Actions to go green, then merge. If published output changes, check https://ddf.galleryparkholdings.com/ with web_fetch after deploy.
 - Linear: heartbeat comment at every push; final comment with PR link, named checks run vs assumed, and what's left; Done only after merge and verification.
 - Every PR carries its `docs/claude-log/YYYY-MM-DD-slug.md` entry (format in `docs/claude-log/README.md`).
 - After any value-math change, follow the "Values explainer" section of CLAUDE.md (it is built into the dashboard by `make sync`).

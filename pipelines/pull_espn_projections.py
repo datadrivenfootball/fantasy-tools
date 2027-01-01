@@ -38,7 +38,10 @@ METHODOLOGY (empirically determined 2026-09-16, see pull log):
     neither clean ROS nor banked+ROS (Gibbs rush: season block 1429 vs
     wk1proj+rest 1678, 15% drift). The unambiguous ROS leg is therefore
     SUM of weekly projection blocks (source=1, split=1, seasonId=2026)
-    over weeks not yet played. Played weeks are detected empirically from
+    over weeks not yet played, through Week 17 (LAST_COUNTED_WEEK, JEG-2109:
+    fantasy seasons end there). The stored weekly rows still run through Week
+    18, and so do the hold_* columns, which nothing has read since JEG-2098.
+    Played weeks are detected empirically from
     actuals blocks (source=0); the season block is stored as the
     season_block_half_ppr diagnostic column so drift stays auditable.
   - No duplicate (source, period, split, seasonId) blocks observed for
@@ -77,6 +80,8 @@ if not (GOAL / "files").is_dir():
 FILES = GOAL / "files"
 HIDDEN = GOAL / "hidden_files"
 LOG = HIDDEN / "espn_projections_runs.log"
+# The CSV the site is built from; the season's final one from the first Week 17 kickoff on (JEG-2109).
+COMMITTED_CSV = REPO / "data" / "inputs" / "espn_projections.csv"
 SEASON_CSV = Path(_args[_out_idx + 1]) if _out_idx >= 0 and _out_idx + 1 < len(_args) else FILES / "espn_projections.csv"
 WEEKLY_CSV = FILES / "espn_weekly_projections.csv"
 META = Path(_args[_meta_idx + 1]) if _meta_idx >= 0 and _meta_idx + 1 < len(_args) else HIDDEN / "espn_projections_meta.json"
@@ -89,11 +94,14 @@ WEEKLY_OUT = (Path(_args[_wk_idx + 1])
               if _wk_idx >= 0 and _wk_idx + 1 < len(_args) else None)
 
 sys.path.insert(0, str(BIN))
+from check_espn_bake_csv import ROW_FLOORS as ESPN_ROW_FLOORS  # noqa: E402
 # Migrated from waiver_wire/pipeline/bin/identity (archived 2026-10-07).
 # The legacy shim in pipelines/lib/ preserves the identical public API
 # (norm_name, IdentityMap, SNAP). New identity work uses layered_identity.
 sys.path.insert(0, str(REPO / "pipelines" / "lib"))
 import legacy_identity as ident  # noqa: E402  (shared Supabase IdentityMap snapshot)
+from games_remaining import LAST_COUNTED_WEEK  # noqa: E402
+from lib import final_week  # noqa: E402
 
 # SNAP now points at data/inputs/ directly; the fallback path is kept for
 # any layout that still has an alternate snapshot.
@@ -391,11 +399,37 @@ def write_weekly_blocks(out_dir, proj, acts, team_map, played, ros_weeks):
         print(f"weekly blocks: {name} {len(rows)} rows", flush=True)
 
 
+def keep_final():
+    """JEG-2109: from the season's cutoff on, the CSV the site is built from is handed on
+    as it is, whatever its date: a later pull must never change a final value. A pull that
+    was missed before it stays missed; the import health check goes on naming its age.
+    It may be older than the last save, so it is neither saved (final_week.save_closed) nor
+    uploaded for the bake (`final` below): both would hide that save from the next build."""
+    with open(COMMITTED_CSV, newline="", encoding="utf-8") as f:
+        first = next(csv.DictReader(f))
+    ensure_output_dirs()
+    if SEASON_CSV.resolve() != COMMITTED_CSV.resolve():
+        shutil.copyfile(COMMITTED_CSV, SEASON_CSV)
+    day, weeks = first["espn_snapshot_date"], first.get("weeks_covered") or ""
+    lo, _, hi = weeks.partition("-")
+    META.write_text(json.dumps({"source": "espn", "vintage": day, "season_id": SEASON_ID,
+                                "ros_weeks": list(range(int(lo), int(hi) + 1)) if hi else [LAST_COUNTED_WEEK],
+                                "final": True, "identity_unresolved": []}, indent=1))
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+            f.write("final=true\n")
+    log_line("SUCCESS", f"source=espn; final for the season; the CSV of {day} is kept")
+    print(f"The season's final projections ({day}) are kept")
+    return 0
+
+
 from content_observations import acquired, acquisition_entry
 
 
 @acquisition_entry('espn')
 def main():
+    if WEEKLY_OUT is None and final_week.is_final():
+        return keep_final()
     problems = []
     t0 = time.time()
 
@@ -425,16 +459,15 @@ def main():
     team_played, played = team_played_weeks(acts, team_map)
     ros_weeks = [w for w in range(1, 19) if w not in played]
     print(f"played weeks (league-wide, per-team detection): {played}; "
-          f"ROS weeks: {ros_weeks[0] if ros_weeks else '-'}-"
+          f"unplayed weeks: {ros_weeks[0] if ros_weeks else '-'}-"
           f"{ros_weeks[-1] if ros_weeks else '-'}", flush=True)
     if WEEKLY_OUT is not None:
         write_weekly_blocks(WEEKLY_OUT, proj, acts, team_map, played, ros_weeks)
 
-    if not ros_weeks:
-        log_line("FAILED", "source=espn; no ROS weeks detected; "
-                           "0 rows written; snapshot preserved")
-        print("FAILED: no ROS weeks", file=sys.stderr)
-        return 1
+    # JEG-2109 (Jeremy, 2026-12-24, "A"): the average ends at the last counted
+    # week. ros_weeks stays every unplayed week: the stored weekly rows above
+    # and the hold_* columns still run through Week 18.
+    counted_weeks = [w for w in ros_weeks if w <= LAST_COUNTED_WEEK]
 
     # ---- 2. parse + identity (fail closed) ----
     registry = canonical_registry(problems)
@@ -458,7 +491,7 @@ def main():
                 continue
             res = resolve_identity(imap, name, pos, problems, registry)
             if res is None:
-                ros_pts = unresolved_ros_half_ppr(pl, ros_weeks)
+                ros_pts = unresolved_ros_half_ppr(pl, counted_weeks)
                 if ros_pts:
                     unresolved.append({
                         "player": name, "pos": pos,
@@ -504,6 +537,16 @@ def main():
 
     print(f"identity-resolved: {len(priced)} players", flush=True)
 
+    # Fail closed if any position is below its per-position floor.
+    # A short page would silently zero every missing player (JEG-2104).
+    for pos, floor in ESPN_ROW_FLOORS.items():
+        n = sum(1 for p in priced if p["pos"] == pos)
+        if n < floor:
+            log_line("FAILED", f"source=espn; {pos} only {n} players (floor {floor}); "
+                               "0 rows written; snapshot preserved")
+            print(f"FAILED: {pos} only {n} players (floor {floor})", file=sys.stderr)
+            return 1
+
     # ---- 3. weekly components -> ROS sums, scoring ----
     rcols = [c for _, c in STATMAP]
     for p in priced:
@@ -525,16 +568,23 @@ def main():
             pts = sum(p["weeks"][wk][c] * W[c] for c in rcols)
             if pts > d.get(wk, 0.0):
                 d[wk] = pts
-    # JEG-624: every row sums the one league window (ros_weeks). JEG-574's
+    # JEG-624: every row sums the one league window (counted_weeks). JEG-574's
     # per-team window put "5-18" and "6-18" in one CSV and the bake failed
     # closed; a team that played Thursday keeps that game in its ROS until the
     # league rolls over (MIN_PLAYED_TEAMS), then the whole CSV moves together.
     for p in priced:
-        p["ros_weeks"] = ros_weeks
+        p["ros_weeks"] = counted_weeks
         ros = {c: round(sum(p["weeks"][w][c] for w in p["ros_weeks"]), 1)
                for c in rcols}
         p["ros"] = ros
         p["ros_half_ppr"] = round(sum(ros[c] * W[c] for c in rcols), 2)
+        # JEG-2109: ESPN over every unplayed week, summed the same way. It was
+        # the Razzball hold's reference until JEG-2098; nothing reads it now.
+        hold = {c: round(sum(p["weeks"][w][c] for w in ros_weeks), 1) for c in rcols}
+        p["hold_half_ppr"] = round(sum(hold[c] * W[c] for c in rcols), 2)
+        p["hold_receptions"] = hold["r_receptions"]
+        p["hold_projected_games"] = sum(
+            1 for w in ros_weeks if any(p["weeks"][w][c] != 0 for c in rcols))
         sb = p["season_blk"]
         sb_pts = sum(float(sb.get(sid, 0) or 0) * W[col]
                      for sid, col in STATMAP)
@@ -542,7 +592,7 @@ def main():
         p["eligible"] = espn_eligible(ros)
         # JEG-535 (MR-20 option a): count of ROS weeks where ESPN projects
         # any scoring stat. This is the number of games ESPN expects the
-        # player to play -- the per-game-played denominator.
+        # player to play. No published rate divides by it (JEG-702, JEG-2098).
         p["espn_projected_games"] = sum(
             1 for w in p["ros_weeks"]
             if any(p["weeks"][w][c] != 0 for c in rcols))
@@ -552,8 +602,26 @@ def main():
     acquired('espn', [dict(canon=p['canon'], pos=p['pos'], weeks=p['weekly'])
                       for p in priced], complete=not problems)
 
+    # JEG-2109: with every week through the last counted one played there is no
+    # average to write, so no CSV is ever written and the last good one stays.
+    # The weekly store asked only for the weekly blocks (written above): it goes
+    # on saving (Week 17 results, Week 18 projections, then Week 18 results).
+    # Here, after the row floors, so a short ESPN page still stops both.
+    if not counted_weeks:
+        none_left = f"no unplayed week through Week {LAST_COUNTED_WEEK}"
+        if WEEKLY_OUT is not None:
+            log_line("SUCCESS", f"source=espn; {none_left}; weekly blocks written, no average")
+            print(f"{none_left}: weekly blocks written, no rest-of-season average")
+            return 0
+        log_line("FAILED", f"source=espn; {none_left}; 0 rows written; snapshot preserved")
+        print(f"FAILED: {none_left}", file=sys.stderr)
+        return 1
+
     # ---- 4. change detection: hash of normalized payload ----
     h = hashlib.sha256()
+    # JEG-2109: the counted weeks are part of the content. The same blocks
+    # summed over another window are other numbers.
+    h.update(f"weeks:{counted_weeks[0]}-{counted_weeks[-1]}|".encode())
     for p in priced:
         h.update(p["canon"].encode())
         h.update(p["pos"].encode())
@@ -587,7 +655,9 @@ def main():
     season_cols = (["player", "player_norm", "pos", "team",
                    "has_espn_projection", "eligible"] + rcols +
                    ["ros_half_ppr", "weeks_covered", "espn_projected_games",
-                    "season_block_half_ppr", "espn_snapshot_date"])
+                    "season_block_half_ppr", "espn_snapshot_date",
+                    "hold_half_ppr", "hold_receptions",
+                    "hold_projected_games", "hold_weeks_covered"])
     with tempfile.NamedTemporaryFile("w", dir=str(FILES), delete=False,
                                      newline="") as tf:
         w = csv.writer(tf)
@@ -599,7 +669,10 @@ def main():
                        [fmt2(p["ros_half_ppr"]),
                         f"{p['ros_weeks'][0]}-{p['ros_weeks'][-1]}",
                         str(p["espn_projected_games"]),
-                        fmt2(p["season_block_half_ppr"]), vintage])
+                        fmt2(p["season_block_half_ppr"]), vintage,
+                        fmt2(p["hold_half_ppr"]), fmt1(p["hold_receptions"]),
+                        str(p["hold_projected_games"]),
+                        f"{ros_weeks[0]}-{ros_weeks[-1]}"])
         tmp_season = tf.name
     weekly_cols = (["player", "pos", "team", "week"] + rcols +
                    ["half_ppr", "espn_snapshot_date"])
@@ -618,11 +691,11 @@ def main():
             "model": "Mike Clay (per ESPN: powers the ESPN fantasy game)",
             "vintage": vintage, "payload_hash": digest,
             "season_id": SEASON_ID, "played_weeks": played,
-            "ros_weeks": ros_weeks,
+            "ros_weeks": counted_weeks,
             "stat_keys": {sid: col for sid, col in STATMAP},
             "stat_key_calibration": "nflverse 2026 week-1 actuals, 2026-09-16",
             "ros_method": "sum of weekly projection blocks over unplayed "
-                          "weeks; ESPN season block is a full-season "
+                          f"weeks through Week {LAST_COUNTED_WEEK}; ESPN season block is a full-season "
                           "forecast on projected (not actual) week 1, "
                           "stored as season_block_half_ppr diagnostic",
             "coverage": {pos: sum(1 for p in priced if p["pos"] == pos)
@@ -642,7 +715,7 @@ def main():
     #   standard = half - 0.5*receptions; ppr = half + 0.5*receptions.
     team_bye = {}
     for tm, d in team_wk_max.items():
-        zero = [wk for wk in ros_weeks if d.get(wk, 0.0) == 0.0]
+        zero = [wk for wk in counted_weeks if d.get(wk, 0.0) == 0.0]
         team_bye[tm] = zero[0] if zero else None
     side_players = {}
     for p in priced:
@@ -675,7 +748,7 @@ def main():
         }
     sidecar = {"source": "espn", "leg_label": "ESPN projections",
                "vintage": vintage, "payload_hash": digest,
-               "ros_weeks": ros_weeks, "players": side_players}
+               "ros_weeks": counted_weeks, "players": side_players}
     with tempfile.NamedTemporaryFile("w", dir=str(HIDDEN), delete=False) as tf:
         json.dump(sidecar, tf, indent=1)
         tmp_side = tf.name
@@ -696,7 +769,7 @@ def main():
               f"{len(excl)} excluded"
               + (f" ({'; '.join(excl[:12])}"
                  + ("; ..." if len(excl) > 12 else "") + ")" if excl else "") +
-              f"; ROS=weeks {ros_weeks[0]}-{ros_weeks[-1]} weekly-sum "
+              f"; ROS=weeks {counted_weeks[0]}-{counted_weeks[-1]} weekly-sum "
               f"(played weeks detected: {played}); "
               f"stat keys 3/4/24/25/53/42/43 calibrated vs nflverse wk1; "
               f"season_block stored as diagnostic; "

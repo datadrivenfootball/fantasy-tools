@@ -5,6 +5,7 @@ const $=id=>document.getElementById(id);
    the pipeline). A source that does not list a player is null: no dot, "—" in the table, never 0. */
 const E=()=>window.DDF&&window.DDF.engine;
 const D=[];
+let U=[];   /* JEG-1505: players no source prices, in D's shape without source numbers: found by a search, never ranked or listed */
 let yours=new Set(),prior=null,priorState='loading';
 /*<private>*/const EXTRA=[['avg','Trade chart average · indexed','#5c6a76','14 4'],['usat','USA Today (analyst chart) · indexed','#8a6d1d','6 3'],['fp','FantasyPros (analyst chart) · indexed','#2f8f9d','1 4'],['espn','ESPN projections · adjusted','#9a3d6b','10 4 2 4'],['cbsros','CBS rest of season projections · adjusted','#5b6b2f','12 3'],['razzball','Razzball projections · adjusted','#6b5b95','3 3']];/*</private>*//*<public>const EXTRA=[['mkt','Market Consensus','#5c6a76','14 4']];
 const CONS={high:['High','nf',3],medium:['Medium','ck',2],low:['Low','mh',1]};
@@ -12,7 +13,8 @@ const consOf=p=>CONS[p.cons]||null;</public>*/
 function load(){const e=E();if(!e||!e.controls())return;
  const list=e.players().filter(r=>r.ddf!==null).slice().sort((a,b)=>b.ddf-a.ddf);
 /*<private>*/ const meanOf=(r,ks)=>{const v=ks.map(k=>r[k]).filter(x=>typeof x==='number'&&isFinite(x));return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};/*</private>*/
- /*<private>*/D.length=0;list.forEach(r=>D.push({avg:meanOf(r,['cbs','usat','fp','fc']),avgN:['cbs','usat','fp','fc'].filter(k=>typeof r[k]==='number'&&isFinite(r[k])).length,key:r.key,n:r.n,pos:r.pos,team:r.team,ddf:r.ddf,base:r.base===null?r.ddf:r.base,ov:r.ov,ovSpec:r.ovSpec,cbs:r.cbs,fc:r.fc,usat:r.usat,fp:r.fp,espn:r.espn,cbsros:r.cbsros,razzball:r.razzball,vaw:r.vaw,vawN:r.vawN,star:yours.has(r.key),chg:null,was:null}));/*</private>*//*<public>D.length=0;list.forEach(r=>D.push({key:r.key,n:r.n,pos:r.pos,team:r.team,ddf:r.ddf,base:r.base===null?r.ddf:r.base,ov:r.ov,ovSpec:r.ovSpec,cons:r.consensus,mkt:r.perceived,vaw:r.vaw,star:yours.has(r.key),chg:null,was:null}));</public>*/
+ /*<private>*/D.length=0;list.forEach(r=>D.push({avg:meanOf(r,['cbs','usat','fp','fc']),avgN:['cbs','usat','fp','fc'].filter(k=>typeof r[k]==='number'&&isFinite(r[k])).length,key:r.key,n:r.n,pos:r.pos,team:r.team,ddf:r.ddf,base:r.base===null?r.ddf:r.base,ov:r.ov,ovSpec:r.ovSpec,cbs:r.cbs,fc:r.fc,usat:r.usat,fp:r.fp,espn:r.espn,cbsros:r.cbsros,razzball:r.razzball,vaw:r.vaw,vawN:r.vawN,rs:rosterNote(r.row),star:yours.has(r.key),chg:null,was:null}));/*</private>*//*<public>D.length=0;list.forEach(r=>D.push({key:r.key,n:r.n,pos:r.pos,team:r.team,ddf:r.ddf,base:r.base===null?r.ddf:r.base,ov:r.ov,ovSpec:r.ovSpec,cons:r.consensus,mkt:r.perceived,vaw:r.vaw,rs:r.row.offRosterStatus||null,star:yours.has(r.key),chg:null,was:null}));</public>*/
+ U=e.unpriced().map(r=>({/*<private>*/avgN:0,/*</private>*/key:r.key,n:r.n,pos:r.pos,team:r.team,ddf:r.ddf,base:r.base,ov:r.ov,ovSpec:r.ovSpec,vaw:null,rs:/*<private>*/rosterNote(r.row)/*</private>*//*<public>r.row.offRosterStatus||null</public>*/,why:r.why,unpriced:true,star:false,chg:null,was:null}));
  if(prior&&prior.available){const cur=prior.currentValues||{},was=prior.values||{};D.forEach(p=>{const a=cur[p.key],b=was[p.key];if(typeof a==='number'&&isFinite(a)&&typeof b==='number'&&isFinite(b)){p.chg=a-b;p.was=b;p.now=a}})}
 }
 function applyOverrides(){load()}
@@ -20,9 +22,15 @@ function applyOverrides(){load()}
 const SCORING={standard:'Standard',half_ppr:'Half PPR',ppr:'Full PPR'};
 const SLOTS=[['QB','QB',1,5],['RB','RB',1,5],['WR','WR',1,5],['TE','TE',1,5],['FLEX','FLEX',1,5],['BENCH','Bench',0,14]];
 const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+function updatedChip(iso){const at=typeof iso==='string'&&/T.*(Z|[+-]\d\d:?\d\d)$/.test(iso)?new Date(iso):null;if(!at||isNaN(at))return null;const p={};new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}).formatToParts(at).forEach(x=>{p[x.type]=x.value});return'Data updated '+p.month+' '+p.day+', '+p.hour+':'+p.minute+' '+p.dayPeriod}
 function syncChips(){const e=E();if(!e||!e.controls())return;const st=e.settings(),m=e.meta(),sf=(st.roster.SUPERFLEX||0)>0;
  let d='';if(m.asOf){const [y,mo,da]=m.asOf.split('-').map(Number);d='AS OF '+MON[mo-1]+' '+da+' '+y}
- $('vchip-week').textContent=[m.week?'WEEK '+m.week:'',d].filter(Boolean).join(' · ')||'Current values';
+ $('vchip-week').textContent=[m.week?DDF.weekLabel(m.week,m.builtAt).toUpperCase():'',d].filter(Boolean).join(' · ')||'Current values';
+ /* JEG-1809 (Jeremy, Dec 10: A): when this data was built, in Central time, so two loads of Values can be told apart. The
+    data's own time (meta().builtAt), never the build tag's: that is the code commit, which moves with no new data. */
+ const ut=updatedChip(m.builtAt),uc=$('vchip-updated');if(ut){uc.textContent=ut;uc.title=m.buildTag?'Build '+m.buildTag:'';uc.hidden=false}
+ const fin=m.week?DDF.weekLabel(m.week,m.builtAt):'',isFinal=fin.startsWith('Final');
+ $('vfinal').textContent=isFinal?`${fin}. DDF Value uses projections saved before ${new Date(DDF.finalAt).toLocaleDateString('en-US',{weekday:'long',timeZone:'America/Chicago'})}'s kickoff.`:'';$('vfinal').hidden=!isFinal;
  $('vchip-scoring').textContent=SCORING[st.scoring]||st.scoring;$('vchip-scoring').hidden=false;
  $('vchip-teams').textContent=st.teams+' teams';$('vchip-teams').hidden=false;$('vchip-sf').hidden=!sf;
  $('set-scoring').value=st.scoring;$('set-teams').value=String(st.teams);$('set-sf').checked=sf;
@@ -30,7 +38,7 @@ function syncChips(){const e=E();if(!e||!e.controls())return;const st=e.settings
  SLOTS.forEach(([k])=>{const i=$('slot-'+k);if(i&&document.activeElement!==i)i.value=st.roster[k]});
  $('star-legend').hidden=!D.some(p=>p.star)}
 function applySetting(partial,what){const e=E();if(!e||!e.controls())return;
- try{e.apply(partial);$('set-status').textContent=what+' updated. Every value on this page is recomputed.'}catch(err){$('set-status').textContent='That setting was not accepted.'}}
+ try{e.apply(partial);$('set-status').textContent=what+/*<private>*/' updated. Every value on this page is recomputed.'/*</private>*//*<public>' updated.'</public>*/}catch(err){$('set-status').textContent='That setting was not accepted.'}}
 $('set-scoring').addEventListener('change',()=>applySetting({scoring:$('set-scoring').value},'Scoring'));
 $('set-teams').addEventListener('change',()=>applySetting({teams:+$('set-teams').value},'Teams'));
 $('set-sf').addEventListener('change',()=>applySetting({superflex:$('set-sf').checked},'Superflex'));
@@ -41,6 +49,7 @@ let slotT=null;$('set-slots').addEventListener('input',e=>{const i=e.target.clos
 /*<private>*/const NAMES={avg:'Trade chart average (indexed)',ddf:'DDF',cbs:'CBS (indexed)',fc:'Live market (FantasyCalc, indexed)',vaw:'Value above waivers',usat:'USA Today (indexed)',fp:'FantasyPros (indexed)',espn:'ESPN (adjusted)',cbsros:'CBS ROS (adjusted)',razzball:'Razzball (adjusted)'};/*</private>*//*<public>const NAMES={ddf:'DDF',mkt:'Market Consensus',vaw:'Value above waivers',cons:'Agreement'};</public>*/
 const num=v=>typeof v==='number'&&isFinite(v);
 const fx=v=>num(v)?v.toFixed(1):'—';
+const ddUnit=v=>num(v)?'<span class="dd-unit">\u202FDD</span>':'';   // JEG-1912: after a DDF number; a dash has none
 const vawOf=p=>num(p.vaw)?p.vaw:null;
 const vawTxt=p=>{const v=vawOf(p);return v===null?'n/a':v.toFixed(1)};
 const pv=(p,k)=>k==='vaw'?vawOf(p):num(p[k])?p[k]:null;
@@ -52,22 +61,24 @@ const dCbs=p=>num(p.cbs)?p.ddf-p.cbs:null;/*</private>*//*<public>const val=(p,k
 const sg=v=>num(v)?(v>=0?'+':'−')+Math.abs(v).toFixed(1):'—';
 const vpAttr=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 const vpLeague=()=>{const v=window.DDFValues;return !!(v&&v.bs&&v.bs.isLeague&&v.bs.isLeague())};
-function vpActs(p,cls){const n=vpAttr(p.n);return `<span class="vp-acts ${cls||''}"><button type="button" class="vp-act" data-act="own" data-n="${n}" aria-label="Set your own value for ${n}">Set your own value</button>${vpLeague()?`<button type="button" class="vp-act" data-act="bs" data-n="${n}" aria-label="Buy / Sell view for ${n}">Buy / Sell view</button>`:''}</span>`}
-function ovCell(p){const n=vpAttr(p.n);return `<td class="ovcol"><button type="button" class="vp-act" data-act="own" data-n="${n}" aria-label="${p.ov?'Edit your value for ':'Set your own value for '}${n}">${p.ov?'Edit':'Set'}</button>${vpLeague()?`<button type="button" class="vp-act" data-act="bs" data-n="${n}" aria-label="Buy / Sell view for ${n}">Buy/Sell</button>`:''}</td>`}
+function vpActs(p,cls){if(p.unpriced)return '';const n=vpAttr(p.n);return `<span class="vp-acts ${cls||''}"><button type="button" class="vp-act" data-act="own" data-n="${n}" aria-label="Set your own value for ${n}">Set your own value</button>${vpLeague()?`<button type="button" class="vp-act" data-act="bs" data-n="${n}" aria-label="Buy / Sell view for ${n}">Buy / Sell view</button>`:''}</span>`}
+function ovCell(p){if(p.unpriced)return '<td class="ovcol"></td>';const n=vpAttr(p.n);return `<td class="ovcol"><button type="button" class="vp-act" data-act="own" data-n="${n}" aria-label="${p.ov?'Edit your value for ':'Set your own value for '}${n}">${p.ov?'Edit':'Set'}</button>${vpLeague()?`<button type="button" class="vp-act" data-act="bs" data-n="${n}" aria-label="Buy / Sell view for ${n}">Buy/Sell</button>`:''}</td>`}
 const POS_ORDER=['QB','RB','WR','TE'];
 let firstDraw=true,quiet=false,sortKey='ddf',shown=[],geo=[],hl=null,pinned=null,cardIdx=null,anchorEl=null,hideT=null,focusIdx=0,W=960;
+let ranks=[1,25];   // the rank range the reader chose: see syncRanks
+let own=ranks,sought='';   // during a text search: the reader's own range, kept for later, and the text
 let H=370,PL=95,PR=915,rot=false,fsOpen=false;
 /*<private>*/const SHORT={ddf:'DDF',cbs:'CBS',fc:'FantasyCalc',usat:'USA Today',fp:'FantasyPros',espn:'ESPN',cbsros:'CBS ROS',razzball:'Razzball',vaw:'Above waivers',avg:'Trade chart average'};/*</private>*//*<public>const SHORT={ddf:'DDF',mkt:'Market Consensus',vaw:'Above waivers'};</public>*/
 let lastSeries=[],selName=null,selIdx=null;
 function rankKey(){return $('rank').value}
 function render(){
- const lo=+$('low').value,hi=+$('high').value;let min=+$('min-value').value,max=+$('max-value').value;
+ let min=+$('min-value').value,max=+$('max-value').value;
  if(max<=min){max=min+1;$('max-value').value=max.toFixed(1)}
- $('low-number').value=lo;$('high-number').value=hi;
  const rk=rankKey(),q=$('search').value.toLowerCase(),ps=$('position').value;
  const pool=D.filter(p=>p.n.toLowerCase().includes(q)&&(ps==='All positions'||p.pos===ps)&&(rk==='ddf'||pv(p,rk)!==null)).sort((a,b)=>val(b,rk)-val(a,rk)).map((p,i)=>({p,rank:i+1}));
- syncRankMax(pool.length);
+ const [lo,hi]=syncRanks(pool.length);
  shown=pool.filter(o=>o.rank>=lo&&o.rank<=hi);
+ if(q.trim().length>1&&rk==='ddf')U.filter(p=>p.n.toLowerCase().includes(q)&&(ps==='All positions'||p.pos===ps)).forEach((p,i)=>shown.push({p,rank:pool.length+i+1}));
  const n=shown.length,box=$('vchart').parentElement.clientWidth||960;if(fsOpen){W=Math.max(300,box);H=Math.max(150,$('vchart').parentElement.clientHeight||300)}else{W=box<600?420:960;H=370}const narrow=!fsOpen&&W<960,fs=fsOpen?13:narrow?19:12.5,L=fsOpen?58:narrow?76:95,R=W-(fsOpen?22:narrow?24:45);PL=L;PR=R;const BL=H-70,PH=H-100;
  $('vchart').setAttribute('viewBox','0 0 '+W+' '+H);
  const x=i=>n<2?(L+R)/2:L+i*(R-L)/(n-1),y=v=>BL-(v-min)*PH/(max-min);
@@ -105,6 +116,13 @@ function render(){
   if(k==='ddf')shown.forEach((o,i)=>{if(!o.p.ov)return;const px=x(i),py=y(o.p.ddf),pb=y(o.p.base),s=narrow?11:8;
    svg+=`<g class="vovr" aria-hidden="true"><path d="M${px} ${pb}V${py}" stroke="#a83e12" stroke-width="1.5" stroke-dasharray="3 3"/><circle cx="${px}" cy="${pb}" r="${r+1}" fill="#fff" stroke="#a83e12" stroke-width="1.5"/><path d="M${px} ${py-s}L${px+s} ${py}L${px} ${py+s}L${px-s} ${py}Z" fill="#a83e12" stroke="#fff" stroke-width="2"/><text x="${px+s+4}" y="${py+(pb<py?fs+6:-s-2)}" font-size="${fs}" font-family="Archivo,sans-serif" font-weight="700" fill="#a83e12" paint-order="stroke" stroke="#fff" stroke-width="4" stroke-linejoin="round">Override</text></g>`});
  });
+ /* JEG-1760: a star on every point of yours, on every checked series, at every count and zoom. The name labels above
+    are best-effort (DDF series only, dropped when they collide), so they cannot be the only mark. On an overridden DDF
+    point the star keeps its own rank (same x) and sits above or below the Override diamond, clear of the base circle. */
+ const SR=narrow?r+8:r+6,starD=(cx,cy)=>{let d='';for(let j=0;j<10;j++){const a=-Math.PI/2+j*Math.PI/5,rr=j%2?SR*.45:SR;d+=(j?'L':'M')+(cx+rr*Math.cos(a)).toFixed(1)+' '+(cy+rr*Math.sin(a)).toFixed(1)}return d+'Z'};
+ const starY=(py,pb)=>{const away=pb<py?1:-1,off=(narrow?11:8)+SR-(away<0?2:0),gap=SR+r+2;if(py<0||py>BL)return py+away*off;
+  const c=[py+away*off,py-away*off,pb-away*gap].find(q=>q-SR>=-3&&q+SR<=H-58&&Math.abs(q-pb)>=gap-.01);return c===undefined?py+away*off:c};
+ series.forEach(([k])=>shown.forEach((o,i)=>{if(!o.p.star)return;const v=pv(o.p,k);if(v===null)return;const ov=k==='ddf'&&o.p.ov;svg+=`<path class="vstar" data-k="${k}" data-i="${i}" d="${starD(x(i),ov?starY(y(v),y(o.p.base)):y(v))}" fill="#b9470f" stroke="#fff" stroke-width="1.5" stroke-linejoin="round" pointer-events="none" aria-hidden="true"/>`}));
  if(!few&&!series.some(s=>s[0]==='ddf')){shown.forEach((o,i)=>{if(o.p.n===hl)svg+=`<text x="${x(i)+dx(i)}" y="${y(pv(o.p,prim)||0)-16}" text-anchor="${anchor(i)}" paint-order="stroke" stroke="#fff" stroke-width="4" font-size="${fs}" font-weight="700" fill="#142b25">${label(o.p)}</text>`})}
  shown.forEach((o,i)=>{if(o.p.n===hl)svg+=`<circle cx="${x(i)}" cy="${y(pv(o.p,prim)||0)}" r="11" fill="none" stroke="#e96528" stroke-width="3"/>`});
  if(focusIdx>=n)focusIdx=Math.max(0,n-1);
@@ -135,16 +153,18 @@ function renderTable(){
  const c=cols();if(!c.some(k=>k[0]===sortKey))sortKey='ddf';
  $('head').innerHTML='<tr><th scope="col" class="pl">Player</th>'+c.map(([k,t])=>`<th scope="col" class="num" aria-sort="${k===sortKey?'descending':'none'}"><button type="button" class="sort" data-key="${k}">${t} <span class="arrow" aria-hidden="true">${k===sortKey?'▼':''}</span></button></th>`).join('')+'<th scope="col" class="ovcol">Override</th></tr>';
  const rows=shown.map((o,i)=>({o,i})).sort((a,b)=>val(b.o.p,sortKey)-val(a.o.p,sortKey));
- const grouped=groupByPos;
- const rowHtml=({o,i})=>{const p=o.p;return `<tr data-i="${i}" tabindex="0" class="${p.n===hl?'values-hl':''}${p.ov?' ov-row':''}" aria-label="${p.n}${grouped?'':', '+p.pos}${p.ov?', your override':''}, details on focus"><td class="pl"><span class="pn">${p.star?'<span class="pstar" aria-label="Your player">★</span> ':''}${p.n}</span>${grouped?'':` <span class="pos pos-${p.pos}">${p.pos}</span>`}</td>`+c.map(([k])=>k==='ddf'&&p.ov?`<td class="num ovcell"><span class="ov-was">DDF ${p.base.toFixed(1)} →</span> <span class="ov-now">Yours ${p.ddf.toFixed(1)}</span></td>`:/*<private>*/k==='dcbs'?`<td class="num ${dCbs(p)===null?'':dCbs(p)>=0?'dpos':'dneg'}">${sg(dCbs(p))}</td>`/*</private>*//*<public>k==='cons'?`<td class="num">${consOf(p)?`<span class="bs-tag ${consOf(p)[1]}">${consOf(p)[0]}</span>`:'—'}</td>`</public>*/:k==='vaw'?`<td class="num vaw-cell${vawOf(p)===null?' vaw-na':''}"${vawOf(p)===null?' title="No trade chart prices this player"':''}>${vawTxt(p)}</td>`:/*<private>*/`<td class="num"${k==='avg'?' style="white-space:nowrap"':''}>${fx(p[k])}${k==='avg'&&num(p.avg)?` <span class="avg-n">${p.avgN}/4</span>`:''}</td>`/*</private>*//*<public>`<td class="num">${fx(p[k])}</td>`</public>*/).join('')+ovCell(p)+'</tr>'};
+ const grouped=groupByPos;/*<private>*/const vawProj=(()=>{try{const m=E()&&E().meta?E().meta():null;return!!(m&&m.ddfBasis==='projections')}catch(e){return false}})();/*</private>*/
+ const rowHtml=({o,i})=>{const p=o.p;return `<tr data-i="${i}" tabindex="0" class="${p.n===hl?'values-hl':''}${p.ov?' ov-row':''}" aria-label="${p.n}${grouped?'':', '+p.pos}${p.ov?', your override':''}, details on focus"><td class="pl"${p.why?` title="${vpAttr(p.why)}"`:''}><span class="pn">${p.star?'<span class="pstar" aria-label="Your player">★</span> ':''}${p.n}</span>${grouped?'':` <span class="pos pos-${p.pos}">${p.pos}</span>`}</td>`+c.map(([k])=>k==='ddf'&&p.ov?`<td class="num ovcell"><span class="ov-was">DDF ${p.base.toFixed(1)}${ddUnit(p.base)} →</span> <span class="ov-now">Yours ${p.ddf.toFixed(1)}${ddUnit(p.ddf)}</span></td>`:/*<private>*/k==='dcbs'?`<td class="num ${dCbs(p)===null?'':dCbs(p)>=0?'dpos':'dneg'}">${sg(dCbs(p))}</td>`/*</private>*//*<public>k==='cons'?`<td class="num">${consOf(p)?`<span class="bs-tag ${consOf(p)[1]}">${consOf(p)[0]}</span>`:'—'}</td>`</public>*/:k==='vaw'?`<td class="num vaw-cell${vawOf(p)===null?' vaw-na':''}"${vawOf(p)===null?/*<private>*/(vawProj?' title="No source prices this player"':/*</private>*/' title="No trade chart prices this player"'/*<private>*/)/*</private>*/:''}>${vawTxt(p)}</td>`:/*<private>*/`<td class="num"${k==='avg'?' style="white-space:nowrap"':''}>${fx(p[k])}${k==='ddf'?ddUnit(p[k]):''}${k==='avg'&&num(p.avg)?` <span class="avg-n">${p.avgN}/4</span>`:''}</td>`/*</private>*//*<public>`<td class="num">${fx(p[k])}${k==='ddf'?ddUnit(p[k]):''}</td>`</public>*/).join('')+ovCell(p)+'</tr>'};
  if(!grouped){$('rows').innerHTML=rows.map(rowHtml).join('');return}
  const groups=[...new Set(rows.map(r=>r.o.p.pos))].sort((a,b)=>{const x=POS_ORDER.indexOf(a),y=POS_ORDER.indexOf(b);return (x<0?99:x)-(y<0?99:y)||String(a).localeCompare(String(b))});
  $('rows').innerHTML=groups.map(g=>{const gr=rows.filter(r=>r.o.p.pos===g);return `<tr class="pos-grp"><th scope="rowgroup" colspan="${c.length+2}" class="pos-${g}">${g} <span class="pos-n">${gr.length}</span></th></tr>`+gr.map(rowHtml).join('')}).join('');
 }
 /* player card */
+/* JEG-2102: " · projection-based" beside the card's DDF value while DDF Value is on projections (engine meta().ddfLabel) */
+function basisTag(){const m=E()&&E().meta?E().meta():null;return m&&m.ddfLabel?` · ${m.ddfLabel}`:''}
 function cardHTML(o){const p=o.p,/*<private>*/g=gapOf(p),/*</private>*/v=$('vaw-on').checked,row=(t,x)=>`<dt>${t}</dt><dd>${fx(x)}</dd>`/*<public>,cs=consOf(p)</public>*/;
  const href=E()&&E().buildHref?E().buildHref(p.star?{give:[p]}:{get:[p]}):'build.html';
- /*<private>*/return `<div class="vc-head"><div><div class="vc-name">${p.star?'★ ':''}${p.n}</div><div class="vc-sub">${p.pos}${p.team?' · '+p.team:''}</div></div><button type="button" class="vc-close" aria-label="Close player card">×</button></div><dl><dt>Rank</dt><dd>#${o.rank}</dd>${p.ov?`<dt>DDF value</dt><dd>${p.base.toFixed(1)}</dd><dt>Your value (override)</dt><dd class="vc-neg">${p.ddf.toFixed(1)}</dd>`:`<dt>DDF value</dt><dd>${p.ddf.toFixed(1)}</dd>`}${row('CBS Sports indexed',p.cbs)}${row('USA Today indexed',p.usat)}${row('FantasyPros indexed',p.fp)}${row('Live market (FantasyCalc) indexed',p.fc)}<dt>Trade chart average (${p.avgN}/4 charts)</dt><dd>${fx(p.avg)}</dd><dt>${gapLabel(p)}</dt><dd class="${g===null?'':g>=0?'vc-pos':'vc-neg'}">${sg(g)}</dd>${num(p.chg)?`<dt>Since last week</dt><dd>${sg(p.chg)}</dd>`:''}${v?`<dt>Value above waivers</dt><dd>${vawTxt(p)}</dd>`:''}</dl>${vpActs(p)}<a class="vc-link" href="${href}">Open in Build a Trade</a>`/*</private>*//*<public>return `<div class="vc-head"><div><div class="vc-name">${p.star?'★ ':''}${p.n}</div><div class="vc-sub">${p.pos}${p.team?' · '+p.team:''}</div></div><button type="button" class="vc-close" aria-label="Close player card">×</button></div><dl><dt>Rank</dt><dd>#${o.rank}</dd>${p.ov?`<dt>DDF value</dt><dd>${p.base.toFixed(1)}</dd><dt>Your value (override)</dt><dd class="vc-neg">${p.ddf.toFixed(1)}</dd>`:`<dt>DDF value</dt><dd>${p.ddf.toFixed(1)}</dd>`}<dt>Market Consensus</dt><dd>${fx(p.mkt)}</dd><dt>Agreement</dt><dd>${cs?cs[0]:'—'}</dd>${num(p.chg)?`<dt>Since last week</dt><dd>${sg(p.chg)}</dd>`:''}${v?`<dt>Value above waivers</dt><dd>${vawTxt(p)}</dd>`:''}</dl>${vpActs(p)}<a class="vc-link" href="${href}">Open in Build a Trade</a>`</public>*/}
+ /*<private>*/return `<div class="vc-head"><div><div class="vc-name">${p.star?'★ ':''}${p.n}</div><div class="vc-sub">${p.pos}${p.team?' · '+p.team:''}${p.why?' · '+p.why:''}</div></div><button type="button" class="vc-close" aria-label="Close player card">×</button></div><dl><dt>Rank</dt><dd>${p.unpriced?'—':'#'+o.rank}</dd>${p.ov?`<dt>DDF value${basisTag()}</dt><dd>${p.base.toFixed(1)}${ddUnit(p.base)}</dd><dt>Your value (override)</dt><dd class="vc-neg">${p.ddf.toFixed(1)}${ddUnit(p.ddf)}</dd>`:`<dt>DDF value${basisTag()}</dt><dd>${p.ddf.toFixed(1)}${ddUnit(p.ddf)}</dd>`}${row('CBS Sports indexed',p.cbs)}${row('USA Today indexed',p.usat)}${row('FantasyPros indexed',p.fp)}${row('Live market (FantasyCalc) indexed',p.fc)}<dt>Trade chart average (${p.avgN}/4 charts)</dt><dd>${fx(p.avg)}</dd><dt>${gapLabel(p)}</dt><dd class="${g===null?'':g>=0?'vc-pos':'vc-neg'}">${sg(g)}</dd>${num(p.chg)?`<dt>Since last week</dt><dd>${sg(p.chg)}${ddUnit(p.chg)}</dd>`:''}${v?`<dt>Value above waivers</dt><dd>${vawTxt(p)}</dd>`:''}</dl>${vpActs(p)}<a class="vc-link" href="${href}">Open in Build a Trade</a>`/*</private>*//*<public>return `<div class="vc-head"><div><div class="vc-name">${p.star?'★ ':''}${p.n}</div><div class="vc-sub">${p.pos}${p.team?' · '+p.team:''}${p.why?' · '+p.why:''}</div></div><button type="button" class="vc-close" aria-label="Close player card">×</button></div><dl><dt>Rank</dt><dd>${p.unpriced?'—':'#'+o.rank}</dd>${p.ov?`<dt>DDF value${basisTag()}</dt><dd>${p.base.toFixed(1)}${ddUnit(p.base)}</dd><dt>Your value (override)</dt><dd class="vc-neg">${p.ddf.toFixed(1)}${ddUnit(p.ddf)}</dd>`:`<dt>DDF value${basisTag()}</dt><dd>${p.ddf.toFixed(1)}${ddUnit(p.ddf)}</dd>`}<dt>Market Consensus</dt><dd>${fx(p.mkt)}</dd><dt>Agreement</dt><dd>${cs?cs[0]:'—'}</dd>${num(p.chg)?`<dt>Since last week</dt><dd>${sg(p.chg)}${ddUnit(p.chg)}</dd>`:''}${v?`<dt>Value above waivers</dt><dd>${vawTxt(p)}</dd>`:''}</dl>${vpActs(p)}<a class="vc-link" href="${href}">Open in Build a Trade</a>`</public>*/}
 function placeAfter(){const c=$('values-card');if(!anchorEl||!document.contains(anchorEl)){return}const a=anchorEl.getBoundingClientRect(),w=c.offsetWidth,h=c.offsetHeight,vw=document.documentElement.clientWidth;let top=a.top-h-10;if(top<8)top=a.bottom+10;if(top+h>innerHeight-8)top=Math.max(8,innerHeight-h-8);let left=a.left+a.width/2-w/2;left=Math.max(8,Math.min(left,vw-w-8));c.style.top=top+'px';c.style.left=left+'px'}
 function refocus(a){if(a&&document.contains(a)){quiet=true;a.focus();quiet=false}}
 function showCard(i,el,pin){if(fsOpen){fsSelect(i);return}clearTimeout(hideT);if(quiet)return;const o=shown[i];if(!o)return;const c=$('values-card');if(pinned!==null&&!pin&&pinned!==i)return;cardIdx=i;anchorEl=el;if(pin)pinned=i;document.querySelectorAll('.values-hit.on').forEach(h=>h.classList.remove('on'));const he=hitEl(i);if(he)he.classList.add('on');c.innerHTML=cardHTML(o);c.hidden=false;placeAfter()}
@@ -164,7 +184,7 @@ chart.addEventListener('pointermove',e=>{
  if(e.pointerType==='mouse'){const i=pickAt(e.clientX,e.clientY);if(i!==null){showCard(i,hitEl(i),false);chart.style.cursor='pointer'}else{chart.style.cursor='';if(cardIdx!==null)softHide()}}});
 chart.addEventListener('pointerleave',e=>{if(start===null&&e.pointerType==='mouse'&&cardIdx!==null)softHide()});
 chart.addEventListener('pointerup',e=>{if(fsOpen){fsUp(e);return}if(start===null)return;const s=start;start=null;
- if(dragged){const n=shown.length;if(n>1){const a=idxAt(s,e.clientY),z=idxAt(e.clientX,e.clientY);$('low').value=Math.min(shown[a].rank,shown[z].rank);$('high').value=Math.max(shown[a].rank,shown[z].rank);render()}return}
+ if(dragged){const n=shown.length;if(n>1){const a=idxAt(s,e.clientY),z=idxAt(e.clientX,e.clientY);setRanks(shown[a].rank,shown[z].rank);render()}return}
  const i=pickAt(e.clientX,e.clientY);if(i===null){hideCard(true);return}
  if(pinned===i){hideCard(true)}else{pinned=null;showCard(i,hitEl(i),true);focusIdx=i}});
 chart.addEventListener('pointercancel',e=>{start=null;if(fsOpen)fsUp(e,true)});
@@ -206,19 +226,23 @@ function drawCursor(){const old=chart.querySelector('#vfs-cur');if(old)old.remov
  if(g)chart.insertAdjacentHTML('beforeend','<g id="vfs-cur" pointer-events="none">'+g+'</g>')}
 function setReadout(i){const r=$('vfs-readout'),o=i===null?null:shown[i];
  if(!o){r.innerHTML='<span class="ro-idle">'+(shown.length>60?'Tap or drag on the chart to read a player. Zoom in to label names on the chart.':'Tap or drag on the chart to read a player.')+'</span>';return}
- const p=o.p;r.innerHTML=`<strong class="ro-name">${p.star?'★ ':''}${p.n}</strong><span class="ro-meta">${p.pos}${p.team?' · '+p.team:''} · rank ${o.rank}</span>`+lastSeries.map(([k,c])=>{const v=pv(p,k);return `<span class="ro-chip"><i style="background:${c}"></i>${SHORT[k]||k} <b>${v===null?'n/a':v.toFixed(1)}</b>${/*<private>*/k==='avg'?' <small>('+p.avgN+'/4)</small>':''/*</private>*//*<public>''</public>*/}</span>`}).join('')}
+ const p=o.p;r.innerHTML=`<strong class="ro-name">${p.star?'★ ':''}${p.n}</strong><span class="ro-meta">${p.pos}${p.team?' · '+p.team:''} · rank ${p.unpriced?'—':o.rank}</span>`+lastSeries.map(([k,c])=>{const v=pv(p,k);return `<span class="ro-chip"><i style="background:${c}"></i>${SHORT[k]||k} <b>${v===null?'n/a':v.toFixed(1)}${k==='ddf'?ddUnit(v):''}</b>${/*<private>*/k==='avg'?' <small>('+p.avgN+'/4)</small>':''/*</private>*//*<public>''</public>*/}</span>`}).join('')}
 function fsSelect(i){const o=shown[i];if(!o)return;selName=o.p.n;selIdx=i;focusIdx=i;drawCursor();setReadout(i)}
 function fsDown(e){try{chart.setPointerCapture(e.pointerId)}catch(_){}fsPts.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(fsPts.size>=2){const [a,b]=[...fsPts.values()];fsDrag=null;const mid=shown[idxAt((a.x+b.x)/2,(a.y+b.y)/2)];fsPinch={d0:Math.hypot(a.x-b.x,a.y-b.y)||1,lo:+$('low').value,hi:+$('high').value,mid:mid?mid.rank:+$('low').value,total:+$('high').max||1};return}
+ if(fsPts.size>=2){const [a,b]=[...fsPts.values()];fsDrag=null;const mid=shown[idxAt((a.x+b.x)/2,(a.y+b.y)/2)];fsPinch={d0:Math.hypot(a.x-b.x,a.y-b.y)||1,lo:+$('low').value,hi:+$('high').value,mid:mid?Math.min(mid.rank,+$('high').value):+$('low').value,total:+$('high').max||1};return}
  if(fsTool==='zoom')fsDrag={x:e.clientX,y:e.clientY,cx:e.clientX,cy:e.clientY,moved:false};else fsSelect(idxAt(e.clientX,e.clientY))}
 function fsMove(e){const pt=fsPts.get(e.pointerId);if(!pt)return;pt.x=e.clientX;pt.y=e.clientY;
  if(fsPinch&&fsPts.size>=2){const [a,b]=[...fsPts.values()],f=(Math.hypot(a.x-b.x,a.y-b.y)||1)/fsPinch.d0,m=fsPinch.mid,t=fsPinch.total;
-  let lo=Math.round(m-(m-fsPinch.lo)/f),hi=Math.round(m+(fsPinch.hi-m)/f);lo=Math.max(1,lo);hi=Math.min(t,hi);if(hi-lo<2){hi=Math.min(t,lo+2);lo=Math.max(1,hi-2)}
-  $('low').value=lo;$('high').value=hi;if(!fsRaf)fsRaf=requestAnimationFrame(()=>{fsRaf=0;render()});return}
+  let lo=Math.round(m-(m-fsPinch.lo)/f),hi=Math.round(m+(fsPinch.hi-m)/f);
+  /* JEG-2227: a search also lists players without a value, after its last rank and often under the fingers. What a pinch out cannot
+     add at one end of the hits, it adds at the other, so it always gets back to every hit. */
+  if(sought){lo-=Math.max(0,hi-t);hi+=Math.max(0,1-lo)}
+  lo=Math.max(1,lo);hi=Math.min(t,hi);if(hi-lo<2){hi=Math.min(t,lo+2);lo=Math.max(1,hi-2)}
+  setRanks(lo,hi);if(!fsRaf)fsRaf=requestAnimationFrame(()=>{fsRaf=0;render()});return}
  if(fsDrag){fsDrag.cx=e.clientX;fsDrag.cy=e.clientY;if(Math.abs(e.clientX-fsDrag.x)+Math.abs(e.clientY-fsDrag.y)>10)fsDrag.moved=true;drawCursor();return}
  if(fsTool==='inspect'&&fsPts.size===1)fsSelect(idxAt(e.clientX,e.clientY))}
 function fsUp(e,cancel){fsPts.delete(e.pointerId);if(fsPinch){if(fsPts.size<2)fsPinch=null;if(fsPts.size===0)fsDrag=null;return}
- if(fsDrag){const d=fsDrag;fsDrag=null;if(!cancel&&d.moved&&shown.length>1){const a=shown[idxAt(d.x,d.y)],z=shown[idxAt(e.clientX,e.clientY)];$('low').value=Math.min(a.rank,z.rank);$('high').value=Math.max(a.rank,z.rank);render()}else if(!cancel&&!d.moved)fsSelect(idxAt(e.clientX,e.clientY));else drawCursor()}}
+ if(fsDrag){const d=fsDrag;fsDrag=null;if(!cancel&&d.moved&&shown.length>1){const a=shown[idxAt(d.x,d.y)],z=shown[idxAt(e.clientX,e.clientY)];setRanks(a.rank,z.rank);render()}else if(!cancel&&!d.moved)fsSelect(idxAt(e.clientX,e.clientY));else drawCursor()}}
 function fsInert(on){document.querySelectorAll('body > :not(#vfs):not(script):not(style)').forEach(el=>{if(on)el.setAttribute('inert','');else el.removeAttribute('inert')})}
 function fsLock(){fsY=window.scrollY;const b=document.body.style;fsSaved={position:b.position,top:b.top,left:b.left,right:b.right,width:b.width};
  b.position='fixed';b.top=-fsY+'px';b.left='0';b.right='0';b.width='100%';document.documentElement.classList.add('vfs-lock')}
@@ -276,27 +300,43 @@ document.querySelectorAll('.rank-nudge [data-t]').forEach(b=>{let tm=null,iv=nul
 /* controls */
 ['search','position','rank','ddf'/*<private>*/,'cbs','fantasycalc'/*</private>*/].forEach(id=>$(id).addEventListener('input',()=>{hideCard(true);render()}));
 document.addEventListener('change',e=>{if(e.target&&e.target.id&&e.target.id.startsWith('src-')){hideCard(true);render()}});
-document.querySelectorAll('.segmented [data-count]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.segmented [data-count]').forEach(o=>o.setAttribute('aria-checked',String(o===b)));$('player-count').value=b.dataset.count;$('low').value=1;$('high').value=countHigh();hideCard(true);render()});
+document.querySelectorAll('.segmented [data-count]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.segmented [data-count]').forEach(o=>o.setAttribute('aria-checked',String(o===b)));$('player-count').value=b.dataset.count;ranks=own=[1,countHigh()];hideCard(true);render()});
 $('head').addEventListener('click',e=>{const b=e.target.closest('.sort');if(b){sortKey=b.dataset.key;renderTable();const nb=$('head').querySelector('[data-key="'+sortKey+'"]');if(nb)nb.focus()}});
 let rw=0;addEventListener('resize',()=>{const w=chart.parentElement.clientWidth;if((w<600)!==(rw<600)){rw=w;render()}});
-function syncRankMax(total){if(!total)return;const m=total;['low','high','low-number','high-number'].forEach(id=>{$(id).max=m});if(+$('high').value>m)$('high').value=m;if(+$('low').value>m)$('low').value=m;$('low-number').value=$('low').value;$('high-number').value=$('high').value}
+/* JEG-2215: `ranks` is the range the reader chose. The inputs show it cut to the players that a filter leaves, so the range is
+   back when the filter is cleared.
+   JEG-2227: a text search has a range of its own, from its best hit to the count that is switched on, and starts again when the
+   text changes. The reader's own range waits in `own` until the search is cleared; the count buttons and Reset set both.
+   The end of a short list is not a number of its own: a range that already
+   reaches it stays as it was, a shorter one goes to the count that is switched on. */
+const lastRank=v=>{const end=+$('high').max;return v<end?v:ranks[1]>=end?ranks[1]:Math.max(end,countHigh())};
+function setRanks(a,b){ranks=[Math.min(a,b),lastRank(Math.max(a,b))]}
+function syncRanks(total){const q=$('search').value.trim().toLowerCase();
+ if(q!==sought){if(!sought)own=ranks;ranks=q?[1,countHigh()]:own;sought=q}
+ const m=total||+$('high').max,[lo,hi]=ranks.map(v=>Math.min(v,m));
+ [['low',lo],['low-number',lo],['high',hi],['high-number',hi]].forEach(([id,v])=>{$(id).max=m;$(id).value=v});return [lo,hi]}
 function countHigh(){const c=$('player-count').value;return c==='All'?1e6:+c}
-['low','high','low-number','high-number'].forEach(id=>$(id).oninput=()=>{const first=id.startsWith('low');const v=Math.max(1,Math.min(+$(id).max||1,+$(id).value||1));$(first?'low':'high').value=v;if(+$('low').value>+$('high').value)$(first?'high':'low').value=v;hideCard(true);render()});
+['low','high','low-number','high-number'].forEach(id=>$(id).oninput=()=>{const first=id.startsWith('low');const v=Math.max(1,Math.min(+$(id).max||1,+$(id).value||1));ranks=first?[v,Math.max(v,ranks[1])]:[Math.min(v,ranks[0]),lastRank(v)];hideCard(true);render()});
 ['value-high','value-low','max-value','min-value'].forEach(id=>$(id).oninput=()=>{const upper=id==='value-high'||id==='max-value';$(upper?'max-value':'min-value').value=(+$(id).value).toFixed(1);$(upper?'value-high':'value-low').value=$(id).value;hideCard(true);render()});
-function resetZoom(){$('low').value=1;$('high').value=countHigh();$('min-value').value='0.0';$('max-value').value='100.0';$('value-low').value=0;$('value-high').value=100}
+function resetZoom(){ranks=own=[1,countHigh()];$('min-value').value='0.0';$('max-value').value='100.0';$('value-low').value=0;$('value-high').value=100}
 $('reset').onclick=()=>{resetZoom();hl=null;hideCard(true);render()};
 /* value above waivers */
 function syncVaw(){const on=$('vaw-on').checked,sel=$('rank');let opt=sel.querySelector('option[value=vaw]');
  if(on&&!opt){opt=document.createElement('option');opt.value='vaw';opt.textContent='Value above waivers';sel.appendChild(opt)}
  if(!on&&opt){if(sel.value==='vaw')sel.value='ddf';opt.remove()}
  const ch=$('vaw-chart');ch.disabled=!on;if(!on)ch.checked=false;$('vaw-legend').hidden=!(on&&ch.checked);
- $('vaw-note').textContent=on?'Shown as a column, in the player card and in Rank by. The average of the four trade charts’ values above waivers at your league settings, as DDF Value by default averages their adjusted values. Your overrides change DDF Value, not this.':'Off. Turn it on to add a Value above waivers column and a Rank by option.';
+ $('vaw-note').textContent=on?'Shown as a column, in the player card and in Rank by. The average of the four trade charts’ values above waivers at your league settings, as DDF Value by default averages their adjusted values. It follows DDF Value’s basis: in a week when DDF Value averages the projection-based values, so does this. Your overrides change DDF Value, not this.':'Off. Turn it on to add a Value above waivers column and a Rank by option.';
  hideCard(true);render()}
 $('vaw-on').addEventListener('change',syncVaw);$('vaw-chart').addEventListener('change',syncVaw);
 /* Esc closes an open (i) first, leaving Customize open */
 window.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const i=document.querySelector('.values-more .vinfo[open]');if(!i)return;e.stopPropagation();i.open=false;i.querySelector('summary').focus()},true);
 /* risers and fallers */
-function li(p){const up=p.chg>=0;return `<li><span class="vr-name">${p.n}<small>${p.pos}</small></span><span class="vr-was" title="DDF Value last week and now">${p.was.toFixed(1)} → ${p.now.toFixed(1)}</span><span class="vr-delta ${up?'up':'down'}"><span class="vr-arr" aria-hidden="true">${up?'▲':'▼'}</span> ${up?'+':'−'}<span data-countup="${Math.abs(p.chg).toFixed(1)}" data-decimals="1">${Math.abs(p.chg).toFixed(1)}</span><span class="sr" style="position:absolute;left:-9999px">${up?' up':' down'}</span></span><button type="button" data-n="${p.n}" aria-label="Inspect ${p.n} on the chart">Inspect</button></li>`}
+function li(p){const up=p.chg>=0;return `<li><span class="vr-name">${p.n}<small>${p.pos}</small></span><span class="vr-was" title="DDF Value last week and now">${p.was.toFixed(1)} → ${p.now.toFixed(1)}${ddUnit(p.now)}</span><span class="vr-delta ${up?'up':'down'}"><span class="vr-arr" aria-hidden="true">${up?'▲':'▼'}</span> ${up?'+':'−'}<span data-countup="${Math.abs(p.chg).toFixed(1)}" data-decimals="1">${Math.abs(p.chg).toFixed(1)}</span>${ddUnit(p.chg)}<span class="sr" style="position:absolute;left:-9999px">${up?' up':' down'}</span></span><button type="button" data-n="${p.n}" aria-label="Inspect ${p.n} on the chart">Inspect</button></li>`}
+/* JEG-1814: a player who is not on an active roster (injured reserve, practice squad, free agent) gets that status named
+   on his Find a player card, so a 0.0 reads as his status and not as a missing number. Labels come from the baked rows.
+   A status the pipeline inferred (no depth-chart slot read as practice squad) is a guess, so it is never named. The
+   public tables carry the same answer (answer_tables.cjs offRosterStatus; the parity test is in test_muse_audit_fixes.py). */
+function rosterNote(row){return row&&row.roster_status&&row.roster_status!=='active_roster'&&!row.roster_status_inferred&&row.roster_status_label?String(row.roster_status_label):null}
 /* Risers and fallers: the engine prices last week's saved inputs at your current settings (getPriorWeek('ddf_value'));
    the change is this week's pipeline DDF Value minus that, per player (v2/movers.js rule: same series, |change| >= 0.05). */
 function renderRisers(){const movers=D.filter(p=>num(p.chg)&&Math.abs(p.chg)>=0.05),up=movers.filter(p=>p.chg>0).sort((a,b)=>b.chg-a.chg),down=movers.filter(p=>p.chg<0).sort((a,b)=>a.chg-b.chg);
@@ -305,6 +345,8 @@ function renderRisers(){const movers=D.filter(p=>num(p.chg)&&Math.abs(p.chg)>=0.
  $('risers').innerHTML=up.length?up.slice(0,5).map(li).join(''):none(why);$('fallers').innerHTML=down.length?down.slice(0,5).map(li).join(''):none(why)}
 document.querySelector('.values-risers').addEventListener('click',e=>{const b=e.target.closest('button[data-n]');if(!b)return;
  hl=b.dataset.n;$('search').value='';$('position').value='All positions';resetZoom();hideCard(true);render();
+ /* JEG-1807: a player outside the ranks on show widens the chart to All, so Inspect lands on him */
+ if(shown.findIndex(o=>o.p.n===hl)<0){const all=document.querySelector('.segmented [data-count="All"]');if(all)all.click()}
  const i=shown.findIndex(o=>o.p.n===hl),el=hitEl(i);chart.scrollIntoView({block:'center',behavior:'smooth'});
  setTimeout(()=>{const j=shown.findIndex(o=>o.p.n===hl);if(j>=0){pinned=null;showCard(j,hitEl(j),true);focusIdx=j}},450)});
 document.addEventListener('click',e=>{const b=e.target.closest('.vp-act');if(!b)return;const g=window.DDFValues&&window.DDFValues.go;if(g)g(b.dataset.act==='bs'?'buy-sell':'overrides',{player:b.dataset.n})});
@@ -312,26 +354,34 @@ document.addEventListener('click',e=>{const b=e.target.closest('.vp-act');if(!b)
 $('copy-prompt').addEventListener('click',function(){var phone=window.matchMedia('(pointer: coarse)').matches||window.matchMedia('(max-width: 768px)').matches;var src=document.getElementById(phone?'prompt-text-short':'prompt-text').textContent;window.DDF.copyText(src,document.getElementById('copy-status'),'Prompt copied.')});
 syncVaw();
 
-window.DDFValues={D,render,fs:{open:fsOpenNow,close:fsClose,isOpen:()=>fsOpen},applyOverrides,hideCard:()=>hideCard(true),setYours:set=>{yours=new Set([...set].map(String));D.forEach(p=>p.star=yours.has(p.key));render()}};
+window.DDFValues={D,unpriced:()=>U,render,fs:{open:fsOpenNow,close:fsClose,isOpen:()=>fsOpen},applyOverrides,hideCard:()=>hideCard(true),setYours:set=>{yours=new Set([...set].map(String));D.forEach(p=>p.star=yours.has(p.key));$('star-legend').hidden=!D.some(p=>p.star);render()}};
 /* R7-CX-03: Sources & methodology names the reader's value basis (Values > Overrides) when it is not the default; read
    the way the Overrides tab reads it (engine basisInfo). No computation. */
 /*<private>*/function basisNoteText(){const b=E()&&E().basisInfo?E().basisInfo():null;
- if(!b||b.isDefault)return'';
- if(b.fellBackToDefault)return' None of the sources in your current basis is available this week, so the DDF Value shown uses the default.';
+ /* JEG-2063 / JEG-2102: the captions say "by default ... the four charts"; while our method is on projections, that
+    needs its exception first (engine meta().ddfText.exception, '' on the charts basis) */
+ const m=E()&&E().meta?E().meta():null,now=m&&m.ddfText&&m.ddfText.exception?' '+m.ddfText.exception:'';
+ if(!b||b.isDefault)return now;
+ if(b.fellBackToDefault)return now+' None of the sources in your current basis is available this week, so the DDF Value shown uses the default.';
  const names={cbs:'CBS Sports',usatoday:'USA Today',fantasypros:'FantasyPros',fantasycalc:'FantasyCalc'};(b.sourceStates||[]).forEach(s=>{if(!names[s.key])names[s.key]=s.label});const nm=k=>names[k]||k;
- if(b.mode==='single')return' Your current basis is '+nm(b.source)+' only, so the DDF Value shown is '+nm(b.source)+'’s adjusted value at your league settings.';
+ if(b.mode==='single')return now+' Your current basis is '+nm(b.source)+' only, so the DDF Value shown is '+nm(b.source)+'’s adjusted value at your league settings.';
  const pc=b.percents||{},keys=Object.keys(pc).filter(k=>pc[k]>0).sort((x,y)=>pc[y]-pc[x]);
- return' Your current basis is a blend ('+keys.map(k=>pc[k]+'% '+nm(k)).join(' + ')+'), so the DDF Value shown is that weighted average of their adjusted values at your league settings.'}/*</private>*//*<public>function basisNoteText(){return''}</public>*/
+ return now+' Your current basis is a blend ('+keys.map(k=>pc[k]+'% '+nm(k)).join(' + ')+'), so the DDF Value shown is that weighted average of their adjusted values at your league settings.'}/*</private>*//*<public>function basisNoteText(){return''}</public>*/
 function syncBasisNote(){const t=basisNoteText();document.querySelectorAll('.basis-now').forEach(el=>{el.textContent=t})}
 /* start: wait for the engine, then render; re-read after every rebuild (settings, basis, overrides) */
 const V0=window.DDFValues;
-V0.ready=(E()?E().ready:Promise.reject(new Error('no engine'))).then(()=>{
+/*<public>if(E())E().leagueReady.then(syncChips,()=>{});   // the league's own settings, not the built-in ones, while its values load
+</public>*/V0.ready=(E()?E().ready:Promise.reject(new Error('no engine'))).then(begin);
+let begun=false;
+function begin(){begun=true;
  const lg=E().league();if(lg&&lg.mine){const t=lg.teams.find(t=>t.id===lg.mine);if(t)yours=new Set(t.keys)}
  load();syncChips();resetZoom();render();renderRisers();syncBasisNote();document.body.classList.add('values-live');
  E().on(()=>{load();syncChips();render();renderRisers();syncBasisNote();document.dispatchEvent(new CustomEvent('ddf:values-change'))});
  const pw=()=>{priorState='loading';E().priorWeek().then(r=>{prior=r;priorState='ok'},()=>{prior=null;priorState='failed'}).then(()=>{load();renderRisers();render()})};
  pw();E().on(()=>{clearTimeout(V0._pw);V0._pw=setTimeout(pw,250)});
  return V0;
-});
+}
+/* JEG-2205: as DDF.engine.arrived. An engine that comes after the error was shown still starts the page, and the error goes. */
+V0.arrived=new Promise(done=>{V0.ready.then(done,()=>{if(E()&&!begun)E().arrived.then(()=>{const v=begin();$('values-error').hidden=true;done(v)}).catch(e=>console.error(e))})});
 V0.ready.catch(()=>{$('chart-summary').textContent='';$('values-error').hidden=false;$('count').textContent=''});
 })();

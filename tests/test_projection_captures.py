@@ -144,21 +144,21 @@ class WriteRuleTests(unittest.TestCase):
 
     def test_stored_horizon_is_not_rewritten_and_short_capture_is_flagged(self):
         sb = FakeSb(stored={("espn", 7, "midweek", "week")})
-        out = pc.save_capture_or_flag(sb, self.rows(3500), "espn", 2026, 7, "midweek", ("week",))
+        out = pc.save_capture_or_flag(sb, self.rows(16500), "espn", 2026, 7, "midweek", ("week",))
         self.assertIn("already stored", out[0])
         self.assertEqual(sb.posts, [])
         sb = FakeSb()
         out = pc.save_capture_or_flag(sb, self.rows(10), "espn", 2026, 7, "midweek", ("week",))
         self.assertTrue(out[0].startswith("::error"))
         self.assertEqual(sb.posts, [])
-        out = pc.save_capture_or_flag(sb, self.rows(3500), "espn", 2026, 7, "midweek", ("week",))
-        self.assertIn("3500 rows written", out[0])
+        out = pc.save_capture_or_flag(sb, self.rows(16500), "espn", 2026, 7, "midweek", ("week",))
+        self.assertIn("16500 rows written", out[0])
 
     def test_a_fault_is_returned_not_raised(self):
         class Boom(FakeSb):
             def post(self, *a, **k):
                 raise RuntimeError("HTTP 500")
-        out = pc.save_capture_or_flag(Boom(), self.rows(3500), "espn", 2026, 7, "midweek", ("week",))
+        out = pc.save_capture_or_flag(Boom(), self.rows(16500), "espn", 2026, 7, "midweek", ("week",))
         self.assertTrue(out[0].startswith("::error") and "HTTP 500" in out[0])
 
 
@@ -208,7 +208,7 @@ class CompletenessTests(unittest.TestCase):
         for wk, ph in cells:
             for s_, hs in pc.REQUIRED_HORIZONS.items():
                 for h in hs:
-                    out[s_][(wk, ph, h)] = pc.MIN_ROWS[(s_, h)]
+                    out[s_][(wk, ph, h)] = pc.min_rows(s_, h, wk)
         return out
 
     def test_cells_midweek_then_sunday_with_grace(self):
@@ -266,15 +266,129 @@ class CompletenessTests(unittest.TestCase):
                 ph = re.search(r"capture_phase=eq\.(\w+)", params).group(1)
                 hz = re.search(r"horizon=eq\.(\w+)", params).group(1)
                 off = int(re.search(r"offset=(\d+)", params).group(1))
-                have = {("espn", 7, "midweek", "week"): 5000,
+                have = {("espn", 7, "midweek", "week"): 21312,
                         ("cbs", 7, "midweek", "week"): 100}.get((src, wk, ph, hz), 0)
                 return [{"id": 1}] if off < have else []
         c = pc.fetch_capture_counts(Probe(), 2026, [(7, "midweek"), (7, "sunday")])
-        self.assertEqual(c["espn"][(7, "midweek", "week")], pc.MIN_ROWS[("espn", "week")])
+        self.assertEqual(c["espn"][(7, "midweek", "week")], 16500)
         self.assertEqual(c["cbs"][(7, "midweek", "week")], 1)
         self.assertNotIn((7, "midweek", "ros"), c["cbs"])
         self.assertNotIn((7, "sunday", "week"), c["espn"])
         self.assertEqual(c["razzball"], {})
+
+    def test_cell_probe_follows_the_unique_key_index(self):
+        """JEG-2085: equality columns plus order must be the unique key, in key order."""
+        params = dict(kv.split("=", 1) for kv in
+                      pc._cell_params("espn", 2026, 16, "sunday", "week", 0).lstrip("?").split("&"))
+        key = pc.CONFLICT.split(",")
+        order = params["order"].split(",")
+        self.assertEqual([k for k in key if params.get(k, "").startswith("eq.")] + order, key)
+
+
+class NewYorkCalendarTests(unittest.TestCase):
+    """JEG-2045: capture week, phase and due cells follow the New York calendar.
+    Each capture_slot case is also run through the old UTC rule, which must answer
+    differently. The required_cells cases pin behaviour only: at the current due
+    offsets the UTC date never changed required_cells' answer (review, 2026-12-22)."""
+
+    @staticmethod
+    def utc_rule(now):
+        return pc.content_week(now.date()), ("sunday" if now.weekday() == 6 else "midweek")
+
+    def check(self, iso, slot):
+        now = datetime.fromisoformat(iso).astimezone(timezone.utc)
+        self.assertEqual(pc.capture_slot(now), slot, iso)
+        self.assertNotEqual(self.utc_rule(now), slot, f"{iso}: the UTC rule should disagree")
+
+    def test_monday_22_ny_is_the_week_that_is_ending(self):
+        # Monday 2026-12-21 22:00 EST = Tuesday 03:00 UTC: still content week 15.
+        self.check("2026-12-21T22:00:00-05:00", (15, "midweek"))
+
+    def test_the_rows_jeg2045_found(self):
+        self.check("2026-12-22T03:26:28+00:00", (15, "midweek"))  # cbs/razzball, stored as week 16
+        self.check("2026-12-15T01:14:09+00:00", (14, "midweek"))  # cbs, stored as week 15
+        self.check("2026-10-27T03:32:52+00:00", (7, "midweek"))   # Monday 23:32 EDT, stored as week 8
+
+    def test_saturday_night_is_midweek_and_sunday_evening_is_sunday(self):
+        self.check("2026-11-07T22:26:05-05:00", (9, "midweek"))   # Sunday 03:26 UTC
+        self.check("2026-12-20T21:00:00-05:00", (15, "sunday"))   # Monday 02:00 UTC
+
+    def test_the_week_flips_at_midnight_new_york(self):
+        self.assertEqual(pc.capture_slot(utc("2026-12-22T04:59")), (15, "midweek"))
+        self.assertEqual(pc.capture_slot(utc("2026-12-22T05:00")), (16, "midweek"))
+        self.assertEqual(pc.capture_slot(utc("2026-10-27T03:59")), (7, "midweek"))  # EDT
+        self.assertEqual(pc.capture_slot(utc("2026-10-27T04:00")), (8, "midweek"))
+
+    def test_required_cells_on_monday_night_new_york(self):
+        now = datetime.fromisoformat("2026-12-21T22:00:00-05:00")
+        cells = pc.required_cells(now, sunday_due=pc.SUNDAY_DUE_PRE_KICKOFF)
+        self.assertEqual(cells[-2:], [(15, "midweek"), (15, "sunday")])
+        self.assertFalse([c for c in cells if c[0] >= 16], cells)
+        self.assertEqual(pc.required_cells(now), cells)
+
+    def test_due_times_stay_on_the_utc_schedule(self):
+        # JEG-1377 windows are UTC clock times on the week's dates, unchanged by the NY week.
+        self.assertNotIn((16, "midweek"), pc.required_cells(utc("2026-12-23T11:59")))
+        self.assertIn((16, "midweek"), pc.required_cells(utc("2026-12-23T12:00")))
+        due = pc.SUNDAY_DUE_PRE_KICKOFF
+        self.assertNotIn((16, "sunday"), pc.required_cells(utc("2026-12-27T15:59"), sunday_due=due))
+        self.assertIn((16, "sunday"), pc.required_cells(utc("2026-12-27T16:00"), sunday_due=due))
+
+
+class RedateInventoryTests(unittest.TestCase):
+    """JEG-2045: the one-off rewrite's inventory follows the New York rule, never
+    drops a row over a later or misdated occupant, and its SQL is guarded."""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("jeg2045", ROOT / "tools" / "jeg2045_redate_captures.py")
+        cls.rd = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.rd)
+        cls.inv = cls.rd.load()
+
+    def mutated(self, batch_prefix, **change):
+        inv = json.loads(json.dumps(self.inv))
+        e = next(e for e in inv["entries"] if e["batch_id"].startswith(batch_prefix))
+        e.update(change)
+        return inv
+
+    def test_inventory_is_valid(self):
+        self.assertEqual(self.rd.validate(self.inv), [])
+
+    def test_wrong_week_fails(self):
+        self.assertTrue(self.rd.validate(self.mutated("43d7dfc0", correct_week=16)))
+
+    def test_drop_over_a_later_occupant_fails(self):
+        # Monday 23:30 EST: still week 13, but after the dropped batch's 03:26 UTC
+        occ = {"batch_id": "62fc1f0e-8679-49eb-b9d5-5bd67b4b0bbd", "capture_at": "2026-12-08T04:30:00+00:00"}
+        self.assertTrue(self.rd.validate(self.mutated("ffd36c45", occupant=occ)))
+
+    def test_two_moves_into_one_slot_fail(self):
+        self.assertTrue(self.rd.validate(self.mutated("4543bdab", correct_week=15,
+                                                      capture_at="2026-12-22T03:00:00+00:00")))
+
+    def test_every_slot_stage_two_empties_is_an_excepted_gap(self):
+        # Jeremy 2026-12-22, "A": the gaps stage 2 leaves are dated exceptions, and only those.
+        season = self.inv["season"]
+        emptied = {(s, w) for s, w, why in self.rd.freed_slots(self.inv, "2") if "EMPTY" in why}
+        self.assertEqual(emptied, {("cbs", 12), ("razzball", 8), ("razzball", 10)})
+        ours = {g for g in pc.EXCEPTED_GAPS if g[0] == season and g[3] == "midweek"}
+        want = {(season, s, h, "midweek", w) for s, w in emptied for h in pc.REQUIRED_HORIZONS[s]}
+        self.assertEqual(ours, want)
+
+    def test_stage_one_frees_only_the_current_week(self):
+        self.assertEqual([w for _, w, why in self.rd.freed_slots(self.inv, "1") if "EMPTY" in why], [])
+
+    def test_sql_is_one_guarded_block_drops_before_moves(self):
+        sql = self.rd.write_sql(self.inv, "1")
+        self.assertEqual(sql.count("do $jeg2045$"), 1)
+        self.assertLess(sql.index("disable trigger"), sql.index("insert into"))
+        self.assertGreater(sql.rindex("enable trigger"), sql.rindex("update "))
+        self.assertLess(sql.rindex("delete from"), sql.index("update "))
+        self.assertIn("refusing to overwrite", sql)
+        self.assertIn("horizon = 'week' and batch_id = '62fc1f0e-8679-49eb-b9d5-5bd67b4b0bbd'", sql)
+        self.assertNotIn("truncate", sql.lower())
 
 
 class BackfillTests(unittest.TestCase):
@@ -556,7 +670,7 @@ class SaverHookTests(unittest.TestCase):
                 snap_path.write_text(json.dumps(snap))
                 if weekly is not None:
                     (Path(t) / "weekly_snapshot.json").write_text(json.dumps(weekly))
-                sc.save_captures(snap_path, "2026-10-27")
+                sc.save_captures(snap_path, "2026-10-27", sunday_copy=True)  # any day this test runs
         finally:
             sc._sb, sc.fetch_players = saved[0], saved[1]
             pc.MIN_ROWS.clear(); pc.MIN_ROWS.update(saved[2])
@@ -592,8 +706,8 @@ class SundayCaptureOnlyTests(unittest.TestCase):
                  sc.save_captures, sr.save_captures)
         sc.upsert_rows = sr.upsert_rows = sc.delete_rows = boom
         sr.build_razzball_rows = lambda path: ([{"player_key": 1}], [], "2026-11-01")
-        sc.save_captures = lambda path, vintage: calls.append(("cbs", vintage))
-        sr.save_captures = lambda clean, vintage: calls.append(("razzball", vintage))
+        sc.save_captures = lambda path, vintage, *, sunday_copy: calls.append(("cbs", vintage, sunday_copy))
+        sr.save_captures = lambda clean, vintage, *, sunday_copy: calls.append(("razzball", vintage, sunday_copy))
         try:
             with tempfile.TemporaryDirectory() as t:
                 cbs, rz = Path(t) / "cbs", Path(t) / "rz"
@@ -605,7 +719,7 @@ class SundayCaptureOnlyTests(unittest.TestCase):
             (sc.upsert_rows, sr.upsert_rows, sc.delete_rows, sr.build_razzball_rows,
              sc.save_captures, sr.save_captures) = saved
         self.assertEqual(rc, 0)
-        self.assertEqual(calls, [("cbs", "2026-11-01"), ("razzball", "2026-11-01")])
+        self.assertEqual(calls, [("cbs", "2026-11-01", True), ("razzball", "2026-11-01", True)])
 
     def test_workflow_runs_the_capture_only_script_and_no_saver(self):
         wf = (ROOT / ".github/workflows/projection-capture-sunday.yml").read_text()

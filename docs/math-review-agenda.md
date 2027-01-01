@@ -73,13 +73,20 @@ Each item is closed (answered by a decision and live code) or carried (still wai
 | MR-18 other SG items | Closed | SG-1/2/3/10 went with the two-tier legs; SG-6 is VP-5.6; SG-7/8 are VP-3 to VP-5; SG-9 is VP-2.2 and VP-2.4; SG-11 is OC-8. |
 | MR-19 (VP slices imply 39% to 49% bench) | Closed, moot | The slices are replaced by expected starts. |
 | GAP-ADJ-CLIP-ZERO | Closed | Retired with the live cells (VP-10) and the fit (PR 532). |
-| MR-13, MR-14 (deploy gate after review; consumers comparing across views) | Carried | Pin the VP invariants once the review settles them. Owner JEG-450. |
-| MR-20 (per-game basis differs across projection sources) | Carried | JEG-535 (wave 4). |
-| MR-21 (option value) | Carried | JEG-530 (parked, BE: Later). The waiver-upside bar (JEG-529) is built display-only in `pipelines/stash_signals.py`. |
-| MR-22 (bench value through the season) | Carried | JEG-528 (parked, BE: Later). |
+| MR-13, MR-14 (deploy gate after review; consumers comparing across views) | Closed 2026-10-16 | Checked on JEG-450: the gate pins the value invariants, and the consumers compare like units. |
+| MR-20 (per-game basis differs across projection sources) | Razzball only since 2026-12-24 | JEG-535 (wave 4), then JEG-702 and JEG-2192: see the note in MR-20. |
+| MR-21 (option value) | Decided 2026-10-12 | Jeremy, JEG-613: option value stays out of DDF Value (confirmed 2026-10-22). Its own series shipped beside DDF Value (JEG-530, PR 604). The waiver-upside bar (JEG-529) is display only, in `pipelines/stash_signals.py`. |
+| MR-22 (bench value through the season) | Decided 2026-10-12 | Jeremy, JEG-613: timing value stays out of DDF Value. Its own series shipped beside DDF Value (JEG-528, PR 604). |
 | MR-23 (matchups and weekly variance) | Decided 2026-10-16 | Lineup hint only, values untouched (option a, confirmed by Jeremy 2026-10-16). JEG-534. |
 | MR-26 (handcuff contingency) | Parked 2026-10-16 | Jeremy, 2026-10-16: "Leave out for now, we can come back to this post launch". PR 578 is draft; JEG-526 and JEG-529 are Backlog, label Parked. Earlier state: JEG-526: option (b) built as a Python reference (`pipelines/stash_signals.py`, 2026-10-12, recommended default, awaiting Jeremy's review under JEG-450); drawer display is the open front-end half. |
-| MR-24, MR-25, MR-27 (more seasons, RB health, why analysts bench players) | Carried | JEG-450; no separate ticket. |
+| MR-24, MR-25 (more seasons, RB health) | Closed 2026-10-09 | In the lineup parameters: 2015-2025 pooled, half-life of five seasons (JEG-533; checked on JEG-450). |
+| MR-27 (why analysts bench players) | Carried | No separate ticket. |
+| MR-28 (trade targets Buy list) | Carried | The Buy list shipped (JEG-833). Open: its 2-point margin, whether Sell uses the same rank gap, and the QB gaps. |
+| MR-29 (top player pinned to 70) | Closed, moot | The pie is $200 per team (Jeremy, JEG-1745), so 70 is no longer a target. |
+| MR-30 (cap the Indexed pie) | Decided 2026-10-22 | Jeremy, JEG-613: "Keep VP-2.4 fill-in." No cap. |
+| MR-31 (0.15 fallback bench share) | Carried | Still in the code as a fallback the live page does not use (JEG-803). |
+| MR-32 (equal or data-driven weights) | Carried | Equal weights stay for now (JEG-969, 2026-10-23). A retest waits for more weeks of saved projections (JEG-944). |
+| MR-34 (values below the waiver line) | Carried | GAP-BASIS-FC-TAIL-TIERS in `docs/risk-register.md`. |
 | VA-1 to VA-7, "Option A" and `viewInvariants` | Carried | JEG-450. VA-7 **decided 2026-10-15 (Jeremy): retired** (see "Math review answers 2026-10-15"). Check VA-4, VA-5 and VA-6 against the fit retirement before reviewing; parts of them describe the retired fit. |
 
 ## How the review runs
@@ -91,7 +98,7 @@ Each item is closed (answered by a decision and live code) or carried (still wai
    from that build.
 2. **Look at the numbers in the math inspector.** Use
    `modules/math-inspector.html` (live:
-   https://jb-barrel-droid.github.io/fantasy-tools/modules/math-inspector.html,
+   https://ddf.galleryparkholdings.com/modules/math-inspector.html,
    or `dist/modules/math-inspector.html` after `make sync`). It shows each
    source's inputs, its translation (rostered counts, waiver line, implied
    weights), the Indexed pie next to the anchor's, the VORP vs waivers and
@@ -1241,6 +1248,15 @@ as-is. Keep `games_remaining` as team games for backward compatibility and
 add `espn_expected_games` as the new field. Emit `espn_projected_games` (the
 count) from the ESPN pull in `espn_projections.csv`. Implemented: JEG-535.
 
+**Since then (note of 2026-12-27, JEG-1830; the text above is the record of
+2026-10-12).** Jeremy undid the ESPN half on 2026-10-16 (JEG-702, "Undo ESPN
+only"): ESPN is per team game again, now through Week 17 (JEG-2109).
+Razzball's hold read `espn_expected_games` until 2026-12-29 (JEG-2098). On 2026-12-24 Jeremy put
+CBS on the same basis (JEG-2192): its total over all the team's games left. So
+option (b) holds for CBS, and only Razzball is per game played (with the 60%
+hold until 2026-12-30, JEG-2190). Evidence: `docs/research/per-game-basis-by-source.md`. Test:
+`tests/test_jeg1830_source_basis.py`.
+
 **Depends on:** G4 (b) and (c) of JEG-521. Ticket: JEG-535.
 **Sources:** `pipelines/derive_lineup_parameters.py` (`UNAVAILABLE` exclusion),
 `pipelines/bake_players.py` `espn_ppg`, `pipelines/lib/games_remaining.py`.
@@ -1847,7 +1863,7 @@ not from projected PPG (what the engine uses for tiering). This proxy may
 over- or understate rates for specific positions. A future refinement could
 use projection-based rankings.
 
-## MR-34 Sub-waiver tail: engine Adjusted 0 vs reference ~0.006 (JEG-1044, 2026-10-24)
+## MR-34 - Sub-waiver tail: engine Adjusted 0 vs reference ~0.006 (JEG-1044, 2026-10-24)
 
 Found by running `value_check compare --basis '{"mode":"single","source":"fantasycalc"}' --strict` (page vs Python reference, 12 combos, no superflex). For players below the waiver line on a trade chart, the engine's Adjusted value is exactly 0 and the Python reference's is about 0.006 (inside the 0.05 tolerance, so the default compare is green). With one chart as the whole value basis, DDF Value is that Adjusted value and the `v == 0 -> waiver` tier rule (VP-7.3) decides on it: about 20 boundary players per setting land in a different tier and tag (Hold vs Drop) between engine and reference. Values agree; tiers do not.
 

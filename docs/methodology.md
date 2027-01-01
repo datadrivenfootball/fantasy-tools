@@ -30,10 +30,23 @@ Checks that the table is true: at b3fc2612 `pipelines/value_check.py compare --s
 
 Live:
 
+- **ESPN's rest-of-season average ends at Week 17 (JEG-2109, 2026-12-24).** Jeremy, 2026-12-24, on stopping the count of NFL Week 18: "A" = end ESPN's average at Week 17; CBS rest of season and Razzball stay as they are (their published averages still include Week 18). `pull_espn_projections.py` averages the unplayed weeks through `games_remaining.LAST_COUNTED_WEEK` (= the season window's last week in `config/lineup_parameters.json`) and labels them so (`weeks_covered` "16-17"); games remaining, the bake, the ESPN leg and the fidelity pulse all follow that label. Stored weekly rows still run through Week 18. Razzball's hold compared with ESPN per game played through Week 18 until 2026-12-29; it now compares with this published rate (JEG-2098, next entry). The CSV still carries the `hold_*` columns; nothing reads them. **Change since last week:** two weeks whose averages end at different NFL weeks are not compared (`window_changes` in the history index, from the saved labels; no label = Week 18). Every engine gives the reason instead, DDF Value and `I` do not change, and it clears once both weeks end alike. `grid.json` `prior_note` carries the reason to the public site.
+- **A low Razzball number always counts; the 60% hold is off (JEG-2190, 2026-12-30).** Jeremy, 2026-12-30: "B" to changing the cutoff before Thursday's final values; then, 2026-12-31: "A", keep the 60% cutoff for the Week 17 final values and always count Razzball from next season. So the final 2026 values keep the players held when they were locked (`rz_held` in `players.json`, which is not baked again this season). **Before:** a Razzball number under 60% of the mean of ESPN's and CBS's was left out of a player's average (JEG-555), so a player at 59% kept his full value and one at 61% took the whole cut. **Now:** it counts like any other number, however low. **Why this rule:** five fixed rules were scored on the points players scored in 2026 Weeks 5 to 16. On the 381 player-weeks where the rules differ (115 players), counting the number had the smallest squared error of the five, 61.45 against 64.27 for the hold (difference -2.82, 95% interval -4.61 to -1.22), and a 1% change in Razzball's number moves an average by at most 0.6% instead of 13.7%. Partly counting it, flooring it at 60% and scaling it by projected snaps all did worse than counting it; for snaps the gap is within noise. Code: `tools/research/razzball_cutoff_backtest.py`. **How:** `bake_players.RZ_OUTLIER_RATIO` is 0. The Razzball leg and the fidelity pulse read the bake's answer (`bake_players.razzball_hold`), so a `players.json` baked before the change keeps its holds everywhere until the next bake. Set 0.60 and bake to turn the hold back on. **Nobody held is known, not unknown:** the bake writes `rz_held: null` on every row whose Razzball number it judged, and the engines read a list with no reason on it as "nobody held", so a player Razzball does not list still counts 0 (JEG-2081). A bake from before the field, and a saved week without a `held` list, stay unknown and skip him, as before; saved weeks keep the holds they were saved with. **Effect on the 2026-12-30 build** (12 teams): full PPR, CeeDee Lamb 44.7 to 33.1, Carnell Tate 28.2 to 19.3, Mike Evans 15.1 to 9.3, Deebo Samuel 14.1 to 8.7. Those four now stand above the Razzball list's waiver line for receivers and raise it from 5.6 to 6.2 points a game, so 33 other receivers fall 1.0 to 1.5 and 28 backs rise 1.0 to 1.4. Half PPR: 6 players move 1 or more, all of them held before. **The pulse's star check is separate:** a sentinel star under 55% of the others still turns Razzball red for everyone (`SENTINEL_LOW_RATIO`), where the hold used to take only him out. Tests: `tests/test_jeg2190_razzball_always_counts.py`; the hold's own tests still run at its old ratio (`tests/_razzball_hold.py`).
+- **Razzball's hold compares with ESPN's published rate (JEG-2098, 2026-12-29; the hold is off since JEG-2190, entry above).** Jeremy, 2026-12-29, asked which ESPN number decides when a low Razzball projection is hidden: "A: ESPN's published rate". It replaces his 2026-10-16 choice (JEG-702, "hold keeps comparing per game played"). **Rule:** a Razzball number under 60% of the mean of ESPN's `espn_ppg` and CBS's `cbsros_ppg` in any scoring is held (`rz_held`); the 60% and the 3-point floor are unchanged. **Nothing to compare with:** a source with no published rate above 0 for the player is left out of the mean, and with neither source his Razzball number counts. **One reader:** `bake_players.hold_espn_ppg` gives the rate to the bake, the Razzball leg and the fidelity pulse, so all three hold the same players (JEG-611); a `players.json` baked between 2026-12-24 and this change still carries the rate its own bake used (`espn_hold_ppg`), a chart built from it prints that rate (`hold_native`), and that one is read for both until the next bake. **Late in the season** ESPN's rate covers fewer weeks than Razzball's: in Week 17 it is that one game, while Razzball's and CBS's rates still include Week 18. A player ESPN projects only for Week 18 then has no ESPN rate here. Recount for any build: `tools/research/razzball_hold_compare.py`. Tests: `tests/test_jeg2098_hold_published.py`.
+- **The season's final values stop at the first Week 17 kickoff (JEG-2109).** Jeremy, 2026-12-26, "B": "Thursday's kickoff, for everyone. It's one moment for all players, but it ignores any news from Friday on." (Stopping each team at its own kickoff, and following every save until Monday night, were considered.) **The cutoff** is Thursday 2026-12-31 19:15 Central for every source, team and player. The code is `pipelines/lib/final_week.py`. Until then a build uses the newest save, as in any week. From then on ESPN, CBS rest of season and Razzball stay on their last save from before it. "Before" is judged by our save time, never by the date a source prints: CBS overwrites one date all day, and Razzball saves an old date again days later. **Where the kickoff comes from.** The NFL schedule (`nflverse_schedule_snapshots`), read at every import. If the game moves, the cutoff follows the schedule until the old kickoff has passed, then it stays. If the schedule cannot be read or is not whole (16 games, each with a date), the last kickoff read stands; if none was ever read, Thursday 20:15 New York. The schedule is read once a day, about 07:30 Central, so a game postponed later that same day still stops the values at its old kickoff. **What is kept, and where.** The tables overwrite rows in place and cannot give an earlier number back. So from Tuesday 12-29 each build commits the CBS and Razzball snapshots it used in `data/history/final-week/kept.json` (not copied to the site), and the ESPN CSV as always. A build that fails commits nothing. The first build after the cutoff still takes a save from before it that no build had used yet; then the source is `sealed` and nothing more is read or chosen. If that save was written over in the meantime, the last build's copy stays. With no copy from before the cutoff the import stops, and the site keeps the section it has. **players.json is not baked again** after the cutoff unless one of the three inputs differs from it (`projection_identity.py decide`), because a roster, injury or position change reaches a value only through a bake. So its team and roster labels and its player list stop too. The injury labels on the site have their own daily file and go on; they say themselves that they change no value. **What can still move a value after the cutoff:** a hold on a projection that starts or ends, a correction by hand, a merged `bake/**` branch (`bake-players.yml`), and a merged change to the value model or its settings. The Market column follows FantasyCalc, which goes on publishing. A chart that had stopped for the season and comes back stays on the week the site has (`stopped_chart_cap`), or two current charts would move every value from the projections to the charts. FantasyCalc's Week 18 chart moves no DDF Value: the site's week stays 17 (1 source of 4), and the lineup weights' content week stops at 16 (`advance_content_week`). **A source on a red hold at the cutoff** stays out of DDF Value, which averages the others. The calendar never clears a hold. From the cutoff on the publisher is no longer compared, the pulse keeps its last verdict from before, and ages stop at the cutoff (`judged_at`), so a source that was current stays current and one that had gone quiet stays flagged. Only a pull request that adds `verified_copy` {`id`, `by`, `date`, `evidence`} to the source's entry in `config/source_season_end.json` releases it; `python3 pipelines/lib/final_week.py` prints the `id` of the kept numbers. One hold still clears itself: our chart not matching our own rows (`stored_vs_chart`), once the chart equals the kept copy. **Correcting a bad last save by hand:** by pull request, in `kept.json` (the row in the source's `snapshot`: the per-game rates, for CBS also `ros_*` and `gp`, which must agree) or in `data/inputs/espn_projections.csv`. The next build bakes from it. **The label** follows the data: `DDF.weekLabel` says "Final: Week 17" when the data was built after the cutoff. The hourly check starts one build for it. The publish step writes the cutoff in force into `site.js` (`page_text`), so a moved game moves the label too. **For 2027:** set `SEASON` and `CONTENT_WEEK_1_START` in `nfl_week.py` as every season; that ends the freeze, and a kept file of another season is ignored. A test then fails until `FINAL_AT` in `site.js` is moved, and `source_season_end.json` applies only to its own `season`.
+- **DDF Value falls back to the projections under 2 current trade charts (JEG-2063, 2026-12-22).** Jeremy, 2026-12-22: "At the end of the season when trade value charts have stopped publishing from third parties, move to the projection source average based DDF value and note it on the site." On the follow-up multiple-choice question he picked "Under 2 charts". In any setting and week where fewer than `MIN_CURRENT_CHARTS = 2` trade charts are current, the blended `ddf_value` is the projections version (`ddf_value_projections`: ESPN, CBS rest of season and Razzball, the current ones only, priced as that version always is: on the projections' own position split under the live charts split (JEG-1569), or, with no chart in `I`, on the every-source split with the 2-QB rule (JEG-1366), so the fallback's split differs between 0 and 1 current charts); with 2 or more it is the charts version, unchanged. "Current" is the existing rule, nothing new: the chart is in `I` for the displayed week view (a chart on an older week is left out of the view, JEG-1177; JEG-1795) and is not hidden (a red hold, a validation hold or a divergence exclusion; JEG-569 part 2; JEG-1794). With no current projection the charts stay, so the switch never blanks every value. It switches back on its own when 2 charts are current again. This **narrows JEG-1073**: "with no chart in `I` DDF Value is unavailable, never a fallback to projections" now holds only when no projection is current either; with fewer than 2 current charts DDF Value is the projections version. The reader basis (JEG-1044) still wins over it, and the notice is shown on the default basis only, and `ddf_value_charts` / `ddf_value_projections` are unchanged; Indexed rescales to the displayed DDF Value, so on the fallback it follows the projections average. The active family is `ddfBasis` / `ddf_basis` ("charts" | "projections") on the engine result and diagnostics, `getWeekState().ddf_basis`, the engine adapters' `meta().ddfBasis` / `meta().ddfNotice`, and the public `grid.json` `ddf_basis` (default cell). The site says so only while it is on: Values (under the intro and in the Sources & methodology basis captions), Learn's DDF Value glossary term and Full value logic's DDF Value step. The public notice names no source. Code: `value-model.js` `MIN_CURRENT_CHARTS` / `vpDdfBasis`, `value_reference.py` `MIN_CURRENT_CHARTS` / `ddf_basis` / `ddf_family`, `spec_reference/value_pipeline.py` `MIN_CURRENT_CHARTS`; tests `tests/test_jeg2063_ddf_projection_fallback.py`.
+- **Value above waivers follows DDF Value's basis (JEG-1992, 2026-12-22).** Jeremy, 2026-12-22, asked "Should that column [Value above waivers] also switch to the projections?": "Yes, use projections too (Recommended)". The site's Value above waivers column (Values, Learn, the public `vaw`) averages the same family DDF Value does, read from the pipeline's `ddfBasis` (JEG-2063, not re-derived). While 2 or more trade charts are current it is unchanged: the mean of the four charts' value above waivers on the pie (`vorpDisplay`, one factor per source), over the charts that have one. While fewer are current its inputs are every current projection (in the week view, not hidden, in the blend selection) that prices the player's position, and one whose list does not reach him counts 0, the implied 0 a chart already gets (projections are never missing, Jeremy's standing rule; lead, 2026-12-22). **Held is not unlisted.** A projection that has a number for him which we hold back (Razzball's `rz_held`: a rate under 60% of the ESPN/CBS mean, JEG-555, JEG-611, "never filled, never zero") is skipped for that player: out of the sum and the count. The engine is told which: each projection's input carries `held` (`value-model.js` `projectionHolds`, `value_reference.projection_holds`), read from `rz_held` on the same players rows its values come from; ESPN and CBS rest of season have no per-player hold, so theirs is empty. Where the Razzball holds are unknown (a bake with no `rz_held` row; for a saved week see JEG-2100) everyone missing from it is skipped, never 0. A row's implied zeros are listed in `impliedZero`. Since JEG-2081 DDF Value's projections version counts that 0 too, so Value above waivers reads its sources (`ddfByVersion.projections.sources`) directly. The per-source pie factor is unchanged. Under 2 inputs it is null on either basis (on the projections basis: fewer than 2 current projections list him or count 0 for him), so no surface shows one source's column (lead's pick, 2026-12-22, the Market Consensus rule Jeremy set on 2026-12-11; with 2+ current charts no fixture row has fewer than 2, so the charts basis stays byte-unchanged). The private table's tip for a missing value reads "No source prices this player" on the projections basis; the charts-basis wording is unchanged. On the charts basis a chart on a red hold first still counted in Value above waivers; JEG-2079 (next entry) leaves it out. A reader basis (JEG-1044) still does not move it. Why: on week 15 (1 current chart) the column was FantasyCalc's own VORP, a per-position linear transform of its published list (R^2 0.999998), and on a 0-chart week it was null for everyone. The public data check now fails any such column (`public_data_schema.linear_fit_findings`, docs/public-data.md). Code: `answer_tables.cjs` `valueAboveWaivers`, `ddf-engine.js` `record()`, `learn/numbers/numbers.js` (Learn's glossary example), `value_reference.value_above_waivers` (reference); tests `tests/test_jeg1992_vaw_basis.py`.
+- **CBS's rest-of-season total is spread over the team's games (JEG-2192, 2026-12-24).** Jeremy, 2026-12-24: "Spread CBS's total over all the remaining weeks, as we do for ESPN. Adams would drop from 14.4 to about 0.5." Before, the total was divided by the number of games CBS projects for the player (`gp`), so a player CBS expects for 1 of 3 games was priced as if they played every week. Now `cbsros_ppg` = CBS total / the games the team has left. Rules, all in `pipelines/lib/cbsros_games.py`: (1) The count comes from the same CBS capture: the `gp` most of the team's players carry. CBS drops a game team by team within hours of its end, ESPN's window (`games_remaining`) moves on another clock, and dividing by ours would have moved healthy players on most days. On all 78 captures from 2026-09-30 to 2026-12-24 the count equals the schedule for 2,488 of 2,496 team-days; the other 8 were games being played or just over. The team's highest `gp` is not usable: a traded player can keep one game too many (40 team-days). (2) The schedule must allow the count for the capture's week; if not, or with no team, CBS's own number stays and the run warns. (3) A `gp` at or above the count keeps CBS's number digit for digit; a rate is never raised. A bye is not a game; Week 18 is counted. (4) The bake decides and writes `cbsros_games` {projected, team} on the row; the CBS leg reads it, the chart section carries `team_games`, and the fidelity pulse, the source-fidelity page and the saved weeks use the same rule. Stored tables and snapshots keep CBS's raw numbers. (5) Razzball's hold (JEG-555) compares with this rate: on CBS's own per-game number Adams' Razzball stays held and the value is 0.1, not the 0.6 that matches what Jeremy approved. (6) Nothing else discounts a named player's absence: `m_p` in `_expected_start_parts` is one rate per position, for every source alike. Tests: `tests/test_jeg2192_cbs_spread.py`.
+- **Value above waivers leaves out held charts (JEG-2079, 2026-12-22).** Jeremy, 2026-12-22, asked "Should held charts be left out of Value above waivers too?": "Leave them out (Recommended)". In a week with 2 or more current charts, Value above waivers averages only the charts DDF Value's charts version averages (`ddfByVersion.charts.sources`: in the week view, not on a red hold, a validation hold or a divergence exclusion), so the two use the same non-hidden set. The order is the twins' existing chart order, so with nothing held the figure is byte for byte what it was; a held chart's VORP no longer moves it, and a row left with 1 chart is null (the under-2 rule, JEG-1992). The projections basis is unchanged. Code: `answer_tables.cjs` `valueAboveWaivers`, `ddf-engine.js` `record()`, `learn/numbers/numbers.js`, `value_reference.value_above_waivers`; tests `tests/test_jeg1992_vaw_basis.py` (`test_held_chart_left_out`, `test_charts_basis_byte_equal`).
+- **DDF Value's projection average counts an unlisted projection as 0 (JEG-2081, 2026-12-22).** Jeremy, 2026-12-22, asked "Should DDF Value's projection average also count an unlisted projection as 0?": "Count it as 0 (Recommended)". In `ddf_value_projections` (and so in `ddf_value` during a JEG-2063 projections week), a current, not hidden projection that prices the player's position but does not list him counts 0, as a chart does (VP-6.2). "Prices the position" is the charts' test: the source lists at least one player there (`method` is not `no_players`). The row's own value for that source stays null ("doesn't project this player"), Mean points per game is unchanged, the Indexed basis (VP-6.4) and the bench-share readout count the same 0 (they rescale to and split DDF Value), and the charts family and a reader's weighted basis are byte-unchanged. **Held is not unlisted** (JEG-1992's rule, same signal): a projection that has a number for him which we hold back (Razzball's `rz_held`, JEG-555, JEG-611) is skipped, out of the sum and the count. So is one whose holds are unknown (an older bake; for a saved week see JEG-2100, next entry). The version's zeros are the row's `impliedZero`. Value above waivers on the projections basis (JEG-1992) now reads DDF Value's own projections set, which is the same set. Engine, `value_reference.py` and `spec_reference` agree (`tests/test_jeg2081_proj_implied_zero.py`).
+- **The week-over-week change treats an unlisted projection the same way in both weeks (JEG-2100, 2026-12-23).** The prior week's run needs the holds too, or a player Razzball lists in neither week is skipped then and counts 0 now, a fall that is only the rule (Tyler Shough was the #3 faller that way). `build_week_history.py` now saves Razzball's held players on the week's entry (`held`, outside the fingerprint; an open week takes the latest, a frozen week is never edited). A week saved without them cannot say held from unlisted, so a player missing then counts 0 then only if he is unlisted **now** too; missing then and listed or held now, he stays skipped. If this week's own holds are unknown, both weeks skip. This week's DDF Value is unchanged. Known limit: a player held then and unlisted now shows no move while that week's holds are unknown. Code: `value-model.js` `savedProjectionHolds`, `value_reference.saved_projection_holds`, `spec_reference/pipeline_live.py` `saved_holds`; tests `tests/test_jeg2100_prior_week_holds.py`.
+- **A week shown from its saved copy uses that week's own holds (JEG-2105, 2026-12-23).** When a source already serves the next week, the week before is priced on its saved copy: when the reader picks that week, and by default while most sources are still on it. That copy's saved `held` list now goes with it, so an unlisted player counts 0 and a held one is skipped, as when the week was live. Before, the list was dropped and Razzball's unlisted players were skipped (Daniel Jones 43.2 instead of 28.8). A week saved without the list (Week 15 and earlier) still skips everyone missing from it: "Numbers we withheld or failed to read never count as 0" (Jeremy, 2026-12-23). The stand-in in the entry above is only for the week-over-week change. A week every source serves is unchanged. A player held then reads "projects this player, but we hold its number back". Code: `value-model.js` `savedWeekHolds` (used by `curve-widget.js` `resolveWeekView` and `get-values` `pipeline.ts`), `value_reference.saved_week_holds`; `spec_reference` prices no saved view. Tests: `tests/test_jeg2105_picked_week_holds.py`.
+- **A player Razzball drops counts 0 only after 3 days (JEG-2174, 2026-12-24).** Asked how long a missing Razzball number should wait before it counts 0, with "After 3 days: short gaps don't move his value, but a player who is really gone keeps his old number for up to 3 days", Jeremy answered "A- Razzball only". **Rule:** a player missing from Razzball's newest save keeps his last number while that save's date is 0 to 3 days after the last date Razzball listed him (0 = dropped between two saves of one date). From 4 days he is unlisted and counts 0 (JEG-2081, next entry). The days run to Razzball's newest date, not to today, so a late Razzball does not use them up. A listed player always has his current number. ESPN and CBS have no wait, and a whole late source is still dropped, never kept. The JEG-555 hold judges a kept number like any other. **Where:** `import_supabase_references.py` adds the kept rows (`lib/latest_save.py`, `CARRY_DAYS`), each with `carried_from`; `players.json` has `rz_carried_from`, the chart's section `carried`. Kept rows do not count as listed (`row_count`), date the snapshot or go back to `razzball_projections`; they do change its id. The fidelity pulse compares them with the stored row they came from. Saved weeks read from the table use the rule from 2026-12-24 on (`RZ_CARRY_SINCE`); weeks saved before are not changed. **Effect on the day** (committed data, 22 kept players, full PPR, 12 teams): with 1 QB, Saquon Barkley 0 to 1.1, no other player over 0.13; in superflex, Joe Milton III 0 to 8.7, Mason Rudolph 0 to 4.1, Barkley 0 to 0.8, and other QBs down by up to 1.4 (Andy Dalton 7.9 to 6.5).
+- **Who counts 0 in the projection average: everyone unlisted (JEG-2081, 2026-12-23).** Jeremy answered "Count it as 0 (Recommended)" on 2026-12-22 and "Everyone unlisted" on 2026-12-23: a projection that prices the position but does not itself list the player counts 0, healthy or injured. His answer earlier on 2026-12-23, "count a source that dropped him as 0 while he's injured or out", is covered by this one; no engine reads injury status for it. A number we hold, failed to fetch or failed to match must never count 0. How each stands: **held** is skipped (the 2026-12-22 JEG-2081 entry above), and the page now says "projects this player, but we hold its number back" with why, not "doesn't project this player" (JEG-2098; `value-model.js` `projectionMissReason`, `curve-widget.js` `pipelineReason`). **Failed match is a known gap**: a row a saver refuses is not a hold, so it counts 0. On 2026-12-23 that was two priced players, Connor Heyward (CBS lists him as TE, ours is RB) and Max Hurleman (ESPN lists him as WR, ours is RB); fixing it moves Hurleman under 0.1 and Heyward not at all, so the lead left it out of this release (2026-12-23). To find them read the savers' logs, not the alias table: `identity_queue.plan` leaves a `verified` row alone, so a position conflict refused every day keeps an old `last_seen_at`. **Failed fetch**: a fetch that fails keeps the last list, but CBS's puller only refuses a position with no players, so a short page would count its missing players 0; none was seen (no CBS list fell under 0.956 of the median of the 5 before it, 77 lists). **CBS's page stops at 100 players a position**: its last WR projects 2.7 to 4.3 half PPR points a game, so an unlisted WR (A.J. Brown) may only be below the cut; he counts 0 under the answer as given.
 - **DDF Value from the Adjusted trade charts (JEG-1073, 2026-10-25; reverses JEG-804, merged #814).** Jeremy, 2026-10-25: "Keep adj trade chart avg as the main ddf and projections as an alt. The weight adjustments can be the product and that covers more considerations." The blended `ddf_value` is now the equal-weight mean of the four charts' Adjusted values (FantasyCalc, USA Today, FantasyPros, CBS), not their Indexed values; `ddf_value_projections` (ESPN, CBS rest of season, Razzball) is the alternate; with no chart in `I` DDF Value is unavailable, never a fallback to projections (Jeremy, 2026-10-25); a reader's per-player override replaces `ddf_value` only; Indexed stays display-only scaling and its basis follows the displayed DDF Value (Jeremy, 2026-10-25: "Index is just the scaling"). `DDF_FAMILY = {"blended": "chart", "charts": "chart", "projections": "projection"}`. **The paragraph that follows is the superseded JEG-804 record.** **DDF Value from projections only (JEG-804, merged #814).** Jeremy, 2026-10-22, on JEG-613 Q4: "Out of DDF Value": the blended `ddf_value` is the equal-weight mean of the projection sources' Adjusted values (ESPN, CBS rest of season, Razzball); trade charts stay on the Indexed and value-above-waivers comparison views and in `ddf_value_charts`. Verified in code: `pipelines/value_reference.py` `DDF_FAMILY = {"blended": "projection", "charts": "chart", "projections": "projection"}`. The explainer-text follow-up is JEG-863 (#845 open).
 - **Held-source wording (JEG-787, merged #815).** A red or `promotionHold` source is hidden from DDF Value and the Indexed basis but stays in the pipeline for allocation, weights and the pie (VP-1 "Held sources"); #815 reconciled the "Two Implementations" sentence with that. In v2 one predicate decides held: `heldReason` in `app/v2/v2.js` (engine `excludedReason` starting "held"); a held source is hidden but still counted in the pipeline pool, and the user-facing counts read the blend (JEG-807, JEG-906).
 - **Naming (JEG-861, merged #842).** User-facing copy says "Value above waivers"; "VORP" remains in this document's prose, code identifiers (`vorp`, `PURE_VORP_KEYS`), tests and code comments. Where this document says "VORP vs waivers" it means the view the site labels "Value above waivers". The browser's short method names are `{dda: "Our value", indexed: "Rescaled", vorp: "Value above waivers"}` (`SHORT_METHOD`, `app/v2/v2.js`).
-- **Razzball sentinel (JEG-807, merged #816, fidelity not methodology).** The pulse's star-player bands are derived from the other projection sources' half-PPR per-game mean (`SENTINEL_LOW_RATIO` 0.55, `SENTINEL_HIGH_RATIO` 1.50, fixed fallback bands when no other source prices the player). Values are unchanged; only what holds a projection source.
+- **Razzball sentinel (JEG-807, merged #816, fidelity not methodology).** The pulse's star-player bands are derived from the other projection sources' half-PPR per-game values (floor `SENTINEL_LOW_RATIO` 0.55 x their mean; ceiling `SENTINEL_HIGH_RATIO` 1.50 x the highest of them, JEG-2274; fixed fallback bands when no other source prices the player). Values are unchanged; only what holds a projection source.
 
 - **Charts-only DDF Value (JEG-930, merged #848, 2026-10-23).** Jeremy, 2026-10-23: the "DDF Value: charts only" variant ignores the Customize DDF blend selection and always uses the open trade charts, so it is never blank after a blend edit. The JS engine and both Python references skip the reader's selection for the charts family (`value-model.js`, `value_reference.py`, `spec_reference/value_pipeline.py`). Paragraphs below that describe charts-only as following the blend selection are history.
 
@@ -65,7 +78,8 @@ implementation follows the rule as written.
   share, league settings) to get from VORP to Adjusted values. DDF Value is
   the equal-weight mean of the **trade charts'** Adjusted values (JEG-1073,
   Jeremy, 2026-10-25, reversing JEG-804 of 2026-10-22). Indexed exists only
-  for display and never feeds DDF.
+  for display and never feeds DDF. Under 2 current trade charts DDF Value is
+  the projections' instead (JEG-2063, Jeremy, 2026-12-22, "Under 2 charts").
 - "Build the weights at the source level based on VORP and league settings
   and size logic. Then use the average weights at the DDF level; generally
   speaking do as much work as possible at the source level before
@@ -92,6 +106,12 @@ implementation follows the rule as written.
 
 - **Positions** are QB, RB, WR, TE. Where a tie is broken by "position
   order", it is this order.
+- **Totals add left to right**, one rounding per step, as `value-model.js`
+  does. Python 3.12's built-in `sum()` does not (it carries the rounding
+  error along), so its last bit can break an exact tie the other way:
+  `value_reference.py` (JEG-2109) and `lib/fractional_seats.py` (JEG-2255)
+  have their own `sum`. Means and spreads are built from those totals, never from
+  `statistics`, which rounds once at the end (JEG-2255).
 - **League setting L.** scoring; teams `T`; dedicated slots per team `D_p`;
   flex slots per team `F` (RB/WR/TE eligible); superflex slots per team `SF`
   (QB/RB/WR/TE eligible); bench slots per team `B` (default 7); bench share
@@ -101,7 +121,13 @@ implementation follows the rule as written.
   total, ES-15.1); reader position shares (default: none).
 - **Sources and natives.**
   - *Projections* (`espn`, `cbsros`, `razzball`). Native = the source's own
-    projected points per game at the scoring, at full stored precision: the
+    projection as points per game at the scoring, at full stored precision.
+    Per game means, by source (JEG-1830, pinned by
+    `tests/test_jeg1830_source_basis.py`): ESPN = its total through Week 17 /
+    the team's games in those weeks (JEG-702, JEG-2109); CBS = its total / all
+    the games the team has left, Week 18 counted (JEG-2192); Razzball = its
+    own per-game number, unchanged, however low (the 60% hold, JEG-555,
+    JEG-2098, is off since JEG-2190). A bye is never a game. The values are the
     per-player bake `players.json` fields `espn_ppg`, `cbsros_ppg`, `rz_ppg`
     at the scoring. The projection sections' `combos[...].native` values in
     `comparison-sources-data.json` are display-rounded copies (2-3 dp) and
@@ -126,8 +152,8 @@ implementation follows the rule as written.
     overlay, so at `SF >= 1` the prior week uses the charts' 1-QB natives.
   - **Default roster** (the live default, `config/roster.json`, and the
     settings the chain compares, `pipelines/spec_reference/pipeline_live.py`):
-    QB1 RB2 WR2 TE1 FLEX1, bench 7, so 7 starting slots and a 2,352-point pie
-    at 12 teams; the superflex combo is PPR, 12 teams, plus SF1. The older
+    QB1 RB2 WR2 TE1 FLEX1, bench 7, so 7 starting slots and a 2,400-point pie
+    at 12 teams (VP-5.1); the superflex combo is PPR, 12 teams, plus SF1. The older
     QB1 RB2 WR3 TE1 FLEX1 bench 6 default (8 starting slots, 2,688 at 12
     teams) was replaced on 2026-10-16 (JEG-563, ES-2).
   - A source *lists* player `i` when it has a finite native for him. His
@@ -148,7 +174,8 @@ implementation follows the rule as written.
   an even count is the mean of the two middle values.
 - **Constants.** `BENCH_MIX_12 = {QB 10, RB 27, WR 33, TE 10}`.
   `IMPUTE_MIN_FIT = 3`. `ESTIMATE_FIT_N = 10`. `DEFAULT_BENCH_SHARE = 0.15`
-  (OC-2). `PIE_PER_STARTING_SLOT = 28` (OC-1).
+  (OC-2). `BUDGET_PER_TEAM = 200` (OC-1, the default pie basis since
+  2026-12-09); `PIE_PER_STARTING_SLOT = 28` (the old basis, kept as an option).
 - **Week.** Everything below runs once per content week. The prior week runs
   the same steps on the prior inputs (VP-8).
 
@@ -313,8 +340,10 @@ chart DDF Value").
      rest renormalized). The pipeline runs once per allocation and every
      number is weight-averaged; counts and labels come from the heaviest
      allocation, and tiers and the default ranking are recomputed on the
-     blended values. A row's estimate and reason labels are the heaviest
-     allocation's. Each source's per-player records keep its pie: a player
+     blended values. A row is marked as an estimate on a chart when any
+     allocation estimated him there, with the heaviest such allocation's
+     label; its other reason labels are the heaviest allocation's. Each
+     source's per-player records keep its pie: a player
      off the source's work list in one allocation counts 0 there, each
      slice is restated at the blended rate (Σ w·rate·slice / blended rate,
      so rate × slice is the player's value; value above waivers likewise
@@ -502,7 +531,8 @@ that day). JEG-1393 R4 (OP-01, OP-11).
 4. **Reader position shares** (BE-2 / MR-16), when set:
    `W[p, r] = W[p, r] x share_p / (W[p, starter] + W[p, bench])`, skipped
    where that sum is 0. Applied after 3, so with position shares set the
-   bench total follows the shares.
+   bench total follows the shares. The projections' own split is scaled by
+   the reader's change instead (6, JEG-1616).
 5. On the old `"all"` split (see 6 for the live rule): every source in `I`
    counts once (four charts and three projections, so 7 at full strength). There is one weight set per league setting and week,
    shared by all three DDF versions (OC-6). The projections' mixes are in it,
@@ -528,7 +558,13 @@ that day). JEG-1393 R4 (OP-01, OP-11).
      projection sources, and so `ddf_value_projections` (the "DDF
      (Projections)" alternate). A reader basis that mixes the two families
      averages each source's Adjusted value on its own family's split.
-   - Reader position shares (4) apply to both. Allocation, waiver lines, the
+   - Reader position shares (4) are `W`'s shares as set. `W_proj` keeps its own
+     split, scaled by the change the reader made (JEG-1616, Jeremy 2026-12-24,
+     option B there): each position's two weights are multiplied by
+     `share_p / (W[p, starter] + W[p, bench])` with `W` before shares, skipped
+     where that sum is 0, and `W_proj` is then renormalized to 1. So a small
+     edit is a small change on every source, also while DDF Value runs on the
+     projections (JEG-2063). Allocation, waiver lines, the
      pie, VORP display and Indexed scaling are unchanged; the mean-points route
      of VP-6.3 stays (the charts have no points).
    - No chart with weights: `W` as 1-5 (all sources, 3a included). No
@@ -546,10 +582,23 @@ that day). JEG-1393 R4 (OP-01, OP-11).
 
 ### VP-5 Fixed league pie and Adjusted values
 
-1. **Pie** (OC-1): `Pie(L) = 28 x T x (sum of D_p + F + SF)`, which is 28 per
-   starting slot. It depends on neither scoring nor bench. At the default
-   roster (7 starters) it is 1,568 / 1,960 / 2,352 / 2,744 at 8 / 10 / 12 /
-   14 teams, and 2,688 at 12 teams with one superflex slot.
+1. **Pie** (OC-1, JEG-1745): `Pie(L) = 200 x T`, $200 per team (Jeremy,
+   2026-12-09: "in a 12 team league, the whole pie is 12 x 200. In a 14 team
+   league 14 * 200. 8 team, 8 x 200."). It depends on neither scoring, bench
+   nor roster shape: 1,600 / 2,000 / 2,400 / 2,800 at 8 / 10 / 12 / 14 teams,
+   default or superflex roster. K and DEF are not in the pie. Every engine
+   takes it as `pie_basis` (default `"per_team"`) and `budget_per_team`
+   (200): `value-model.js` `setting.pie_basis`, `League.pie_basis` in
+   `value_reference.py`, `Setting.pie_basis` in the spec reference, `_pie()`
+   in `expected_starts_model.py`.
+   The old basis, `pie_basis = "per_slot_28"`, is `28 x T x (sum of D_p + F +
+   SF)`, 28 per starting slot (2,352 at 12 teams on the 7-slot roster, 2,688
+   with superflex); it stays as an option to reproduce earlier results and the
+   hand-checked worked example declares it. The pipeline is linear in the
+   pie, so the two bases differ by one factor per setting, `200 / (28 x
+   starters)` (1.0204 on the 7-slot roster, 0.8929 with superflex): order,
+   weights, allocation, waiver lines and tiers do not move ("we just want to
+   adjust scales", Jeremy, 2026-12-09).
 2. **Budgets**: `b[g] = Pie x W[g]`. In fixed-share mode the bench budgets
    total `Pie x bs` (15% of the pie by default) for every source. Under
    expected starts (the live method) they total the bench groups' share of
@@ -612,7 +661,8 @@ that day). JEG-1393 R4 (OP-01, OP-11).
      **0** in every view ("Below rosterable depth; <label> doesn't list
      him").
    - A projection that does not list `i`: null, "<label> doesn't project this
-     player".
+     player". Razzball: from the 4th day after it last listed him; until then
+     his last number (JEG-2174).
    - `no_players` at `p`: null, "<label> doesn't price <pos>".
 3. **DDF Value, three versions** (JEG-497, JEG-1073). Each is one number
    across every view and tab.
@@ -620,10 +670,20 @@ that day). JEG-1393 R4 (OP-01, OP-11).
      weight (JEG-1073, Jeremy 2026-10-25: "Keep adj trade chart avg as the
      main ddf and projections as an alt"; this reverses the JEG-804 answer
      to JEG-613 Q4 of 2026-10-22). No chart in `I`: null, never a fallback
-     to projections.
+     to projections. **JEG-2063 (Jeremy, 2026-12-22, "Under 2 charts")**
+     narrows that to weeks with `MIN_CURRENT_CHARTS = 2` current charts (in
+     `I`, not hidden): under it `ddf_value` is `ddf_value_projections`
+     (unless no projection is current, when the charts stay), and the site
+     says so. `ddf_basis` names the family in use.
    - `ddf_value_charts`: the charts in `I` (equal to `ddf_value` unless a
      reader basis or override is set).
-   - `ddf_value_projections`: the projections in `I`.
+   - `ddf_value_projections`: the projections in `I`. **JEG-2081 (Jeremy,
+     2026-12-22, "Count it as 0")**: in this average a current, not hidden
+     projection that prices `p` (not `no_players` there, the charts' test)
+     but does not list `i` counts **0**, the implied 0 a chart gets in 2.
+     One held for `i` (`rz_held`; nobody since JEG-2190), or whose holds are
+     unknown, is skipped. "Nobody held" is known, not unknown.
+     The row value in 2 stays null; a reader's weighted basis is unchanged.
 
    **Reader basis (JEG-1044, Jeremy 2026-10-24).** The default is the
    above: our methodology. A reader may instead choose one source (any of the
@@ -822,7 +882,7 @@ that day). JEG-1393 R4 (OP-01, OP-11).
 | QB slots `>= 2` | The league allocation; the chart natives' superflex overlay, as with `SF >= 1` (JEG-1365). |
 | Bench per team `B` | Bench seats, so `N_p`, the rosterable set and the waiver line. Not the pie (OC-1). |
 | Bench share | Computed from the expected-starts parts by default (ES-15.1), not a fixed percentage. An explicit bench-share override replaces it (`benchShareOverride`, kept with the reader's saved league settings or carried in a shared Build a Trade link's `bso`; no current page has a bench-share slider). 15% (`bs`, OC-2) applies only to fixed-share mode (VP-3.4). JEG-1393 R5-CX-01. |
-| Reader position shares | Only when the reader sets them (VP-4.4). |
+| Reader position shares | Only when the reader sets them (VP-4.4; VP-4.6 for the projections' own split). |
 
 The charts' saved lists are 12-team lists. At every `T` and roster the same
 natives are deconstructed at the reader's setting. That is the publisher's
@@ -1294,10 +1354,18 @@ value per point above waivers, starters over bench tier, QB / RB / WR / TE).
    scope per JEG-521.
 4. *Known absences.* `m_p` is the forward hazard of a healthy player. A player
    already out is priced by the projections: ESPN's per-game number is per
-   team game (rest-of-season total over the team's remaining games), so it
-   already carries his known absence, while CBS rest of season and Razzball
-   are per game played and do not. That is a source-neutrality gap in VP-0
-   (MR-20), not something this section fixes.
+   team game (its total through Week 17 over the team's games in those weeks),
+   so it already carries his known absence. Since JEG-2192 (2026-12-24) CBS
+   rest of season is per team game too, over all the team's games left.
+   Razzball publishes only a per-game number. It is per game played for most
+   players, so it usually does not carry the absence; for a few it does, and
+   that low number counts as it is (JEG-2190; until 2026-12-30 it was held,
+   JEG-555, JEG-2098). What is left of
+   the source-neutrality gap in VP-0 (MR-20) is Razzball's, not something this
+   section fixes. Evidence: `docs/research/per-game-basis-by-source.md`
+   (JEG-1830). `m_p` on top of a known absence is not a second cut: it scales
+   the games he is expected to play. The waiver line is another matter: it is
+   subtracted for the missed games as well (same doc, "Since then").
 
 **ES-9 Options for the glide (JEG-521 G1), argued.**
 
@@ -1545,7 +1613,7 @@ recommendation, kept for the record; "Decided" governs.
 
 | # | Choice | Options | Recommended (first draft) | Decided 2026-10-09 |
 | --- | --- | --- | --- | --- |
-| OC-1 | Pie total per league setting | (A) 28 per starting slot: `28 x T x starters per team` (2,688 at the 12-team default of the time, 8 starting slots; 2,352 at today's 7-slot default). (B) 16 per rostered slot: `16 x T x (starters + bench)` (also 2,688 at the default; grows with bench size) | A | **A**, 28 per starting slot (VP-5.1) |
+| OC-1 | Pie total per league setting | (A) 28 per starting slot: `28 x T x starters per team` (2,688 at the 12-team default of the time, 8 starting slots; 2,352 at today's 7-slot default). (B) 16 per rostered slot: `16 x T x (starters + bench)` (also 2,688 at the default; grows with bench size) | A | **A**, 28 per starting slot; superseded 2026-12-09 by $200 per team, `200 x T` (JEG-1745, VP-5.1) |
 | OC-2 | Bench share default | (A) Source-implied; the slider overrides at the source level before averaging. (B) 15% applied to every source, like today. (C) 15% per position, like today's two-tier | A | **15%**: "15% is right. There is no way 35% is rational math." The DDF weights give bench 15% of the pie and every source is normalized to that; source-implied share is not used (VP-3.4, VP-4) |
 | OC-3 | How a player's value splits between starter and bench | (A) Slices. (B) Whole player in his role's group | A | **A**, slices; the slice only splits a player's value into the starter and bench groups, whose totals the DDF weights set with bench at 15% (VP-2.6) |
 | OC-4 | Flex fill per source | (A) Greedy best remaining by the source's own values. (B) Today's D'Hondt surplus-weighted flex | A | **Best remaining by assumed (projected) points, not VORP**: the mean points per game of the included projections, the same order as slot filling (VP-2.2) |
@@ -1661,7 +1729,7 @@ values. Aligning each position's top to ESPN's applies only to the fitted
 ### Inspecting the math
 
 Internal page: `modules/math-inspector.html` (live:
-https://datadrivenfootball.github.io/fantasy-tools/modules/math-inspector.html).
+https://ddf.galleryparkholdings.com/modules/math-inspector.html).
 Noindex, linked from no public page. It runs the chart engine off-screen and
 shows, for any scoring, team count, roster and bench share: each source's saved
 inputs and provenance (content week, URL, bake, identity rows not resolved to a
@@ -1707,7 +1775,7 @@ The same transformation rules apply to every source within a family:
 
 | Family | Sources | Native input | Derived output |
 | --- | --- | --- | --- |
-| Projection-derived | ESPN, CBS ROS, Razzball | The publisher's own per-game projections | DDF value above waivers, priced with starter/bench utilization under the active league settings |
+| Projection-derived | ESPN, CBS ROS, Razzball | The publisher's own projections, per game: ESPN's total through Week 17 and CBS's whole total, each over the team's games in those weeks, and Razzball's own per-game number | DDF value above waivers, priced with starter/bench utilization under the active league settings |
 | Published trade charts | CBS, FantasyCalc, FantasyPros, USA Today | The publisher's own trade values | Published/common-scale comparison plus a derived estimate under our valuation assumptions |
 
 > **Superseded (JEG-508)**: the `*_adjusted` series and their fit
@@ -2201,9 +2269,18 @@ are a 0 is better than the user questioning why they aren't in the tool."
 - Active NFL player, from the Sleeper identity base (refreshed Tue + Thu):
   on an NFL team (active roster, practice squad, injured reserve, PUP or
   another reserve list), or a free agent Sleeper flags active with a news item
-  in the 365 days before the pull. Rules and statuses:
+  in the 90 days before the pull. Rules and statuses:
   `pipelines/lib/nfl_universe.py`; counts by status in
   `meta.universe.nfl_active` and in the fidelity pulse.
+- Unretired players (JEG-1505, Jeremy 2026-11-04: "including all unretired
+  players in the universe as there will always be a few per season that reenter
+  the picture"): everyone with an NFL game this season or in the three before
+  it whom Sleeper lists at QB, RB, WR or TE and who is on the players table.
+  Joined on ids from the two weekly points files. No status, no team unless
+  Sleeper lists one, no value. `nfl_universe.played_recently`,
+  `bake_players.last_season_played`.
+- A player in `players.json` stays: the comparison fixture's `player_keys`
+  carries every row to the next bake. Only a merged duplicate leaves.
 - Practice squad is Sleeper's own status, or inferred for a player on a team
   with status Active and no depth-chart slot (`roster_status_inferred`).
 - A universe player nothing prices has ESPN "absent" and no projection

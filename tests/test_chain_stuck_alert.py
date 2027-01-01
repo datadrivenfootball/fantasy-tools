@@ -83,6 +83,50 @@ class Body(unittest.TestCase):
         self.assertIn("44 hours ago", text)
         self.assertIn("- usatoday: week 8", text)
 
+    def test_early_failure_names_failed_sources_from_the_detail_map(self):
+        """JEG-2026: before post-validation runs, the status file's top-level
+        `detail` is the per-source result dict. body() concatenated it to a
+        str, raised TypeError, and the 13:34/13:42/15:26 UTC Dec 21 runs sent
+        no alert."""
+        status = {
+            "failed": ["espn"],
+            "held": ["cbs"],
+            "detail": {
+                "espn": {"status": "failed", "detail": "HTTP 500 57014 statement timeout"},
+                "fantasycalc": {"status": "ok", "detail": "promoted 12/12"},
+            },
+        }
+        text = alert.body(status, HISTORY, NOW)
+        self.assertIn("Failing check: espn: HTTP 500 57014 statement timeout", text)
+        self.assertNotIn("fantasycalc", text.split("Held sources")[0])
+
+    def test_chain_level_failures_carry_their_reason(self):
+        """The real early-failure shape (status files cee6b3236, 502c88475):
+        `failed` names chain-level checks whose reason sits at the top level,
+        not in the per-source map."""
+        status = {
+            "failed": ["all_review_gated_sources_held", "reindex_fixture"],
+            "detail": {"cbs": {"status": "held", "detail": "held: stale"}},
+            "reindex_fixture": {"status": "failed", "stage": "reindex",
+                                "detail": "skipped: sources failed: fantasycalc"},
+        }
+        text = alert.body(status, HISTORY, NOW)
+        self.assertIn("Failing check: all_review_gated_sources_held; "
+                      "reindex_fixture: skipped: sources failed: fantasycalc", text)
+
+    def test_a_string_detail_is_still_reported(self):
+        self.assertIn("Failing check: boom", alert.body({"detail": "boom"}, HISTORY, NOW))
+
+    def test_early_failure_without_failed_list_still_names_failed_sources(self):
+        status = {"detail": {"espn": {"status": "failed", "detail": "boom"},
+                             "razzball": {"status": "ok", "detail": "fine"}}}
+        self.assertIn("Failing check: espn: boom", alert.body(status, HISTORY, NOW))
+
+    def test_no_failure_named_falls_back_to_the_run_log(self):
+        for status in ({}, {"detail": {}}, {"detail": {"espn": {"status": "ok"}}}):
+            with self.subTest(status=status):
+                self.assertIn("Failing check: see the run log", alert.body(status, HISTORY, NOW))
+
 
 class Run(unittest.TestCase):
     def test_opens_one_issue_when_none_is_open(self):

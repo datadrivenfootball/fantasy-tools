@@ -67,8 +67,10 @@ def _run(css=None) -> dict:
         page = browser.new_page(viewport={"width": 320, "height": 800})
         if css is not None:
             page.route("**/v2/v2.css*", lambda route: route.fulfill(status=200, content_type="text/css", body=css))
-        for h in HASHES:
-            page.goto(base + "#" + h, wait_until="networkidle")
+        for i, h in enumerate(HASHES):
+            # JEG-2231: after the first load only the hash changes, so wait for "load": once Methodology has loaded its
+            # iframe, "networkidle" can be gone for good.
+            page.goto(base + "#" + h, wait_until="load" if i else "networkidle")
             page.wait_for_timeout(900)
             out[h] = page.evaluate(PROBE)
         browser.close()

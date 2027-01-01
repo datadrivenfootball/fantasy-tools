@@ -8,20 +8,24 @@
 //   - FantasyPros 2026 draft ECR, Standard / Half PPR / PPR (public cheat
 //     sheet pages, 6 s apart for the 5 s crawl delay).
 //   - ESPN 2026 published auction values, average auction value and ADP.
+//   - Fantasy Football Calculator 2026 ADP and pick spread (JEG-2156), saved to
+//     public.draft_adp. It runs last and on its own: a failure here never
+//     touches the other two. draft_pulls accepts only their two names, so a
+//     good ADP pull is known by its rows, and a failed one by their absence.
 //
 // At most one upstream pull per source per UTC day: a source that already
 // has an ok row for today is skipped, so a repeated call costs nothing
 // upstream. That makes the function safe to call with the public key from
 // pg_cron (supabase/migrations/draft_pull_schedule_20261127.sql).
-// Body (optional JSON): {"sources": ["fantasypros_ecr", "espn"], "force": false}.
+// Body (optional JSON): {"sources": ["fantasypros_ecr", "espn", "ffc_adp"], "force": false}.
 import {
-  ESPN_FILTER, ESPN_URL, FP_CRAWL_DELAY_MS, FP_ECR_PAGES, parseEspn, parseFpEcr, SEASON,
+  ESPN_FILTER, ESPN_URL, FP_CRAWL_DELAY_MS, FP_ECR_PAGES, parseEspn, parseFpEcr, pullFfcAdp, SEASON,
 } from "./parse.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const UA = "DDF-draft-pull/0";
-const SOURCES = ["fantasypros_ecr", "espn"];
+const SOURCES = ["fantasypros_ecr", "espn", "ffc_adp"];
 
 const rest = (path: string, init: RequestInit = {}) =>
   fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
@@ -86,6 +90,28 @@ async function pullEspn() {
   return { rows: parsed.rows, sourceUpdatedAt: null, detail: {} };
 }
 
+// One insert, so a day's ADP is saved whole or not at all.
+async function runFfcAdp(date: string, force: boolean) {
+  if (!force) {
+    const r = await rest(`draft_adp?select=pull_date&pull_date=eq.${date}&limit=1`);
+    if (!r.ok) throw new Error(`draft_adp check failed ${r.status}`);
+    if ((await r.json()).length > 0) return { status: "skipped", reason: "already pulled today" };
+  }
+  const got = await pullFfcAdp(async (url: string) => {
+    const r = await fetch(url, { headers: { "User-Agent": UA } });
+    if (!r.ok) throw new Error(`ffc: HTTP ${r.status}`);
+    return await r.json();
+  }, sleep, SEASON);
+  const pulledAt = new Date().toISOString();
+  const saved = await rest("draft_adp?on_conflict=pull_date,source,scoring,teams,source_player_id", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates" },
+    body: JSON.stringify(got.rows.map((r) => ({ ...r, pull_date: date, pulled_at: pulledAt }))),
+  });
+  if (!saved.ok) throw new Error(`save failed ${saved.status}: ${(await saved.text()).slice(0, 200)}`);
+  return { status: "ok", rows: got.rows.length, source_updated_at: got.sourceUpdatedAt, detail: got.detail };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("POST only", { status: 405 });
   let body: { sources?: string[]; force?: boolean } = {};
@@ -93,7 +119,7 @@ Deno.serve(async (req: Request) => {
   const wanted = (body.sources ?? SOURCES).filter((s) => SOURCES.includes(s));
   const date = today();
   const results: Record<string, unknown> = {};
-  for (const source of wanted) {
+  for (const source of wanted.filter((s) => s !== "ffc_adp")) {
     if (!body.force && await alreadyPulled(source, date)) {
       results[source] = { status: "skipped", reason: "already pulled today" };
       continue;
@@ -110,6 +136,14 @@ Deno.serve(async (req: Request) => {
         source_updated_at: null, detail: { error: String(e).slice(0, 500) }, pulled_at: new Date().toISOString() };
       await logPull(row);
       results[source] = row;
+    }
+  }
+  if (wanted.includes("ffc_adp")) {
+    try {
+      results.ffc_adp = await runFfcAdp(date, body.force === true);
+    } catch (e) {
+      results.ffc_adp = { status: "failed", rows: 0, detail: { error: String(e).slice(0, 500) } };
+      console.error(`ffc_adp: ${String(e).slice(0, 500)}`);
     }
   }
   return new Response(JSON.stringify({ pull_date: date, season: SEASON, label: `${SEASON} data`, results }), {

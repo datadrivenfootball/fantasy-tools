@@ -1,6 +1,6 @@
 /* league-state contract validator (JEG-1655, part of JEG-1653). Contract: docs/contract/league-state-v1.md.
  * One versioned season-state shape that every capture path (Sleeper import, manual entry, paste, MCP state) writes
- * and every consumer reads. No value math and not wired into any page yet: this module only checks shape.
+ * and every consumer reads. No value math. connect.html and settings.html load it for the week settings (JEG-1685); the rest only checks shape.
  *
  * league.provider is where the league lives (sleeper, espn, yahoo, other); league.capture is how the data got here
  * (import, manual, paste, mcp).

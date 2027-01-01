@@ -165,12 +165,18 @@ class WaiverGainBasisTest(unittest.TestCase):
                     page.select_option("#pickup-basis", v)
                     cards = page.evaluate(CARDS % ("#pickup-cards [data-pickup]", "[data-basis-tag]"))
                     counts[v] = len(cards)
+                    # JEG-1759: an empty Bench gain list is loosened to Both for that render (the note says so; the select keeps v)
+                    self.assertEqual(page.input_value("#pickup-basis"), v)
+                    loosened = bool(page.evaluate("() => document.querySelector('#pickup-note').dataset.loosened"))
                     if v != "bench":
                         self.assertTrue(cards, f"{v}: find.html rendered no pickup cards on the seeded league")
+                        self.assertFalse(loosened, f"{v}: a basis that lists cards must not be loosened")
                     for basis, _gain, label in cards:
                         self.assertEqual(label, {"starter": "Starter gain", "bench": "Bench gain"}[basis], v)
-                        if v != "both":
+                        if v != "both" and not loosened:
                             self.assertEqual(basis, v)
+                    if loosened:
+                        counts[v] = 0
                     self.assertFalse(page.evaluate(OVERFLOW), f"{v}: find.html scrolls sideways at 390")
                 self.assertGreaterEqual(counts["both"], counts["starter"])
                 self.assertEqual(errors, [])
