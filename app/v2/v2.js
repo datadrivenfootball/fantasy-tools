@@ -240,13 +240,17 @@
   // JEG-870: the pulse's hold on a source, from the published data: "red" (held, out of the blend, "Paused this
   // week"), "amber" (JEG-726: lagging, still in DDF Value, a refresh pending) or null. Derived sections carry the
   // root's hold.
-  function sourceHoldLevel(publisher) {
+  function sourceHold(publisher) {
     const sources = (window.TradeValueComparisonData && window.TradeValueComparisonData.sources) || {};
     for (const section of [publisher, `${publisher}_adjusted`, `${publisher}_vorp`]) {
       const hold = sources[section] && (sources[section].validationHold || sources[section].promotionHold);
-      if (hold) return hold.hold_level === "amber" ? "amber" : "red";
+      if (hold) return hold;
     }
     return null;
+  }
+  function sourceHoldLevel(publisher) {
+    const hold = sourceHold(publisher);
+    return hold && (hold.hold_level === "amber" ? "amber" : "red");
   }
   // JEG-870: a held source's divergence is not a reading this week, so it never gets the in-range check. The chip
   // is the hold marker instead, in the existing hold words: an amber flag for a lag hold, "Paused" for a red hold.
@@ -254,8 +258,12 @@
   function holdChip(publisher, level, opts) {
     const name = PUBLISHER_NAMES[publisher] || publisher;
     const amber = level === "amber";
-    const word = amber ? "Lagging" : "Paused";
-    const message = amber ? `${name} is lagging: included in DDF Value, a refresh is pending.`
+    const hold = amber ? sourceHold(publisher) : null;
+    // JEG-2381: one star's number is very low. The source is up to date and counts, so it is not "lagging".
+    const star = hold && hold.stage === "scrape_validity" && hold.low_star;
+    const word = star ? "One low number" : amber ? "Lagging" : "Paused";
+    const message = star ? `${name}'s number for ${star.name} is unusually low: included in DDF Value.`
+      : amber ? `${name} is lagging: included in DDF Value, a refresh is pending.`
       : `${name} is paused this week: temporarily held for a data check.`;
     const chip = document.createElement("span");
     chip.className = `v2-div-chip is-hold is-${amber ? "lag" : "paused"}`;

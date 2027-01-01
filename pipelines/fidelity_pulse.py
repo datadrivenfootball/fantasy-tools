@@ -212,7 +212,9 @@ RULES = {
                        "JEG-482 published-rank inversions are red; so is a sentinel star (Allen, Lamar Jackson, "
                        "Mahomes, Gibbs, Nacua, Bowers) on a projection source's chart outside his per-game band "
                        "derived from other sources (JEG-592, JEG-807), unless he is below it and the injury feed lists him "
-                       "out (IR, PUP, Out, suspended; JEG-1630), which is listed, not held. A player absent from a fully loaded chart means 0; "
+                       "out (IR, PUP, Out, suspended; JEG-1630), which is listed, not held. One Razzball star below his "
+                       "band and above 0 is amber: labelled, and Razzball still counts (JEG-2381). "
+                       "A player absent from a fully loaded chart means 0; "
                        "absences that may be processing errors are stages 1 and 2",
     "rollup": "a source is the worst of its stages; unknown (input unreadable) counts as amber",
     "hold": "JEG-520: a red in publisher_vs_stored, stored_vs_chart, freshness or scrape_validity holds that source "
@@ -1785,7 +1787,12 @@ def stage_scrape_validity(source: str, extras: dict, ident: Identity, *, publish
         reasons.append("sentinel below band but listed injured, not held (JEG-1630): " + ", ".join(
             f"{e['name']} {e['value']:g} ({e['injury']})" for e in excused))
     if bad:
-        status = "red"
+        # JEG-2381 (Jeremy, 2027-01-01): a low Razzball number counts (JEG-2190), so one star it cuts labels Razzball
+        # and does not hold it for everyone. Two or more stars, a 0 or a number too high is a broken feed: red.
+        one_low = source == "razzball" and len(bad) == 1 and 0 < bad[0]["value"] < bad[0]["expected"][0]
+        if one_low:
+            signals["low_star"] = {"name": bad[0]["name"], "band_source": bad[0]["band_source"]}
+        status = worst(status, "amber" if one_low else "red")
         reasons.append("sentinel players outside their per-game band (JEG-592): " + ", ".join(
             f"{b['name']} {b['value']:g} (expected {b['expected'][0]:g} to {b['expected'][1]:g})" for b in bad))
     signals["note"] = ("a player absent from a fully loaded chart means 0 by design; absences that may be "
@@ -2597,12 +2604,13 @@ def _red_is_stored_side(stage_name: str, stage_dict: dict) -> bool:
 
     publisher_vs_stored compares the publisher with the latest stored save.
     scrape_validity is stored-side when every red count drop is on the
-    stored side; rank inversions and sentinel failures read the chart."""
+    stored side; rank inversions and sentinel failures read the chart. One
+    low Razzball star (low_star, JEG-2381) is not a red, so it decides nothing here."""
     if stage_name == "publisher_vs_stored":
         return True
     if stage_name == "scrape_validity":
         signals = stage_dict.get("signals") or {}
-        if signals.get("rank_inversions") or signals.get("sentinel_failures"):
+        if signals.get("rank_inversions") or (signals.get("sentinel_failures") and not signals.get("low_star")):
             return False
         red = [d for d in signals.get("count_drops") or [] if d.get("severity") == "red"]
         return bool(red) and all(d.get("side") == "stored" for d in red)
@@ -2630,6 +2638,7 @@ def hold_decision(result: dict, identity: str | None, held: dict | None, now: da
     """JEG-520: a red in a holding stage holds the source; amber and unknown never do.
     JEG-726: a merely-lagging amber stage gets an amber hold (visible label,
     but the source stays in DDF Value and projection ordering).
+    JEG-2381: so does one low Razzball star. The hold names him in low_star, whatever stage it is filed under.
     JEG-799: measured_site is the identity of the live page section that the
     pulse compared (snapshot_fetched_at for charts, snapshot@saved_at for
     projections).  apply_fidelity_holds uses it to skip holds that were
@@ -2659,15 +2668,18 @@ def hold_decision(result: dict, identity: str | None, held: dict | None, now: da
         return hold
     # JEG-726: amber holds for merely-lagging conditions (visible label only,
     # source stays in DDF Value).
+    # JEG-2381: the star whose low number still counts. The stage's other ambers (a dropped player count) get no label.
+    star = ((result["stages"].get("scrape_validity") or {}).get("signals") or {}).get("low_star")
     amber = [n for n in HOLD_STAGES
-             if _is_merely_lagging(n, result["stages"].get(n) or {})]
+             if _is_merely_lagging(n, result["stages"].get(n) or {}) or (star and n == "scrape_validity")]
     if amber:
         first = amber[0]
         return {"stage": first, "stages": amber, "hold_level": "amber",
                 "reason": HOLD_PREFIX + first, "identity": identity,
                 "measured_site": measured_site,
                 "since": (held or {}).get("since") if (held or {}).get("reason") == HOLD_PREFIX + first else iso(now),
-                "summary": str(result["stages"][first].get("summary") or "")[:300]}
+                "summary": str(result["stages"][first].get("summary") or "")[:300],
+                **({"low_star": star} if star else {})}
 
 
 def _content_week(now: datetime) -> int:
@@ -2919,11 +2931,12 @@ def red_on_a_later_save(before: dict | None, now: dict | None) -> bool:
 
 def holds_changed(holds: dict, previous: dict | None, sources) -> bool:
     """Whether the chain must run again to apply these holds: one started, ended, or changed its reason, level or
-    scope (JEG-2183: amber to red for the same reason takes the source out of DDF Value), or a red repeats on a build
-    from a later save (JEG-2184). The previous pulse is the comparison, so a hold that stays as it is asks once, and a
-    source that flips asks once per flip."""
+    scope (JEG-2183: amber to red for the same reason takes the source out of DDF Value) or the star its label names
+    (JEG-2381), or a red repeats on a build from a later save (JEG-2184). The previous pulse is the comparison, so a
+    hold that stays as it is asks once, and a source that flips asks once per flip."""
     def effect(by_source: dict) -> dict:
-        return {k: ((v or {}).get("reason"), (v or {}).get("hold_level") or "red", (v or {}).get("scope"))
+        return {k: ((v or {}).get("reason"), (v or {}).get("hold_level") or "red", (v or {}).get("scope"),
+                    (v or {}).get("low_star"))
                 for k, v in by_source.items() if k in sources}
     before = (previous or {}).get("holds") or {}
     return effect(before) != effect(holds) or any(
