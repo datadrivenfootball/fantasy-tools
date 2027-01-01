@@ -11,9 +11,10 @@ would only have changed the text of an alert that was already open.
 function prints, role included, and only for `authenticated`. An entry for `anon` voids the list. As for views, the
 approval ends when a listed SQL file changes or another SQL file names the table.
 
-**What the approval cannot see.** The answer has names only, not which privilege. If someone gave `authenticated`
-another table-wide privilege in the database without a file in the repo, the name would stay the same. TRUNCATE is the
-one that matters, because it skips row security. Row security turned off is its own finding and still alerts.
+**What the approval cannot see.** The answer has names only. Two changes made in the database without a file in the repo
+would read the same: a policy loosened so people reach each other's leagues, and another table-wide privilege for
+`authenticated`, above all TRUNCATE, which skips row security. The approved views have the same limit. Row security turned
+off is its own finding and still alerts.
 
 ### Verified (check named)
 - Live database, read-only, 2027-01-01: row security is on, the four policies limit `authenticated` to rows where `user_id`

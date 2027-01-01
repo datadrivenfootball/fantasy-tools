@@ -7,8 +7,8 @@ an approval by exact category and exact name stays a finding.
 An approval covers the view or table as the repo's SQL has it: the entry lists every file that names it, with its hash.
 When one of them changes, or another file names it, load() raises until someone reviews it again and updates the entry.
 A change made in the database without a file in the repo is not seen: the posture answer carries names only. For a table
-that means a further privilege for the same role, such as TRUNCATE (which skips row security), reads the same. Row
-security turned off is its own finding (tables_without_rls), which cannot be approved.
+that means a policy loosened in the database, or a further privilege for the same role such as TRUNCATE (which skips
+row security), reads the same. Row security turned off is its own finding (tables_without_rls), never approved.
 """
 from __future__ import annotations
 
