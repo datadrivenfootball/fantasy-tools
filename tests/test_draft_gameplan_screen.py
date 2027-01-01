@@ -391,6 +391,38 @@ class GameplanScreenTest(unittest.TestCase):
         self.assertNotEqual(self.rows(page), shown, "what is recommended now still follows today's prices")
         self.assertEqual(self.errors, [])
 
+    def link(self, page):
+        return page.evaluate("DraftApp.app.saving.then(() => DraftApp.app.token)")
+
+    def open_draft(self, page, token):
+        page.evaluate("t => DraftApp.openLink('#s=' + t)", token)
+        page.wait_for_function("t => DraftApp.app.token === t", arg=token)
+
+    def sell_first_at(self, page, pos, price, team):
+        key = page.evaluate("p => DraftApp.app.calc.derived.available.find(k => DraftApp.app.model.pos[k] === p)", pos)
+        self.sell(page, key, price, team)
+
+    def test_two_drafts_set_up_alike_keep_their_own_plans(self):
+        page = self.refreshable()
+        empty = self.link(page)
+        self.gp(page)
+        old = self.money_in_plan(self.rows(page))
+        self.sell_first_at(page, "QB", 30, 3)
+        one = self.link(page)
+        self.reload(page, new_prices=True)
+        # A second draft with the same settings: untouched, then under way.
+        self.open_draft(page, empty)
+        self.gp(page)
+        new = self.money_in_plan(self.rows(page))
+        self.assertNotEqual(new, old)
+        self.sell_first_at(page, "TE", 20, 5)
+        self.gp(page)
+        self.assertEqual({p: v[0] for p, v in self.positions(page).items()}, new, "the second draft's own plan")
+        self.open_draft(page, one)
+        self.gp(page)
+        self.assertEqual({p: v[0] for p, v in self.positions(page).items()}, old, "the first draft's plan is still held")
+        self.assertEqual(self.errors, [])
+
     def test_keepers(self):
         page = self.open()
         self.gp(page)

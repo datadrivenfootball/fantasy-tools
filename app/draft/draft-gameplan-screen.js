@@ -12,7 +12,7 @@
   var T = root.DraftTendencies;
 
   // The plans held for drafts under way, newest first, in localStorage.
-  var STORE_KEY = "ddf:draft:gameplan", HELD_MAX = 4;
+  var STORE_KEY = "ddf:draft:gameplan", HELD_MAX = 8;
 
   // Unavailability reason -> user-facing text.
   var WHY = {
@@ -258,7 +258,7 @@
   function create(host) {
     var app = host.app;
     var C = root.DraftCore, GP = root.DraftGamePlan;
-    var held = {}; // this page's copy, for a browser with no storage
+    var held = null; // this page's copy, newest first, for a browser with no storage
 
     function tendOpts(heat) {
       return heat && T ? { tendencyFor: function (k) { return T.hookFor(heat, k); } } : {};
@@ -266,13 +266,15 @@
 
     function salesOf(state) { return state.picks.filter(function (p) { return !C.isKeeper(p); }); }
 
-    // What makes it the same draft. Prices, value edits and past auctions are
-    // left out on purpose: none of them may replace the plan once sales start.
-    function draftId(state) {
+    // What two copies of one draft must share. Drafts set up alike are told
+    // apart by their sales. Prices, value edits and past auctions are left out
+    // on purpose: none of them may replace the plan once sales start.
+    function setupId(state) {
       var lg = state.league;
-      return JSON.stringify([state.me, lg.slots, lg.scoring, lg.minBid, lg.teams.map(function (t) { return t.budget; }),
-        state.picks.filter(C.isKeeper).map(function (p) { return p[0] + "|" + p[1] + "|" + p[2]; }).sort()]);
+      return JSON.stringify([lg.platform, lg.leagueId, state.me, lg.slots, lg.scoring, lg.minBid, lg.teams.map(function (t) { return t.budget; }),
+        state.picks.filter(C.isKeeper).map(saleId).sort()]);
     }
+    function saleId(p) { return p[0] + "|" + p[1] + "|" + p[2]; }
 
     function saved() {
       try {
@@ -281,8 +283,6 @@
       } catch (e) { return []; }
     }
     function save(list) { try { root.localStorage.setItem(STORE_KEY, JSON.stringify(list)); } catch (e) { /* no storage */ } }
-    function others(list, id) { return list.filter(function (x) { return x && x.id !== id; }); }
-
     // The plan as it was before any sale: keepers in, and the room heat from
     // past auctions alone (app.heat moves with this draft's sales).
     function build() {
@@ -292,25 +292,23 @@
       return GP.first(before, model, tendOpts(heat));
     }
 
-    function forget(id) {
-      var list = saved(), rest = others(list, id);
-      delete held[id];
-      if (rest.length !== list.length) save(rest);
-    }
-
     // Until the first sale the plan follows today's prices. From then on it is
     // held, through reloads, new prices and undo, until no sale is left.
     function firstPlan() {
-      var state = app.state, id = draftId(state);
-      if (!salesOf(state).length) { forget(id); return build(); }
-      if (held[id]) return held[id];
-      var list = saved();
-      var hit = list.filter(function (x) { return x && x.id === id; })[0];
-      if (hit) return (held[id] = hit.plan);
-      var plan = build();
+      var state = app.state, sales = salesOf(state).map(saleId);
+      if (!sales.length) return build();
+      var id = setupId(state), list = held || saved(), hit = null, most = 0;
+      list.forEach(function (x) {
+        if (!x || x.id !== id) return;
+        var n = x.sales.filter(function (s) { return sales.indexOf(s) !== -1; }).length;
+        if (n > most) { hit = x; most = n; }
+      });
+      // An entry keeps up with its draft's sales, so undo still finds it.
+      if (hit && String(hit.sales) === String(sales)) return hit.plan;
+      var plan = hit ? hit.plan : build();
       if (plan.available) {
-        held[id] = plan;
-        save([{ id: id, plan: plan }].concat(list).slice(0, HELD_MAX));
+        held = [{ id: id, sales: sales, plan: plan }].concat(list.filter(function (x) { return x !== hit; })).slice(0, HELD_MAX);
+        save(held);
       }
       return plan;
     }
@@ -321,7 +319,6 @@
       var state = app.state;
       if (!state || !app.model || state.snake || GP.unavailable(state, app.model)) return;
       if (salesOf(state).length) firstPlan();
-      else forget(draftId(state));
     }
 
     function html() {
