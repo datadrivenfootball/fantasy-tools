@@ -4,6 +4,7 @@
 //   node tools/draft_two_qb_score.mjs rooms --state S.json                       which auctions are in, no prices read
 //   node tools/draft_two_qb_score.mjs score --state S.json --bundle B.json --lists DIR --out ROWS.json
 //   node tools/draft_two_qb_score.mjs marks --rows ROWS.json                     the marks and the checks around them
+//   node tools/draft_two_qb_score.mjs why --rows ROWS.json                       where the misses are, written after the marks
 // Keep S, B, DIR and ROWS out of the repo: private auctions and third-party numbers. Prints counts and averages only.
 import fs from "node:fs";
 import { createHash } from "node:crypto";
@@ -166,8 +167,9 @@ function main() {
     const wide = { from: Date.parse("2026-06-01T05:00:00Z"), budgets: [100, 1000] };
     console.log("wide version:", say(wide));
     const byDate = (x, y) => x.start - y.start, rooms = old.filter((a) => !reasonOut(a, wide)).sort(byDate);
-    const ones = all.filter((a) => a.season === "2026" && !reasonOut(a, { qb: 1 })).sort(byDate);
-    const info = (a, g) => ({ kind: kind(a), teams: a.teams, rounds: a.rounds, budget: a.budget, bench: a.rounds - a.positions.filter((p) => p !== "BN" && p !== "IR").length, main: !reasonOut(a), same: g.same, linked: g.linked });
+    // Added after the first scoring: one of these had gained a superflex spot after its draft. No two-QB room had.
+    const ones = all.filter((a) => a.season === "2026" && !reasonOut(a, { qb: 1 }) && a.positions.filter((p) => p === "QB" || p === "SUPER_FLEX").length === 1).sort(byDate);
+    const info = (a, g) => ({ kind: kind(a), teams: a.teams, rounds: a.rounds, budget: a.budget, bench: a.rounds - a.positions.filter((p) => p !== "BN" && p !== "IR").length, main: !reasonOut(a), te: Number((a.scoring || {}).bonus_rec_te) || 0, flex: a.positions.filter((p) => /FLEX/.test(p) && p !== "SUPER_FLEX").length, same: g.same, linked: g.linked });
     const G = groups(rooms), list = rooms.map((a, i) => info(a, G[i])), use = list.filter((r) => r.main);
     console.log("main version by kind:", JSON.stringify(count(use.map((r) => r.kind))), "teams", JSON.stringify(count(use.map((r) => r.teams))), "budget", JSON.stringify(count(use.map((r) => r.budget))), "bench", JSON.stringify(count(use.map((r) => r.bench))));
     console.log("groups: same settings", new Set(use.map((r) => r.same)).size, "| linked", new Set(use.map((r) => r.linked)).size, "| biggest linked", Math.max(...Object.values(count(use.map((r) => r.linked)))), "| one-QB auctions for the side check", ones.length);
@@ -201,6 +203,21 @@ function main() {
       const paid = ids.map((i) => split(rows.filter((r) => r.room === i && r.pos === "QB").map((r) => (r.price - 1) * r.unit).sort((a, b) => b - a)));
       const show = (n, x) => line(k, n, f2(mean(x.map((v, j) => v[0] / rooms[ids[j]].teams))), ...[1, 2, 3].map((j) => (100 * mean(x.map((v) => v[j]))).toFixed(0) + "%"));
       show("rooms paid", paid); ARMS.forEach((m) => show(m, ids.map((i) => split(rooms[i].start[m])))); });
-  } else throw new Error("first argument: rooms, score or marks");
+  } else if (mode === "why") {
+    const { rooms, rows: every, one } = read(arg("rows")), rows = every.filter((r) => rooms[r.room].main);
+    const cut = (title, x, R, by) => { console.log("\n## " + title); line("Rooms", "Number", "Position", "Paid", ...ARMS.flatMap((m) => [m + " RMSE", m + " miss"]));
+      [...new Set(R.map(by))].sort().forEach((g) => SKILL.forEach((p) => { const y = x.filter((r) => by(R[r.room]) === g && r.pos === p); if (y.length) line(g, new Set(y.map((r) => r.room)).size, p, f2(mean(y.map((r) => r.price * r.unit))), ...ARMS.flatMap((m) => [f2(rmse(y, m)), f2(bias(y, m))])); })); };
+    cut("Tight end bonus per catch", rows, rooms, (r) => (r.te === 0 ? "none" : r.te <= 0.5 ? "up to 0.5" : "over 0.5"));
+    cut("Bench", rows, rooms, (r) => (r.bench <= 9 ? "9 or fewer" : "over 9"));
+    cut("Flex spots", rows, rooms, (r) => (r.flex <= 1 ? "1" : r.flex === 2 ? "2" : "3 or more"));
+    cut("One-QB rooms by tight end bonus", one.rows, one.rooms, (r) => (r.te ? "bonus" : "none"));
+    cut("One-QB rooms by flex spots", one.rows, one.rooms, (r) => (r.flex <= 1 ? "1" : r.flex === 2 ? "2" : "3 or more"));
+    console.log("\n## QB money by bench"); line("Bench", "Rooms", "$ per team", "top 6 share", "QB 1-6 paid", "method", "swap", "QB 7-20 paid", "method", "swap");
+    [["9 or fewer", (b) => b <= 9], ["over 9", (b) => b > 9]].forEach(([n, f]) => { const q = rows.filter((r) => r.pos === "QB" && f(rooms[r.room].bench)), ids = [...new Set(q.map((r) => r.room))];
+      const per = ids.map((i) => q.filter((r) => r.room === i).map((r) => (r.price - 1) * r.unit).sort((a, b) => b - a)), t = (v) => v.reduce((a, b) => a + b, 0), v = (lo, hi, k) => f2(mean(q.filter((r) => r.rank >= lo && r.rank <= hi).map((r) => r[k] * r.unit)));
+      line(n, ids.length, f2(mean(per.map((x, i) => t(x) / rooms[ids[i]].teams))), (100 * mean(per.map((x) => t(x.slice(0, 6)) / t(x)))).toFixed(0) + "%", ...["price", "method", "swap"].map((k) => v(1, 6, k)), ...["price", "method", "swap"].map((k) => v(7, 20, k))); });
+    console.log("\n## Money by position, everyone sold, share of all money above $1"); line("Bench", "", ...SKILL);
+    [["9 or fewer", (b) => b <= 9], ["over 9", (b) => b > 9]].forEach(([n, f]) => ["price", ...ARMS].forEach((k) => { const x = rows.filter((r) => f(rooms[r.room].bench)), t = (y) => y.reduce((a, r) => a + (r[k] - 1) * r.unit, 0); line(n, k, ...SKILL.map((p) => ((100 * t(x.filter((r) => r.pos === p))) / t(x)).toFixed(1) + "%")); }));
+  } else throw new Error("first argument: rooms, score, marks or why");
 }
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url).pathname)) main();
