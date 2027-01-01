@@ -5,12 +5,14 @@
     {
       "kind": "public_definer_views",
       "object": "public.draft_projections_latest",
-      "approved_on": "2026-11-28",
-      "approved_by": "Jeremy (\"A to all\")",
-      "reason": "The draft page needs player names, and readers can't read public.players. The view adds only the name to projections that are already public.",
-      "defined_in": "supabase/migrations/draft_projections_latest_20261128.sql",
+      "approved_on": "2027-01-01",
+      "approved_by": "Jeremy (\"Yes, add it.\" JEG-2329, 2027-01-01)",
+      "reason": "The draft page needs player names and, for leagues that score points per carry, projected carries. The view adds only the name and rush_att to projections that are already public.",
+      "defined_in": "supabase/migrations/draft_projections_carries_20261230.sql",
       "files": {
-        "supabase/migrations/draft_projections_latest_20261128.sql": "f5a210deff9eba527e442890b291f72ec4577fc99c2b55136f3dfb5d9b14196a"
+        "supabase/migrations/draft_projections_latest_20261128.sql": "f5a210deff9eba527e442890b291f72ec4577fc99c2b55136f3dfb5d9b14196a",
+        "supabase/migrations/draft_projections_carries_20261230.sql": "6a6e3e6692258d09bfddc88226daec31ef3f285a47c9be395db848bd3ee18bd6",
+        "supabase/rollbacks/draft_projections_carries_20261230.sql": "55e949409655988fba86f2e87002ca53dbe29e12a71eeb7294a0cb66f6a877d4"
       }
     },
     {
