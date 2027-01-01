@@ -37,6 +37,13 @@ class ConsolidatedCurrent(unittest.TestCase):
         detail["built_at"] = "2026-10-13T12:00:00+00:00"   # Tuesday: week 6 starts
         self.assertEqual(current_season_week(detail), (2026, 6))
 
+    def test_january_is_still_the_same_season(self):
+        """JEG-2374: the rebuild of 2027-01-01 00:41Z saved 23,517 Week 17 rows as season 2027."""
+        detail = {"built_at": "2026-12-31T23:44:00+00:00"}
+        self.assertEqual(current_season_week(detail), (2026, 17))
+        detail["built_at"] = "2027-01-01T01:00:32+00:00"
+        self.assertEqual(current_season_week(detail), (2026, 17))
+
     def test_current_fixture_week(self):
         from datetime import datetime
         built = datetime.fromisoformat(self.detail["built_at"].replace("Z", "+00:00"))
