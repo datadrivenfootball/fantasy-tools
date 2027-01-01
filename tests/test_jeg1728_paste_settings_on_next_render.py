@@ -1,21 +1,22 @@
-"""JEG-1728: settings read from a pasted rosters page reach the league on Next, not when the paste is read (built dist/,
-Chromium).
+"""JEG-1728: a pasted league's settings never end up out of step with its rosters (built dist/, Chromium).
 
 Editing a league (Edit league -> connect.html?edit=1), a paste used to change the league's settings (team count, lineup
 slots, bench, K and DEF guessed from the paste) as soon as it was read, and "Keep my league" did not put them back.
-#1536 fixed this for the picked scoring and #1548/#1549/#1550 for Sleeper and ESPN (applyImported). The paste's settings
-now stay on the league record (ddf:pasted.pasteSettings) and are applied on Next (connect-entry.js applyPasted).
+Applying them only on Next fixed that and broke two other ways out: leaving Add your league without Next, or reloading it
+first, kept the pasted rosters without their settings, and League settings then said "We set the team count to 12" for a
+10-team paste. So (connect-entry.js keepPaste, applyPasted):
+  * a first league takes the paste's settings when it is read, as it takes the rosters;
+  * while editing they wait on the league record (ddf:pasted.settingsWait) for Next. Until then League settings says
+    nothing about the paste; Next applies them even after a reload hid the read card; Keep my league puts back the
+    rosters and the settings, after a reload too.
 
-Pinned here with tests/fixtures/paste_defaults (a saved 14-team league from sleeper-14team.txt, then espn-10team.txt,
-which shows 10 teams and 6 bench):
-  * editing, a paste read changes nothing; Keep my league leaves the settings exactly as they were;
-  * editing, a paste then Next: the engine runs the paste's 10 teams and 6 bench, and League settings marks every read
-    value "From your paste".
-The pattern is test_entry_espn_load_render.py saved_league(); apply-on-Next for a first league is in
-test_jeg1689_paste_settings_render.py.
+Fixtures: tests/fixtures/paste_defaults. The saved league is sleeper-14team.txt (14 teams); the new paste is
+espn-10team.txt, which shows 10 teams and 6 bench. Each way out runs for both readers: the rosters box (check) and "fix
+the team names and read again" (readAgain). Waits are for page states, never for a fixed time.
 """
 from __future__ import annotations
 
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -26,12 +27,16 @@ sys.path.insert(0, str(ROOT))
 from tests import _render_env  # noqa: E402
 
 FIX = ROOT / "tests" / "fixtures" / "paste_defaults"
+PASTE = {"teams": 10, "QB": 1, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1, "SUPERFLEX": 0, "K": 1, "DST": 1, "BENCH": 6}
+WE_SET = "We set the team count to 10"
 FIELDS = ["teams", "QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "K", "DST", "BENCH"]
 ENGINE_LOADED = "() => !!(window.DDF && DDF.engine && DDF.engine.controls && DDF.engine.controls())"
 PHONE = 375
 
 
-class PasteSettingsOnNext(unittest.TestCase):
+class Browser(unittest.TestCase):
+    how = "check"   # how the paste is read: the rosters box, or readAgain (the team names fixed)
+
     @classmethod
     def setUpClass(cls):
         _render_env.ensure_built()
@@ -75,68 +80,252 @@ class PasteSettingsOnNext(unittest.TestCase):
         return page.evaluate("() => DDF.engine.settings()")
 
     def shape(self, s):
-        return dict({"teams": s["teams"]}, **{k: s["roster"].get(k) for k in ("QB", "RB", "WR", "TE", "FLEX", "K", "DST", "BENCH")})
+        return dict({"teams": s["teams"]}, **{k: s["roster"].get(k) for k in FIELDS[1:]})
 
-    def read(self, page, fixture):
+    def read(self, page, fixture, how="check", scoring="ppr"):
         """The rosters box gets the paste and the read card shows, with the scoring and the first team picked."""
-        page.fill("#rosters", (FIX / fixture).read_text(encoding="utf-8"))
-        page.evaluate("() => DDF.connectEntry.check(false, false)")
+        text = (FIX / fixture).read_text(encoding="utf-8")
+        page.fill("#rosters", text)
+        if how == "check":
+            page.evaluate("() => DDF.connectEntry.check(false, false)")
+        else:
+            # the names box alone, so this paste's first read is readAgain's own
+            names = re.findall(r"^(.+) \(\d+-\d+-\d+\)$", text, re.M)
+            page.evaluate("""n => {
+                document.getElementById('edit-names-input').value = n;
+                document.getElementById('edit-names-go').click();
+            }""", "\n".join(names))
         page.wait_for_selector("#recognized:not([hidden])", timeout=30000)
         if page.is_visible("#scoring-pick"):
-            page.click("#scoring-pick [data-scoring=ppr]")
+            page.click(f"#scoring-pick [data-scoring={scoring}]")
         page.locator("#team-pick-list .team-pick-option").first.click()
+        page.wait_for_function("() => /settings\\.html$/.test(document.getElementById('connect-next').getAttribute('href') || '')", timeout=10000)
+
+    def loaded(self, page):
+        page.wait_for_function(ENGINE_LOADED, timeout=60000)
+        page.evaluate("() => DDF.engine.ready")
+        if page.url.endswith("settings.html"):
+            page.wait_for_function("() => !document.getElementById('editor').inert", timeout=60000)   # the form is filled
 
     def next_to(self, page, url):
         page.click(".ddf-actionbar__next")
         page.wait_for_url(f"**/{url}", timeout=30000)
-        page.wait_for_function(ENGINE_LOADED, timeout=60000)
-        page.wait_for_timeout(300)
+        if url != "setup.html":   # the team page does not load the engine
+            self.loaded(page)
+
+    def reload(self, page):
+        """Reload Add your league before Next: the rosters stay, the box is empty and the read card is gone."""
+        page.reload(wait_until="networkidle", timeout=60000)
+        self.loaded(page)
+        self.assertTrue(page.is_hidden("#recognized"), "the read card is gone after the reload")
+
+    def record(self, page):
+        return page.evaluate("() => sessionStorage.getItem('ddf:pasted')")
+
+    def notice(self, page):
+        return page.inner_text("#paste-notice") if page.is_visible("#paste-notice") else ""
+
+    def open_form(self, page):
+        if page.is_visible("#settings-edit") and page.is_hidden("#editor"):
+            page.click("#settings-edit")
+
+    def from_paste(self, page):
+        """The settings the kept paste shows. check reads them all. readAgain reads the team count but not this page's
+        lineup (it counts a kicker's two lines as two players), so the lineup stays as it was, as the notice says."""
+        ps = page.evaluate("() => DDF.state.get('pasted').pasteSettings")
+        got = {f: v for f, v in dict(ps["roster"], teams=ps["teams"]).items() if v is not None}
+        self.assertEqual(got["teams"], 10)
+        if self.how == "check":
+            self.assertEqual(got, PASTE)
+        return got
+
+    def assert_paste_settings_in_use(self, page, before):
+        want = dict(self.shape(before), **self.from_paste(page))
+        self.assertNotEqual(want, self.shape(before), "the paste changes something")
+        self.assertEqual(self.shape(self.settings(page)), want)
+        return want
+
+    def assert_paste_settings_shown(self, page, before):
+        """League settings, with the paste's settings in use: every value it gave is marked and the notice says so."""
+        want, got = self.assert_paste_settings_in_use(page, before), self.from_paste(page)
+        self.open_form(page)
+        self.assertEqual(page.input_value("#teams"), "10")
+        self.assertEqual(page.input_value("#lineup-bench"), str(want["BENCH"]))
+        self.assertEqual(self.markers(page), [f for f in FIELDS if f in got], "League settings marks every value the paste set")
+        self.assertIn(WE_SET, self.notice(page))
 
     def markers(self, page):
         return page.evaluate(f"() => {FIELDS!r}.filter(f => {{ const m = document.getElementById('from-' + f); return m && !m.hidden && m.offsetParent !== null; }})")
 
     def saved_league(self, page):
-        """A saved 14-team league (sleeper-14team.txt, confirmed on League settings), then Edit league."""
+        """A saved 14-team league (sleeper-14team.txt, confirmed on League settings), then Edit league.
+        -> its settings and its league record"""
         self.go(page, "connect.html")
         self.read(page, "sleeper-14team.txt")
         self.next_to(page, "settings.html")
-        page.evaluate("() => DDF.league.ready")
-        if page.is_visible("#settings-edit") and page.is_hidden("#editor"):
-            page.click("#settings-edit")
+        self.open_form(page)
         self.next_to(page, "team.html")
         before = self.settings(page)
         self.assertEqual(before["teams"], 14, "the saved league is the 14-team paste")
         self.assertNotEqual(before["roster"].get("BENCH"), 6, "the saved league's bench differs from the new paste's")
+        record = self.record(page)
+        self.edit(page)
+        return before, record
+
+    def edit(self, page):
         self.go(page, "connect.html?edit=1")
         page.wait_for_selector("#entry-keep:not([hidden])", timeout=10000)
-        return before
 
-    def test_editing_a_paste_then_keep_my_league_leaves_the_settings_as_they_were(self):
-        page = self.page()
-        before = self.saved_league(page)
-        self.read(page, "espn-10team.txt")
-        self.assertEqual(page.evaluate("() => DDF.state.get('pasted').pasteSettings.teams"), 10, "the paste's settings are kept on the league record")
-        self.assertEqual(self.settings(page), before, "reading the paste changes nothing yet")
+    def keep(self, page):
         page.click("#entry-keep")
         page.wait_for_url("**/team.html", timeout=30000)
-        page.wait_for_function(ENGINE_LOADED, timeout=60000)
+        self.loaded(page)
+
+
+class WaysOut:
+    """Every way out of Add your league, for each reader (self.how)."""
+
+    # ---- a first league: the settings come with the rosters ----
+    def test_first_league_left_without_next_has_the_paste_settings(self):
+        page = self.page()
+        self.go(page, "connect.html")
+        before = self.settings(page)
+        self.read(page, "espn-10team.txt", self.how)
+        self.assert_paste_settings_in_use(page, before)
+        self.go(page, "team.html")
+        self.assert_paste_settings_in_use(page, before)
+        self.go(page, "settings.html")
+        self.loaded(page)
+        self.assert_paste_settings_shown(page, before)
+        self.assertEqual(page.errors, [])
+
+    def test_first_league_reloaded_before_next_has_the_paste_settings(self):
+        page = self.page()
+        self.go(page, "connect.html")
+        before = self.settings(page)
+        self.read(page, "espn-10team.txt", self.how)
+        self.reload(page)
+        self.assert_paste_settings_in_use(page, before)
+        self.next_to(page, "setup.html")
+        self.next_to(page, "settings.html")
+        self.assert_paste_settings_shown(page, before)
+        self.assertEqual(page.errors, [])
+
+    # ---- editing: they wait for Next ----
+    def test_editing_a_paste_then_keep_my_league_leaves_the_settings_as_they_were(self):
+        page = self.page()
+        before, record = self.saved_league(page)
+        self.read(page, "espn-10team.txt", self.how)
+        self.assertEqual(page.evaluate("() => DDF.state.get('pasted').pasteSettings.teams"), 10, "the paste's settings are kept on the league record")
+        self.assertEqual(self.settings(page), before, "reading the paste changes nothing yet")
+        self.keep(page)
         self.assertEqual(self.settings(page), before, "Keep my league: the settings are as they were")
+        self.assertEqual(self.record(page), record, "and so are the rosters")
         self.assertEqual(page.errors, [])
 
     def test_editing_a_paste_then_next_uses_the_paste_settings(self):
         page = self.page()
-        self.saved_league(page)
+        before, _ = self.saved_league(page)
+        self.read(page, "espn-10team.txt", self.how)
+        self.next_to(page, "settings.html")
+        self.assert_paste_settings_shown(page, before)
+        self.assertEqual(page.evaluate("() => JSON.parse(localStorage['ddf.v2.workspaces']).workspaces[0].rosterRead.BENCH"), self.from_paste(page).get("BENCH"),
+                         "the saved league knows whether its roster size came from the paste")
+        self.assertEqual(page.errors, [])
+
+    def test_editing_left_without_next_claims_nothing_and_can_still_be_kept(self):
+        page = self.page()
+        before, record = self.saved_league(page)
+        self.read(page, "espn-10team.txt", self.how)
+        self.go(page, "settings.html")
+        self.loaded(page)
+        self.assertEqual(self.settings(page), before, "the paste's settings are not in use")
+        self.open_form(page)
+        self.assertEqual(self.notice(page), "", "League settings does not say the paste set anything")
+        self.assertEqual(self.markers(page), [])
+        self.edit(page)
+        self.keep(page)
+        self.assertEqual((self.settings(page), self.record(page)), (before, record), "Keep my league: the league from before the paste")
+        self.assertEqual(page.errors, [])
+
+    def test_editing_reloaded_then_next_uses_the_paste_settings_and_the_picked_scoring(self):
+        page = self.page()
+        before, _ = self.saved_league(page)
+        self.read(page, "espn-10team.txt", self.how, scoring="standard")
+        self.reload(page)
+        self.assertEqual(self.settings(page), before, "still waiting for Next")
+        self.next_to(page, "setup.html")
+        self.next_to(page, "settings.html")
+        self.assert_paste_settings_shown(page, before)
+        self.assertEqual(self.settings(page)["scoring"], "standard")
+        self.assertEqual(page.errors, [])
+
+    def test_editing_reloaded_then_keep_my_league_restores_everything(self):
+        page = self.page()
+        before, record = self.saved_league(page)
+        self.read(page, "espn-10team.txt", self.how)
+        self.reload(page)
+        self.keep(page)
+        self.assertEqual((self.settings(page), self.record(page)), (before, record))
+        self.assertEqual(page.errors, [])
+
+
+class ReadFromTheBox(WaysOut, Browser):
+    how = "check"
+
+    def test_saving_league_settings_before_next_keeps_the_readers_settings(self):
+        """League settings saved while the paste's settings wait: the reader's choice stands, and the edit is over."""
+        page = self.page()
+        before, _ = self.saved_league(page)
+        self.read(page, "espn-10team.txt")
+        self.go(page, "settings.html")
+        self.loaded(page)
+        self.open_form(page)
+        self.next_to(page, "team.html")
+        saved = self.record(page)
+        self.edit(page)
+        self.keep(page)
+        self.assertEqual(self.record(page), saved, "Keep my league keeps the league just saved, not the one before it")
+        self.edit(page)
         self.read(page, "espn-10team.txt")
         self.next_to(page, "settings.html")
-        page.evaluate("() => DDF.league.ready")
-        self.assertEqual(self.shape(self.settings(page)),
-                         {"teams": 10, "QB": 1, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1, "K": 1, "DST": 1, "BENCH": 6})
-        if page.is_visible("#settings-edit") and page.is_hidden("#editor"):
-            page.click("#settings-edit")
-        self.assertEqual(page.input_value("#teams"), "10")
-        self.assertEqual(page.input_value("#lineup-bench"), "6")
-        self.assertEqual(self.markers(page), FIELDS, "League settings marks every value the paste set")
+        self.assertEqual(self.settings(page), before, "the same paste again does not reset what the reader saved")
         self.assertEqual(page.errors, [])
+
+    def test_reading_the_applied_paste_again_leaves_it_applied(self):
+        """Back from League settings reads the box again: those settings are in use already, so nothing waits."""
+        page = self.page()
+        before, _ = self.saved_league(page)
+        self.read(page, "espn-10team.txt")
+        self.next_to(page, "settings.html")
+        self.edit(page)
+        self.read(page, "espn-10team.txt")
+        self.go(page, "settings.html")
+        self.loaded(page)
+        self.assert_paste_settings_shown(page, before)
+        self.assertEqual(page.errors, [])
+    def test_back_after_next_then_keep_my_league_keeps_the_new_league(self):
+        """Back to this page as the browser kept it (no reload, as phones do): Next ended that edit, so Keep my league is the
+        league Next set, never the old rosters with the new settings. The test browser has no such cache: Next is held on
+        the page and the event the cache sends is sent by hand."""
+        page = self.page()
+        before, _ = self.saved_league(page)
+        self.read(page, "espn-10team.txt")
+        page.evaluate("""() => {
+            document.getElementById('connect-next').addEventListener('click', e => e.preventDefault(), {once: true});
+            document.getElementById('connect-next').click();
+            window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}));
+        }""")
+        applied = self.record(page)
+        self.assert_paste_settings_in_use(page, before)
+        self.keep(page)
+        self.assertEqual(self.record(page), applied)
+        self.assert_paste_settings_in_use(page, before)
+        self.assertEqual(page.errors, [])
+
+
+class ReadWithFixedNames(WaysOut, Browser):
+    how = "readAgain"
 
 
 if __name__ == "__main__":

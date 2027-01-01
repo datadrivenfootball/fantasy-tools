@@ -92,12 +92,14 @@
     var raw = function (k) { try { return sessionStorage.getItem("ddf:" + k); } catch (e) { return null; } };
     var settings = null;
     try { settings = DDF.link && DDF.link.settings ? DDF.link.settings() : null; } catch (e) { settings = null; }
-    var own = ownTeam(info);
-    var snap = {pasted: raw("pasted"), league: raw("league"), link: raw("link"), name: info.named ? info.name : null,
-      team: own.team, source: info.source, settings: settings};
+    var own = ownTeam(info), open = kept();
+    /* JEG-1728: a paste still waiting for Next (reload, or leaving and coming back) is not the league being edited: that
+       one was kept when the paste was read (waitForNext), so Keep my league still puts it back */
+    var snap = (open && open.settingsWait && DDF.state.get("editwas", null)) || {pasted: raw("pasted"), league: raw("league"), link: raw("link"),
+      name: info.named ? info.name : null, team: own.team, teamAlt: own.alt, source: info.source, settings: settings};
     /* teamAlt only for paste again (the same league by intent): Edit league may bring a different league with that old name */
     var again = /[?&]again=1(&|$)/.test(location.search);
-    DDF.state.set("editprev", {name: snap.name, team: snap.team, teamAlt: again ? own.alt : null, source: snap.source});
+    DDF.state.set("editprev", {name: snap.name, team: snap.team, teamAlt: again ? snap.teamAlt : null, source: snap.source});
     return snap;
   }
   /* JEG-1740: the reader's own team (Viewing as `own`), not the team in view, and the name the platform used for it when
@@ -118,6 +120,7 @@
     ["pasted", "league", "link"].forEach(function (k) {
       try { if (editing[k] === null) sessionStorage.removeItem("ddf:" + k); else sessionStorage.setItem("ddf:" + k, editing[k]); } catch (e) { /* storage blocked */ }
     });
+    DDF.state.remove("editwas");
     document.dispatchEvent(new CustomEvent("ddf:pasted", {detail: kept()}));
   }
   function keepChatSettings() {
@@ -133,12 +136,30 @@
   // JEG-1689 (was JEG-1571's QB flex count alone): the settings a paste shows (league-paste.js inferSettings: team count,
   // lineup slots, bench, K and DEF) go to the engine, except a field the reader already confirmed or changed on
   // settings.html for this league. settings.html marks each one "From your paste" for the reader to check.
-  // JEG-1728: they stay on the league record (ddf:pasted.pasteSettings) when the paste is read and reach the engine on
-  // Next (applyPasted), as Sleeper and ESPN settings do (applyImported): editing, Keep my league leaves them as they were.
+  // JEG-1728: a first league gets them when the paste is read, so its rosters and settings always match, Next or not. While
+  // editing they wait on the league record (settingsWait) until Next (applyPasted), so Keep my league leaves the old
+  // league's settings as they were. League settings says nothing about the paste while they wait (settings.html).
   function pastedSettings(record) {
     var patch = record && DDF.leaguePaste.enginePatch(record.pasteSettings, record.confirmed);
     if (!patch || !DDF.engine || !DDF.engine.apply) return;
     try { DDF.engine.apply(patch); } catch (e) { /* settings.html asks */ }
+  }
+  function keepPaste(record) {
+    if (editing && !inUseAlready(record)) waitForNext(record);
+    else DDF.state.remove("editwas");
+    save(record);
+    if (!record.settingsWait) pastedSettings(record);
+  }
+  function waitForNext(record) { record.settingsWait = true; DDF.state.set("editwas", editing); }
+  /* Back from a later page reads the box again: the paste Next already applied has nothing left to wait for */
+  function inUseAlready(record) {
+    var now = kept();
+    if (!now || now.settingsWait || JSON.stringify([now.teams, now.pasteSettings]) !== JSON.stringify([record.teams, record.pasteSettings])) return false;
+    try {
+      var st = DDF.engine.settings();
+      return DDF.leaguePaste.pendingFields(record.pasteSettings, record.confirmed)
+        .every(function (f) { return DDF.leaguePaste.inferredValue(record.pasteSettings, f) === (f === "teams" ? st.teams : st.roster[f]); });
+    } catch (e) { return false; }
   }
   /* the same league read again keeps what the reader confirmed on settings.html (editing the box drops the kept league
      first, so the last one dropped on this page counts too) */
@@ -350,7 +371,7 @@
   }
   function applyPickedScoring() {
     var rec = kept();
-    if (needsScoring(rec) && rec.scoring && scoringChoice() !== "n/a") applyScoring(rec.scoring);
+    if (needsScoring(rec) && rec.scoring && (rec.settingsWait || scoringChoice() !== "n/a")) applyScoring(rec.scoring);
   }
   /* Settings read from the league (Sleeper, ESPN: ddf:pasted importSettings) reach the league's settings on Next, as the
      picked scoring does (#1536): while editing, reading a league changes nothing until Next, so "Keep my league" leaves
@@ -362,11 +383,15 @@
     if (againMode()) return;   /* JEG-1740: loading the same league again keeps its settings */
     try { DDF.engine.apply(rec.importSettings); } catch (e) { /* settings.html asks */ }
   }
-  /* JEG-1728: the settings a paste shows (pastedSettings), on Next; only a paste read on this page (the read card is showing) */
+  /* JEG-1728: the settings of a paste read while editing, on Next. The record says they wait, not the read card: a reload
+     hides the card and keeps the rosters */
   function applyPasted() {
-    var rec = kept(), card = $("recognized");
-    if (!rec || rec.source !== "paste" || !rec.pasteSettings || !card || card.hidden) return;
+    var rec = kept();
+    if (!rec || !rec.settingsWait) return;
     pastedSettings(rec);
+    delete rec.settingsWait;
+    DDF.state.set("pasted", rec);
+    DDF.state.remove("editwas");
   }
   /* "n/a" when the card does not ask (no read on this page, or not a paste); null until answered; else the token */
   function scoringChoice() {
@@ -455,8 +480,7 @@
       if (res.ok) {
         hideEditNames();
         showResult(res);
-        var rec = withConfirmed(DDF.leaguePaste.record(res, "paste"));
-        save(rec);   /* its settings reach the league on Next (applyPasted, JEG-1728) */
+        keepPaste(withConfirmed(DDF.leaguePaste.record(res, "paste")));
         askBookmark(res);
         status("Check the list below, then pick your team.", "ok");
         if (scroll) $("recognized").scrollIntoView({block: "start"});
@@ -493,8 +517,7 @@
       $("edit-names-status").textContent = "";
       hideEditNames();
       showResult(res);
-      var rec = withConfirmed(DDF.leaguePaste.record(res, "paste"));
-      save(rec);   /* its settings reach the league on Next (applyPasted, JEG-1728) */
+      keepPaste(withConfirmed(DDF.leaguePaste.record(res, "paste")));
       askBookmark(res);
       status("Check the list below, then pick your team.", "ok");
       $("recognized").scrollIntoView({block: "start"});
@@ -905,6 +928,10 @@
     $("edit-names-go").addEventListener("click", readAgain);
     var pickList = $("team-pick-list");
     if (pickList) pickList.addEventListener("change", function (e) { if (e.target && e.target.name === "team-pick") pickTeam(Number(e.target.value)); });
+    /* Next (to the team page or League settings): the scoring picked on the card becomes the league's, and so do the
+       settings read from the league or waiting from a paste. Before confirmTeam, which saves the league with them. */
+    var scoringNext = $("connect-next");
+    if (scoringNext) scoringNext.addEventListener("click", function () { if (scoringNext.getAttribute("href")) { applyPickedScoring(); applyImported(); applyPasted(); } });
     /* Next from here confirms the team, as Next on setup.html does: the edit is done */
     var nextLink = $("connect-next");
     if (nextLink) nextLink.addEventListener("click", function () {
@@ -913,10 +940,9 @@
     });
     var scoringBox = $("scoring-pick");
     if (scoringBox) scoringBox.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-scoring]"); if (b) pickScoring(b.getAttribute("data-scoring")); });
-    /* Next (to the team page or League settings): the scoring picked on the card becomes the league's, and so do the
-       settings read from the league or the paste */
-    var scoringNext = $("connect-next");
-    if (scoringNext) scoringNext.addEventListener("click", function () { if (scoringNext.getAttribute("href")) { applyPickedScoring(); applyImported(); applyPasted(); } });
+    /* JEG-1728: Back to this page as the browser kept it: a Next pressed since then ended that edit, so Keep my league is
+       the league in use now, never the old rosters with the new settings */
+    window.addEventListener("pageshow", function (e) { if (e.persisted && editing) { editing = startEditing(); showEditing(); } });
     $("edit-team-names").addEventListener("click", editNamesFromCard);
     $("manual-names").addEventListener("input", manualNames);
     $("manual-team").addEventListener("change", manualRender);

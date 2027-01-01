@@ -280,7 +280,8 @@ document.addEventListener('click',function(e){document.querySelectorAll('details
   }
   function showPaste() {
     const rec = pastedRecord(), box = $('paste-notice');
-    if (!pasteOn || !rec) { box.hidden = true; $('roster-optional').hidden = false; return; }
+    /* JEG-1728: while editing, a paste's settings wait for Next on Add your league: nothing here came from it yet */
+    if (!pasteOn || !rec || rec.settingsWait) { box.hidden = true; $('roster-optional').hidden = false; return; }
     const values = formValues(), pending = LP().pendingFields(rec.pasteSettings, rec.confirmed)
       .filter(f => !touched.has(f) && values[f] === LP().inferredValue(rec.pasteSettings, f));
     Object.keys(FIELD_INPUT).forEach(f => { const on = pending.indexOf(f) >= 0; if (on || $('from-' + f)) marker(f).hidden = !on; });
@@ -295,6 +296,8 @@ document.addEventListener('click',function(e){document.querySelectorAll('details
     const values = formValues(), confirmed = Object.assign({}, rec.confirmed);
     Object.keys(FIELD_INPUT).forEach(f => { if (LP().inferredValue(rec.pasteSettings, f) !== null) confirmed[f] = values[f]; });
     rec.confirmed = confirmed;
+    /* JEG-1728: saving here before that Next settles it: the reader's settings are the league's, and the paste's never were */
+    if (rec.settingsWait) { delete rec.settingsWait; rec.pasteSettings = null; DDF.state.remove('editwas'); }
     DDF.state.set('pasted', rec);
     showPaste();
   }

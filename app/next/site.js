@@ -1200,7 +1200,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   var DDF = window.DDF = window.DDF || {};
   var KEYS = {
     session: ['ddf:pasted', 'ddf:league', 'ddf:link', 'ddf:ctxlink', 'ddf:waivers', 'ddf:available', 'ddf:anyroster', 'ddf:moves', 'ddf:hold',
-      'ddf:skip', 'ddf:trade', 'ddf:settingsok', 'ddf:bridgedWs', 'ddf:bridgeKeep', 'ddf:editprev', 'ddf:bookmarked',
+      'ddf:skip', 'ddf:trade', 'ddf:settingsok', 'ddf:bridgedWs', 'ddf:bridgeKeep', 'ddf:editprev', 'ddf:editwas', 'ddf:bookmarked',
       'ddf:bmhint', 'ddf:bmwant', 'ddf:bmdone', 'ddf:bmovbase', 'ddf-recommendation'],
     sessionPrefixes: ['ddf:freshdismiss:'],
     local: ['ddf.v2.workspaces', 'ddf.v2.league-settings', 'ddf.v2.waiverCandidates', 'ddf.v2.find-min-charts', 'ddf.v2.entry-last'],

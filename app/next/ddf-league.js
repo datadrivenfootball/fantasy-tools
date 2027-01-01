@@ -155,7 +155,8 @@
   function sizeKnown(source, rec) {
     if (source === "link") return false;
     if (rec && rec.importSettings && rec.importSettings.roster) return true;
-    var read = (rec && (rec.rosterRead || (rec.pasteSettings && rec.pasteSettings.roster))) || {}, keys = SLOT_KEYS.concat(["K", "DST"]);
+    /* JEG-1728: settings still waiting for Next are not in use: only the fields the reader confirmed are */
+    var read = (rec && (rec.rosterRead || (rec.settingsWait ? rec.confirmed : rec.pasteSettings && rec.pasteSettings.roster))) || {}, keys = SLOT_KEYS.concat(["K", "DST"]);
     if (keys.every(function (k) { return Number.isInteger(read[k]); })) return true;
     var base = DDF.engine.defaultRoster ? DDF.engine.defaultRoster() : null, now = DDF.engine.settings().roster;
     return !!base && !!now && keys.some(function (k) { return now[k] !== (Number.isInteger(read[k]) ? read[k] : base[k]); });
