@@ -1,9 +1,9 @@
 // Scores the rival-based price range, "Open at" and "no rival left" on real
 // auctions and in simulated rooms (JEG-2372, round 2).
 //   DATA=<folder with auctions.json, raw.json> BUNDLE_2026=<JEG-2288 bundle> \
-//     node tools/draft_rival_range_test.mjs counts|real        (under a minute)
+//     node tools/draft_rival_range_test.mjs counts|real|after  (under a minute)
 //     node tools/draft_rival_range_test.mjs sim yahoo|espn 0.6|1 200
-// counts: how often each rule speaks and how wide it is, never how it did. Used
+// after: checks added once the scores were seen. counts: how often each rule speaks and how wide it is, never how it did. Used
 // to write the plan. Reads only; prints counts and averages.
 import fs from "node:fs";
 import path from "node:path";
@@ -36,7 +36,7 @@ export function walk(auction, id, top, site = "platform") {
     if (s.keeper) return;
     if (SKILL.includes(s.pos)) {
       const k = s.key, r = room.row(k, null);
-      out.push({ n, auction: id, buyer: s.buyer, price: s.price, pos: s.pos, clr: Math.max(1, r.clr), avg: (r.mkt + r.plt) / 2, ...says(room, k, null),
+      out.push({ n, auction: id, buyer: s.buyer, price: s.price, pos: s.pos, clr: Math.max(1, r.clr), avg: (r.mkt + r.plt) / 2, ...says(room, k, null), fits: room.canRoster(room.teams[s.buyer], s.pos),
         seats: room.teams.filter(t => t.mb >= 1 && room.canRoster(t, s.pos)).map(t => says(room, k, t.id)),
         teams: room.teams.filter(t => room.canRoster(t, s.pos) && t.mb >= s.price).map(t => { const q = room.need(t, k); return { id: t.id, why: q.open ? "open" : q.beats ? "better" : "none" }; }) });
     }
@@ -118,8 +118,20 @@ function real() {
       "flat band instead": { uso25: flat(of("uso26"), of("uso25"), v), uso26: flat(of("uso25"), of("uso26"), v), espn: flat(of("uso25"), d.espn, v) } }])),
     openAt: Object.fromEntries(Object.keys(OPENS).map(v => [v, { yahoo: openScore(d.yahoo, v), espn: openScore(d.espn, v), "keeper: players, overpaid %, overpay": keep(x => { const y = opens(x, v); return [y.length, 100 * mean(y.map(r => mean(r.s.map(o => +(o > r.price))))), mean(y.map(r => mean(r.s.map(o => Math.max(0, o - r.price)))))]; }) }])),
     noRival: Object.fromEntries(NONE.map(n => [n, { "any seat with the money": { yahoo: noneScore(d.yahoo, n, true), espn: noneScore(d.espn, n, true) }, "within Bid to": { yahoo: noneScore(d.yahoo, n, false), espn: noneScore(d.espn, n, false) },
-      "keeper: players, right %": keep(x => { const q = noneScore(x, n, true, false); return q.right ? [q.players, q.right] : [0, NaN]; }) }])),
+      "keeper: players, right %": keep(x => { const q = noneScore(x, n, true, false); return q.right ? [q.players.both ?? q.players, q.right.both ?? q.right] : [0, NaN]; }) }])),
     "who buys, sales of $2 or more": { yahoo: reasons(d.yahoo), espn: reasons(d.espn) } });
+}
+
+// ---------------------------------------------------------------- added after the scores
+// Explains them and decides nothing.
+function after() {
+  const d = rooms(), wrong = (x, rule) => { const hit = fires(signal(x, rule, true)), bad = hit.filter(r => r.seats.some(s => s.q && s.id !== r.buyer && r.price >= s.q.at)), out = r => r.seats.some(s => s.q && s.q.out.includes(r.buyer)), fair = hit.filter(r => r.fits);
+    return { players: hit.length, misses: bad.length, "buyer had no spot under the roster rule": bad.filter(r => !r.fits).length, "buyer was counted out": bad.filter(r => r.fits && out(r)).length, prices: bad.map(r => r.price).sort((a, b) => a - b), "right without the roster-rule buyers, %": [fair.length, noneScore(fair, rule, true, false).right, spread(fair, y => noneScore(y, rule, true, false).right?.both ?? noneScore(y, rule, true, false).right, LEVEL)] }; };
+  // A flat band as wide as ours on average, its share picked on these same sales (which flatters it).
+  const same = (x, v) => { const y = shown(v)(x), want = wide(v)(y), at = h => y.map(r => ({ ...r, range: { flat: { low: Math.max(1, Math.floor(r.clr * (1 - h))), high: Math.ceil(r.clr * (1 + h)) } } })); let h = 0; while (wide("flat")(at(h)) < want) h += 0.0025; const z = at(h); return { share: round(h, 3), inside: [round(pct(inside(v))(y), 1), round(pct(inside("flat"))(z), 1)], "ours minus flat": spread(y.map((r, i) => ({ ...r, flat: z[i] })), g => 100 * mean(g.map(r => +inside(v)(r) - +inside("flat")(r.flat))), 0.95) }; };
+  const size = (x, v) => { const y = opens(x, v), bad = y.flatMap(r => r.s.filter(o => o > r.price).map(o => o - r.price)); return { "seats overpaid": bad.length, "of": y.reduce((t, r) => t + r.s.length, 0), "average when it happens": round(mean(bad)), "players ever overpaid": [y.filter(r => r.s.some(o => o > r.price)).length, y.length] }; };
+  const go = x => ({ "no rival, misses": Object.fromEntries(NONE.map(n => [n, wrong(x, n)])), "flat band of the same width": Object.fromEntries(RANGES.map(v => [v, same(x, v)])), "open at": Object.fromEntries(Object.keys(OPENS).map(v => [v, size(x, v)])) });
+  show({ yahoo: go(d.yahoo), espn: go(d.espn) });
 }
 
 // ---------------------------------------------------------------- simulated rooms
@@ -156,13 +168,13 @@ function sim(site, bench, drafts) {
   show({ site, bench, drafts, "players seen from our seat": rows.length, "Should sell, bias": round(mean(rows.map(r => r.clr - r.price))),
     range: Object.fromEntries(RANGES.map(v => { const y = shown(v)(rows); return [v, { "a draft": round(y.length / drafts, 1), under: ci(y, under(v)), inside: ci(y, inside(v)), over: ci(y, over(v)), width: round(wide(v)(y)) }]; })),
     openAt: Object.fromEntries(Object.keys(OPENS).map(v => { const y = rows.filter(r => r.open[v] > 1); return [v, { "a draft": round(y.length / drafts, 1), "cost more than waiting, %": ci(y, r => r.open[v] > r.best + 1), "sold for less, the real-sale measure, %": ci(y, r => r.open[v] > r.price), "average cost": round(mean(y.map(r => Math.max(0, r.open[v] - r.best - 1))), 3), "share of the price": round(mean(y.map(r => r.open[v])) / mean(y.map(r => r.price))) }]; })),
-    noRival: Object.fromEntries(NONE.map(n => [n, Object.fromEntries([["any seat with the money", () => true], ["within Bid to", r => r.none[n].at <= r.b]].map(([name, ok]) => { const y = rows.filter(r => r.none[n] && ok(r)); return [name, y.length ? { "a draft": round(y.length / drafts, 1), "nobody would top it, %": ci(y, r => r.best < r.none[n].at), "right by the real-sale measure, %": ci(y, r => r.price < r.none[n].at) } : 0]; }))])) });
+    noRival: Object.fromEntries(NONE.map(n => [n, Object.fromEntries([["any seat with the money", () => true], ["within Bid to", r => r.none[n].at <= r.b]].map(([name, ok]) => { const y = rows.filter(r => r.none[n] && ok(r)); return [name, y.length ? { "a draft": round(y.length / drafts, 1), "nobody would top it, %": ci(y, r => r.best < r.none[n].at), "right by the real-sale measure, %": ci(y.filter(r => r.bestOut != null), r => r.price < r.none[n].at) } : 0]; }))])) });
 }
 
 if (path.resolve(process.argv[1] || "") === path.resolve(new URL(import.meta.url).pathname)) {
   const [cmd, site, bench, drafts] = process.argv.slice(2);
   if (!process.env.DATA || !process.env.BUNDLE_2026) throw new Error("set DATA and BUNDLE_2026");
-  if (cmd === "counts") counts(); else if (cmd === "real") real();
+  if (cmd === "counts") counts(); else if (cmd === "real") real(); else if (cmd === "after") after();
   else if (cmd === "sim" && ["yahoo", "espn"].includes(site)) sim(site, Number(bench), Number(drafts));
-  else throw new Error("counts, real, or sim yahoo|espn 0.6|1 <drafts>");
+  else throw new Error("counts, real, after, or sim yahoo|espn 0.6|1 <drafts>");
 }
