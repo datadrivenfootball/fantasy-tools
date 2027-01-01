@@ -7,7 +7,8 @@ Ids first, names last, never a guess:
      (the nflverse-loaded rows; 4,613 of them carry it).
   3. ESPN id -> Sleeper id through the Sleeper identity base's espn_id, then 1-2.
   4. The canonical name resolver (canonical_players.resolve, position-checked),
-     the rule every saver uses (JEG-438).
+     the rule every saver uses (JEG-438). A Sleeper player whose name fits a row
+     only without accents also passes nfl_universe.refused_accent_ties (JEG-2217).
 
 An id that maps to two players, or a resolved player at another position, is
 reported and left out. public.external_id_map is NOT used for ESPN: on
@@ -17,6 +18,7 @@ quarterback and the linebacker).
 from __future__ import annotations
 
 import canonical_players
+import nfl_universe
 
 
 class PlayerIndex:
@@ -25,6 +27,7 @@ class PlayerIndex:
         self.by_key = {}
         self.by_gsis: dict[str, list[dict]] = {}
         self.by_sleeper: dict[str, list[dict]] = {}
+        sleeper_ids = {}
         for r in players:
             if r.get("player_key") is None:
                 continue
@@ -34,6 +37,7 @@ class PlayerIndex:
                  "active": bool(r.get("active", True))}
             self.by_key[e["player_key"]] = e
             md = r.get("metadata") or {}
+            sleeper_ids[e["player_key"]] = md.get("sleeper_id")
             if md.get("gsis_id"):
                 self.by_gsis.setdefault(str(md["gsis_id"]), []).append(e)
             if md.get("sleeper_id"):
@@ -46,7 +50,8 @@ class PlayerIndex:
                 self.espn_to_sleeper.setdefault(str(rec["espn_id"]), []).append(str(sid))
         self.registry = registry if registry is not None else canonical_players.Registry(
             [{"player_key": e["player_key"], "id": e["id"], "full_name": e["full_name"],
-              "position": e["position"], "active": e["active"]} for e in self.by_key.values()])
+              "position": e["position"], "active": e["active"],
+              "sleeper_id": sleeper_ids[e["player_key"]]} for e in self.by_key.values()])
 
     @staticmethod
     def _one(cands, pos):
@@ -78,7 +83,20 @@ class PlayerIndex:
                 if e:
                     return e, "gsis_id"
                 return None, f"gsis_id {why}"
-        return self._by_name(name or (self.sleeper.get(sid) or {}).get("name", ""), pos)
+        rec = self.sleeper.get(sid) or {}
+        name = name or rec.get("name", "")
+        if name and canonical_players.name_rows(name, self.registry)[1] and not self._accent_tie_holds(
+                sid, name, pos or rec.get("pos")):
+            return None, "name: matches only without accents"
+        return self._by_name(name, pos)
+
+    def _accent_tie_holds(self, sid, name, pos):
+        if pos not in nfl_universe.UNIVERSE_POSITIONS:
+            return False  # the rule can't count who else claims the row
+        ids = {s: row["player_key"] for s, rec in self.sleeper.items()
+               for row in self.by_gsis.get(str(rec.get("gsis_id")), [])}
+        base = {"by_sleeper_id": {**self.sleeper, sid: {"name": name, "pos": pos}}}
+        return sid not in nfl_universe.refused_accent_ties(base, self.registry, ids)
 
     def resolve_espn(self, espn_id, name="", pos=""):
         sids = self.espn_to_sleeper.get(str(espn_id)) or []

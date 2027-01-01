@@ -7,7 +7,15 @@ Contract: make "Trebor Peña" (Sleeper 13356) reach 3224 "Trebor Pena" in the Sl
 - `canonical_players.resolve_with_reason` looks a name up once more without accents, only when the exact spelling matches no row. The insert step and the bake both resolve through it.
 - Dropping accents inside `norm_player_name` is not safe while players.json holds both rows. Tried on the committed data: the resolver and the legs called both rows ambiguous, and Razzball's full_12 ranking lost 3224 (598 players to 597). No existing test caught it, so `SealedPlayersJsonTest` now does.
 - `sync_sleeper_players.plan` compares names without accents before it inserts. An open case is listed for review, never inserted.
-- `nfl_universe.accent_namesakes`: when two Sleeper players differ only by an accent, the row goes to the one with the row's own spelling. The bake and the insert step share it.
+- `nfl_universe.refused_accent_ties` is the one rule for a Sleeper player who reaches a row only without accents. He takes it only when the row is active, has his position, carries no other Sleeper id, no other row carries his, and no other player in the whole Sleeper base claims it. Otherwise the insert step lists him with the reason, and the bake gives him no row and prints a warning.
+
+### Review correction on 23ca5a8fd
+
+- The first version (`accent_namesakes`) looked for a rival only in the active universe. "José Example" took the row of a "Jose Example" who was inactive, at another skill position, or gone from Sleeper's active list, and nothing was listed. Two new players, "Josè" and "José", with one plain row were not listed either.
+- The same join was in `PlayerIndex.resolve_sleeper`, which feeds the saved `players.active` flags and `player_status_history`. It now uses the rule too.
+- `listed_clubs` (the club for players outside the active universe) skips a refused player, so the old player's row keeps its own club.
+- The resolver reaches only an active row without accents. An inactive one is "unmatched", as on main, so it goes to review.
+- `load_registry` also reads `metadata->>sleeper_id`. `sleeper_key` is now one function in `canonical_players`; the bake and the insert step each had a copy.
 
 ### What uses norm_player_name
 
@@ -28,7 +36,9 @@ Its output did not change, so no saved key changes.
 
 - Old against new over 21,472 name-like strings from 2,985 tracked JSON and CSV files (players.json, Sleeper base, aliases, saved snapshots), at every position, one-off script: `norm_player_name` and `norm_plain` 0 differences; on the sealed players.json 0 resolver differences and the same 880 bake keys; with 4704 gone, only "Trebor Peña" changes (no match to 3224).
 - Insert step on the committed Sleeper base and the players table snapshot, no known ids: main plans an insert for "Trebor Peña", this branch does not. No other difference.
-- `tests.test_jeg2217_accent_names`: 12 pass. On main's code 9 of the 12 fail; the 3 that pass there guard today's behavior.
+- `tests.test_jeg2217_accent_names`: 25 pass. At 23ca5a8fd the 10 new tests of a refused tie fail (the idmap and club ones because the function they call does not exist there); the other 15 pass. The two exact-name tests also pass on main's code.
+- Correction, old (23ca5a8fd) against new code on the committed Sleeper base and `players_identity_snapshot.json` (every row taken as active, with and without Sleeper id 13356 on 3224): bake keys, listed clubs, insert plan and active-flag plan are identical, nothing is refused, and 13356 is on 3224.
+- Correction, 17 modules on the insert step, the bake keys, the id index and the name guards: one failure, `test_nfl_universe` `test_universe_count_is_reported` (880 players in the sealed file, 1,000 expected), already on main.
 - The test modules that touch names, the bake, the savers or SQL files (no browser tests), in one pytest run: 2,240 pass, 21 fail, 1 error. Run one module at a time, 5 failures and 1 error are left, and main's code gives the same ones: `test_nfl_universe` (1), `test_platform_spellings` (3), `test_static_export` (1), `test_jeg1367_api_invoker_migration` (setup error). The other 16, in `test_jeg2258_complete_saves` and `test_jeg2271_save_count`, pass on their own.
 - `tests.test_security_approvals`, `test_supabase_naming`, `test_one_name_resolver`, `test_validate_shards`, `test_registry_runner`: pass.
 - `sync_universe_keys` on a copy in memory: no change today; with 4704 gone it drops only the slug "trebor peña".
@@ -36,5 +46,8 @@ Its output did not change, so no saved key changes.
 
 ### Claimed, not confirmed
 
+- The wider runs under Verified (21,472 names, the 2,240-test run, `test_platform_spellings`, `test_static_export`, `sync_universe_keys`) were made at 23ca5a8fd and not repeated after the correction.
+- The new `load_registry` query has not been run against Supabase. `sync_sleeper_players` already reads the same column expression.
+- A feed that gives only a name (ESPN, CBS, Razzball) carries no Sleeper record, so the rule can't check it: an accent-only name still reaches an active row at its position.
 - The PR gate has not been run. The first bake of next season has not been run. The undo SQL has not been run or tested.
-- A new player whose name matches someone else's row, when that person is not in Sleeper's active list, still takes that row, even at another skill position. That was already so for identical names and now holds for names that differ by an accent.
+- A new player whose name is spelled exactly like someone else's row still takes that row when that person is not in Sleeper's active list, even at another skill position. That is main's behavior and has not changed.

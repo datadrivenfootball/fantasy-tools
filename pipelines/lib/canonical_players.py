@@ -20,6 +20,8 @@ Rules (fail-closed):
   - Accents (JEG-2217): a spelling that matches no row is looked up once more
     with accents removed on both sides ("Trebor Peña" -> 3224 "Trebor Pena").
     The exact spelling always goes first, so a match made today never changes.
+    Only an active row is reached this way. A caller that has Sleeper's record
+    also applies nfl_universe.refused_accent_ties().
   - The verified alias list (data/inputs/player_aliases.json, via
     lib/player_aliases.py) is applied as an override layer before lookup.
   - Active players beat inactive ones with the same normalized name.
@@ -121,11 +123,6 @@ def accent_free_form(name):
     return norm_player_name(strip_accents(name))
 
 
-def only_accents_differ(a, b):
-    """True for two spellings that match once accents are removed and not before."""
-    return norm_player_name(a) != norm_player_name(b) and accent_free_form(a) == accent_free_form(b)
-
-
 def _load_alias_overrides():
     """Verified aliases (data/inputs/player_aliases.json, the one shared list),
     as norm_player_name(alias) -> norm_player_name(public.players full_name).
@@ -164,6 +161,7 @@ class Registry:
                 "position": (r.get("position") or "").upper(),
                 "active": bool(r.get("active")),
                 "team_id": r.get("team_id"),
+                "sleeper_id": r.get("sleeper_id"),
             }
             self.by_key[key] = entry
             self.by_norm.setdefault(norm, []).append(entry)
@@ -208,7 +206,8 @@ def load_registry(rows=None):
             return _REGISTRY
         sbclient = _sbclient()
         rows = sbclient.get_all(
-            "players", "?select=player_key,id,full_name,position,active,team_id")
+            "players", "?select=player_key,id,full_name,position,active,team_id,"
+                       "sleeper_id:metadata->>sleeper_id")
         _REGISTRY = Registry(rows)
         # Team-defense abbreviations ("HOU", "LA", ...) -> DST keys, via the
         # teams table. The teams table carries stale duplicate rows
@@ -247,6 +246,18 @@ def load_registry(rows=None):
 SILENT_REASONS = frozenset({"inactive"})
 
 
+def name_rows(name, registry):
+    """(rows, by_accent): every row a name reaches, at any position, active or not.
+    by_accent is True when it reaches them only once accents are removed."""
+    norm = norm_player_name(name)
+    rows = registry.by_norm.get(registry.alias_overrides.get(norm, norm), [])
+    if rows:
+        return rows, False
+    form = accent_free_form(name)
+    rows = registry.by_accent_free.get(strip_accents(registry.alias_overrides.get(form, form)), [])
+    return rows, bool(rows)
+
+
 def resolve_with_reason(name, position=None, registry=None, allow_inactive=True):
     """Resolve a raw source name to a canonical player_key.
 
@@ -263,12 +274,9 @@ def resolve_with_reason(name, position=None, registry=None, allow_inactive=True)
         key = reg.lookup_dst(name)
         return (key, "dst") if key else (None, "unmatched")
 
-    norm = norm_player_name(name)
-    norm = reg.alias_overrides.get(norm, norm)
-    cands = reg.by_norm.get(norm, [])
-    if not cands:
-        form = accent_free_form(name)
-        cands = reg.by_accent_free.get(strip_accents(reg.alias_overrides.get(form, form)), [])
+    cands, by_accent = name_rows(name, reg)
+    if by_accent:  # an inactive row may be someone else's: unmatched, so it is reviewed
+        cands = [c for c in cands if c["active"]]
     if not cands:
         return None, "unmatched"
 
@@ -314,6 +322,18 @@ def resolve_skill(name, registry=None):
         if key is not None:
             hits.add(key)
     return hits.pop() if len(hits) == 1 else None
+
+
+def sleeper_key(name, pos, registry):
+    """The skill player's player_key for a Sleeper name, or None: his position
+    first, then a unique skill-position name. A Sleeper record also needs
+    nfl_universe.refused_accent_ties(), which sees who else claims the row."""
+    key = resolve(name, position=pos, registry=registry)
+    if key is None:
+        key = resolve_skill(name, registry=registry)
+    if key is None:
+        return None
+    return key if registry.by_key[key]["position"] in SKILL_POSITIONS else None
 
 
 def display_name(player_key, registry=None):
