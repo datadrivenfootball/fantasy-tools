@@ -14,6 +14,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 PIPELINES = ROOT / "pipelines"
@@ -732,7 +733,10 @@ class ServerSideLatestWeekTest(unittest.TestCase):
         fetch, calls = self.fake_postgrest([db_row(week=None, source="usatoday",
                                                    source_content_date="2026-09-15")])
         mod.fetch_supabase_rows = fetch
-        mod.import_source("usatoday", output_dir=self.outdir)
+        # From the Week 17 kickoff on, a chart that has stopped is capped at its last week, and a row without a week
+        # never passes that filter (tests/test_jeg2109_final_week.py). This test is about the read before it.
+        with mock.patch.object(mod.final_week, "stopped_chart_cap", return_value=""):
+            mod.import_source("usatoday", output_dir=self.outdir)
         self.assertFalse(any("week=eq." in c for c in calls), calls)
 
     def test_default_reader_reads_one_page_when_limited(self):
