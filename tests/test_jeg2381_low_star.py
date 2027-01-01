@@ -142,15 +142,6 @@ class TheHold(unittest.TestCase):
                 for before, now in ((allen, allen), (allen, bowers), (bowers, bowers))]
         self.assertEqual([False, True, False], asks)
 
-    def test_todays_razzball_has_no_low_star(self):
-        """The published data: nobody is labelled, so this changes nothing on the page today."""
-        players = json.loads((DATA / "players.json").read_text(encoding="utf-8"))["players"]
-        ident = fp.Identity.load([{"player_key": p["player_key"], "full_name": p["name"], "position": p["pos"],
-                                   "active": True} for p in players if p.get("player_key") and p.get("pos")])
-        cells = {"half|1": {p["player_key"]: {"value": p["rz_ppg"]["half_ppr"]} for p in players
-                            if (p.get("rz_ppg") or {}).get("half_ppr") is not None}}
-        self.assertEqual([], fp.sentinel_failures("razzball", cells, ident, players_data=players))
-
 
 AMBER = {"reason": "fidelity: scrape_validity", "stage": "scrape_validity", "hold_level": "amber", "low_star": STAR}
 RED = {**AMBER, "hold_level": "red"}

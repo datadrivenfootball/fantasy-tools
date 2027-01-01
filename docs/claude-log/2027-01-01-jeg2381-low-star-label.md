@@ -18,7 +18,10 @@ more low stars, a zero, or a number that's far too high." Razzball only.
 - The rule, the hold to the chain status, and no value change in the three engines: `tests/test_jeg2381_low_star.py`.
 - The sentence, the unchanged dot, count and chip, and the page's engine: `tests/test_jeg2381_low_star_render.py`.
 - Each part of the fix was taken out in turn and a test failed each time.
-- Published data on 2027-01-01 has no low Razzball star: `test_todays_razzball_has_no_low_star`.
+- Published data on 2027-01-01: the 12:24Z pulse lists no star outside his range for Razzball (`sentinel_failures` is
+  empty), and the same check run on `players.json` finds none. A one-off check, not a test: a real low star must not
+  fail the suite.
+- Values on that data, branch against main: equal in the page's engine at 12 settings and in `value_reference` at 9.
 
 ### Claimed, not confirmed
 - The label on the live site: it needs a low star in next season's data.
