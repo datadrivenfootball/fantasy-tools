@@ -1,8 +1,8 @@
-"""JEG-2217: a name matches with or without its accents.
+"""JEG-2217: a Sleeper record's name matches a row with or without its accents.
 
 Sleeper spells player 13356 "Trebor Peña"; public.players had 3224 "Trebor Pena". The
 refresh found no row for the accented name and inserted a second one (4704, merged into
-3224 on 2027-01-01). The bake ties Sleeper's players to rows by the same resolver, so
+3224 on 2027-01-01). The bake ties Sleeper's players to rows by the same rule, so
 after the merge it could not place the player at all.
 
 Rows and records here are synthetic copies: the committed players.json keeps both rows
@@ -21,15 +21,15 @@ for _dir in (ROOT / "pipelines" / "lib", ROOT / "pipelines", ROOT):
     sys.path.insert(0, str(_dir))
 
 import bake_players  # noqa: E402
-import legacy_identity  # noqa: E402
 import nfl_universe  # noqa: E402
 import player_aliases  # noqa: E402
 import sync_players_active  # noqa: E402
 import sync_sleeper_players  # noqa: E402
 from build_ddf_two_tier_leg import FixtureIdentity  # noqa: E402
 from canonical_players import (  # noqa: E402
-    Registry, norm_player_name, resolve, resolve_skill, resolve_with_reason,
+    Registry, norm_player_name, resolve, resolve_skill, resolve_with_reason, sleeper_key,
 )
+from player_key_index import PlayerIndex  # noqa: E402
 
 
 def row(key, name, pos="WR", active=True):
@@ -54,25 +54,37 @@ def plan(players, rows, known=()):
 class OneRowTest(unittest.TestCase):
     """The table after the merge: 3224 only."""
 
-    def test_the_resolver_finds_3224_for_each_way_to_write_the_name(self):
+    def test_a_sleeper_record_reaches_3224_for_each_way_to_write_the_name(self):
         reg = Registry([PENA])
         for name in ("Trebor Peña", unicodedata.normalize("NFD", "Trebor Peña"), "TREBOR PEÑA", "Trebor Peña Jr.",
                      "Trebor Pena"):
             with self.subTest(name=ascii(name)):
-                self.assertEqual((3224, "ok"), resolve_with_reason(name, "WR", reg))
-                self.assertEqual(3224, resolve_skill(name, reg))
-        self.assertEqual((None, "position_conflict"), resolve_with_reason("Trebor Peña", "QB", reg))
-        self.assertEqual((None, "unmatched"), resolve_with_reason("Trebor Peñas", "WR", reg))
-
-    def test_an_accented_row_is_found_by_the_plain_spelling(self):
-        self.assertEqual(3224, resolve("Trebor Pena", "WR", Registry([row(3224, "Trebor Peña")])))
+                self.assertEqual(3224, sleeper_key(name, "WR", reg))
+        self.assertIsNone(sleeper_key("Trebor Peña", "QB", reg))
+        self.assertIsNone(sleeper_key("Trebor Peñas", "WR", reg))
+        self.assertEqual(3224, sleeper_key("Trebor Pena", "WR", Registry([row(3224, "Trebor Peña")])))
 
     def test_an_accent_does_not_hide_a_nickname_or_an_alias(self):
         self.addCleanup(player_aliases._reset_for_tests)
         player_aliases._reset_for_tests({norm_player_name("Trebbie Pena"): {
             "alias": "Trebbie Pena", "player_key": 3224, "full_name": "Trebor Peña", "pos": "WR"}})
-        self.assertEqual(3224, resolve("Trebbie Peña", "WR", Registry([row(3224, "Trebor Peña")])))
-        self.assertEqual(7, resolve("Kénny Example", "RB", Registry([row(7, "Kenneth Example", "RB")])))
+        self.assertEqual(3224, sleeper_key("Trebbie Peña", "WR", Registry([row(3224, "Trebor Peña")])))
+        self.assertEqual(7, sleeper_key("Kénny Example", "RB", Registry([row(7, "Kenneth Example", "RB")])))
+
+    def test_a_feed_with_only_a_name_goes_to_review(self):
+        """ESPN, CBS and Razzball give no Sleeper id, so nothing shows who the name is."""
+        for feed, table in (("Trebor Peña", "Trebor Pena"), ("Trebor Pena", "Trebor Peña")):
+            with self.subTest(feed=ascii(feed)):
+                reg = Registry([row(3224, table)])
+                self.assertEqual((None, "unmatched"), resolve_with_reason(feed, "WR", reg))
+                self.assertIsNone(resolve_skill(feed, reg))
+                index = PlayerIndex([row(3224, table)], SLEEPER)
+                self.assertEqual((None, "name: unmatched"), index.resolve_name(feed, "WR"))
+                self.assertEqual((None, "name: unmatched"), index.resolve_espn("77", feed, "WR"))
+
+    def test_the_id_index_places_sleepers_record(self):
+        entry, how = PlayerIndex([PENA], SLEEPER).resolve_sleeper("13356", "Trebor Peña", "WR")
+        self.assertEqual((3224, "name"), (entry["player_key"], how))
 
     def test_the_insert_step_adds_no_second_row(self):
         out = plan(SLEEPER, [PENA])
@@ -84,9 +96,6 @@ class OneRowTest(unittest.TestCase):
         self.assertEqual({3224}, set(keys))
         self.assertEqual(("Trebor Peña", "13356", "practice_squad"),
                          tuple(keys[3224][k] for k in ("name", "sleeper_id", "roster_status")))
-
-    def test_the_legacy_key_keeps_the_letter(self):
-        self.assertEqual("trebor pena", legacy_identity.norm_name("Trebor Peña"))
 
 
 class NeverASecondRowTest(unittest.TestCase):

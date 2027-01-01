@@ -7,8 +7,8 @@ Ids first, names last, never a guess:
      (the nflverse-loaded rows; 4,613 of them carry it).
   3. ESPN id -> Sleeper id through the Sleeper identity base's espn_id, then 1-2.
   4. The canonical name resolver (canonical_players.resolve, position-checked),
-     the rule every saver uses (JEG-438). A Sleeper player whose name fits a row
-     only without accents also passes nfl_universe.refused_accent_ties (JEG-2217).
+     the rule every saver uses (JEG-438). A Sleeper player may also reach a row
+     without accents, under nfl_universe.refused_accent_ties (JEG-2217).
 
 An id that maps to two players, or a resolved player at another position, is
 reported and left out. public.external_id_map is NOT used for ESPN: on
@@ -85,18 +85,20 @@ class PlayerIndex:
                 return None, f"gsis_id {why}"
         rec = self.sleeper.get(sid) or {}
         name = name or rec.get("name", "")
-        if name and canonical_players.name_rows(name, self.registry)[1] and not self._accent_tie_holds(
-                sid, name, pos or rec.get("pos")):
-            return None, "name: matches only without accents"
+        if name and canonical_players.name_rows(name, self.registry)[1]:
+            key = self._accent_key(sid, name, pos or rec.get("pos"))
+            return (self.by_key[key], "name") if key is not None else (None, "name: matches only without accents")
         return self._by_name(name, pos)
 
-    def _accent_tie_holds(self, sid, name, pos):
+    def _accent_key(self, sid, name, pos):
         if pos not in nfl_universe.UNIVERSE_POSITIONS:
-            return False  # the rule can't count who else claims the row
+            return None  # the rule can't count who else claims the row
         ids = {s: row["player_key"] for s, rec in self.sleeper.items()
                for row in self.by_gsis.get(str(rec.get("gsis_id")), [])}
         base = {"by_sleeper_id": {**self.sleeper, sid: {"name": name, "pos": pos}}}
-        return sid not in nfl_universe.refused_accent_ties(base, self.registry, ids)
+        if sid in nfl_universe.refused_accent_ties(base, self.registry, ids):
+            return None
+        return canonical_players.sleeper_key(name, pos, self.registry)
 
     def resolve_espn(self, espn_id, name="", pos=""):
         sids = self.espn_to_sleeper.get(str(espn_id)) or []

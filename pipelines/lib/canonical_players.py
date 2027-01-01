@@ -17,11 +17,10 @@ Rules (fail-closed):
   - Normalization is the single shared rule: lowercase, strip punctuation and
     generational suffixes, collapse whitespace, expand first-token nicknames
     via the shared NICKNAMES table.
-  - Accents (JEG-2217): a spelling that matches no row is looked up once more
-    with accents removed on both sides ("Trebor Peña" -> 3224 "Trebor Pena").
-    The exact spelling always goes first, so a match made today never changes.
-    Only an active row is reached this way. A caller that has Sleeper's record
-    also applies nfl_universe.refused_accent_ties().
+  - Accents count here: a name that differs from a row only by an accent is
+    unmatched, so it is reviewed. Only a Sleeper record, which carries an id,
+    may match without them ("Trebor Peña" -> 3224 "Trebor Pena"): sleeper_key()
+    under nfl_universe.refused_accent_ties() (JEG-2217).
   - The verified alias list (data/inputs/player_aliases.json, via
     lib/player_aliases.py) is applied as an override layer before lookup.
   - Active players beat inactive ones with the same normalized name.
@@ -119,7 +118,7 @@ def accent_free_form(name):
     the alias table, and every resolver reads two rows that share one form as
     ambiguous: with accents dropped there, the season's sealed players.json,
     which still holds 3224 "Trebor Pena" and 4704 "Trebor Peña", would match
-    neither. resolve_with_reason() uses this form only after the exact one."""
+    neither. name_rows() uses this form only after the exact one."""
     return norm_player_name(strip_accents(name))
 
 
@@ -274,9 +273,9 @@ def resolve_with_reason(name, position=None, registry=None, allow_inactive=True)
         key = reg.lookup_dst(name)
         return (key, "dst") if key else (None, "unmatched")
 
-    cands, by_accent = name_rows(name, reg)
-    if by_accent:  # an inactive row may be someone else's: unmatched, so it is reviewed
-        cands = [c for c in cands if c["active"]]
+    norm = norm_player_name(name)
+    norm = reg.alias_overrides.get(norm, norm)
+    cands = reg.by_norm.get(norm, [])
     if not cands:
         return None, "unmatched"
 
@@ -325,12 +324,18 @@ def resolve_skill(name, registry=None):
 
 
 def sleeper_key(name, pos, registry):
-    """The skill player's player_key for a Sleeper name, or None: his position
-    first, then a unique skill-position name. A Sleeper record also needs
-    nfl_universe.refused_accent_ties(), which sees who else claims the row."""
+    """The skill player's player_key for a Sleeper record's name, or None: his
+    position first, then a unique skill-position name, then the one active row at
+    his position that matches without accents. That last match also needs
+    nfl_universe.refused_accent_ties(), which sees who else claims the row. Never
+    for a feed that gives only a name."""
     key = resolve(name, position=pos, registry=registry)
     if key is None:
         key = resolve_skill(name, registry=registry)
+    if key is None:
+        rows, by_accent = name_rows(name, registry)
+        fit = [r["player_key"] for r in rows if by_accent and r["active"] and r["position"] == pos]
+        key = fit[0] if len(fit) == 1 else None
     if key is None:
         return None
     return key if registry.by_key[key]["position"] in SKILL_POSITIONS else None
