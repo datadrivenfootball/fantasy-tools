@@ -10,6 +10,9 @@ from Linear.
   (21) pass. `tests/test_static_export.py`: 37 pass,
   `test_inline_players_match_fixture` fails, and it fails the same way on
   `origin/main` 1d86af784 in the same worktree.
+- Jeremy's "Yes, ask me directly" was read in the DDF Site Master session's own
+  record, typed by him at 19:56 UTC. The rule text was narrowed to match, and
+  the three test files gave the same results after merging current main.
 
 ### Claimed, not confirmed
 - The next `draft-lead` run follows the new wording.
