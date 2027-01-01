@@ -75,8 +75,7 @@
   function againMode() { return !!editing && /[?&]again=1(&|$)/.test(location.search); }
   function keepSettings(record) {
     if (!againMode() || !record || !record.pasteSettings || !DDF.engine || !DDF.engine.settings) return record;
-    if (editing.source === "link") keepChatSettings();
-    var now = DDF.engine.settings(), roster = now.roster || {}, confirmed = Object.assign({}, record.confirmed);
+    var now = baseSettings(), roster = now.roster || {}, confirmed = Object.assign({}, record.confirmed);
     DDF.leaguePaste.FIELDS.forEach(function (f) {
       if (DDF.leaguePaste.inferredValue(record.pasteSettings, f) === null || Object.prototype.hasOwnProperty.call(confirmed, f)) return;
       var v = f === "teams" ? now.teams : roster[f];
@@ -86,17 +85,16 @@
     return record;
   }
   function startEditing() {
-    if (!/[?&]edit=1(&|$)/.test(location.search) || !DDF.leagueMeta) return null;
+    var open = kept(), waiting = !!(open && open.settingsWait && DDF.state.get("editwas", null));   /* JEG-1728: still that edit, by any address */
+    if (!(waiting || /[?&]edit=1(&|$)/.test(location.search)) || !DDF.leagueMeta) return null;
     var info = DDF.leagueMeta.info();
     if (!info) return null;
     var raw = function (k) { try { return sessionStorage.getItem("ddf:" + k); } catch (e) { return null; } };
-    var settings = null;
-    try { settings = DDF.link && DDF.link.settings ? DDF.link.settings() : null; } catch (e) { settings = null; }
-    var own = ownTeam(info), open = kept();
+    var own = ownTeam(info);
     /* JEG-1728: a paste still waiting for Next (reload, or leaving and coming back) is not the league being edited: that
        one was kept when the paste was read (waitForNext), so Keep my league still puts it back */
-    var snap = (open && open.settingsWait && DDF.state.get("editwas", null)) || {pasted: raw("pasted"), league: raw("league"), link: raw("link"),
-      name: info.named ? info.name : null, team: own.team, teamAlt: own.alt, source: info.source, settings: settings};
+    var snap = waiting ? DDF.state.get("editwas", null) : {pasted: raw("pasted"), league: raw("league"), link: raw("link"),
+      name: info.named ? info.name : null, team: own.team, teamAlt: own.alt, source: info.source};
     /* teamAlt only for paste again (the same league by intent): Edit league may bring a different league with that old name */
     var again = /[?&]again=1(&|$)/.test(location.search);
     DDF.state.set("editprev", {name: snap.name, team: snap.team, teamAlt: again ? snap.teamAlt : null, source: snap.source});
@@ -121,45 +119,43 @@
       try { if (editing[k] === null) sessionStorage.removeItem("ddf:" + k); else sessionStorage.setItem("ddf:" + k, editing[k]); } catch (e) { /* storage blocked */ }
     });
     DDF.state.remove("editwas");
+    delete editing.base;
+    if (DDF.engine && DDF.engine.reload) DDF.engine.reload();   /* this tab is back on the old league's settings */
     document.dispatchEvent(new CustomEvent("ddf:pasted", {detail: kept()}));
-  }
-  function keepChatSettings() {
-    var st = editing && editing.settings;
-    if (!st || !DDF.engine || !DDF.engine.apply || !Array.isArray(st.slots)) return;
-    try {
-      DDF.engine.apply({scoring: st.scoring, teams: st.teams, superflex: !!st.superflex,
-        superflexSlots: DDF.link && DDF.link.superflexSlots ? DDF.link.superflexSlots(st) : (st.superflex ? 1 : 0),
-        roster: Object.assign({QB: st.slots[0], RB: st.slots[1], WR: st.slots[2], TE: st.slots[3], FLEX: st.slots[4], BENCH: st.slots[5]},
-          DDF.link && DDF.link.kdefSlots ? DDF.link.kdefSlots(st) : {})});   /* JEG-1632: K and DEF slots */
-    } catch (e) { /* settings.html asks again */ }
   }
   // JEG-1689 (was JEG-1571's QB flex count alone): the settings a paste shows (league-paste.js inferSettings: team count,
   // lineup slots, bench, K and DEF) go to the engine, except a field the reader already confirmed or changed on
   // settings.html for this league. settings.html marks each one "From your paste" for the reader to check.
-  // JEG-1728: a first league gets them when the paste is read, so its rosters and settings always match, Next or not. While
-  // editing they wait on the league record (settingsWait) until Next (applyPasted), so Keep my league leaves the old
-  // league's settings as they were. League settings opened before that Next shows them to check and save (settings.html).
   function pastedSettings(record) {
     var patch = record && DDF.leaguePaste.enginePatch(record.pasteSettings, record.confirmed);
     if (!patch || !DDF.engine || !DDF.engine.apply) return;
     try { DDF.engine.apply(patch); } catch (e) { /* settings.html asks */ }
   }
-  function keepPaste(record) {
-    if (editing && !inUseAlready(record)) waitForNext(record);
-    else DDF.state.remove("editwas");
-    save(record);
-    if (!record.settingsWait) pastedSettings(record);
-  }
-  function waitForNext(record) { record.settingsWait = true; DDF.state.set("editwas", editing); }
-  /* Back from a later page reads the box again: the paste Next already applied has nothing left to wait for */
-  function inUseAlready(record) {
-    var now = kept();
-    if (!now || now.settingsWait || JSON.stringify([now.teams, now.pasteSettings]) !== JSON.stringify([record.teams, record.pasteSettings])) return false;
+  /* A paste's settings come with its rosters: a first league's are saved when it is read; with a league already here they
+     wait with the new one (save) */
+  function keepPaste(record) { save(record); if (!record.settingsWait) pastedSettings(record); }
+  /* JEG-1728: a league and its settings always change together. With a league already here (editing, or one saved in this
+     browser), a league read here is this tab's own: its rosters are ddf:pasted, and the settings it runs on (the ones in
+     use, with what the read gave) are on the same record as settingsWait (the engine uses them in this tab and saves
+     nothing). The saved league and its settings stay the old league until Next here or Looks right on League settings
+     (setup-entry.js useWaiting). editwas, while editing, is the old league as this tab had it, for Keep my league, also
+     after a reload or from a later page. */
+  function mustWait(record) { return !!editing || (record.teams.length > 1 && !!(DDF.leagueMeta && DDF.leagueMeta.savedLeague())); }
+  function waitForNext(record) {
+    var eng = DDF.engine, base = null, read = againMode() ? null : record.importSettings || DDF.leaguePaste.enginePatch(record.pasteSettings, record.confirmed);
+    record.settingsWait = {};
     try {
-      var st = DDF.engine.settings();
-      return DDF.leaguePaste.pendingFields(record.pasteSettings, record.confirmed)
-        .every(function (f) { return DDF.leaguePaste.inferredValue(record.pasteSettings, f) === (f === "teams" ? st.teams : st.roster[f]); });
-    } catch (e) { return false; }
+      base = editing ? baseSettings() : eng.settings();
+      if (JSON.stringify(eng.settings()) !== JSON.stringify(base)) eng.applyVisit(base);   /* a second read starts over */
+      if (read || record.scoring) eng.applyVisit(Object.assign({}, read, record.scoring ? {scoring: record.scoring} : null));
+      record.settingsWait = eng.settings();
+    } catch (e) { /* settings.html asks */ }
+    if (editing) DDF.state.set("editwas", editing); else DDF.state.remove("editwas");
+  }
+  /* the settings of the league being edited, from before the first read */
+  function baseSettings() {
+    if (!editing.base) editing.base = DDF.engine.settings();
+    return editing.base;
   }
   /* the same league read again keeps what the reader confirmed on settings.html (editing the box drops the kept league
      first, so the last one dropped on this page counts too) */
@@ -177,10 +173,10 @@
     if (needsScoring(record) && !record.scoring) {
       var before = kept() || dropped;
       if (before && before.scoring && DDF.leaguePaste.sameLeague(before, record)) record.scoring = before.scoring;
-      else if (editing && editing.source !== "link") { try { record.scoring = DDF.engine.settings().scoring || null; } catch (e) { /* asked on the card */ } }
-      else if (againMode() && editing.settings && editing.settings.scoring) record.scoring = editing.settings.scoring;   /* JEG-1740 */
+      else if (editing && editing.source !== "link") { try { record.scoring = baseSettings().scoring || null; } catch (e) { /* asked on the card */ } }
+      else if (againMode()) { try { record.scoring = baseSettings().scoring || null; } catch (e) { /* asked on the card */ } }   /* JEG-1740 */
     }
-    if (editing && editing.source === "link") keepChatSettings();
+    if (mustWait(record)) waitForNext(record);   /* before the chat league goes: its settings are the edited league's */
     try { if (DDF.link && DDF.link.clear) DDF.link.clear(); } catch (e) { /* no chat league to clear */ }
     DDF.state.set("pasted", record);
     /* JEG-1548: the method only (paste, sleeper, manual); analytics.js drops anything not on its list */
@@ -194,6 +190,7 @@
     if (editing) { restoreEditing(); return; }
     dropped = kept() || dropped;
     DDF.state.remove("pasted");
+    if (dropped && dropped.settingsWait) { delete dropped.settingsWait; if (DDF.engine && DDF.engine.reload) DDF.engine.reload(); }   /* the saved league again */
     document.dispatchEvent(new CustomEvent("ddf:pasted", {detail: null}));
   }
   function kept() { var p = DDF.state.get("pasted", null); return p && Array.isArray(p.teams) ? p : null; }
@@ -365,13 +362,16 @@
   function pickScoring(tok) {
     var rec = kept();
     if (!needsScoring(rec)) return;
-    rec.scoring = tok; DDF.state.set("pasted", rec);
+    rec.scoring = tok;
+    if (rec.settingsWait) rec.settingsWait.scoring = tok;
+    DDF.state.set("pasted", rec);
+    if (rec.settingsWait && DDF.engine && DDF.engine.applyVisit) { try { DDF.engine.applyVisit({scoring: tok}); } catch (e) { /* the next page uses it */ } }
     drawScoring(rec);
     document.dispatchEvent(new CustomEvent("ddf-scoringpick", {detail: {scoring: tok}}));
   }
   function applyPickedScoring() {
     var rec = kept();
-    if (needsScoring(rec) && rec.scoring && (rec.settingsWait || scoringChoice() !== "n/a")) applyScoring(rec.scoring);
+    if (needsScoring(rec) && rec.scoring && scoringChoice() !== "n/a") applyScoring(rec.scoring);
   }
   /* Settings read from the league (Sleeper, ESPN: ddf:pasted importSettings) reach the league's settings on Next, as the
      picked scoring does (#1536): while editing, reading a league changes nothing until Next, so "Keep my league" leaves
@@ -380,18 +380,13 @@
     var rec = kept(), card = $("recognized");
     if (!rec || !rec.importSettings || !card || card.hidden || !DDF.engine || !DDF.engine.apply) return;
     if (rec.source !== "sleeper" && rec.source !== "espn") return;
-    if (againMode()) return;   /* JEG-1740: loading the same league again keeps its settings */
     try { DDF.engine.apply(rec.importSettings); } catch (e) { /* settings.html asks */ }
   }
-  /* JEG-1728: the settings of a paste read while editing, on Next. The record says they wait, not the read card: a reload
-     hides the card and keeps the rosters */
-  function applyPasted() {
+  /* Next. A league that waits brings all its settings with it, also after a reload, when the read card is gone. */
+  function applyOnNext() {
     var rec = kept();
-    if (!rec || !rec.settingsWait) return;
-    pastedSettings(rec);
-    delete rec.settingsWait;
-    DDF.state.set("pasted", rec);
-    DDF.state.remove("editwas");
+    if (rec && rec.settingsWait) DDF.setupEntry.useWaiting(rec);
+    else { applyPickedScoring(); applyImported(); }
   }
   /* "n/a" when the card does not ask (no read on this page, or not a paste); null until answered; else the token */
   function scoringChoice() {
@@ -931,7 +926,7 @@
     /* Next (to the team page or League settings): the scoring picked on the card becomes the league's, and so do the
        settings read from the league or waiting from a paste. Before confirmTeam, which saves the league with them. */
     var scoringNext = $("connect-next");
-    if (scoringNext) scoringNext.addEventListener("click", function () { if (scoringNext.getAttribute("href")) { applyPickedScoring(); applyImported(); applyPasted(); } });
+    if (scoringNext) scoringNext.addEventListener("click", function () { if (scoringNext.getAttribute("href")) applyOnNext(); });
     /* Next from here confirms the team, as Next on setup.html does: the edit is done */
     var nextLink = $("connect-next");
     if (nextLink) nextLink.addEventListener("click", function () {

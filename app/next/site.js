@@ -1536,7 +1536,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
       else if(r.source === 'pasted'){
         var p = DDF.pastedLeague(); p.me = i; p.own = own; DDF.state.set('pasted', p);
         var s = saved();
-        if(s && s.ws.id === DDF.state.get('bridgedWs', null) && s.ws.teams[i]){
+        if(s && !p.settingsWait /* JEG-1728: the saved league is still the old one */ && s.ws.id === DDF.state.get('bridgedWs', null) && s.ws.teams[i]){
           s.ws.myTeamId = s.ws.teams[i].id; if(s.ws.teams[own]) s.ws.ownTeamId = s.ws.teams[own].id; writeSaved(s);
         }
       }

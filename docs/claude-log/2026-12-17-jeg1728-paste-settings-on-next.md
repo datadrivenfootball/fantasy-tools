@@ -11,46 +11,77 @@ Second version (head `d79a03283`): League settings hid everything about a waitin
 site's own links (wordmark, Menu, "Your team" or "League settings"), where "Looks right" saved the new league at the old
 settings and deleted the paste's. `setup.html` is in the menu, so it is not reachable only by address.
 
-Now (`app/next/connect-entry.js` `keepPaste`, `applyPasted`):
-- Not editing: the paste's settings are applied when it is read, as before this PR. There is no old league to restore.
-- Editing: the record carries `settingsWait` (`ddf:pasted`) until Next, and the league from before the paste is kept in
-  `ddf:editwas`, so Next and Keep my league both work after a reload or after leaving and coming back. Next applies the
-  waiting settings (and the scoring picked on the card) whether or not the read card is showing, before the league is saved.
-- League settings opened before that Next (the menu, the team page) fills its form from the waiting paste: values, picked
-  scoring, "From your paste" marks and notice, as main shows them. Looks right saves them and ends the wait; opening the
-  page alone stores nothing. Until then the paste's lineup does not count as the league's known roster size
-  (`ddf-league.js` `sizeKnown`).
-- Back to a page the browser kept in memory starts the edit from the league in use.
-- No wording changed. No value math touched. `app/public-preview/connect-entry.js` already applies on read and is only the
-  look-and-copy reference (the public site is built from `app/next/`), so it is unchanged.
+Third version (head `93619de17`): League settings showed the waiting paste, but the team page still wrote the saved copy
+before the wait was over. A returning visitor (league only in the saved copy) could end on the new teams at the old
+settings with no way back.
+
+Now, one rule: **at every moment the saved copy and the tab each hold rosters and settings from the same league.**
+- With a league already here (editing, or one saved in this browser), a league read on Add your league is this tab's own.
+  Its rosters are `ddf:pasted`; all its settings are on the same record (`settingsWait`).
+- Both engines use `settingsWait` the way they already use a chat link's league: applied in this tab, never saved. While it
+  is there, a settings change is kept on the record (`saveSettings`), so no page can write the saved settings.
+- `setup-entry.js` `useWaiting` is the one place that ends the wait. It writes the saved settings and the saved league
+  together, or neither. Called by Next on Add your league, Looks right on League settings, and "Replace it". It needs no
+  engine. `bridge` and `DDF.viewAs.set` leave the saved league alone until then.
+- Keep my league (`ddf:editwas`) puts the tab back; the saved copy never moved.
+- A first league (nothing saved, not editing) still applies and saves on read, as on main.
+- Same rule for a Sleeper, ESPN or typed league. Main applied their settings on Next only while the read card was showing.
+- "Paste my league" in the menu opens this page with no edit. It had the same fault on main and follows the same rule. A
+  saved league this tab did not write is still replaced only after "Replace it"; "Keep" leaves it whole.
+- No wording changed, no value math touched. `app/public-preview/` is only the look-and-copy reference, so it is unchanged.
+
+### Who writes the four stores, and what each does while a league waits
+| Store | Writer | While it waits |
+|---|---|---|
+| `ddf.v2.workspaces` | `setup-entry.js` `bridge` (team page pick and name, Next, Replace it, Edit teams) | writes nothing, returns `waiting` or `ask` |
+| | `setup-entry.js` `useWaiting` | ends the wait: settings and rosters together |
+| | `site.js` `DDF.viewAs.set` | changes the tab's record only |
+| | `setup-entry.js` `saveName`, `teams-entry.js` and `viewAs`, saved-league branches | not reached: the tab's league is the pasted one |
+| `ddf.v2.league-settings` | `ddf-engine.js`, `ddf-engine-public.js` `saveSettings` (Values settings, League settings, a first league's read) | writes `settingsWait` on the record instead |
+| | `setup-entry.js` `useWaiting` | ends the wait |
+| `ddf:pasted` | `connect-entry.js` read, pick, scoring, clear, Keep my league; `setup-entry.js`; `teams-entry.js`; `settings.html`; `viewAs`; both engines | this tab's league, `settingsWait` kept with it |
+| | `site.js` `accept` (a chat link opened in the tab) | replaces the tab's league whole; the saved copy is untouched |
+| `ddf:league` | `connect-entry.js` `save` clears it, Keep my league puts it back | the old league as this tab had it |
+| | `site.js` `confirmSettings` (Looks right), `DDF.link.update` | the same form's settings; `settingsWait` wins while it is there |
+| all | `site.js` Start fresh | clears them all, `ddf:editwas` too |
+
+`app/v2/workspace.js` and `v2.js` write the two saved stores on the test-only v2 shell. They do not know about the wait.
 
 ### Verified (check named)
-Current version, Mac, 2027-01-01, Chromium headless shell:
-- `tests/test_jeg1728_paste_settings_on_next_render.py`: 21 passed. With `settings.html` from `d79a03283`, 7 fail: both
-  menu routes and leaving without Next (each through both readers), and a value changed on League settings while waiting.
-- `test_jeg1689_paste_settings_render` 4, `test_edit_league` 9, `test_edit_teams` 12, `test_waiver_open_spots` 16: passed.
-- Public build: `pipelines/build_public_site.py` with one value-grid cell built all 89 files, 0 source-name findings, and `tests/test_public_build.py` (source-name scan included)
-  33 passed, 1 skipped (the optional comparison with a base ref).
+Mac, 2027-01-01, Chromium headless shell:
+- `tests/test_jeg1728_paste_settings_on_next_render.py`: 49 passed. The table is 18 rows: {same tab, new tab with only the saved
+  copy} x {Next, Menu > Your team > Next, Menu > League settings, reload} x {Looks right, Keep my league}, plus close tab from
+  both starts. Every row also opens a new tab, which is "come back". It compares rosters, team count, bench, every lineup slot
+  and scoring. Skipped: close tab, then Looks right or Keep my league (the paste went with the tab).
+- The same file on `93619de17`'s sources: 34 of 49 fail.
+- The review's repro, printed step by step. `93619de17` ends on 10 rosters at 14 teams and 5 bench, also after Keep my league
+  and in a new tab. Now: 14 rosters, 14 teams, 5 bench.
+- Each guard removed on its own makes its test fail: `bridge`, `viewAs.set`, `saveSettings`, Looks right.
+- `test_edit_league` 9, `test_edit_teams` 12, `test_jeg1689_paste_settings_render` 4, `test_waiver_open_spots` 16: passed.
+- Engine and entry pages: `test_engine_saved_league_pipeline_runs` 1, `test_engine_boot_pipeline_runs` 1,
+  `test_public_engine_parity` 5, `test_jeg1389_link_settings_reload_render` 1, `test_league_view_as_render` 6,
+  `test_entry_scoring_buttons_render` 5, `test_entry_team_on_card_render` 10, `test_entry_sticky_bar` 3,
+  `test_entry_espn_load_render` 12, `test_entry_espn_copy_render` 9, `test_entry_sleeper_username_render` 8,
+  `test_jeg2171_settings_wait_render` 13, `test_entry_scripts_parse` 2, `test_jeg1646_optional_roster` 8,
+  `test_jeg1632_kdef_slots` 8, `test_entry_pages` 11, `test_sleeper_entry` 4, `test_public_privacy` 106: passed.
 - Node, 138 passed: `test_paste_settings.js`, `test_entry_league_paste.js`, `test_sleeper_rosters_paste.js`,
   `test_team_names_paste.js`, `test_sleeper_import.js`, `test_unpriced_roster_lines.js`.
+- Public build: `tests/test_public_build.py` 33 passed, 1 skipped (the optional comparison with a base ref). Built with one
+  value-grid cell (89 files). A scratch run of three table rows and the other-writers test on that build, with the public engine, passed.
 
-Second version only, not rerun since (`settings.html`, `setup-entry.js` and a comment changed after it):
-- Against the page sources of `336fdce9b`, 11 of the then 17 cases failed: every leave, reload and Back case. Keep my
-  league failed on `origin/main`'s sources.
-- `test_entry_scoring_buttons_render`, `test_entry_team_on_card_render`, `test_entry_sticky_bar`,
-  `test_entry_espn_load_render`, `test_entry_espn_copy_render`, `test_entry_sleeper_username_render`,
-  `test_jeg2171_settings_wait_render`, `test_entry_scripts_parse`: passed.
+One line changed in `test_entry_espn_load_render`, `test_entry_espn_copy_render` and `test_entry_sleeper_username_render`: after a
+read while editing, they required this tab to stay on the old settings, which with the new rosters on screen is the mix the
+rule forbids. They now require the saved settings not to move. Their Keep my league check is unchanged.
 
 ### Claimed, not confirmed
 - The real browser back-forward cache: the test sends its event by hand, because headless Chromium did not keep the page.
-- Full gate on the pushed head: pending.
-- Live site check after merge: pending.
+- A typed (manual) league while editing: same code path as the others, no test of its own here.
+- Full gate on the pushed head: pending. Live site check after merge: pending.
 
-### Found, not changed here
-- While editing, after Next on the team page but before League settings is saved, Keep my league still brings back the old
-  league, with its old settings. Ending the edit at that Next would keep the new rosters at the old settings, because
-  the team page has no engine to apply the paste's.
-- "Edit team names" then read again loses the lineup on all three `paste_defaults` fixtures: `readWithNames` reads a
-  kicker's two lines as two entries, so no roster passes the slot-label check in `league-paste.js inferSettings`. The team count is still read.
-- A Sleeper or ESPN league loaded while editing has the reload fault this PR fixes for pastes: `applyImported` still needs
-  the read card on the page (read in the code, not run).
+### Related
+- JEG-2405: "Edit team names" then read again loses the lineup on all three `paste_defaults` fixtures. Not touched.
+- JEG-2406 (a Sleeper or ESPN league loaded while editing loses its settings on leaving or reloading before Next): this PR
+  now covers it with the same mark. Tested for a copied ESPN league left before Next; reload and Sleeper share the code but
+  have no test of their own. Still open: a Sleeper or ESPN *first* league reloaded before Next (read in the code, not run).
+- No league saved yet: clearing the box after a read leaves that paste's settings saved with no league, as on main (read in
+  the code, not run).
