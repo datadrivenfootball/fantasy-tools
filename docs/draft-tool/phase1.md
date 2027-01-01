@@ -182,6 +182,8 @@ league with none has the same prices, link and saved state as before.
 - **Carries need `rush_att` in `draft_projections_latest`:** the migration is at
   `supabase/migrations/draft_projections_carries_20261230.sql`, approved by Jeremy and applied 2027-01-01 (JEG-2329). The page reads every column the view has. Setup names the positions with none (tight ends), and Values marks any other player without them.
 - **Yards per point** is how Setup shows `pass_yds`, `rush_yds` and `rec_yds`; the league still keeps points per yard.
+- **Real ESPN pages (2027-01-01):** in a narrow window the settings page hides its scoring headings, so each row's code
+  says where it belongs. The members page puts every cell on its own line, and its codes are not always capitals, so a code is known by its place under ABBRV.
 - **2-point play is one field.** A platform that scores the passer, runner and receiver differently has its rows listed
   instead. Thresholds with no field (400 and 200 yards) are listed too.
 - **By link, managers come along:** Sleeper's `display_name`, ESPN's `members` (first and last name, else display name).

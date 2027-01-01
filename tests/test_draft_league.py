@@ -979,6 +979,19 @@ process.stdout.write(JSON.stringify(out));""")
         self.assertFalse(any("2pt" in u for u in r["unread"]), r["unread"])  # all three kinds score 2: the 2-point field has them
         self.assertFalse(any("Sack" in u or "points allowed" in u for u in r["unread"]))
 
+    def test_espn_page_from_a_narrow_window(self):
+        """ESPN hides the scoring headings in a narrow window (seen on the real page, 2027-01-01). Every row reads the same."""
+        r = _run("""
+const fs=require('fs');const wide=fs.readFileSync('tests/fixtures/draft_league/espn_settings_paste-real.txt','utf8');
+const H=/^(Passing|Rushing|Receiving|Kicking|Team Defense \\/ Special Teams|Miscellaneous)\\s*$/;
+const lines=wide.split('\\n'),narrow=lines.filter(l=>!H.test(l));
+const noDefense=narrow.filter(l=>!/\\((SK|INT|FR|SF|BLKK|BLKKRTD|INTTD|FRTD|PA\\d+|YA\\d+)\\)/.test(l)||/Thrown/.test(l));
+process.stdout.write(JSON.stringify({dropped:lines.length-narrow.length,wide:DL.parsePaste(wide),narrow:DL.parsePaste(narrow.join('\\n')),noDefense:DL.parsePaste(noDefense.join('\\n'))}));""")
+        self.assertEqual(r["dropped"], 6)
+        self.assertEqual(r["narrow"], r["wide"])
+        self.assertEqual(r["narrow"]["league"]["scoring"]["ints"], -2)   # not the defense's "Each Interception 2"
+        self.assertEqual(r["noDefense"]["league"]["scoring"], r["wide"]["league"]["scoring"])
+
 
 class ScoringLabelThresholds(unittest.TestCase):
     """draft-league.js scoring label thresholds must match draft-core.js: PPR>=0.75, Half>=0.25."""
