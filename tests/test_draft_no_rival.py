@@ -307,7 +307,7 @@ function runDrafts(bidFn, seeds) {
         }
       }
 
-      const myBid = s.nominator === ME ? bidFn(s, key) : null;
+      const myBid = bidFn(s, key); // on every player, whoever nominated him
       s = M.record(s, M.auction(s, key, myBid));
     }
   }
@@ -351,6 +351,7 @@ class TestNoRivalLeftMock(unittest.TestCase):
         self.assertEqual(result["violations"], 0, "No-rival-left violated: a rival had the money")
 
         total = result["variant1_cases"] + result["variant2_cases"]
+        self.assertGreater(result["variant1_cases"], 0, "no cases while buying at Bid to, so the check proved nothing")
         self.assertGreater(total, 0,
             "No cases found in 20 seeded drafts. The condition may never show. "
             "Check noRivalLeft logic or the bid strategy. "

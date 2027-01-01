@@ -25,7 +25,6 @@ from tests.draft_app_fixture import PULLED_AT, bundle
 from tests.test_draft_app_render import PAGE, preview_script
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRAP = Path("/private/tmp/claude-501/s/016987209966/scratchpad")
 
 WAIT_READY = (
     "() => window.DraftApp && DraftApp.app.calc && "
@@ -54,10 +53,10 @@ _BROKE_STATE = ", state: " + json.dumps({"v": 1, "me": 3, "picks": _BROKE_PICKS}
 # so #no-rival is absent regardless of which player is nominated.
 # Key 1001 is QB (fixture: QB=1001-1032) and is not in _BROKE_PICKS.
 # Rivals use RBs 1036-1063 and WRs 1108-1134.
-_OUR_FULL_PICKS = [["1001", 3, 200]]   # QB at $200 -> budgetLeft=0, myMaxBid=0
-_FULL_ROSTER_STATE = ", state: " + json.dumps({
+_ALL_MONEY_PICK = [["1001", 3, 200]]   # QB at $200 -> budgetLeft=0, myMaxBid=0
+_NO_MONEY_STATE = ", state: " + json.dumps({
     "v": 1, "me": 3,
-    "picks": _BROKE_PICKS + _OUR_FULL_PICKS,
+    "picks": _BROKE_PICKS + _ALL_MONEY_PICK,
 })
 
 # Snake (non-auction) format: simple 2-round snake picks.
@@ -164,15 +163,25 @@ class NoRivalRenderPage(unittest.TestCase):
         self.assertNotIn("1036", avail, "sold player 1036 should not be in available list")
 
     # ------------------------------------------------------------------ 3
-    def test_no_rival_absent_when_our_roster_is_full(self):
-        """#no-rival is absent when our budget is exhausted (myMaxBid=0 < winningPrice)."""
-        page = self.open(state=_FULL_ROSTER_STATE)
-        key = page.evaluate(_FIRST_AVAIL_JS)
-        self.assertIsNotNone(key, "No available player found")
-        page.evaluate(_SEL_KEY_JS, key)
+    def test_no_rival_absent_when_our_money_is_gone(self):
+        page = self.open(state=_NO_MONEY_STATE)
+        page.evaluate(_SEL_KEY_JS, page.evaluate(_FIRST_AVAIL_JS))
         page.wait_for_selector("#block")
-        text = page.evaluate(_NO_RIVAL_TEXT_JS)
-        self.assertIsNone(text, "#no-rival should not appear when our roster is full")
+        self.assertIsNone(page.evaluate(_NO_RIVAL_TEXT_JS))
+
+    def test_no_rival_absent_when_our_roster_is_full(self):
+        """Every spot but K and DST is filled for $1 each, so we have money and no spot."""
+        by_pos = self.open().evaluate("""() => { const o = {};
+            DraftApp.app.calc.derived.available.forEach(k => (o[DraftApp.app.model.pos[k]] ||= []).push(k)); return o; }""")
+        mine = by_pos["QB"][-1:] + by_pos["RB"][-3:] + by_pos["WR"][-8:] + by_pos["TE"][-1:]
+        page = self.open(state=", state: " + json.dumps({"v": 1, "me": 3, "picks": _BROKE_PICKS + [[k, 3, 1] for k in mine]}))
+        got = page.evaluate("""k => { DraftApp.select(k); const a = DraftApp.app, t = a.calc.derived.teams[3];
+            return { left: t.budgetLeft, open: t.open, can: DraftEngine.canRoster(t, a.model.pos[k]), pos: a.model.pos[k] }; }""", by_pos["RB"][0])
+        page.wait_for_selector("#block")
+        self.assertEqual(got["pos"], "RB")
+        self.assertFalse(got["can"], got)
+        self.assertGreater(got["left"], 100, got)
+        self.assertIsNone(page.evaluate(_NO_RIVAL_TEXT_JS))
 
     # ------------------------------------------------------------------ 4
     def test_no_rival_absent_in_snake_format(self):
@@ -217,8 +226,7 @@ class NoRivalRenderPage(unittest.TestCase):
 
     # ------------------------------------------------------------------ 6+7
     def test_no_rival_no_sideways_scroll_375(self):
-        """#no-rival paragraph itself does not overflow at 375 px (base + Verdana).
-        Saves a screenshot to the scratchpad."""
+        """#no-rival paragraph itself does not overflow at 375 px (base + Verdana)."""
         page = self.open(state=_BROKE_STATE, width=375)
         key = page.evaluate(_FIRST_AVAIL_JS)
         self.assertIsNotNone(key)
@@ -229,12 +237,6 @@ class NoRivalRenderPage(unittest.TestCase):
         overflow = page.evaluate(_NR_OVERFLOW_JS)
         self.assertEqual(overflow, 0,
             f"#no-rival overflows {overflow}px at 375px (system font)")
-
-        # Screenshot (saved once; covers both font checks visually).
-        SCRAP.mkdir(parents=True, exist_ok=True)
-        shot_path = SCRAP / "no-rival-375px.png"
-        page.screenshot(path=str(shot_path))
-        print(f"\nScreenshot saved: {shot_path}")
 
         # Verdana.
         page.evaluate("""() => {

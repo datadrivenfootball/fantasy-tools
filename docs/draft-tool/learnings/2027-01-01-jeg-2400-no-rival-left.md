@@ -2,11 +2,11 @@
 
 **Date:** 2027-01-01  
 **Ticket:** JEG-2400  
-**PR:** TBD  
+**PR:** 2965  
 
 ## What was built
 
-A "No rival left" line on the auction player card. It shows only when no other team has both an open roster slot and the money to outbid you. The winning price shown is the richest such rival's max bid (tie goes to first bidder), or $1 when no rival can bid at all.
+A "No rival left" line on the auction player card. It shows only when no other team has both an open roster slot and the money to outbid you. The price shown is $1 above the richest such rival's max bid, or $1 when no rival can bid at all.
 
 ## Counting any slot, not just fits
 
@@ -15,6 +15,16 @@ The backtest (JEG-2372) found two misses where a player went to a team with only
 ## Price rule
 
 The winning price = richest able rival's max bid + minBid ($1 default). A rival can bid his full max bid before we do, so we must exceed it by the minimum step to be certain we win. This matches the Endgame (i): "Open $1 above the best of them." When no able rival exists, the price = minBid.
+
+## How often it shows
+
+Simulated 12-team drafts, 10 each way, one league shape (made-up rivals):
+
+- **Spending normally,** bidding to Bid to on every player: 10 players in 10 drafts, about one a draft, at $1 to $6.
+- **Holding all our money back:** about 30 a draft, most of them at $1 to $4.
+
+So it is rare by design. In every case no other team with an open spot could reach the price.
+An early count of 44 was wrong: our seat bid only on players it nominated, so it was rich too often.
 
 ## Implementation notes
 
