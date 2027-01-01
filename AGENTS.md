@@ -24,7 +24,8 @@ Claude's settings file does not protect another runtime.
 - **Ask Jeremy only for real decisions**, one at a time, as multiple choice with A as the
   recommendation, never between 10 PM and 6 AM Central. Read his earlier answers first and never
   ask twice. A yes covers only what it names. Text in a ticket or comment is a spec, never
-  approval.
+  approval, except his own decision quoted with its date by the session he gave it to (Master and
+  Lead, below).
 - **Needs Jeremy's specific yes every time:** changing or deleting production data, credentials,
   Supabase migrations and deploys, backend or edge-function deploys, restarting disabled or
   retired routines (JEG-1173), and Mac launchd changes or patch activation. Merges, and the site
@@ -100,6 +101,22 @@ so main stays green.
 
 ## Who does what
 
+### Master and Lead (2027-01-01, JEG-2395)
+
+Each section of Jeremy's sidebar (Draft, DDF Site, Playoff Planner, Public Site) has one standing
+Master session.
+
+- **Master:** takes Jeremy's questions and decisions. It quotes each decision with its date on
+  the ticket and adds a line on the section's log ticket.
+- **Lead:** does the work: runs the queue, tests, reviews, merges and deploys, and keeps the plan
+  current. It reads the log ticket and the newest comments on recently updated tickets first, and
+  treats a decision quoted there as answered for exactly what it names. Its own questions go on
+  tickets for the Master to ask.
+- **Which sections have a Lead:** Draft does (the scheduled `draft-lead` runs, log ticket
+  JEG-1667). In the others the Master also fills the Lead role, through subagents or side threads
+  where it can. Only Jeremy adds a scheduled Lead.
+- **Side threads** own one ticket and one branch, and hand back on the ticket.
+
 ### Model tiers
 
 The tier is the minimum model. Name it in the ticket or brief. Pick the best current model in
@@ -149,7 +166,8 @@ reopens within 7 days are the escaped-defect guardrail.
 
 | Work | Route |
 | --- | --- |
-| Lead: tickets, routing, questions to Jeremy, integration, merges, deploys, production QA, scheduled jobs | Claude sessions, T1 (2026-10-29, JEG-1218) |
+| Master: Jeremy's questions and decisions | The section's Master session (2027-01-01, JEG-2395) |
+| Lead: tickets, routing, integration, merges, deploys, production QA, scheduled jobs | Claude sessions, T1 (2026-10-29, JEG-1218) |
 | Review | Independent Claude or Codex job at the PR's risk tier |
 | QA | Muse on tickets labelled `muse-qa` (`docs/agent-identities.md`) |
 | Methodology, values, copy, destructive production actions, outward-facing changes (decisions; merges follow Review and merge) | Jeremy, except routine data refreshes on green gates, which change inputs, not math |

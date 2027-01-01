@@ -37,6 +37,10 @@ fixes and backtests.
 
 ## Sessions and models
 
+- **Draft Master** is the standing session where Jeremy asks and decides. It
+  quotes each decision with its date on the ticket and adds a line on JEG-1667.
+  The lead does the work and picks those decisions up from Linear (Jeremy,
+  2027-01-01, JEG-2395).
 - **One lead session** grooms Linear, starts builders, reviews, merges, checks
   pull health and writes the digest. A scheduled task on the Mac wakes the
   lead every 4 hours until 2027-01-14, then weekly until June 1, then daily
@@ -177,10 +181,12 @@ The scheduled task `draft-lead` starts a fresh lead every 4 hours. Each run:
 
 1. **Exit if another lead is running.** List sessions; if one titled
    `Draft Lead …` is working, end. Otherwise title this session
-   `Draft Lead <date> <time>` and put it in the sidebar group "Draft".
+   `Draft Lead (auto): <what it is doing>`, in plain words.
 2. **Read the handoff.** Read this page, then the latest handoff comment on
    JEG-1667, the draft parent ticket. Read the comments on every In
-   Progress and In Review Draft Tool ticket.
+   Progress and In Review Draft Tool ticket, and on any other Draft Tool
+   ticket updated since that handoff, for decisions Jeremy gave the Draft
+   Master.
 3. **Check pull health.** File a Bug if a pull is stale or failed.
 4. **Merge what's ready.** For each open draft PR: if the right gate is
    green at its head and the tier's review approved that head, merge it with
@@ -193,7 +199,8 @@ The scheduled task `draft-lead` starts a fresh lead every 4 hours. Each run:
    `datadrivenfootball/fantasy-tools`) with the right model. The brief names the ticket, the lane's files, the gate and Done.
    Never start a ticket whose owner has heartbeated in the last 4 hours.
 6. **Hand off.** Comment on JEG-1667: what merged,
-   what's running, what's blocked, and what's next. On Sundays, publish the
+   what's running, what's blocked, what's next, and each question waiting on
+   Jeremy with its ticket, so the Draft Master can ask him. On Sundays, publish the
    digest first.
 
 Builders never merge. They push a `claude/*` branch, open a draft PR,

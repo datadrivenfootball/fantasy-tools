@@ -69,6 +69,13 @@ each topic.
 
 ## Coordination and providers
 
+- 2027-01-01: "apply this logic to all projects rules, not just arc :The
+  Master, for direction: it's where you ask questions and make decisions. Lead
+  does the work, running the tests, merging and updating the build map, and it
+  picks up your decisions from Linear." (Jeremy, Ops Master session, JEG-2395).
+  `AGENTS.md` had put questions to Jeremy on the lead and said ticket text is
+  never approval. A decision of his quoted with its date now counts as answered
+  for what it names.
 - 2026-10-31 12:39 UTC (JEG-1445): "Muse should also be able to take over".
   PSpice is the default successor coordinator and Muse the second. Details are
   in `docs/agent-identities.md`.
