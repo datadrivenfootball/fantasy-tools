@@ -12,6 +12,7 @@ Gates covered here:
 - the fade: with no sale the heat is the prior; each sale at the position moves it by n / (n + 3); sales paid exactly
   at the expected price pull it back to 1 (no compounding); settled after 6 at the position;
 - keepers (JEG-2147): the top three RBs kept in a room that pays market reads as market, not as underpaying;
+- keepers in this draft (JEG-2312): not sales, so they move neither the heat nor the settled count; their money does;
 - kept K/DEF (JEG-2206): the cost comes off the money left; a K/DEF that was sold stays out;
 - no paste: state, link and board are exactly what they are without the tendencies module.
 
@@ -317,12 +318,60 @@ class ReplayCacheSeesTheKeeperMark(unittest.TestCase):
         r = run("""
 const st = C.newState(C.defaultLeague());
 st.picks = [[model.order[0], 1, 5], [model.order[2], 2, 40]];
-const sold = T.live(st, model, C).sales[1].expected;
+const last = live => live.sales[live.sales.length - 1].expected;
+const sold = last(T.live(st, model, C));
 st.picks[0] = [model.order[0], 1, 5, 2];
-return { sold, warm: T.live(st, model, C).sales[1].expected, cold: T.live(st, Object.assign({}, model), C).sales[1].expected };
+return { sold, warm: last(T.live(st, model, C)), cold: last(T.live(st, Object.assign({}, model), C)) };
 """)
         self.assertEqual(r["warm"], r["cold"])
         self.assertGreater(r["warm"], r["sold"])
+
+
+class KeepersAreNotSales(unittest.TestCase):
+    """JEG-2312 (Jeremy, 2026-12-31: "A"): a keeper's price is a league rule, not bidding, so it says nothing about the room."""
+
+    SETUP = """
+const keep = (st, n, mark) => C.derive(st, model).available.filter(k => model.pos[k] === 'RB').filter((k, i) => i % 2).slice(0, n)
+  .forEach((k, i) => st.picks.push(mark ? [k, i % 12, 5, mark] : [k, i % 12, 5]));
+const fresh = () => { const st = C.newState(C.defaultLeague()); st.tend = [uso.draft]; return st; };
+const rb = st => C.derive(st, model).available.find(k => model.pos[k] === 'RB');
+"""
+
+    def test_bargain_keepers_leave_the_heat_at_the_prior(self):
+        r = run(self.SETUP + """
+return [0, 2, 3].map(mark => { const st = fresh(); keep(st, 8, mark); const h = T.heat(st, model, C), a = h.at(rb(st));
+  return { heat: a.heat, prior: Math.max(0.6, Math.min(1.6, a.priorFactor)), n: a.n, settled: a.settled, live: [h.live.total, h.live.skill, h.live.count.RB, h.live.sales.length] }; });
+""")
+        sold, kept, over = r
+        self.assertEqual((sold["n"], sold["settled"], sold["live"]), (8, True, [8, 8, 8, 8]))
+        self.assertLess(sold["heat"], sold["prior"])  # the same picks as sales read as a cold room
+        for k in (kept, over):  # 3 = a keeper saved over the team's limit
+            self.assertEqual((k["n"], k["settled"], k["live"]), (0, False, [0, 0, 0, 0]))
+            self.assertEqual(k["heat"], k["prior"])
+
+    def test_sales_after_keepers_count_with_the_keepers_money_and_spots_gone(self):
+        r = run(self.SETUP + """
+const st = fresh(); keep(st, 8, 2);
+const key = rb(st), expected = E.opponentModel(C.engineState(st, model, C.derive(st, model)), key, {}).clearing;
+const bare = E.opponentModel(C.engineState(fresh(), model, C.derive(fresh(), model)), key, {}).clearing;
+st.picks.push([key, 9, 50]);
+const h = T.heat(st, model, C), teams = C.derive(st, model).teams;
+return { sales: h.live.sales.map(s => [s.key, s.paid, s.expected]), key, expected, bare, total: h.live.total, spent: teams.reduce((t, x) => t + x.spent, 0) };
+""")
+        self.assertEqual(r["sales"], [[r["key"], 50, r["expected"]]])
+        self.assertNotEqual(r["expected"], r["bare"])
+        self.assertEqual((r["total"], r["spent"]), (1, 90))
+
+    def test_keepers_do_not_settle_the_draft(self):
+        r = run(self.SETUP + """
+const st = fresh(); keep(st, 8, 2);
+const kd = Object.keys(model.pos).filter(k => model.pos[k] === 'K' || model.pos[k] === 'DST');
+kd.slice(0, 16).forEach((k, i) => st.picks.push([k, i % 12, 1, 2]));
+kd.slice(16, 32).forEach((k, i) => st.picks.push([k, i % 12, 1]));
+const h = T.heat(st, model, C);
+return [st.picks.length, h.live.total, h.settled];
+""")
+        self.assertEqual(r, [40, 16, False])  # 36 sales settle a draft
 
 
 class KeepersHoldTheirRankSlot(unittest.TestCase):

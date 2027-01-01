@@ -791,15 +791,17 @@ auction loaded nothing changes (state, link and board are byte-identical;
     auction again to correct them. No real keeper page has been read yet, so
     the platforms' keeper marks and budget column are unconfirmed.
 - **Heat:** this draft's sales against the opponent model's clearing price
-  just before each sale, with no tendency in it (no compounding). Position
+  just before each sale, with no tendency in it (no compounding). Keepers
+  are not sales (JEG-2312; Jeremy, 2026-12-31: "A"): a league rule set the
+  price, so it moves neither the heat nor the settled count (36, or 6 at a
+  position). Their money, roster spots and absence still count. Position
   layer hp = f + (ratio - f) x n / (n + 3); tier layer on top with the
   same weight; clamped to 0.6-1.6. The tier layer reuses the position's
   sales, so one sale in the player's own tier moves his heat a quarter of
   the way to it (1 - 3/4), on top of the position layer (as in v16).
 - **Use:** the hook is `DraftTendencies.hookFor(heat, key)`, passed as
-  `opponentModel(..., {tendency})`. Today only the board card's
-  league-history note passes it: the room's expected price (clearing) with
-  and without history. Board numbers (walk-away, push floor, buy limit) do
+  `opponentModel(..., {tendency})`. Should sell, nominations, opponent flags
+  and the board card's league-history note pass it. Board numbers (walk-away, push floor, buy limit) do
   not use heat (pinned by `test_board_numbers_do_not_use_heat`).
   `pushFloors` and `nominationPlays` take it per player through
   `options.tendencyFor` (JEG-1940, decided 2026-12-11; see "Opponent flags
