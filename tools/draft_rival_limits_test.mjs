@@ -1,8 +1,8 @@
 // Scores each rival's limit (draft_rival_limits.mjs) on real auctions (JEG-2372).
 //   DATA=<folder with auctions.json, raw.json> BUNDLE_2026=<JEG-2288 bundle> \
-//     node tools/draft_rival_limits_test.mjs counts|score yahoo|espn|keeper
+//     node tools/draft_rival_limits_test.mjs counts|score|after yahoo|espn|keeper
 // counts: group sizes and how far the rule is from today's model, never how it did;
-// used to write the plan.
+// used to write the plan. after: added once the scores were seen; it explains and decides nothing.
 // Reads only; prints counts and averages, never a name.
 import fs from "node:fs";
 import path from "node:path";
@@ -48,10 +48,10 @@ export function walk(a, id, top, site, weight) {
     if (s.keeper) return;
     if (SKILL.includes(s.pos)) {
       const k = s.key, { s: now, c } = room.state(null), old = E.opponentModel(now, k, { cache: c });
-      const q = rivalLimits(readRoom(asState(room), value, price), k), first = rivalLimits(opening, k);
+      const at2 = readRoom(asState(room), value, price), q = rivalLimits(at2, k), first = rivalLimits(opening, k);
       out.push({ n, auction: id, buyer: s.buyer, dealt: !!s.dealt, price: s.price, pos: s.pos, list: flat[k] ?? 1, clr: Math.max(1, old.clearing ?? 1), sells: q.sells ? q.sells.price : 1, wins: q.wins ? q.wins.price : 1,
         bench: bench.has(k), startersLeft: starters.filter(x => !room.gone.has(x)).length / T, first: first.sells.price, firstRole: first.rivals[0].role, starsLeft: stars.filter(x => !room.gone.has(x)).length, stars: stars.length, role: q.rivals[0] && q.rivals[0].role,
-        oldOrder: old.rivals.map(r => r.id), order: q.rivals.map(r => r.id), limits: q.rivals.map(r => r.limit), top: q.rivals[0], oldTie: old.rivals.filter(r => r.estimate > old.w1 - 1e-6).length, tie: q.rivals.filter(r => r.limit > q.rivals[0].limit - 0.01).length });
+        oldOrder: old.rivals.map(r => r.id), order: q.rivals.map(r => r.id), rivals: q.rivals, blend: price[k] ?? 1, rate: at2.rate, oldTie: old.rivals.filter(r => r.estimate > old.w1 - 1e-6).length, tie: q.rivals.filter(r => r.limit > q.rivals[0].limit - 0.01).length });
     }
     room.sell(s);
   });
@@ -113,8 +113,25 @@ function score(which) {
     "price paid over our highest limit, % (the limit was too low)": each(x, y => round(100 * mean(y.map(r => +(r.price > r.wins - 1 + 0.5))), 1)), "costs to win minus sells": round(mean(x.map(r => r.wins - r.sells))) });
 }
 
+// ---------------------------------------------------------------- added after the scores
+// Which half of the rule misses? The same limits with one part switched off. None of
+// these is a candidate: they were run after the scores, on the same sales.
+function after(which) {
+  const { d: [x] } = rooms(which), sell = f => r => { const w = r.rivals.map(t => Math.min(t.maxBid, Math.max(1, 1 + f(t, r)))).sort((a, b) => b - a); return w.length > 1 ? Math.min(w[0], w[1] + 1) : 1; };
+  const PARTS = { "roles only, every dollar per point as at the start": (t, r) => t.adds, "roles and the room's rate, no team rates": (t, r) => t.adds * r.rate, "money only, everyone counts him in full": (t, r) => (r.blend - 1) * t.rate, "neither: the weighted list price, capped at max bids": (t, r) => r.blend - 1 };
+  Object.entries(PARTS).forEach(([g, f]) => x.forEach(r => { r[g] = sell(f)(r); }));
+  // How far prices moved with the room's rate: 1 = all the way, as the rule says; 0 = not at all.
+  const y = x.filter(r => r.blend >= 2), slope = z => { const m = z.map(r => [(r.blend - 1) * (r.rate - 1), r.price - r.blend]); return m.reduce((t, [a, b]) => t + a * b, 0) / m.reduce((t, [a]) => t + a * a, 0); };
+  const fifth = r => Math.min(4, Math.floor(r.n / 36)), line = f => z => [round(rmse(f)(z)), round(bias(f)(z))];
+  show({ "miss, bias": { today: each(x, line("clr")), "the rule": each(x, line("sells")), ...Object.fromEntries(Object.keys(PARTS).map(g => [g, { score: each(x, line(g)), "minus today": spread(x, z => rmse(g)(z) - rmse("clr")(z)) }])) },
+    "room's rate by fifth of the draft": each(x, z => [0, 1, 2, 3, 4].map(i => round(mean(z.filter(r => fifth(r) === i).map(r => r.rate))))), "by fifth: today, the rule": [0, 1, 2, 3, 4].map(i => { const z = x.filter(r => fifth(r) === i); return [...line("clr")(z), ...line("sells")(z)]; }),
+    "how far prices followed the room's rate": { share: each(y, z => round(slope(z))), ci: spread(y, slope) },
+    "buyer's own role, sales of $2 or more": Object.fromEntries(["starts", "bench"].map(g => { const z = x.filter(r => r.price >= 2 && r.rivals.some(t => t.id === r.buyer)); return [g, { bought: z.filter(r => r.rivals.find(t => t.id === r.buyer).role === g).length, "even chance": round(z.reduce((t, r) => t + r.rivals.filter(q => q.role === g).length / r.rivals.length, 0), 1) }]; })),
+    "buyer was the richest team that could bid, %": round(100 * mean(x.map(r => +(r.rivals.length > 0 && r.rivals.slice().sort((a, b) => b.maxBid - a.maxBid)[0].id === r.buyer))), 1) });
+}
+
 if (path.resolve(process.argv[1] || "") === path.resolve(new URL(import.meta.url).pathname)) {
-  const [cmd, which] = process.argv.slice(2), go = { counts, score }[cmd];
-  if (!go || !["yahoo", "espn", "keeper"].includes(which)) throw new Error("counts or score, then yahoo, espn or keeper");
+  const [cmd, which] = process.argv.slice(2), go = { counts, score, after }[cmd];
+  if (!go || !["yahoo", "espn", "keeper"].includes(which)) throw new Error("counts, score or after, then yahoo, espn or keeper");
   go(which);
 }
