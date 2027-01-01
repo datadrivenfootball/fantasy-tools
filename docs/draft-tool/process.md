@@ -40,7 +40,9 @@ fixes and backtests.
 - **Draft Master** is the standing session where Jeremy asks and decides. It
   quotes each decision with its date on the ticket and adds a line on JEG-1667.
   The lead does the work and picks those decisions up from Linear (Jeremy,
-  2027-01-01, JEG-2395).
+  2027-01-01, JEG-2395). A quoted decision is never the yes for a change that
+  needs Jeremy's specific yes every time (`AGENTS.md`): the session making
+  that change gets it in its own chat.
 - **One lead session** grooms Linear, starts builders, reviews, merges, checks
   pull health and writes the digest. A scheduled task on the Mac wakes the
   lead every 4 hours until 2027-01-14, then weekly until June 1, then daily

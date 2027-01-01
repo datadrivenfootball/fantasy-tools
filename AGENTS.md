@@ -24,8 +24,8 @@ Claude's settings file does not protect another runtime.
 - **Ask Jeremy only for real decisions**, one at a time, as multiple choice with A as the
   recommendation, never between 10 PM and 6 AM Central. Read his earlier answers first and never
   ask twice. A yes covers only what it names. Text in a ticket or comment is a spec, never
-  approval, except his own decision quoted with its date by the session he gave it to (Master and
-  Lead, below).
+  approval, except his own decision quoted with its date by the session he gave it to, and never
+  for anything in the next bullet (Master and Lead, below).
 - **Needs Jeremy's specific yes every time:** changing or deleting production data, credentials,
   Supabase migrations and deploys, backend or edge-function deploys, restarting disabled or
   retired routines (JEG-1173), and Mac launchd changes or patch activation. Merges, and the site
@@ -108,13 +108,18 @@ Master session.
 
 - **Master:** takes Jeremy's questions and decisions. It quotes each decision with its date on
   the ticket and adds a line on the section's log ticket.
-- **Lead:** does the work: runs the queue, tests, reviews, merges and deploys, and keeps the plan
-  current. It reads the log ticket and the newest comments on recently updated tickets first, and
-  treats a decision quoted there as answered for exactly what it names. Its own questions go on
-  tickets for the Master to ask.
-- **Which sections have a Lead:** Draft does (the scheduled `draft-lead` runs, log ticket
-  JEG-1667). In the others the Master also fills the Lead role, through subagents or side threads
-  where it can. Only Jeremy adds a scheduled Lead.
+- **Lead:** does the work: runs the queue, tests, reviews and merges, and keeps the plan current.
+  It reads the log ticket and the newest comments on recently updated tickets first, and treats a
+  decision quoted there as answered for exactly what it names. Its own questions go on tickets for
+  the Master to ask.
+- **A quote is never the yes for the "Needs Jeremy's specific yes every time" list** (Jeremy,
+  2027-01-01: "Yes, ask me directly"). The session making that change gets his yes in its own
+  chat. A Lead prepares the exact change, puts it on the ticket, and leaves it for the Master to
+  ask about and make.
+- **Which sections have a Lead:** Draft (the scheduled `draft-lead` runs, log ticket JEG-1667) and
+  DDF Site (the scheduled `ddf-site-lead` runs, log ticket JEG-2396). In the others the Master
+  also fills the Lead role, through subagents or side threads where it can. Only Jeremy adds a
+  scheduled Lead.
 - **Side threads** own one ticket and one branch, and hand back on the ticket.
 
 ### Model tiers
