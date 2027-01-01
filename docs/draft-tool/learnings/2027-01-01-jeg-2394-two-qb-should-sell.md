@@ -56,20 +56,14 @@ its top 24 QBs. One room with a different season's players can't settle it, but 
 Rejected: raising QB prices by how much our own values rise. Should sell would then repeat Bid to and stop telling us anything about
 the room, and a $1 QB has no meaningful ratio.
 
-What it would do, 12 teams, half PPR, before the first sale (lists of 2026-12-31 and 2027-01-01; Should sell / Bid to):
+What it would do at the start of a 12-team, half PPR draft (player prices are on JEG-2394, not here: no number is quoted in research
+until the fix is live and this has been rerun):
 
-| | One QB | Two QB or superflex, today | Two QB or superflex, proposed |
-| --- | --- | --- | --- |
-| Joe Burrow | $14 / $13 | $14 / $45 | $52 / $45 |
-| Patrick Mahomes | $5 / $8 | $5 / $41 | $25 / $41 |
-| Baker Mayfield | $1 / $3 | $1 / $36 | $12 / $36 |
-| Jahmyr Gibbs | $60 / $70 | $60 / $42 | $59 / $42 |
-| Justin Jefferson | $51 / $34 | $51 / $21 | $38 / $21 |
-| Top 24 QBs, total | $189 / $167 | $187 / $907 | $750 / $907 |
-
+- QBs rise a lot, and the best ones end up above our Bid to. RBs at the top barely move. WRs at the top fall.
+- One-QB leagues don't change.
 - Should sell still adds up to the room's money: $2,250 above the minimums with the new lists, $2,234 today.
 - Rooms of 8, 10 and 14 teams move the same way.
-- The gap on middle QBs stays large (Mayfield $12 against $36). Our Bid to puts more on QBs than the lists do. Not looked into here.
+- The gap between Should sell and Bid to on middle QBs stays large. Our Bid to puts more on QBs than the lists do. Not looked into here.
 
 ### The test, written before any score
 
@@ -90,9 +84,11 @@ can test the full rule, because ESPN's superflex list starts that year. 2024 and
   the lists may run high.
 - **Limit to report with any result:** we have no copy of ESPN's superflex list from August. The 2027-01-01 copy may not be what drafters saw.
 
-### Wording the card could show until then (Jeremy's choice, not added)
+### Decision (Jeremy, 2027-01-01)
 
-> Should sell uses one-QB prices. In your league, expect QBs to cost more and other players less.
+Asked whether the card should warn, hide Should sell or stay as it is until this is fixed: "Values should be flexible based on ddf logic and
+adjust accordingly", then "Ddf is the value logic for the full suite of tools valuation model, so it's not just for this price". So no
+warning and no two-QB special case: one lineup adjustment from the shared value logic. The list swap above stays as a comparison.
 
 ### To run it again
 
