@@ -34,12 +34,24 @@
     if(onNewest * 2 <= eligible.length) return []; /* <=half on newer: site still on old week */
     return eligible.filter(function(r){ return PROJ.indexOf(r.key) >= 0 && r.served !== null && r.served !== newest; }).map(function(r){ return r.key; });
   }
+  /* JEG-2381: one star's number from this source is very low. It is a label only. With no other projection to compare
+     with, the check used its own fixed range. renderBasis adds that the source still counts, where that is true. */
+  function lowStarText(r){
+    var star = r.iH && r.hd.hold_severity === 'amber' && r.hd.low_star;
+    if(!star) return '';
+    return r.label + '\'s number for ' + star.name + ' is far below ' + (star.band_source === 'fallback' ? 'what we expect for him.' : 'the other projections.');
+  }
   function renderBasis(basis, sum){
     var on = basis === 'projections', line = document.getElementById('fresh-basis');
     line.textContent = on ? 'Right now DDF Value uses only the projections, because too few trade charts are still publishing.' : '';
     line.hidden = !on;
     if(!on) return;
     var missing = projMissing(sum);
+    /* JEG-2381: on trade charts DDF Value averages no projection, and a divergence review can leave a source out. */
+    sum.rows.forEach(function(r){
+      var note = document.querySelector('#fresh-list .fresh-item[data-source="' + r.key + '"] [data-note="low-star"]');
+      if(note && missing.indexOf(r.key) < 0 && !r.hd.excluded) note.textContent += ' ' + r.label + ' still counts in DDF Value.';
+    });
     Array.prototype.forEach.call(document.querySelectorAll('#fresh-list .fresh-item'), function(li){
       var src = li.getAttribute('data-source');
       if(CHARTS.indexOf(src) >= 0 || missing.indexOf(src) >= 0) li.appendChild(el('p', 'fresh-reason', 'Not in DDF Value right now.'));
@@ -76,6 +88,8 @@
       });
       li.appendChild(dl);
       if(r.reason){ var p = el('p', 'fresh-reason', r.reason); p.setAttribute('data-stale', r.stale ? 'yes' : 'no'); li.appendChild(p); }
+      var low = lowStarText(r);
+      if(low){ var note = el('p', 'fresh-reason', low); note.setAttribute('data-note', 'low-star'); li.appendChild(note); }
       list.appendChild(li);
     });
     checked.textContent = sum.runAt ? 'Status checked ' + fmt(sum.runAt, true) + '. It refreshes whenever the site data updates.' : '';
