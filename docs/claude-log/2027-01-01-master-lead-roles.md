@@ -18,5 +18,11 @@ from Linear.
   `docs/ddf-site-process.md`, pointers in `CLAUDE.md` and `AGENTS.md`, and the
   quotes. The record names were checked against the page's own database.
 
+- An independent review of 0b16e2762 asked for clearer wording on three points:
+  an answer Jeremy sends from a page is his decision for what it names and never
+  the yes for the "every time" list, the process doc points at that list instead
+  of restating it, and the doc names the exact Linear filters. All fixed here.
+  `app/draft/CLAUDE.md` is changed in PR #2957 by the Draft Master, not here.
+
 ### Claimed, not confirmed
 - The next `draft-lead` run follows the new wording.

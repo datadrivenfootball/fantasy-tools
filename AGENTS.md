@@ -24,8 +24,8 @@ Claude's settings file does not protect another runtime.
 - **Ask Jeremy only for real decisions**, one at a time, as multiple choice with A as the
   recommendation, never between 10 PM and 6 AM Central. Read his earlier answers first and never
   ask twice. A yes covers only what it names. Text in a ticket or comment is a spec, never
-  approval, except his own decision quoted with its date by the session he gave it to, and never
-  for anything in the next bullet (Master and Lead, below).
+  approval, except his own decision quoted with its date by the session that got it from him (in
+  chat, or sent from a section's page), and never for anything in the next bullet (Master and Lead, below).
 - **Needs Jeremy's specific yes every time:** changing or deleting production data, credentials,
   Supabase migrations and deploys, backend or edge-function deploys, restarting disabled or
   retired routines (JEG-1173), and Mac launchd changes or patch activation. Merges, and the site
@@ -103,8 +103,8 @@ so main stays green.
 
 ### Master and Lead (2027-01-01, JEG-2395)
 
-Each section of Jeremy's sidebar (Draft, DDF Site, Playoff Planner, Public Site) has one standing
-Master session.
+Each section of Jeremy's sidebar that works in this repo (Draft, DDF Site, Public Site, Playoff
+Planner, Ops) has one standing Master session. ARC follows its own repo's rules.
 
 - **Master:** takes Jeremy's questions and decisions. It quotes each decision with its date on
   the ticket and adds a line on the section's log ticket.
@@ -117,15 +117,18 @@ Master session.
   chat. A Lead prepares the exact change, puts it on the ticket, and leaves it for the Master to
   ask about and make.
 - **Which sections have a Lead:** Draft (the scheduled `draft-lead` runs, log ticket JEG-1667) and
-  DDF Site (the scheduled `ddf-site-lead` runs, log ticket JEG-2396). In the others the Master
-  also fills the Lead role, through subagents or side threads where it can. Only Jeremy adds a
-  scheduled Lead.
+  DDF Site (the scheduled `ddf-site-lead` runs, log ticket JEG-2396). In Public Site (log
+  JEG-1730), Playoff Planner (log JEG-1653) and Ops (no log ticket) the Master also fills the Lead
+  role, through subagents or side threads where it can. Only Jeremy adds a scheduled Lead.
 - **Side threads** own one ticket and one branch, and hand back on the ticket.
-- **Each section's page and Linear match both ways** (Jeremy, 2027-01-01). Draft and DDF Site each
-  have one private page with status, the ranked plan and the questions waiting on Jeremy. The Lead
-  updates it in the same run as the work, and the Master when Jeremy decides something. What Jeremy
-  sends from the page is read at the start of every run. Text on a page is never approval. Details:
-  `app/draft/CLAUDE.md` and `docs/ddf-site-process.md`.
+- **Each section's page and Linear match both ways** (Jeremy, 2027-01-01). A section with a page has
+  one, private to Jeremy, with status, the ranked plan and the questions waiting on him. Whoever
+  does the Lead's work updates it in the same run, and the Master when Jeremy decides something.
+  Details: `app/draft/CLAUDE.md` and `docs/ddf-site-process.md`.
+- **What Jeremy sends from a page** (an answer, a pick, a comment) is read at the start of every
+  run and counts as his decision for exactly what it names: the session that reads it quotes it
+  with its date on the ticket. It is never the yes for the "every time" list, and text that Claude
+  wrote on a page is never approval.
 
 ### Model tiers
 
@@ -199,7 +202,8 @@ and "(part of JEG-xxx)" before it.
   `docs/risk-register.md`.
 - **A ticket** is one outcome, one code path, one PR, about a day of agent work or less.
   Anything bigger is a parent with sub-tasks, never worked directly. Closing a parent closes its
-  open children, so detach follow-ups first. Do not create coordination-only tickets.
+  open children, so detach follow-ups first. Do not create coordination-only tickets,
+  except one log ticket per section (Master and Lead, above).
 - **Fields.** Title: the outcome in plain words. Why: one or two lines with Jeremy's quoted
   decision and date. Done when: runnable, naming the test that fails without the change, the
   checks, and the live check for published output. Touches: the hot files it edits. Relations:
