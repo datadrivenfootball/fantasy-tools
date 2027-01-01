@@ -250,7 +250,7 @@ def chart_drops(rows: list[dict], players_path=None, refs: dict | None = None) -
                 pass
         if len(z) != len(GUARD_SCORINGS):
             continue
-        reason = bake_players.razzball_outlier_reason(z, bake_players.hold_espn_ppg(ref), ref.get("cbsros_ppg"))
+        reason = bake_players.razzball_hold(z, ref)
         if reason:
             out[int(key)] = reason
     return out

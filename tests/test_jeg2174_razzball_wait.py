@@ -39,6 +39,7 @@ import verify_import_health as health  # noqa: E402
 from canonical_players import Registry  # noqa: E402
 from fidelity_sources import razzball as reader  # noqa: E402
 from tests import test_bake_today_unboundlocal as bake_harness  # noqa: E402
+from tests._razzball_hold import hold_on  # noqa: E402
 from tests.test_jeg2063_ddf_projection_fallback import _node  # noqa: E402
 from tests.test_jeg2098_missing_projection_text import widget_reason  # noqa: E402
 
@@ -309,6 +310,7 @@ def bake(snapshot: dict, espn=None) -> dict:
 class TheBake(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.enterClassContext(hold_on())   # off as shipped (JEG-2190)
         cls.doc = bake(build(table())[0])
         cls.rows = {p["player_key"]: p for p in cls.doc["players"]}
 
@@ -357,6 +359,10 @@ def bake_verdict(players: dict, key: int) -> str | None:
 
 class TheHoldOnACarriedNumber(unittest.TestCase):
     """razzball_outlier_reason judges a carried number against the day's own ESPN and CBS rates, as it does a listed one."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.enterClassContext(hold_on())   # off as shipped (JEG-2190)
 
     def day(self, day, key, yards, rows=None, games=None):
         """(bake, leg, the row's mark, whether the engine skips him) on the table as it stood on `day`."""
@@ -413,6 +419,10 @@ class TheHoldOnACarriedNumber(unittest.TestCase):
 
 class SavedWeeks(unittest.TestCase):
     ROWS = table()
+
+    @classmethod
+    def setUpClass(cls):
+        cls.enterClassContext(hold_on())   # off as shipped (JEG-2190)
 
     def entries(self, rows) -> dict:
         self.fetch = fake_fetch(rows)      # it honors every filter, so the two Razzball reads don't overlap
@@ -543,6 +553,7 @@ class TheChartAndThePulse(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        cls.enterClassContext(hold_on())   # off as shipped (JEG-2190)
         cls.tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.tmp.cleanup)
         cls.players = json.loads((PINNED / "players.json").read_text(encoding="utf-8"))

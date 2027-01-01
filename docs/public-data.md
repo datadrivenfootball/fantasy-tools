@@ -118,7 +118,7 @@ VORP of the projections version's own inputs (`ddfByVersion.projections.sources`
 every current, not hidden projection that prices the position, one whose list does not reach him counting 0
 (projections are never missing; lead 2026-12-22; in `ddf` too since JEG-2081, Jeremy 2026-12-22, "Count it as 0"; a player
 Razzball drops keeps his last number for 3 days first, JEG-2174). A projection held for
-him (Razzball's `rz_held`, JEG-555, JEG-611) is skipped, not 0, and so is one whose holds are unknown
+him (Razzball's `rz_held`, JEG-555, JEG-611; nobody since JEG-2190) is skipped, not 0, and so is one whose holds are unknown
 (docs/methodology.md, JEG-1992).
 Under 2 inputs it is null (the Market Consensus rule; lead's pick 2026-12-22), which on the projections basis means
 fewer than 2 current projections list him or count 0 for him. On the 2026-12-16 build over 41 cells: 0 of 28,208 rows null

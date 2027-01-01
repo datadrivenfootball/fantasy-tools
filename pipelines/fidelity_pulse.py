@@ -1565,7 +1565,8 @@ def rank_guard_inversions(doc: dict | None, source: str) -> int | None:
 # publisher, stored row and chart all agree. Sentinels pin an expected half-PPR per-game band for stars
 # (the three scorings differ only for RB/WR/TE and only by points per catch, so one band at 1/2 PPR is
 # checked). A sentinel the chart carries outside its band is red and holds the source; a sentinel the chart
-# does not carry is not a fault (the bake's outlier guard, JEG-555, drops a number on purpose).
+# does not carry is not a fault (the bake's outlier guard, JEG-555, dropped a number on purpose; it is off
+# since JEG-2190, so a star far below the others is on the chart and is judged here).
 #
 # JEG-807 (2026-10-22, Jeremy decision): derive the floor and ceiling from the OTHER current projection
 # sources' half-PPR per-game value for the same sentinel player, instead of fixed constants. Razzball QBs

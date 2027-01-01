@@ -32,6 +32,7 @@ import bake_players  # noqa: E402
 from build_ddf_two_tier_leg import load_espn_lists  # noqa: E402
 from games_remaining import PPG_DECIMALS  # noqa: E402
 import test_bake_today_unboundlocal as harness  # noqa: E402
+from _razzball_hold import hold_on  # noqa: E402
 
 ESPN_COLS = ["player", "pos", "team", "eligible", "espn_snapshot_date",
              "r_pass_yds", "r_pass_tds", "r_rush_yds", "r_rush_tds",
@@ -151,8 +152,9 @@ class EspnPerTeamGameBake(harness.BakeTodayUnboundLocalTest):
 
     def test_razzball_hold_reads_the_same_published_rate(self):
         """JEG-2098 (Jeremy, 2026-12-29), replacing "hold keeps comparing per game played" (20 ppg)."""
-        qb = self._bake_rows()["Test Player"]
-        self.assertNotIn("rz_held", qb)
+        with hold_on():   # off as shipped (JEG-2190)
+            qb = self._bake_rows()["Test Player"]
+        self.assertIsNone(qb["rz_held"])
         self.assertIn("rz_ppg", qb)
         self.assertTrue(qb["rz_complete"])
 

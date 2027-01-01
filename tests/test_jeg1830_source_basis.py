@@ -2,8 +2,8 @@
 
 - ESPN: its total over the weeks left through Week 17 / the team's games in those weeks.
 - CBS rest of season: its total / all the games the team has left, Week 18 counted (JEG-2192).
-- Razzball: its own per-game number, unchanged. It is held back when it is under 60% of the mean of ESPN per game
-  played (through Week 18) and the CBS rate above (JEG-555).
+- Razzball: its own per-game number, unchanged. Since JEG-2190 it always counts. The hold it had (under 60% of the mean
+  of the ESPN and CBS rates above, JEG-555, JEG-2098) is off; one test still runs it, so it can be turned back on.
 
 One real bake on fixed inputs: the morning of 2026-10-14, Week 6, no network. Every player is a Buffalo receiver with a
 bye still ahead (Week 7) who is expected to miss games. Buffalo then has 11 games in 12 weeks through Week 17, and 12
@@ -24,6 +24,7 @@ for _dir in ("pipelines", "pipelines/lib", "tests"):
 
 import bake_players  # noqa: E402
 import test_bake_today_unboundlocal as harness  # noqa: E402
+from _razzball_hold import hold_on  # noqa: E402
 from canonical_players import Registry  # noqa: E402
 
 DAY = "2026-10-14"
@@ -161,10 +162,12 @@ class SourceBasis(unittest.TestCase):
         """3.8 is under the line of 3.9 and 3.95 is over it. The line moves past one of them on any other reading:
         7.5 with ESPN per game played through Week 18 (the rule until JEG-2098), 4.0 with ESPN per team game through
         Week 18, 5.4 with CBS per game played."""
-        held, kept = self.rows[HELD], self.rows[KEPT]
+        with hold_on():
+            rows = bake_rows(PLAYERS)
+        held, kept = rows[HELD], rows[KEPT]
         self.assertIn("58% of the ESPN/CBS mean 6.5", held["rz_held"])
         self.assertNotIn("rz_ppg", held)
-        self.assertNotIn("rz_held", kept)
+        self.assertIsNone(kept["rz_held"])
         self.assertEqual({s: 3.95 for s in SCORINGS}, kept["rz_ppg"])
 
 

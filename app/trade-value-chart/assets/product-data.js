@@ -312,8 +312,9 @@
         // JEG-2109: the weeks that total covers, e.g. "16-17".
         espn_weeks: playersPayload?.meta?.ros_weeks || null,
         rz_ppg: player.rz_ppg || null,
-        // JEG-555: why Razzball's rate is held for him (then rz_ppg is null), or null.
-        rz_held: player.rz_held || null,
+        // JEG-555: why Razzball's rate is held for him (then rz_ppg is null), or null. Undefined when the bake does
+        // not carry the field: projectionHolds tells "nobody held" from "not known" by it (JEG-2190).
+        rz_held: player.rz_held,
         // JEG-2174: Razzball no longer lists him; its number for him is the one from this date (kept 3 days).
         rz_carried_from: player.rz_carried_from || null,
         cbsros_ppg: player.cbsros_ppg || null,

@@ -38,6 +38,7 @@ from fidelity_sources import cbsros as pulse_module  # noqa: E402
 from games_remaining import games_in_window, load_byes  # noqa: E402
 from nfl_week import current_nfl_week  # noqa: E402
 from tests import test_bake_today_unboundlocal as bake_harness  # noqa: E402
+from tests._razzball_hold import hold_on  # noqa: E402
 
 SCORINGS = ("standard", "half_ppr", "ppr")
 BYES = load_byes()[0]
@@ -277,6 +278,7 @@ class EndToEnd(unittest.TestCase):
 
     def test_the_razzball_hold_compares_with_the_published_cbs_rate(self):
         """Razzball's 5.0 / 6.6 / 8.1 was held as "54% of the ESPN/CBS mean" while CBS's rate was 10.4 to 14.4."""
+        self.enterContext(hold_on())   # off as shipped (JEG-2190)
         espn = {"standard": 8.28, "half_ppr": 10.28, "ppr": 12.28}  # per game ESPN projects them to play
         rz = dict(zip(SCORINGS, (5.0, 6.6, 8.1)))
         own = {s: next(r for r in cbs_rows() if r["player_key"] == 66)[f"per_game_{s}"] for s in SCORINGS}

@@ -7,15 +7,16 @@
 > | --- | --- | --- | --- | --- |
 > | ESPN | Its total through Week 17 / the team's games in those weeks | Lowers it | Not a game | 17 (JEG-2109) |
 > | CBS rest of season | Its total / all the games the team has left, as CBS counts them | Lowers it | Not a game | 18 (JEG-2192) |
-> | Razzball | Its own per-game number, unchanged, or held back by the 60% rule (JEG-555) | Mostly does not lower it | Not a game | 18 |
+> | Razzball | Its own per-game number, unchanged (the 60% rule, JEG-555, is off since JEG-2190) | Mostly does not lower it | Not a game | 18 |
 >
 > - **No longer true below:** the CBS row of the Answer table, and every sentence that puts CBS with Razzball as per
 >   game played. It is still right about what CBS itself publishes (total / `gp`). D1 is now ESPN and CBS against
 >   Razzball. D2 and D4 are settled.
 > - **The options.** None of A, B or C was taken as written. CBS was put on the team's games directly from its own
 >   total ("Spread CBS's total over all the remaining weeks, as we do for ESPN", JEG-2192). Razzball stays as published.
-> - **The 60% rule** compares Razzball with the mean of the ESPN and CBS rates in the table (Jeremy, 2026-12-29,
->   JEG-2098; before that, ESPN per game played through Week 18).
+> - **The 60% rule** is off since 2026-12-30 (JEG-2190): Razzball's number always counts. Until then it
+>   compared Razzball with the mean of the ESPN and CBS rates in the table (Jeremy, 2026-12-29, JEG-2098; before
+>   that, ESPN per game played through Week 18).
 > - **Final values** stop at the first Week 17 kickoff, 2026-12-31 19:15 Central, for all three (JEG-2109, "B").
 > - **Tests:** `tests/test_jeg1830_source_basis.py`, one per source plus the 60% rule. They replace the list under
 >   "Tests that would pin each basis". Line numbers below are those of 2026-12-17.
