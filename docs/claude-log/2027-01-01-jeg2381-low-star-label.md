@@ -1,7 +1,7 @@
 ## 2027-01-01 - JEG-2381: one low Razzball star is a label, not a hold
 
-Contract: Jeremy, 2027-01-01, "No, just show a warning label. Razzball would still be dropped for two or more low
-stars, a zero, or a number that's far too high." Razzball only.
+Contract: Jeremy chose "A" on 2027-01-01: "No, just show a warning label. Razzball would still be dropped for two or
+more low stars, a zero, or a number that's far too high." Razzball only.
 
 - The pulse's `scrape_validity` is amber for exactly one low star and names him in `signals.low_star`. The hold, the
   section's `validationHold` and the chain status carry the same field, and every page words its label from it, never

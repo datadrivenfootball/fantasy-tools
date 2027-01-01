@@ -1,8 +1,8 @@
 """JEG-2381: one very low Razzball number for a star labels Razzball and does not drop it.
 
-Jeremy, 2027-01-01, asked whether one very low Razzball number for a star should still drop Razzball for everyone: "No,
-just show a warning label. Razzball would still be dropped for two or more low stars, a zero, or a number that's far
-too high." Razzball only; ESPN and CBS keep the red.
+Asked whether one very low Razzball number for a star should still drop Razzball for everyone, Jeremy chose "A" on
+2027-01-01: "No, just show a warning label. Razzball would still be dropped for two or more low stars, a zero, or a
+number that's far too high." Razzball only; ESPN and CBS keep the red.
 
 Followed here from the pulse's stage through the hold, the section and the chain status. The label changes no value:
 the page's own eligibility rule, value_reference and get-values each give the same answer with the amber hold as with
