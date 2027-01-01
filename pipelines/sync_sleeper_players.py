@@ -19,7 +19,10 @@ Rules (additive only: an existing row is never updated, re-keyed or removed):
     already ties, through gsis with status matched, to an existing row: the
     name differs (Sleeper "Nyheim Miller-Hines", "Jody Fortson", "Mitch
     Tinsley") but it is the same person, so a new row would be a duplicate.
-    All are listed in the output for review.
+    All are listed in the output for review. Names are compared without
+    accents (JEG-2217: "Trebor Peña" got a second row beside 3224 "Trebor
+    Pena"), so a player whose name differs from another's only by an accent
+    is listed too, never inserted.
   - player_key is the table's identity column (GENERATED ALWAYS): the
     database assigns it; rows go in Sleeper-id order. full_name is Sleeper's
     spelling; metadata carries sleeper_id, team and the source.
@@ -40,7 +43,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
 from canonical_players import (  # noqa: E402
-    load_registry, norm_player_name, resolve, resolve_skill, SKILL_POSITIONS,
+    accent_free_form, load_registry, resolve, resolve_skill, SKILL_POSITIONS,
 )
 import nfl_universe  # noqa: E402
 
@@ -78,17 +81,19 @@ def plan(base: dict, registry, known_sleeper_ids: set[str], team_ids: dict[str, 
     """{"insert": [row, ...], "skipped": [{sleeper_id, name, pos, reason}, ...]}."""
     idmap_keys = idmap_keys or {}
     universe = nfl_universe.active_universe(base)
+    keys = {sid: resolve_key(rec["name"], rec["pos"], registry) for sid, rec in universe.items()}
+    others = nfl_universe.accent_namesakes(universe, keys, lambda key: registry.by_key[key]["full_name"])
     missing = {sid: rec for sid, rec in universe.items()
-               if sid not in known_sleeper_ids and resolve_key(rec["name"], rec["pos"], registry) is None}
+               if sid not in known_sleeper_ids and (keys[sid] is None or sid in others)}
     names: dict[str, list[str]] = {}
     for sid, rec in missing.items():
-        names.setdefault(norm_player_name(rec["name"]), []).append(sid)
-    skill_names = {norm_player_name(e["full_name"]) for e in registry.by_key.values()
+        names.setdefault(accent_free_form(rec["name"]), []).append(sid)
+    skill_names = {accent_free_form(e["full_name"]) for e in registry.by_key.values()
                    if e["position"] in SKILL_POSITIONS}
     insert, skipped = [], []
     for sid in sorted(missing, key=lambda s: (len(s), s)):
         rec = missing[sid]
-        norm = norm_player_name(rec["name"])
+        norm = accent_free_form(rec["name"])
         reason = None
         linked = idmap_keys.get(sid)
         if linked is not None and linked in registry.by_key:

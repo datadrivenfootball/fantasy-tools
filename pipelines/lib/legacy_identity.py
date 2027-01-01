@@ -43,7 +43,7 @@ SUFFIXES = ("jr", "sr", "ii", "iii", "iv", "v")
 if str(_LIB) not in sys.path:
     sys.path.insert(0, str(_LIB))
 from nicknames import NICKNAMES  # noqa: E402
-from canonical_players import strip_generational_suffix  # noqa: E402 -- the one suffix rule
+from canonical_players import strip_accents, strip_generational_suffix  # noqa: E402 -- the one suffix rule
 import player_aliases  # noqa: E402
 
 
@@ -53,7 +53,8 @@ def shared_alias_spelling(name):
 
 
 def norm_name(n):
-    return re.sub(r"[^a-z ]", "", str(n).lower()).strip()
+    # Accents off first: dropping the letter made "Trebor Peña" "trebor pea" (JEG-2217).
+    return re.sub(r"[^a-z ]", "", strip_accents(n).lower()).strip()
 
 
 def _strip_suffix(k):

@@ -649,7 +649,8 @@ def nfl_universe_keys(base, registry):
     him, and meta.universe.nfl_active lists him meanwhile.
     """
     universe = nfl_universe.active_universe(base)
-    keys = nfl_universe.assign_keys(universe, lambda name, pos: sleeper_key(name, pos, registry))
+    keys = nfl_universe.assign_keys(universe, lambda name, pos: sleeper_key(name, pos, registry),
+                                    lambda key: registry.by_key[key]["full_name"])
     out = {key: universe[sid] for sid, key in keys.items()}
     unkeyed = [universe[sid] for sid in sorted(universe) if sid not in keys]
     print(f"nfl universe: {len(universe)} active QB/RB/WR/TE "

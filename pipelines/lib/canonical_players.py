@@ -17,6 +17,9 @@ Rules (fail-closed):
   - Normalization is the single shared rule: lowercase, strip punctuation and
     generational suffixes, collapse whitespace, expand first-token nicknames
     via the shared NICKNAMES table.
+  - Accents (JEG-2217): a spelling that matches no row is looked up once more
+    with accents removed on both sides ("Trebor Peña" -> 3224 "Trebor Pena").
+    The exact spelling always goes first, so a match made today never changes.
   - The verified alias list (data/inputs/player_aliases.json, via
     lib/player_aliases.py) is applied as an override layer before lookup.
   - Active players beat inactive ones with the same normalized name.
@@ -34,6 +37,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 
 _LIB = os.path.dirname(os.path.abspath(__file__))
 if _LIB not in sys.path:
@@ -100,6 +104,28 @@ def norm_player_name(s):
     return s
 
 
+def strip_accents(s):
+    """`s` with its accents removed ("Peña" -> "Pena"), the way the site's search does
+    it (app/v2/namesearch.js, supabase/functions/mcp/names.ts)."""
+    return "".join(c for c in unicodedata.normalize("NFD", str(s)) if not unicodedata.combining(c))
+
+
+def accent_free_form(name):
+    """norm_player_name of the spelling without its accents (JEG-2217).
+
+    norm_player_name keeps accents on purpose. Its output is the saved key of
+    the alias table, and every resolver reads two rows that share one form as
+    ambiguous: with accents dropped there, the season's sealed players.json,
+    which still holds 3224 "Trebor Pena" and 4704 "Trebor Peña", would match
+    neither. resolve_with_reason() uses this form only after the exact one."""
+    return norm_player_name(strip_accents(name))
+
+
+def only_accents_differ(a, b):
+    """True for two spellings that match once accents are removed and not before."""
+    return norm_player_name(a) != norm_player_name(b) and accent_free_form(a) == accent_free_form(b)
+
+
 def _load_alias_overrides():
     """Verified aliases (data/inputs/player_aliases.json, the one shared list),
     as norm_player_name(alias) -> norm_player_name(public.players full_name).
@@ -126,6 +152,7 @@ class Registry:
         # (+ optional id, carried as uuid for transitional consumers)
         self.by_key = {}
         self.by_norm = {}
+        self.by_accent_free = {}
         self.dst_by_token = {}
         for r in rows:
             key = int(r["player_key"])
@@ -140,6 +167,7 @@ class Registry:
             }
             self.by_key[key] = entry
             self.by_norm.setdefault(norm, []).append(entry)
+            self.by_accent_free.setdefault(accent_free_form(r["full_name"]), []).append(entry)
             if entry["position"] == "DST":
                 # "Seattle Seahawks" -> city/nickname/full-name tokens
                 toks = norm.split(" ")
@@ -238,6 +266,9 @@ def resolve_with_reason(name, position=None, registry=None, allow_inactive=True)
     norm = norm_player_name(name)
     norm = reg.alias_overrides.get(norm, norm)
     cands = reg.by_norm.get(norm, [])
+    if not cands:
+        form = accent_free_form(name)
+        cands = reg.by_accent_free.get(strip_accents(reg.alias_overrides.get(form, form)), [])
     if not cands:
         return None, "unmatched"
 

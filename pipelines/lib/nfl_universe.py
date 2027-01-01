@@ -42,8 +42,10 @@ from __future__ import annotations
 from datetime import date
 
 try:
-    from .timestamps import parse_iso_timestamp  # any package path: lib.x or pipelines.lib.x
+    from .canonical_players import only_accents_differ  # any package path: lib.x or pipelines.lib.x
+    from .timestamps import parse_iso_timestamp
 except ImportError:  # pipelines/lib itself on sys.path (flat import)
+    from canonical_players import only_accents_differ
     from timestamps import parse_iso_timestamp
 
 UNIVERSE_POSITIONS = ("QB", "RB", "WR", "TE")
@@ -238,19 +240,33 @@ def played_recently(last_season: dict[int, int]) -> set[int]:
     return {key for key, season in last_season.items() if season > newest - PLAYED_SEASONS}
 
 
-def assign_keys(universe: dict[str, dict], resolve_key) -> dict[str, int]:
+def accent_namesakes(universe: dict[str, dict], keys: dict[str, int | None], row_name) -> set[str]:
+    """Universe players whose name reaches a row only once accents are dropped, while
+    another universe player has that row's own spelling: a different person (JEG-2217).
+
+    keys is {sleeper_id: player_key or None}; row_name(player_key) is the row's full_name.
+    """
+    by_accent = {sid for sid, key in keys.items()
+                 if key is not None and only_accents_differ(universe[sid]["name"], row_name(key))}
+    own = {key for sid, key in keys.items() if key is not None and sid not in by_accent}
+    return {sid for sid in by_accent if keys[sid] in own}
+
+
+def assign_keys(universe: dict[str, dict], resolve_key, row_name=None) -> dict[str, int]:
     """{sleeper_id: player_key}.
 
     resolve_key(name, pos) -> canonical player_key or None (fail-closed, the
     bake's own resolver). A canonical key two universe players both resolve to
-    stays with the one on a team when exactly one is. A player with no key is
+    stays with the one on a team when exactly one is; a claim that needs accents
+    dropped loses to the row's own spelling (accent_namesakes). A player with no key is
     left out (every row ties back to the players table, JEG-438): the Sleeper
     identity refresh inserts the missing ones (sync_sleeper_players.py).
     """
+    resolved = {sid: resolve_key(rec["name"], rec["pos"]) for sid, rec in universe.items()}
+    others = accent_namesakes(universe, resolved, row_name) if row_name else set()
     claims: dict[int, list[str]] = {}
-    for sid, rec in universe.items():
-        key = resolve_key(rec["name"], rec["pos"])
-        if key is not None:
+    for sid, key in resolved.items():
+        if key is not None and sid not in others:
             claims.setdefault(int(key), []).append(sid)
     keys: dict[str, int] = {}
     for key, sids in claims.items():
