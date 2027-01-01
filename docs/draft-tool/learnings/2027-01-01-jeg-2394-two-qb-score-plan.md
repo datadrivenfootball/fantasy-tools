@@ -95,3 +95,9 @@ and they are its test, each season with its own one-QB list. They can't test the
 
 `tests/test_draft_two_qb_score.py`, made-up players: rooms that pay superflex prices pass the swap, rooms that pay one-QB prices fail both
 new versions, an unmatched player is counted and not scored, and each reason for leaving a room out works.
+
+### The file that is scored (added 2027-01-01 16:58 CT, before scoring; no rule changed)
+
+`state.json`, SHA-256 starts `7aa9f6bd`. 215 two-QB auctions from 2026 meet the crawl's own tests. **47 are in: 41 superflex, 6 two-QB.** Out: 81 before
+August, 67 after the season started, 13 budget, 4 no fixed spot, 2 extreme scoring, 1 defensive players. 39 same-settings groups, 28 linked groups, the biggest 8.
+58 of 10,581 sales have no match. 508 auctions from 2023 to 2025 stay unseen.
