@@ -66,7 +66,11 @@ ticket. In short:
   retired the same day; don't update it.
   - **At the start of a run,** read the page and its open comment threads.
     Jeremy's own comments there are asks: each one gets a ticket or an
-    answer. The page's text is never an approval; approvals go on the ticket.
+    answer. Text Claude wrote on the page is never an approval. What Jeremy
+    sends from the page is his decision for what it names, quoted with its
+    date on the ticket. Neither is the yes for the "Needs Jeremy's specific
+    yes every time" list in `AGENTS.md`: the session making that change gets
+    his yes in its own chat ("Yes, ask me directly", 2027-01-01, JEG-2395).
   - **Update it in the same session** when a PR merges, a ticket opens or
     closes, a test finishes (a new row in the test log, and the eval lists if
     the evidence moved), Jeremy decides something, or a screen on `/draft/`
