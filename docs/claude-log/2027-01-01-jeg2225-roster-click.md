@@ -25,5 +25,29 @@ Not changed: after a success the panel folds itself, so its message is in the fo
 - "Add these players" on this page reads names the same way, but its part is hidden until the values are in.
 - Waivers (`waivers-page.js`, `#paste-add`) does not have this fault: it reads names from its own table and keeps a name that it does
   not know.
-- Connect's boxes and the public-preview copy (`app/public-preview/`, the older wireframe) were read, not run. The copy has the old code.
+- Connect, Setup and Teams say "Player values are still loading. Try again in a moment." there. Waivers and these were read, not run.
+- The older copy in `app/public-preview/` has the old code. Not changed.
 
+### Two shared files
+
+- `app/next/site.js`, one list entry: Start fresh clears every key a page stores, and `test_edit_league` fails on a key that is not
+  listed. Nothing else in the file changed.
+- `tests/test_public_site_render.py`, one new test: the public build's tests live there (it needs `dist-public/`), as for JEG-2224.
+
+### Verified (check named)
+
+- New: `test_jeg2225_roster_click_render` (9, private build, registry shard 4) and
+  `test_public_site_render.test_build_a_trade_remembers_add_to_my_roster` (public build). They wait for the page's state, not for a time. On
+  main's `build-trade.js` all 9 and the public one fail.
+- `make sync-public` builds.
+- 51 modules on today's data: those that name Build a Trade's files, and the registry and shard checks. They ran against the
+  `dist/` that was built once from this code. Five fail, with the same messages on main's `build-trade.js` and the same data:
+  `test_build_lineup_card_render`, `test_injury_flag_render`, `test_jeg1393_r7_wording`, `test_jeg2215_values_range_render` and
+  `test_public_site_render.test_values_a_search_has_a_range_of_its_own`.
+- `test_public_build` passed before the key was listed in `site.js`; not run again after.
+- In a picture at 375 px the message shows under the button and the name is still in the box.
+
+### Claimed, not confirmed
+
+- The full gate was not run, nor the gate's pinned data. `test_live_page_synthetic` was not run.
+- A reader who is still typing when the values come has the text added as it is at that moment.
