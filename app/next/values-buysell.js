@@ -96,7 +96,8 @@ function buyList(db){return (db||DB).filter(p=>!p.yours&&p.cons==='low').map(p=>
   const overall=readout&&num(readout.overall)?readout.overall:(C.getBenchShare?C.getBenchShare():null);
   const weights={overall:num(overall)?overall:0};
   ['QB','RB','WR','TE'].forEach(pos=>{if(readout&&num(readout[pos]))weights[pos]=readout[pos]});
-  const all=new Map(C.getAllRows().map(r=>[String(r.player_key),r]));
+  // A current analyst chart that does not price a player counts 0, as in Build a Trade (DDF.league.fitRows; JEG-2143, JEG-2306).
+  const all=new Map(DDF.league.fitRows(C.getAllRows()).map(r=>[String(r.player_key),r]));
   const rosters=new Map(),wide=new Map();
   LC.lg.teams.forEach(t=>{const rows=Fd.withChartAverage([...t.keys].map(k=>all.get(k)).filter(Boolean),market);rosters.set(t.id,rows);rows.forEach(r=>{if(!wide.has(String(r.player_key)))wide.set(String(r.player_key),r)})});
   FX={ctx:{shape,expected,weights,ourKey:'ddf_value',marketKey:Fd.MARKET_KEY,chartKeys:market,gateKeys:charts,z:Fd.FIT_Z},rosters,wide};

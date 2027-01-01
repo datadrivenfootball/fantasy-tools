@@ -219,10 +219,10 @@ seeded and two real league rosters (PR for JEG-1639).
 
 - One function decides it: `listedRows(rows, keys)` in `app/next/ddf-league.js` turns `row.estimated[k]` into 0 on the charts
   named. `chartRows` (Team, Trading Partners, the ANALYST columns) names the three analyst charts and FantasyCalc and adds the
-  average; `fitRows` (trade suggestions, pickups, Team's best move, Build a Trade's checks and Why) names only the analyst
-  charts that are current. A late, held or failed chart is never in `fitRows`' list, so it never counts 0.
-- Pages must pass engine rows through one of the two before `tradeFit` or `withChartAverage`. Still on the raw rows: Buy /
-  Sell's natural-fit tag (`values-buysell.js fitCtx`) and the connector (`supabase/functions/mcp/fit.ts`).
+  average; `fitRows` (trade suggestions, pickups, Team's best move, Build a Trade's checks and Why, Buy / Sell's natural-fit
+  tag) names only the analyst charts that are current. A late, held or failed chart is never in `fitRows`' list, so it never counts 0.
+- Pages must pass engine rows through one of the two before `tradeFit` or `withChartAverage`. Still on the raw rows: the
+  connector (`supabase/functions/mcp/fit.ts`). get-values does not send it the estimate marks, so both functions must change.
 - `row.estimated` marks a player on a chart when any slot allocation estimated him there (JEG-2306). The engine blends several
   allocations in a flex league, and `vpBlendRuns` (`value-model.js`) used to keep only the heaviest one's marks, so a player
   estimated only in a lighter one had a value above 0 on a chart that does not list him, and no mark. The row's marks now equal
