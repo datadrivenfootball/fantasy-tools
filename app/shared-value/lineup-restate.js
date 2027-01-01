@@ -151,7 +151,69 @@
     return { changed: true, prices: out, points: implied, scale: scale };
   }
 
-  var LineupRestate = { restate: restate, sameLineup: sameLineup, curves: curves, STARTING: STARTING };
+  // Version 2 (JEG-2394, 2027-01-01), for leagues that start more QBs than the list was made for. Also SWITCHED OFF.
+  // Plan: docs/draft-tool/learnings/2027-01-01-jeg-2394-two-qb-v2-plan.md. What changed from restate():
+  //   - Runs only when the league's QB and superflex spots differ from the list's. Otherwise the list comes back as is.
+  //   - RB, WR, TE and flex spots are the league's own in both runs, so only the QB spots, bench and tight end bonus move.
+  //   - Both runs use their own bench: the list's default league has 7, and deeper benches leave less on waivers.
+  //   - The tight end bonus is in the second run only, because the list was made without one.
+  //   - How much all QBs are worth comes from the shared build. The list says only how good each is beside the others.
+  //     A one-QB list charges more for QBs than the build does; read as skill, that was counted again in a two-QB league.
+  //   - With a superflex spot, a QB counts only above the best RB, WR or TE left on waivers, who could start there.
+  // input is restate()'s, except: from also has BN (the list's bench), and leaguePoints is points with the tight end
+  // bonus (optional). points has every other scoring rule of the league.
+  function restateForQbs(input) {
+    var list = input.list, pos = input.pos, league = input.league, rank = input.rank || {}, slots = league.slots, from = input.from;
+    var same = { changed: false, prices: Object.assign({}, list), scale: 1 };
+    if (count(from, "QB") === count(slots, "QB") && count(from, "SUPERFLEX") === count(slots, "SUPERFLEX")) return same;
+    var build = input.build || sharedBuild, floor = input.floor, after = input.leaguePoints || input.points;
+    var listSlots = Object.assign({}, slots, { QB: count(from, "QB"), SUPERFLEX: count(from, "SUPERFLEX"), BN: count(from, "BN") });
+    var a = curves(input.points, pos, Object.assign({}, league, { slots: listSlots }), input.lineup, build);
+    var b = curves(after, pos, league, input.lineup, build);
+    var above = function (k) { return finite(list[k]) && POSITIONS.indexOf(pos[k]) !== -1 ? Math.max(0, list[k] - floor) : 0; };
+    var worth = { QB: 0, rest: 0 }, paid = { QB: 0, rest: 0 }, side = function (p) { return p === "QB" ? "QB" : "rest"; };
+    POSITIONS.forEach(function (p) { a.pos[p].v.forEach(function (v) { worth[side(p)] += v; }); });
+    Object.keys(list).forEach(function (k) { if (above(k) > 0) paid[side(pos[k])] += above(k); });
+    if (!(worth.QB > 0) || !(worth.rest > 0) || !(paid.QB > 0) || !(paid.rest > 0)) return same;
+
+    var base = 0;
+    if (count(slots, "SUPERFLEX") > 0) base = valueAt(b.pos.QB, Math.max.apply(null, ["RB", "WR", "TE"].map(function (p) { return zeroAt(b.pos[p]); })));
+    var raw = {}, rawTotal = 0, prices = Object.assign({}, list);
+    POSITIONS.forEach(function (p) {
+      var at = function (k) { return finite(rank[k]) ? rank[k] : Infinity; }, price = function (k) { return finite(list[k]) ? list[k] : -1; };
+      var keys = Object.keys(Object.assign({}, list, rank)).filter(function (k) { return pos[k] === p && (finite(list[k]) || finite(rank[k])); });
+      keys.sort(function (i, j) { return at(i) === at(j) ? price(j) - price(i) || (i < j ? -1 : 1) : at(i) - at(j); });
+      var sorted = function (pts) { return Object.keys(pts).filter(function (k) { return pos[k] === p; }).map(function (k) { return pts[k]; }).sort(function (x, y) { return y - x; }); };
+      var shape = sorted(input.points), shapeAfter = sorted(after);
+      if (!shape.length) return;
+      var place = function (i) { return shape[Math.min(i, shape.length - 1)]; };
+      var points = {}, last = -1, lastPoints = null;
+      keys.forEach(function (k, i) {
+        if (!(above(k) > 0)) return;
+        points[k] = pointsAt(a.pos[p], above(k) * worth[side(p)] / paid[side(p)]);
+        if (points[k] !== null && (lastPoints === null || points[k] <= lastPoints)) { last = i; lastPoints = points[k]; }
+      });
+      keys.forEach(function (k, i) {
+        if (!(above(k) > 0)) points[k] = last < 0 ? place(i) : Math.min(lastPoints, lastPoints + place(i) - place(last));
+        var x = points[k], j = 0;
+        if (x !== null && p === "TE" && input.leaguePoints) { // what the bonus adds to a tight end that good
+          while (j < shape.length - 1 && shape[j] > x) j += 1;
+          x += Math.max(0, shapeAfter[j] - shape[j]);
+        }
+        raw[k] = x === null ? 0 : Math.max(0, valueAt(b.pos[p], x) - (p === "QB" ? base : 0));
+        rawTotal += raw[k];
+      });
+    });
+    if (!(rawTotal > 0)) return same;
+    var scale = (paid.QB + paid.rest) / rawTotal;
+    Object.keys(raw).forEach(function (k) {
+      if (raw[k] > 0) prices[k] = floor + raw[k] * scale;
+      else if (finite(list[k])) prices[k] = Math.min(list[k], floor);
+    });
+    return { changed: true, prices: prices, scale: scale };
+  }
+
+  var LineupRestate = { restate: restate, restateForQbs: restateForQbs, sameLineup: sameLineup, curves: curves, STARTING: STARTING };
   root.LineupRestate = LineupRestate;
   if (typeof module !== "undefined" && module.exports) module.exports = LineupRestate;
 })(typeof globalThis !== "undefined" ? globalThis : this);

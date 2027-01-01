@@ -52,7 +52,7 @@ export function groups(rooms) {
 export const kind = (a) => (a.positions.filter((p) => p === "QB").length === 2 ? "two" : "superflex");
 
 // ---- one auction -> a row per sale, each arm's Should sell just before it
-function leagueOf(a) {
+export function leagueOf(a) {
   const l = C.normalizeLeague(L.fromSleeper({ roster_positions: a.positions, scoring_settings: a.scoring, settings: {} }, [], []));
   l.teams = Array.from({ length: a.teams }, (_, i) => ({ name: "Team " + (i + 1), budget: a.budget })); l.budget = a.budget;
   const starters = Object.entries(l.slots).reduce((t, [k, v]) => t + (k === "BN" || k === "IR" ? 0 : v), 0);
