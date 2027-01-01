@@ -48,6 +48,12 @@ test("a team short of money fills its two spots with two different players", () 
   const poor = rivalLimits(readRoom(s, value, LIST), "Star").rivals.find(r => r.id === 2);
   near(poor.adds, 28 + 7 + 5 * backupShare("RB", 2, 1) - (7 + 5)); // not Vance twice
 });
+test("players of equal value give the same answer whatever order they were bought in", () => {
+  const sh = shape({ ...league, slots: { ...ZERO, RB: 1, WR: 1, FLEX: 1, BN: 2 } });
+  const own = [["a", "RB", 20], ["b", "RB", 10], ["c", "WR", 20], ["d", "WR", 10]].map(([key, p, v]) => ({ key, pos: p, v })), him = { key: "x", pos: "RB", v: 9 };
+  const gain = o => worth(sh, [...o, him]) - worth(sh, o), swap = [own[2], own[3], own[0], own[1]];
+  near(gain(own), gain(swap)); near(gain(own), gain(own.slice().reverse())); near(worth(sh, own), worth(sh, swap));
+});
 test("the two prices: $1 past the second-highest limit, never past the highest; and $1 past the highest", () => {
   const q = ask("Vance", LATE), [a, b] = q.rivals;
   near(q.sells.price, Math.min(a.limit, b.limit + 1)); near(q.wins.price, a.limit + 1);

@@ -44,7 +44,8 @@ function lineup(sh, list) {
   list.forEach(x => { n[x.pos] += 1; if (sh.fits(n)) start.push(x); else { n[x.pos] -= 1; rest.push(x); } });
   return { n, start, rest };
 }
-const best = list => list.slice().sort((a, b) => b.v - a.v);
+// Equal values go by position, then key, so the order players came in never matters.
+const best = list => list.slice().sort((a, b) => b.v - a.v || SKILL.indexOf(a.pos) - SKILL.indexOf(b.pos) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 // A roster's worth: starters in full, backups by how often each would start.
 export function worth(sh, players) {
   const { n, start, rest } = lineup(sh, best(players)), deep = {};

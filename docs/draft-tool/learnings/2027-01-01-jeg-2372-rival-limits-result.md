@@ -8,6 +8,7 @@ mostly by list price. Prices moved only about a quarter to a third as far as the
 
 **Corrected after scoring, same verdict:** Codex's review found that a team short of money could fill two spots with one player. Fixed, with a test, and rescored. The ESPN scores are identical. With Yahoo the rule still misses by $4.02,
 $0.31 more than today. Other Yahoo figures for the rule move by at most $0.07, and no mark changes. The tables below are from before the fix.
+A second finding, also fixed with a test: players of exactly equal value could give a different answer depending on the order they were bought in. Every score is identical after that fix.
 
 ## Scores
 
