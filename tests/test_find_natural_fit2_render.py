@@ -46,7 +46,7 @@ READ = r"""() => {
     const box = a.getBoundingClientRect();
     return {cls: a.dataset.cls, give: a.dataset.give, receive: a.dataset.receive, partner: a.dataset.partner,
       label: a.querySelector('[data-fit-label]').textContent.replace(/\s+/g, ' ').trim(), tags: [...a.querySelectorAll('[data-fit-tag]')].map(x => x.textContent.trim()),
-      tv: (a.querySelector('[data-trade-value]') || {}).textContent, you: side('you'), them: side('them'), cardRight: box.right,
+      tv: (a.querySelector('[data-trade-value]') || {}).textContent, you: side('you'), them: side('them'), themUnit: document.getElementById('their-valuation').value === 'DDF' ? ' DD' : '', cardRight: box.right,
       cardOverflow: a.scrollWidth > a.clientWidth + 1,
       fit: f ? {edge: shown(t.edge), agree: t.rivalOkCount, total: t.chartCount, usB: f.us.starterBefore.toFixed(1), usA: f.us.starterAfter.toFixed(1),
         thB: f.them.starterBefore.toFixed(1), thA: f.them.starterAfter.toFixed(1), usD: shown(f.us.starterAfter - f.us.starterBefore), thD: shown(f.them.starterAfter - f.them.starterBefore),
@@ -147,10 +147,10 @@ class FindNaturalFit2RenderTest(unittest.TestCase):
         for c in judged:
             f, tag = c["fit"], f"{w} {c['partner']} {c['give']}->{c['receive']}"
             # Trade value first, then both lineups before and after, equal to tradeFit's totals.
-            self.assertEqual(c["tv"], f["edge"], tag)
-            self.assertEqual((c["you"]["before"], c["you"]["after"], c["you"]["d"]), (f["usB"], f["usA"], f["usD"]), tag)
-            self.assertEqual((c["them"]["before"], c["them"]["after"], c["them"]["d"]), (f["thB"], f["thA"], f["thD"]), tag)
-            self.assertTrue(c["you"]["n"].startswith(f["usB"]) and c["you"]["n"].endswith(f["usA"]), f"{tag}: {c['you']['n']!r}")
+            self.assertEqual(c["tv"], f["edge"] + " DD", tag)   # JEG-1912: a side on DDF has the unit
+            self.assertEqual((c["you"]["before"], c["you"]["after"], c["you"]["d"]), (f["usB"], f["usA"], f["usD"] + " DD"), tag)
+            self.assertEqual((c["them"]["before"], c["them"]["after"], c["them"]["d"]), (f["thB"], f["thA"], f["thD"] + c["themUnit"]), tag)
+            self.assertTrue(c["you"]["n"].startswith(f["usB"]) and c["you"]["n"].endswith(f["usA"] + " DD"), f"{tag}: {c['you']['n']!r}")
             if f["usIn"] or f["usOut"]:
                 ins, _, outs = c["you"]["mv"].partition("Out:")
                 for name in f["usIn"]:

@@ -412,7 +412,7 @@ class LearnEngineParity(unittest.TestCase):
     def test_round4_notes(self):
         """R4-OP-03 (superflex: the trace says the ≈ rate is not the averaged rate and why), R4-OP-06 (a held source's
         note in plain words: a held projection is left out of DDF Value · projections, a held chart out of DDF Value,
-        both still counted in the allocation and the weights) and R4-OP-01 (glossary Bench weight is not the bench
+        each still counted in what its kind feeds, JEG-2263) and R4-OP-01 (glossary Bench weight is not the bench
         share of the pie). The test holds one projection and one chart itself (scrape_hold), so the held path is checked
         whatever the fidelity pulse held that day (2026-11-22: FantasyCalc held, a chart, turned the projection-only
         wording red; with nothing held the note loop checked nothing)."""
@@ -422,10 +422,11 @@ class LearnEngineParity(unittest.TestCase):
         self.assertNotIn("averaged over the allocations:", trace)
         self.assertEqual(sorted(snap["held"]), sorted([HELD_PROJECTION, HELD_CHART]),
                          "the engine does not report the test's holds; the note checks would prove nothing")
-        for src, out in ((HELD_PROJECTION, "DDF Value · projections"), (HELD_CHART, "DDF Value")):
+        for src, out, still in ((HELD_PROJECTION, "DDF Value · projections", "the league allocation and the projections’ own weights."),
+                                (HELD_CHART, "DDF Value", "the DDF weights and the pie.")):
             self.assertNotIn("held: fidelity", notes[src], src)
             self.assertIn(f"Held this week (its latest scrape failed validation): left out of {out}, but still "
-                          "counted in the league allocation and the DDF weights.", notes[src], src)
+                          f"counted in {still}", notes[src], src)
         for src in set(SOURCES) - {HELD_PROJECTION, HELD_CHART}:
             self.assertNotIn("Held this week", notes[src], src)
         self.assertIn("It is not the bench share of the pie shown on Full value logic", gloss)
@@ -611,7 +612,7 @@ class LearnEngineParity(unittest.TestCase):
             self.assertIn(want, worked["Spread σ"]["how"], src)
             if cs["rostered"] != eng["rostered"]:
                 self.assertIn(f"not the league’s {eng['rostered']} rostered", worked["Spread σ"]["how"], src)
-            self.assertIn("his expected share of it in a lineup, after byes and injuries, so together less than the whole", intro)
+            self.assertIn("the player’s expected share of it in a lineup, after byes and injuries, so together less than the whole", intro)
             self.assertNotIn("split into a start-worthy part", intro)
             # R6-OP-07: the restatement, with both numbers, only when the subtraction differs.
             sub = eng["native"] - eng["waiver"]
@@ -642,8 +643,8 @@ class LearnEngineParity(unittest.TestCase):
         for term in ("g-starter-line", "g-availability", "g-ddf-weights"):
             self.assertIn(f'id="{term}"', html)
         self.assertIn("(1 − bye share) × (1 − the position’s missed-game rate)", html)
-        self.assertEqual(html.count("× his value above the waiver line × his chance of clearing"), 2)
-        self.assertNotIn("start-worthy part (his chance of clearing", html)
+        self.assertEqual(html.count("× the player’s value above the waiver line × the player’s chance of clearing"), 2)
+        self.assertNotIn("start-worthy part (the player’s chance of clearing", html)
         self.assertNotIn("filled in from the other charts is left out", html)
         self.assertEqual(html.count("from the other charts or, when none is usable, from the chart’s own values against projected points"), 2)
 

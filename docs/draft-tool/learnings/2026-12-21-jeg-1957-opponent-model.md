@@ -1,0 +1,4 @@
+## 2026-12-21 - JEG-1957 (moved from learnings.md, JEG-2020)
+
+- Clearing price alone is a poor buy signal: with one rival far above the rest it sits at w2 + $1 (the $1 opener + $1), so "walk-away >= clearing + $2" flags players we cannot win (worked example P5: clearing $2, cost to win $20.75). Bid now compares against the cost to win (top rival's limit + $1); the clearing price survives as the separate `cheapRoom` note (Jeremy, 2026-12-17, option C; JEG-1957). Under the new rule the worked example has no Bid at all in a normal room, so a Bid test needs a cold room (tendency 0.3 on P6).
+- A single `tendency` option is wrong for any call that loops over players (`nominationPlays`): room heat is per player (band and tier), so the hook must be built per key (`tendencyFor`) (JEG-1940, 2026-12-17).

@@ -67,6 +67,7 @@ import build_v2_page  # noqa: E402
 from tests import _render_env  # noqa: E402
 from tests._dist_server import engine_path  # noqa: E402
 from tests._holds import pin_holds_in_dist  # noqa: E402
+from tests._window_change import make_comparable  # noqa: E402
 from tests._served_weeks import pin_served_weeks_in_dist  # noqa: E402
 
 
@@ -202,6 +203,7 @@ def _served():
         # held-proof fixture"): GL-09 needs a projection unheld to offer DDF Value
         # (projections). Chain run 573 (JEG-chain573) held all three projections.
         pin_holds_in_dist(dist)
+        make_comparable(dist)  # RF-01 and GL-02 need a prior week (JEG-2109)
         # Week-proof fixture: WEEK_BEHIND_FIXTURE fakes USA Today a week behind on top of an all-current board. A real
         # source still on last week after a rollover is left out of the view, which removed the row TT-06 and GL-05
         # check (2026-11-17: USA Today on Week 10). The transition itself is test_week_selector_render's job.
@@ -717,9 +719,16 @@ PHONE_JS = "async (hash) => {" + COMMON + r"""
   }
   if (hash === '#compare-trade') {
     await addTrade();
-    scrollTo(0, document.documentElement.scrollHeight); await sleep(500);
-    const card = $('v2CVerdict').getBoundingClientRect();
-    out.bar = {shown: shown($('v2CVerdictBar')), rect: rect($('v2CVerdictBar')), vh: innerHeight, cardOff: card.bottom < 0 || card.top > innerHeight};
+    // JEG-2228: the page can still grow after the first scroll, so scroll again until its end is in view with the
+    // card off screen (10 s at most). The bar then has the same 0.5 s as before to show.
+    const bar = () => { const card = $('v2CVerdict').getBoundingClientRect();
+      return {shown: shown($('v2CVerdictBar')), rect: rect($('v2CVerdictBar')), vh: innerHeight, cardOff: card.bottom < 0 || card.top > innerHeight}; };
+    for (const end = Date.now() + 10000; Date.now() < end; ) {
+      scrollTo({top: document.documentElement.scrollHeight, behavior: 'instant'}); await sleep(100);
+      if (scrollY + innerHeight >= document.documentElement.scrollHeight - 2 && bar().cardOff) break;
+    }
+    await sleep(500);
+    out.bar = bar();
     scrollTo(0, 0);
   }
   return out;

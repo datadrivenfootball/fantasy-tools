@@ -1,9 +1,9 @@
 """JEG-1567: keep the whole published site out of search engines.
 
 While source-data permissions are being settled the site is shared by link
-only. A robots.txt cannot do this: GitHub Pages serves a project site under
-/fantasy-tools/, and crawlers read robots.txt only from the host root
-(datadrivenfootball.github.io/robots.txt), outside this repository's path. So
+only. The site began as a GitHub Pages project site, which could not serve its own
+robots.txt; it now lives at the root of ddf.galleryparkholdings.com (JEG-1748), and
+the page tag stays because it also covers pages reached by a direct link. So
 `make sync` adds <meta name="robots" content="noindex, nofollow"> to every
 HTML file in dist/ as its last step.
 

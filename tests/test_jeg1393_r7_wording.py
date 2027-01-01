@@ -2,7 +2,8 @@
 
 - R7-OP-01: the caveats note says what each page does with a chart that does not list a player: DDF Value uses an
   estimate inside the rosterable depth and 0 past it; Team / Trading Partners count the Analyst charts and Live market
-  at 0 (ddf-league.js chartRows); Trade & Waiver Recommendations reads the rows as they are, so the estimate counts.
+  at 0 (ddf-league.js chartRows); Trade & Waiver Recommendations counts the Analyst charts at 0 too (JEG-2143), and Live
+  market at the estimate.
 - R7-OP-03: Learn defines "League allocation" and lists the allocations (counts and weights) on Build-up and Trace.
 - R7-OP-04: the Buy / Sell (i) names both estimate paths.
 - R7-CX-01: at 2 QB without superflex the QB weight is the projections-only mean, recomputed here from the page's own
@@ -35,11 +36,12 @@ class StaticWording(unittest.TestCase):
         src = (DIST / "caveats.js").read_text(encoding="utf-8")
         self.assertNotIn("Where a chart does not list a player, we estimate one.", src)
         self.assertIn("leave that estimate out and count that chart at 0", src)
-        self.assertIn("use that estimate too", src)
+        self.assertNotIn("use that estimate too", src)
+        self.assertIn("The Live market figures here use that estimate.", src)
         self.assertIn("from the other charts or from the chart’s own curve", src)
-        self.assertIn('data-ddf-charts="estimate"', (DIST / "find.html").read_text(encoding="utf-8"))
+        self.assertIn('data-ddf-charts="live-estimate"', (DIST / "find.html").read_text(encoding="utf-8"))
         for page in ("team.html", "partners.html"):
-            self.assertNotIn('data-ddf-charts="estimate"', (DIST / page).read_text(encoding="utf-8"), page)
+            self.assertNotIn('data-ddf-charts="live-estimate"', (DIST / page).read_text(encoding="utf-8"), page)
 
     def test_glossary_league_allocation(self):
         html = (DIST / "learn.html").read_text(encoding="utf-8")
@@ -91,7 +93,7 @@ class RenderedWording(unittest.TestCase):
             browser.close()
         for name in ("team.html", "partners.html"):
             self.assertIn("count that chart at 0", got[name], name)
-        self.assertIn("use that estimate too", got["find.html"])
+        self.assertIn("The Analyst charts figures here leave that estimate out and count that chart at 0. The Live market figures here use that estimate.", got["find.html"])
         for t in got.values():
             self.assertIn("past that depth the chart counts 0", t)
 

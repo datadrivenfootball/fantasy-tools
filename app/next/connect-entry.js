@@ -46,12 +46,20 @@
       .map(function (r) { return {player_key: r.player_key, name: r.name, pos: r.pos || "", team: r.team || ""}; });
     return rowsCache;
   }
+  /* JEG-1505: the players we hold that no source prices, for adding by name and for the lines of a paste or an import that
+     reach no engine row (JEG-2216): after every engine row, never instead of one */
+  function others() {
+    var E = DDF.engine, r = rows(), have = {};
+    if (!r || !E || !E.unpriced) return [];
+    r.forEach(function (p) { have[String(p.player_key)] = 1; });
+    return E.unpriced().filter(function (p) { return !have[p.key]; }).map(function (p) { return {player_key: p.key, name: p.n, pos: p.pos, team: p.team}; });
+  }
   function table() { try { return (DDF.link && DDF.link.table && DDF.link.table(1)) || []; } catch (e) { return []; } }
   function whenRows() {
     var r = rows();
     if (r) return Promise.resolve(r);
     if (!DDF.engine || !DDF.engine.ready) return Promise.reject(new Error("engine"));
-    return DDF.engine.ready.then(function () { var x = rows(); if (!x) throw new Error("engine"); return x; });
+    return DDF.engine./*<private>*/ready/*</private>*//*<public>leagueReady</public>*/.then(function () { var x = rows(); if (!x) throw new Error("engine"); return x; });
   }
 
   /* ---------- the kept league ---------- */
@@ -101,7 +109,7 @@
     if (i === null) return {team: info.team || null, alt: null};
     var alt = null;
     try {
-      if (r.source === "pasted") { var p = DDF.state.get("pasted", null); alt = (p && p.teams[i] && p.teams[i].pastedAs) || null; }
+      if (r.source === "pasted") { var p = DDF.pastedLeague(); alt = (p && p.teams[i] && p.teams[i].pastedAs) || null; }
       else if (r.source === "saved") { var s = DDF.leagueMeta.savedLeague(); alt = (s && s.teams[i] && s.teams[i].pastedAs) || null; }
     } catch (e) { alt = null; }
     return {team: r.names[i] || info.team || null, alt: alt};
@@ -413,7 +421,7 @@
     if (!got.ok) { hideResult(); hideEditNames(); drop(); status(COPIED[got.code] || COPIED.notleague, "warn"); return Promise.resolve({ok: false, code: got.code}); }
     status("Reading your league from ESPN's data...", "");
     return whenRows().then(function (rows) {
-      var j = got.json, out = DDF.espn.fromLeague(j, j, j.id, {rows: rows, table: table(), strategy: "espn-copy"});
+      var j = got.json, out = DDF.espn.fromLeague(j, j, j.id, {rows: rows, others: others(), table: table(), strategy: "espn-copy"});
       if (!out.ok) { hideResult(); drop(); status(COPIED[out.code] || COPIED.notleague, "warn"); return out; }
       var res = out.result;
       hideEditNames();
@@ -443,7 +451,7 @@
     status("Reading your rosters...", "");
     return whenRows().then(function (r) {
       busy = false;
-      var res = DDF.leaguePaste.read(text, r, {table: table()});
+      var res = DDF.leaguePaste.read(text, r, {table: table(), others: others()});
       if (res.ok) {
         hideEditNames();
         showResult(res);
@@ -480,7 +488,7 @@
     var names = $("edit-names-input").value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
     if (names.length < 2) { $("edit-names-status").textContent = "Add at least two team names, one per line."; return; }
     whenRows().then(function (r) {
-      var res = DDF.leaguePaste.readWithNames($("rosters").value, names, r, {table: table()});
+      var res = DDF.leaguePaste.readWithNames($("rosters").value, names, r, {table: table(), others: others()});
       if (!res.ok) { $("edit-names-status").textContent = "We still could not read this paste. Enter your rosters manually instead."; return; }
       $("edit-names-status").textContent = "";
       hideEditNames();
@@ -547,7 +555,7 @@
   function fillPlayerOptions() {
     var r = rows();
     if (!r) return;
-    $("player-options").innerHTML = r.map(function (p) { return '<option value="' + esc(p.name + " (" + p.pos + (p.team ? ", " + p.team : "") + ")") + '"></option>'; }).join("");
+    $("player-options").innerHTML = r.concat(others()).map(function (p) { return '<option value="' + esc(p.name + " (" + p.pos + (p.team ? ", " + p.team : "") + ")") + '"></option>'; }).join("");
   }
   function manualAdd() {
     var st = $("manual-status"), t = manual.teams[Number($("manual-team").value)];
@@ -555,8 +563,11 @@
     var q = $("find-player").value.trim(), r = rows();
     if (!r) { st.textContent = "Player values are still loading. Try again in a moment."; return; }
     var name = q.replace(/\s*\([^)]*\)\s*$/, "").toLowerCase();
-    var hits = r.filter(function (p) { return p.name.toLowerCase() === name; });
-    if (hits.length > 1) { var exact = hits.filter(function (p) { return (p.name + " (" + p.pos + (p.team ? ", " + p.team : "") + ")") === q; }); if (exact.length) hits = exact; }
+    var named = function (p) { return p.name.toLowerCase() === name; }, typed = function (p) { return (p.name + " (" + p.pos + (p.team ? ", " + p.team : "") + ")") === q; };
+    var hits = r.filter(named), more = others().filter(named);
+    if (!hits.length) hits = more;
+    else if (!hits.some(typed) && more.filter(typed).length === 1) hits = more.filter(typed);   /* the other player with that name, chosen from the list */
+    if (hits.length > 1) { var exact = hits.filter(typed); if (exact.length) hits = exact; }
     if (hits.length !== 1) { st.textContent = hits.length ? "More than one player has that name. Check the list and add the right player." : "No player found with that name. Check the spelling."; return; }
     var p = hits[0], key = String(p.player_key);
     var owner = manual.teams.filter(function (x) { return x.players.some(function (y) { return y.key === key; }); })[0];
@@ -602,9 +613,29 @@
     return way && {h3: way.querySelector("h3"), p: way.querySelector("h3 + p"), label: way.querySelector("label[for='league-ref']"),
       btn: $("get-link"), input: $("league-ref"), title: $("step1-title"), intro: $("connect-intro")};
   }
-  function applyProvider() {
+  /* JEG-1815: the one box holds a Sleeper username or a league ID or link. When the person taps another platform, the box
+     is cleared only when what they typed clearly belongs to the platform they leave, so a Sleeper username isn't looked
+     up as an ESPN league. ESPN is preselected, so anything that may belong to the platform they tap stays: a username
+     going to Sleeper, a league number going between ESPN and Yahoo. Only a person's own tap clears it (a programmatic
+     switch carries the value on purpose, e.g. a Sleeper-length ID moved to Sleeper). */
+  var lastProvider = null;
+  function belongsTo(p, value) {
+    var t = String(value || "").trim(), named = platformOf(t);
+    if (named || !t) return named === p;
+    var longId = /^\d{15,20}$/.test(t);   /* a Sleeper league ID; ESPN and Yahoo numbers are 12 digits or fewer */
+    if (p === "sleeper") return longId || !!(DDF.sleeper && DDF.sleeper.parseUsername(t));
+    return /^\d{1,12}$/.test(t);
+  }
+  function clearOnSwitch(prev, now, byPerson, value) {
+    if (!byPerson || !prev || now === prev || !belongsTo(prev, value)) return false;
+    return !belongsTo(now, value);   /* a league number fits ESPN and Yahoo alike */
+  }
+  function applyProvider(byPerson) {
     var el = wayEls(); if (!el) return;
-    var sl = provider() === "sleeper";
+    var now = provider();
+    if (clearOnSwitch(lastProvider, now, byPerson, el.input.value)) el.input.value = "";
+    lastProvider = now;
+    var sl = now === "sleeper";
     document.body.setAttribute("data-entry-provider", provider());
     var titleText = el.title.lastChild;
     if (!original) original = {h3: el.h3.textContent, p: el.p ? el.p.textContent : "", label: el.label.textContent, btn: el.btn.textContent,
@@ -709,7 +740,7 @@
     sleeperBusy = true; el.btn.disabled = true; el.btn.setAttribute("aria-busy", "true");
     linkMsg("Loading your league from Sleeper...", "loading");
     return whenRows().then(function (rows) {
-      return DDF.sleeper.load(id, {rows: rows, table: table(), userId: byUser ? user.id : null}).then(function (out) {
+      return DDF.sleeper.load(id, {rows: rows, others: others(), table: table(), userId: byUser ? user.id : null}).then(function (out) {
         if (!current()) { if (seq === sleeperSeq) { sleeperDone(el); linkMsg("", ""); } return null; }   /* the field changed meanwhile */
         sleeperDone(el);
         if (!out || !out.ok) { sleeperLast = null; linkMsg(DDF.sleeper.MESSAGES[(out && out.code) || "network"](out), "error"); return out; }
@@ -784,7 +815,7 @@
       if (!current()) { stale(); return; }
       whenRows().then(function (rows) {
         if (!current()) { stale(); return null; }
-        return DDF.espn.load(id, {rows: rows, table: table(), season: ref.season || null, onProgress: function (p) {
+        return DDF.espn.load(id, {rows: rows, others: others(), table: table(), season: ref.season || null, onProgress: function (p) {
           if (!current()) return;
           espnProgress(id, [{text: "Found an ESPN league" + (p.name ? ": " + p.name : ""), done: true},
             {text: p.teams ? "Reading " + plural(p.teams, "roster") : "Reading every roster"}]);
@@ -829,7 +860,7 @@
   function initSleeper() {
     var el = wayEls(); if (!el || !DDF.sleeper) return;
     document.addEventListener("click", function (e) {
-      if (e.target.closest && e.target.closest("button[data-provider]")) applyProvider();   /* after the toggle's own handler */
+      if (e.target.closest && e.target.closest("button[data-provider]")) applyProvider(e.isTrusted);   /* after the toggle's own handler */
     });
     el.btn.addEventListener("click", function () { if (provider() === "sleeper") sleeperGo(); });
     $("link-result").addEventListener("click", function (e) {
@@ -905,7 +936,7 @@
       $("manual-names").value = manual.teams.map(function (t) { return t.name; }).join("\n");
       restoring = true; try { manualNames(); } finally { restoring = false; }
     } else manualRender();
-    if (DDF.engine && DDF.engine.ready) DDF.engine.ready.then(fillPlayerOptions).catch(function () {});
+    if (DDF.engine && DDF.engine.ready) DDF.engine./*<private>*/ready/*</private>*//*<public>leagueReady</public>*/.then(fillPlayerOptions).catch(function () {});
     if (p && p.source === "paste" && ta.value.trim()) check(false);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();

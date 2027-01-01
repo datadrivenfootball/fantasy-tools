@@ -14,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 import verify_live  # noqa: E402
+from tests import _render_env  # noqa: E402
 
 DIST = ROOT / "dist"
 
@@ -30,7 +31,7 @@ def run(argv, fetch_fn=dist_fetch):
     return code, out.getvalue()
 
 
-@unittest.skipUnless((DIST / "index.html").exists(), "dist not built")
+@unittest.skipUnless((DIST / "index.html").exists() or _render_env.required(), "dist not built")
 class VerifyLiveTest(unittest.TestCase):
     def tag(self):
         html = (DIST / "index.html").read_text(encoding="utf-8")

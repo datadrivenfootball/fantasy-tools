@@ -33,10 +33,49 @@ site.
   that triple, so restoring the section alone would fail validate and stop
   every source. Restoring the whole set is open as a follow-up.
 
+**Reviewed position conflicts (JEG-2149).** A projection source's name that is
+refused on position is amber until someone checks it. If the source is the one
+that is wrong, record the player in `config/reviewed_position_exceptions.json`:
+the pulse then lists him under `reviewed_positions` and stays green. The row is
+still not stored. An entry covers one source, player and listed position, up to
+1 point a game. If our position is the wrong one, fix `public.players` instead.
+
 **When holds start and end.** When a hold starts, ends or changes stage, the
 pulse dispatches the chain. The chain's completion re-runs the pulse, which
-sees the same holds, so the cycle stops there. A hold lasts while the pulse
-reports it.
+sees the same holds, so the cycle stops there. A change of level (amber to red)
+or scope for the same reason dispatches it too (JEG-2183). So does a red that
+repeats on a build from a later save, because the hold covers only the save it
+measured (JEG-2184). A rebuild of the same save, an amber hold and a hold with
+no measured save do not. A hold lasts while the pulse reports it.
+
+**Two owners on one source (JEG-2182).** The chain, the value check and the
+pulse share one field, `validationHold`, and the strictest hold stands: red
+beats amber, and no `hold_level` means red. Each chain run decides the chain's
+holds first, then the value check's, then the pulse's
+(`pipelines/fidelity_hold.py`). The first two are always red, so the pulse's
+hold is written only where neither of them holds the source, and releasing it
+uncovers nothing. The chain status shows the hold in force; `fidelity_holds`
+lists only the pulse's holds that are in force. The severity of a chain hold
+there is the age of the kept section (amber up to one week), raised to red when
+the pulse asks for red. On the page every chain hold is red.
+
+**A hold and the build it lands on (JEG-2152).** The pulse measures the live
+page, and the chain applies its holds to the build that replaces it.
+
+- A build from another save (snapshot date, or a chart's fetch time) is not
+  held by that measurement.
+- A build from the same save is held. One exception: `stored_vs_chart` is the
+  only red, and the projection section was built later than the measured one
+  (`lineage.raw_built_at` against the hold's `measured_built_at`). Then
+  `fidelity_hold.judge_section` runs the pulse's own `stored_vs_chart` check on
+  the new section. It is held unless every compared value equals the stored one
+  and no player is missing or extra. As in the pulse, a missing player who is
+  also absent from the page's own player list is excepted (amber).
+- It also stays held when a stamp is missing or unreadable, the section was
+  kept or restored (same or older stamp), or the check cannot read the stored
+  rows. Published charts carry no such stamp, so they always hold by save.
+- Every other red judges the save itself, which a rebuild repeats, so it holds
+  by save.
 
 **What the pulse checks while a source is held.**
 
@@ -144,6 +183,38 @@ set. CBS rest of season and Razzball keep the plain rule above. Their
 changes come in daily batches, and the probe's own 4-hourly ingest covers
 them.
 
+### The missed-games guard's hold list moved after the chart was built (stage 2, JEG-2150)
+
+**Off since JEG-2190 (2026-12-30):** a low Razzball number counts, so the guard
+holds nobody and a stored player missing from the chart is red. The pulse and the
+leg then read the holds `players.json` itself carries (`rz_held`): one baked before
+the change keeps its own until the next bake. Between that first bake and its
+deploy the live chart still lacks the players it held, and a pulse run then is
+red; the run after the deploy clears it. The rest of this section applies when
+the guard is on (`RZ_OUTLIER_RATIO` above 0).
+
+The guard (JEG-555) leaves a player off the Razzball chart by comparing his
+rate with ESPN's and CBS's in `players.json`. Between a data update and its
+deploy, `main` has a newer `players.json` than the live chart. The pulse runs
+the same rule twice: on `main`'s rates and on the ESPN and CBS rates the live
+chart itself prints.
+
+| Player | Held by main's rates | Held by the chart's own rates | Result |
+|---|---|---|---|
+| Not on the chart | either way | yes | explained; amber if main no longer holds him |
+| Not on the chart | yes | no | explained |
+| Not on the chart | no | no | red: missing |
+| On the chart, value equal | yes | no | amber: newly held |
+| On the chart, value equal | yes | yes | amber: never red by itself |
+
+After the next update both rate sets agree, so a player still missing is red.
+The amber cases are a note only and hide no values. The last row stays amber
+because the printed rates cannot prove a fault: ESPN's is rounded to two
+decimals, and the chain can keep an older Razzball section beside newer ESPN
+and CBS ones.
+If the chart's ESPN or CBS section is absent or restored from an older chart,
+only `main`'s list counts.
+
 ### Same-day re-save after the chart was built (stage 2)
 
 A snapshot date can be re-saved in place after the chart was built from it.
@@ -181,6 +252,10 @@ Jeremy, 2026-10-09, applied in the pulse's scrape-validity stage:
 - A drop that the publisher made itself, or that cannot be confirmed because
   the publisher was not read, is amber.
 - A drop of 5 to 10% is amber, alert only.
+- A player our own rule leaves off the chart (the 60% Razzball hold) counts as
+  on the chart while the save still lists them: the site left them off, the
+  scrape lost nothing (JEG-2368, 2026-12-31). A player missing for any other
+  reason still counts as missing, and stage 2 is red for it.
 
 The import-health count hold (JEG-512, `verify_import_health.py`) is a separate
 check with its own code path. It uses the same 10% threshold.

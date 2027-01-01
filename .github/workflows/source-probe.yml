@@ -67,6 +67,9 @@ jobs:
           set -euo pipefail
           args="--supabase --dispatch-out /tmp/dispatches.jsonl"
           [ "$DRY" = "true" ] && args="$args --dry-run"
+          # Fantasy Sharks answers GitHub's servers with 403, so only the Mac runner
+          # (act sets ACT=true) probes it; its sync is disabled here too (JEG-2083).
+          [ "${ACT:-}" = "true" ] || args="$args --skip fantasysharks"
           # Results go to their own file: stdout can also carry discovery logs.
           python3 pipelines/source_probe.py probe --sources "$SOURCES" $args --out /tmp/probe.jsonl
           python3 - <<'PY'

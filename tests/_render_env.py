@@ -33,6 +33,11 @@ _built = False
 HERMETIC_ARGS = ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost"]
 
 
+# The sync reuses cached answer tables. Without them it builds them (up to 40 minutes, TABLES_TIMEOUT_S
+# in build_answers_pages.py). The old 600 s limit failed render tests and deploys on a busy Mac (JEG-2114).
+SYNC_TIMEOUT_S = 3000
+
+
 def required() -> bool:
     return os.environ.get("RENDER_TESTS_REQUIRED", "").strip() not in ("", "0", "false")
 
@@ -50,13 +55,13 @@ def unavailable(reason: str) -> Exception:
 def ensure_built() -> None:
     """Build app/ and dist/ from the committed fixtures (same as `make sync`).
 
-    Once per process. The sync is deterministic and takes about a second."""
+    Once per process. The sync is deterministic."""
     global _built
     if _built:
         return
     proc = subprocess.run(
         [sys.executable, str(SYNC)], cwd=str(ROOT),
-        capture_output=True, text=True, timeout=600,
+        capture_output=True, text=True, timeout=SYNC_TIMEOUT_S,
     )
     if proc.returncode != 0:
         raise RuntimeError(
@@ -97,6 +102,20 @@ def chromium_executable(playwright=None):
         if candidate.is_file():
             return str(candidate)
     return None
+
+
+def launch_chromium(playwright, executable=None):
+    """Start the hermetic browser, trying once more if it fails (JEG-2314: a busy Mac can fail to start it).
+
+    A second failure is unavailable(): an error in the publish gate, a skip on a machine without a browser."""
+    for last in (False, True):
+        try:
+            return playwright.chromium.launch(args=HERMETIC_ARGS,
+                                              executable_path=executable or chromium_executable(playwright))
+        except Exception as exc:
+            if last:
+                raise unavailable(f"Chromium is not available: {exc}") from exc
+            print(f"Chromium did not start: {str(exc).splitlines()[0]}; trying once more", file=sys.stderr)
 
 
 def pin_data_week_script() -> str:

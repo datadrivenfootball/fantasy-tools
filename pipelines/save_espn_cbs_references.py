@@ -80,6 +80,7 @@ sys.path.insert(0, str(ROOT / "ops" / "watchdog"))
 from _common import content_week  # noqa: E402 -- content week for the CBS save grain
 # Writer audit for Supabase write provenance
 from lib.writer_audit import WriterAudit  # noqa: E402
+from lib import final_week  # noqa: E402 -- the season's cutoff (JEG-2109)
 
 
 def utc_now() -> str:
@@ -491,6 +492,10 @@ def save_source(source: str, *, dry_run: bool, espn_csv: Path, espn_meta: Path,
         return {"source": name, "table": table, "dry_run": True, "written": 0, "review_count": len(review),
                 "review": review, "vintage": vintage_label}
 
+    if name == "espn" and final_week.save_closed(name, clean[0]["pulled_at"]):
+        return {"source": name, "table": table, "dry_run": False, "written": 0, "review_count": 0, "review": [],
+                "vintage": vintage_label, "final": True}
+
     # Create audit record for this write operation
     # (optional: skips gracefully if pipeline_write_audit table not yet created)
     audit = None
@@ -578,6 +583,8 @@ def main() -> int:
         cbs_json=args.cbs_json,
         week=args.week,
     )
+    if result.get("final"):
+        return 0
 
     if result["review"]:
         review_path = args.review_out or (

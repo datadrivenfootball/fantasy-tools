@@ -61,7 +61,7 @@ def enabled_source() -> bytes:
     text = SOURCE.read_text(encoding="utf-8")
     assert "var GOATCOUNTER_CODE = '';" in text, "analytics.js must ship with an empty site code"
     text = text.replace("var GOATCOUNTER_CODE = '';", f"var GOATCOUNTER_CODE = '{CODE}';")
-    text = text.replace("var HOSTS = ['datadrivenfootball.github.io'];", "var HOSTS = ['datadrivenfootball.github.io', '127.0.0.1'];")
+    text = text.replace("var HOSTS = ['ddf.galleryparkholdings.com'];", "var HOSTS = ['ddf.galleryparkholdings.com', '127.0.0.1'];")
     assert f"'{CODE}'" in text and "'127.0.0.1'" in text
     return text.encode("utf-8")
 

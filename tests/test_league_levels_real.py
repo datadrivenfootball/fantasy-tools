@@ -319,10 +319,13 @@ class TestRealLeagues(unittest.TestCase):
         # the flip to charts-only (#1367, 2026-11-11) moved DDF Value on
         # purpose, so the baseline is checked on the "all" split. The
         # parity and invariant checks run on the default (charts) split.
+        # JEG-1745: the baseline was taken on the old pie (28 x teams x
+        # starting slots), so it is checked on pie_basis per_slot_28; the
+        # default ($200 per team) is that times one factor (tests/test_pie_basis.py).
         for name in LEAGUES:
             doc = load(name)
             base = doc["baseline_no_league"]
-            hard = {"seat_sigma": 0, "ddf_split": "all"}
+            hard = {"seat_sigma": 0, "ddf_split": "all", "pie_basis": "per_slot_28"}
             for engine, res in zip(("spec", "js"), (run_spec(doc, hard), run_js(doc, hard))):
                 with self.subTest(league=name, engine=engine):
                     self.assertEqual(json.loads(json.dumps(res["allocation"])), base["allocation"])

@@ -143,6 +143,26 @@ max (JEG-1618, 2026-11-10). On Tuesday morning CBS ROS alone was on Week 10,
 the max made the replay "lag" CBS and USA Today to their real week, and every
 sentinel failed (chain runs 42765640563, 42769574724). Charts off the replay
 week are hidden with a red hold whose reason starts "transition replay:".
+**Which projections make a window change blank a week** (JEG-2116, 2026-12-27).
+`window_changes` in the history index stays recorded for Week 16 after the
+projections move to Week 17. A chart still on Week 16 is then priced beside the
+projections' saved Week 16 copy, so the page blanks its change too, and a
+projection on a red hold still counts (VP-1). The data gate's prior-week test
+expected a blank only from an open projection serving that very week, so it would
+have stopped publishing whenever FantasyCalc was a week behind, or ESPN was on a
+red hold in Week 16. `test_week_history.recorded_window_change` now follows the
+week view. `late_overrides` in the same file puts charts weeks late on any data.
+A series' own source always counts for its own change, even in no view (ESPN on
+16 with FantasyCalc on 18).
+**A held source alone on its week makes no transition** (JEG-2116, 2026-12-27).
+With the projections on Week 17 and FantasyCalc on 16, a red hold decides what
+the page can show: FantasyCalc held, there is no Week 16 view and it is shown
+nowhere; ESPN held, a chart's Week 2 has no open source to be indexed by in the
+Week 17 view. Both blanks are honest. A gate test that reads a chart must first
+ask which view can show it, check the blank where none can, and read it where
+one can. The gate's prior weeks are also priced by `value_reference.py`
+(`test_week_history.reference_failures`): the page's two history readers share
+one function, so they cannot check each other.
 
 **Synthetic replays are code tests, not data checks** (JEG-1628, Jeremy
 2026-11-12). A test that builds a scenario from the week's data and asserts its
