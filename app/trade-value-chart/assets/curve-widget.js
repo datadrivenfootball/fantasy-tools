@@ -2370,10 +2370,12 @@
     const redHeldKeys = heldKeys.filter(k => { const h = seriesHold(k); return h && h.holdLevel !== "amber"; });
     const amberHeldKeys = heldKeys.filter(k => { const h = seriesHold(k); return h && h.holdLevel === "amber"; });
     // JEG-2381: one star's number is very low. Only a projection carries this label, so it is never also listed above
-    // as lagging. It counts unless another rule leaves the source out.
+    // as lagging. It counts only while DDF Value runs on projections, and unless another rule leaves
+    // the source out.
     const lowStarNote = PIPELINE_SOURCE_KEYS.map(key => ({key, star: seriesHold(key)?.lowStar})).filter(x => x.star)
       .map(x => ` ${sourceLabel(x.key)}'s number for ${x.star.name} is unusually low`
-        + (pipelineState.included.includes(x.key) && !pipelineState.hidden.has(x.key) ? " (included in DDF Value)." : ".")).join("");
+        + (pipeline?.ddfBasis === "projections" && !basisConfig && pipelineState.included.includes(x.key)
+          && !pipelineState.hidden.has(x.key) ? " (included in DDF Value)." : ".")).join("");
     const heldNote = (redHeldKeys.length
       ? ` ${redHeldKeys.map(sourceLabel).join(", ")} ${redHeldKeys.length === 1 ? "is" : "are"} held and grayed out (no computation on held data).`
       : "")

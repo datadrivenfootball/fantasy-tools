@@ -13,6 +13,9 @@ more low stars, a zero, or a number that's far too high." Razzball only.
   position in a waiting save still leaves the live chart alone (JEG-1194).
 - `curve-widget.js` lists held trade charts only, so it never said Razzball "is lagging". It now has a sentence for
   the low star. The v2 chip did say "Lagging" for Razzball and has its own words for this case.
+- Review finding, fixed: "Razzball still counts in DDF Value" was shown even when DDF Value runs on trade charts, or when
+  a divergence review left Razzball out. The sentence Jeremy approved is unchanged; its second half now shows only when
+  it is true. The chain status carries `excluded` for the review case.
 
 ### Verified (check named)
 - The rule, the hold to the chain status, and no value change in the three engines: `tests/test_jeg2381_low_star.py`.

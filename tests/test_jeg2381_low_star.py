@@ -21,6 +21,7 @@ import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
@@ -161,9 +162,9 @@ def v2_function(name: str) -> str:
 
 
 CURVE_STATUS = r"""
-const [data, hidden] = JSON.parse(require("fs").readFileSync(0, "utf8")), status = {querySelectorAll: () => [], classList: {add() {}}};
+const [data, hidden, ddfBasis] = JSON.parse(require("fs").readFileSync(0, "utf8")), status = {querySelectorAll: () => [], classList: {add() {}}};
 const $ = () => status, DEFAULT_INDEXED_SOURCES = [], COMPOSITE_INPUT_KEYS = ["usatoday", "cbs"], HOLD_DERIVED_SERIES = {};
-const PIPELINE_SOURCE_KEYS = [...COMPOSITE_INPUT_KEYS, "razzball"], HOLD_FIELDS = ["validationHold", "promotionHold"], basisConfig = null;
+const pipeline = {ddfBasis}, PIPELINE_SOURCE_KEYS = [...COMPOSITE_INPUT_KEYS, "razzball"], HOLD_FIELDS = ["validationHold", "promotionHold"], basisConfig = null;
 const pipelineState = {included: PIPELINE_SOURCE_KEYS, hidden: new Set(hidden)}, compositeKeyHeld = (k) => seriesHold(k) !== null;
 const sourceLabel = (k) => ({usatoday: "USA Today", cbs: "CBS", razzball: "Razzball"})[k];
 """ + "\n".join(widget_function(f) for f in ("sectionHold", "seriesHold", "syncCurveStatus")) + r"""
@@ -182,26 +183,36 @@ process.stdout.write(JSON.stringify([chip.words.join(""), chip.title]));
 """
 
 
+class TheReview(unittest.TestCase):
+    def test_the_status_says_when_a_divergence_review_left_it_out(self):
+        for excluded, want in ((set(), None), ({"razzball"}, True), ({"cbsros"}, None)):
+            with mock.patch.object(fh.ref, "load_divergence_exclusions", return_value=excluded) as asked:
+                _, status = chain(decide(stage({ALLEN: 9.0})))
+            self.assertEqual(want, status["held_detail"]["razzball"].get("excluded"), excluded)
+            asked.assert_called_once_with(week=7)
+
+
 class TheWordsElsewhere(unittest.TestCase):
     """A low star is not a source that is behind, so neither chart page calls it "lagging"."""
 
     LAG = {"reason": "fidelity: stored_vs_chart", "stage": "stored_vs_chart", "hold_level": "amber"}
 
     def test_the_chart_status_line(self):
-        def line(hidden=(), **holds):
-            return node(CURVE_STATUS, [{"sources": {k: {"validationHold": h} for k, h in holds.items()}}, list(hidden)])
+        def line(hidden=(), basis="projections", **holds):
+            return node(CURVE_STATUS, [{"sources": {k: {"validationHold": h} for k, h in holds.items()}}, list(hidden), basis])
         lagging = " CBS is lagging (included in DDF Value; a refresh is pending)."
         star = " Razzball's number for Josh Allen is unusually low"
         self.assertEqual(star + " (included in DDF Value).", line(razzball=AMBER))
         self.assertEqual(lagging, line(cbs=self.LAG))
         self.assertEqual(lagging + star + " (included in DDF Value).", line(cbs=self.LAG, razzball=AMBER))
         self.assertEqual(star + ".", line(["razzball"], razzball=AMBER), "left out by another check")
+        self.assertEqual(star + ".", line(basis="charts", razzball=AMBER), "DDF Value averages no projection")
         self.assertEqual("", line(razzball=self.LAG))
 
     def test_the_v2_chip(self):
         def chip(hold):
             return node(V2_CHIP, {"razzball": {"validationHold": hold}})
-        self.assertEqual(["⚑ One low number", "Razzball's number for Josh Allen is unusually low: included in DDF Value."], chip(AMBER))
+        self.assertEqual(["⚑ One low number", "Razzball's number for Josh Allen is unusually low."], chip(AMBER))
         self.assertEqual(["⚑ Lagging", "Razzball is lagging: included in DDF Value, a refresh is pending."], chip(self.LAG))
         self.assertEqual("⏸ Paused", chip(self.LAG | {"hold_level": "red"})[0])
 

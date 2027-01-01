@@ -60,6 +60,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "pipelines"))
 
 import value_check as vc  # noqa: E402
+import value_reference as ref  # noqa: E402
 
 PULSE = REPO / "dist" / "modules" / "fidelity-pulse.json"
 HOLD_PREFIX = "fidelity: "
@@ -338,6 +339,9 @@ def update_chain_status(status: dict, report: dict, week: int | None) -> dict:
         detail[root] = {"reason": r["reason"], "held_series": vc.derived_series(root), "sections": r["sections"],
                         "detail": r["summary"], "hold_severity": r.get("hold_level") or "red", "week": week,
                         **low_star(r)}
+        # JEG-2381: the label says the source still counts, which a divergence review can make untrue.
+        if low_star(r) and root in ref.load_divergence_exclusions(week=week):
+            detail[root]["excluded"] = True
     status["held"] = sorted(held)
     status["held_detail"] = detail
     status["fidelity_holds"] = {root: r["reason"] for root, r in report.items() if not r["standing"]}

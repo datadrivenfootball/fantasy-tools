@@ -259,10 +259,10 @@
     const name = PUBLISHER_NAMES[publisher] || publisher;
     const amber = level === "amber";
     const hold = amber ? sourceHold(publisher) : null;
-    // JEG-2381: one star's number is very low. The source is up to date and counts, so it is not "lagging".
+    // JEG-2381: one star's number is very low. The source is up to date, so it is not "lagging".
     const star = hold && hold.stage === "scrape_validity" && hold.low_star;
     const word = star ? "One low number" : amber ? "Lagging" : "Paused";
-    const message = star ? `${name}'s number for ${star.name} is unusually low: included in DDF Value.`
+    const message = star ? `${name}'s number for ${star.name} is unusually low.`
       : amber ? `${name} is lagging: included in DDF Value, a refresh is pending.`
       : `${name} is paused this week: temporarily held for a data check.`;
     const chip = document.createElement("span");

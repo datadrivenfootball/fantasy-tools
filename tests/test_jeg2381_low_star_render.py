@@ -69,7 +69,7 @@ class LowStarPage(unittest.TestCase):
                 "others": page.locator(f".fresh-item:not({ITEM}) .fresh-reason").all_inner_texts()}
 
     def test_a_fresh_source_says_it_and_stays_fresh(self):
-        plain, label = self.freshness(fresh.status({})), self.freshness(labelled(fresh.status({})))
+        plain, label = (self.freshness(body, "projections") for body in (fresh.status({}), labelled(fresh.status({}))))
         self.assertEqual(([], [SENTENCE]), (plain["notes"], label["notes"]))
         self.assertEqual("Fresh", label["chip"])
         for same in ("chip", "summary", "dot", "header", "others"):
@@ -78,11 +78,19 @@ class LowStarPage(unittest.TestCase):
             self.assertNotIn(word, label["text"].lower())
 
     def test_a_final_source_keeps_its_own_sentence_too(self):
-        plain, label = self.freshness(final(fresh.status({}))), self.freshness(labelled(final(fresh.status({}))))
+        plain, label = (self.freshness(body, "projections") for body in (final(fresh.status({})), labelled(final(fresh.status({})))))
         self.assertEqual(1, len(plain["notes"]))
         self.assertEqual([*plain["notes"], SENTENCE], label["notes"])
         for same in ("chip", "summary", "dot", "header"):
             self.assertEqual(plain[same], label[same], same)
+
+    def test_it_is_not_said_to_count_when_it_does_not(self):
+        first = SENTENCE.split(" Razzball still")[0]
+        body = labelled(fresh.status({}))
+        for basis in ("charts", None):  # DDF Value averages the trade charts, or the page cannot tell
+            self.assertEqual([first], self.freshness(body, basis)["notes"], basis)
+        body["held_detail"]["razzball"]["excluded"] = True  # a divergence review left it out
+        self.assertEqual([first], self.freshness(body, "projections")["notes"])
 
     def test_a_source_left_out_for_its_week_is_not_said_to_count(self):
         first = SENTENCE.split(" Razzball still")[0]
@@ -95,7 +103,7 @@ class LowStarPage(unittest.TestCase):
     def test_with_no_other_projection_it_does_not_name_them(self):
         star = {"name": "Josh Allen", "band_source": "fallback"}
         self.assertEqual(["Razzball's number for Josh Allen is far below what we expect for him. Razzball still counts in DDF Value."],
-                         self.freshness(labelled(fresh.status({}), low_star=star))["notes"])
+                         self.freshness(labelled(fresh.status({}), low_star=star), "projections")["notes"])
 
     def test_other_holds_say_nothing_new(self):
         for hold in ({"low_star": None}, {"hold_level": "red"}):
@@ -111,12 +119,14 @@ class LowStarPage(unittest.TestCase):
             with serve(overrides={"assets/comparison-sources-data.json": json.dumps(doc).encode()}) as base:
                 page = self.open("classic/", {}, base)
                 page.wait_for_function("() => window.TradeValueCurveDiagnostics", timeout=60000)
-                return json.loads(page.evaluate(VALUES)), page.text_content("#curve-status")
-        (plain, before), (amber, after), (red, _) = values(None), values(low.AMBER), values(low.RED)
+                return (json.loads(page.evaluate(VALUES)), page.text_content("#curve-status"),
+                        page.evaluate("window.TradeValueCurveControls.getWeekState().ddf_basis"))
+        (plain, before, basis), (amber, after, _), (red, _, _) = values(None), values(low.AMBER), values(low.RED)
         self.assertGreater(len(plain), 300)
         self.assertEqual(plain, amber)
         self.assertNotEqual(plain, red)
-        self.assertEqual(before + " Razzball's number for Josh Allen is unusually low (included in DDF Value).", after)
+        counts = " (included in DDF Value)" if basis == "projections" else ""
+        self.assertEqual(before + f" Razzball's number for Josh Allen is unusually low{counts}.", after)
 
 
 if __name__ == "__main__":
