@@ -109,8 +109,8 @@ implementation follows the rule as written.
 - **Totals add left to right**, one rounding per step, as `value-model.js`
   does. Python 3.12's built-in `sum()` does not (it carries the rounding
   error along), so its last bit can break an exact tie the other way:
-  `value_reference.py` and `lib/fractional_seats.py` have their own `sum`
-  (JEG-2109). Means and spreads are built from those totals, never from
+  `value_reference.py` (JEG-2109) and `lib/fractional_seats.py` (JEG-2255)
+  have their own `sum`. Means and spreads are built from those totals, never from
   `statistics`, which rounds once at the end (JEG-2255).
 - **League setting L.** scoring; teams `T`; dedicated slots per team `D_p`;
   flex slots per team `F` (RB/WR/TE eligible); superflex slots per team `SF`
