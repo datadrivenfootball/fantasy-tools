@@ -138,7 +138,7 @@
   // settings.html for this league. settings.html marks each one "From your paste" for the reader to check.
   // JEG-1728: a first league gets them when the paste is read, so its rosters and settings always match, Next or not. While
   // editing they wait on the league record (settingsWait) until Next (applyPasted), so Keep my league leaves the old
-  // league's settings as they were. League settings says nothing about the paste while they wait (settings.html).
+  // league's settings as they were. League settings opened before that Next shows them to check and save (settings.html).
   function pastedSettings(record) {
     var patch = record && DDF.leaguePaste.enginePatch(record.pasteSettings, record.confirmed);
     if (!patch || !DDF.engine || !DDF.engine.apply) return;

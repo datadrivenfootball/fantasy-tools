@@ -280,8 +280,7 @@ document.addEventListener('click',function(e){document.querySelectorAll('details
   }
   function showPaste() {
     const rec = pastedRecord(), box = $('paste-notice');
-    /* JEG-1728: while editing, a paste's settings wait for Next on Add your league: nothing here came from it yet */
-    if (!pasteOn || !rec || rec.settingsWait) { box.hidden = true; $('roster-optional').hidden = false; return; }
+    if (!pasteOn || !rec) { box.hidden = true; $('roster-optional').hidden = false; return; }
     const values = formValues(), pending = LP().pendingFields(rec.pasteSettings, rec.confirmed)
       .filter(f => !touched.has(f) && values[f] === LP().inferredValue(rec.pasteSettings, f));
     Object.keys(FIELD_INPUT).forEach(f => { const on = pending.indexOf(f) >= 0; if (on || $('from-' + f)) marker(f).hidden = !on; });
@@ -290,14 +289,27 @@ document.addEventListener('click',function(e){document.querySelectorAll('details
     box.replaceChildren(...n.lines.map(t => { const p = document.createElement('p'); p.textContent = t; return p; }));
     $('roster-optional').hidden = !!(n.show && n.rosterInferred);
   }
+  /* JEG-1728: a paste read while editing waits for Next on Add your league (connect-entry.js settingsWait). A reader who
+     comes here by another way (the menu, the team page) still sees its settings in the form, to check and save. Only the
+     form is filled: nothing is stored until they save, so Keep my league still has the old league to go back to. */
+  function withWaiting(s) {
+    const rec = pastedRecord();
+    if (!rec || !rec.settingsWait) return s;
+    const v = {};
+    LP().pendingFields(rec.pasteSettings, rec.confirmed).forEach(f => { v[f] = LP().inferredValue(rec.pasteSettings, f); });
+    const pick = (f, now) => f in v ? v[f] : now, kd = DDF.link && DDF.link.kdefSlots ? DDF.link.kdefSlots(s) : {K: 1, DST: 1};
+    const out = Object.assign({}, s, {scoring: rec.scoring || s.scoring, teams: pick('teams', s.teams),
+      slots: KEYS.map((k, i) => pick(k.toUpperCase(), s.slots[i])), kdef: [pick('K', kd.K), pick('DST', kd.DST)]});
+    if ('SUPERFLEX' in v) { out.superflexSlots = v.SUPERFLEX; out.superflex = v.SUPERFLEX > 0; }
+    return out;
+  }
   function confirmPaste() {
     const rec = pastedRecord();
     if (!rec) return;
     const values = formValues(), confirmed = Object.assign({}, rec.confirmed);
     Object.keys(FIELD_INPUT).forEach(f => { if (LP().inferredValue(rec.pasteSettings, f) !== null) confirmed[f] = values[f]; });
     rec.confirmed = confirmed;
-    /* JEG-1728: saving here before that Next settles it: the reader's settings are the league's, and the paste's never were */
-    if (rec.settingsWait) { delete rec.settingsWait; rec.pasteSettings = null; DDF.state.remove('editwas'); }
+    if (rec.settingsWait) { delete rec.settingsWait; DDF.state.remove('editwas'); }   // JEG-1728: in use now, as after Next
     DDF.state.set('pasted', rec);
     showPaste();
   }
@@ -375,8 +387,8 @@ document.addEventListener('click',function(e){document.querySelectorAll('details
   (window.DDF && DDF.league ? DDF.league./*<private>*/ready/*</private>*//*<public>settingsReady</public>*/ : Promise.reject(new Error('the league script did not run'))).then(c => {
     const s = c ? c.settings : (function () { const e = DDF.engine.settings(), r = e.roster; return {scoring: e.scoring, teams: e.teams, superflex: r.SUPERFLEX > 0, superflexSlots: r.SUPERFLEX, slots: [r.QB, r.RB, r.WR, r.TE, r.FLEX, r.BENCH], kdef: [r.K, r.DST]}; })();
     $('editor').inert = false; $('editor').removeAttribute('inert');   // an older browser keeps the attribute, and its dimming
-    filling = true; try { fill(s); } finally { filling = false; }
     pasteOn = !!(c && c.source === 'pasted');
+    filling = true; try { fill(pasteOn ? withWaiting(s) : s); } finally { filling = false; }
     showPaste();
     showImport(c);
     const std = DDF.engine.defaultRoster && DDF.engine.defaultRoster();
