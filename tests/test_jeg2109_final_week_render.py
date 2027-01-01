@@ -40,7 +40,7 @@ class FinalWeekPages(unittest.TestCase):
         return page.evaluate(CHIP)
 
     def test_values_and_the_numbers_page_say_final(self):
-        before = self.chip(self.page("values.html"))
+        before = self.chip(self.page("values.html", (1, "2999-01-01")))   # not final, also on a build that already is
         self.assertRegex(before, r"^WEEK \d+")
         week = int(re.match(r"WEEK (\d+)", before).group(1))
         for width in (375, 1280):

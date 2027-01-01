@@ -12,6 +12,7 @@ with each missing price as an estimate, as a plain 0, and as if the chart had pu
 - one current chart picked as "Their valuation" follows the rule too;
 - waiver pickups judged on the analyst charts follow it;
 - build.html: the fit check and the Why give a suggested trade the same numbers as Trade & Waiver Recommendations;
+- Buy / Sell's "Natural fit" tags follow it (JEG-2306);
 - an estimate on a chart that is not current (late, held, failed) changes nothing, and FantasyCalc's still counts.
 
 On the engine's own numbers, with the charts pinned to the served week, over several leagues: every value the engine
@@ -85,6 +86,12 @@ BUILD = r"""() => { const f = DDFBuild.state().fit, r = n => Math.round(n * 1e6)
   const shown = n => Math.abs(n) < 0.05 ? '0.0' : (n > 0 ? '+' : '\u2212') + Math.abs(n).toFixed(1);
   return f && {ok: f.natural.ok, us: r(f.us.net), them: r(f.them.net), agree: f.charts.agree,
     checks: [shown(f.us.starterDelta), shown(f.them.starterDelta)], why: row ? [row.cells[1].textContent, row.cells[2].textContent] : null}; }"""
+
+
+# Buy / Sell: every player in the open buy list, and whether he carries the "Natural fit" tag.
+TAGS = r"""() => { const more = document.getElementById('bs-buy-more');
+  if (!more.hidden && more.getAttribute('aria-expanded') === 'false') more.click();
+  return Object.fromEntries([...document.querySelectorAll('#bs-buy .bs-row')].map(r => [r.dataset.k, !!r.querySelector('.bs-tag.nf')])); }"""
 
 
 # One league on the engine's own rows: each chart's estimates (its records), the rows' marks, and what the two helpers read.
@@ -218,6 +225,25 @@ class MissingPriceTest(unittest.TestCase):
                 self.assertEqual({k: got[k] for k in ("ok", "us", "them", "agree")}, {k: want[k] for k in ("ok", "us", "them", "agree")})
                 self.assertEqual(got["why"], got["checks"], "the Why reads other numbers than the fit check")
 
+    def test_buy_sell_tags_count_a_missing_price_as_zero(self):
+        page = self.open("values.html#buy-sell", "() => window.DDFValues && DDFValues.bs && DDFValues.bs.isLeague()"
+                                                 " && document.querySelector('#bs-buy .bs-row')")
+        def tags(mode, current=ALL, on=("cbs", "usatoday")):
+            page.evaluate(PATCH, {"current": current, "mode": mode, "on": list(on), "settings": SETTINGS})
+            page.evaluate("() => DDFValues.bs.refresh()")
+            return page.evaluate(TAGS)
+
+        def both(a, b):   # who is listed can differ (the list compares DDF with the charts that price him): compare shared players
+            keys = a.keys() & b.keys()
+            return {k: a[k] for k in keys}, {k: b[k] for k in keys}
+        zero, priced, got = (tags(m) for m in ("zero", "priced", "estimate"))
+        for a, b in (both(zero, priced), both(zero, got)):
+            self.assertGreater(len(a), 20)
+        self.assertNotEqual(*both(zero, priced), "vacuous: the missing prices change no tag")
+        self.assertEqual(*both(got, zero))
+        with self.subTest("a chart that is not current"):
+            current = ["cbs", "fantasypros"]
+            self.assertEqual(*both(tags("estimate", current, ["usatoday"]), tags("priced", current, ["usatoday"])))
 
     def test_every_estimate_in_a_row_is_marked_and_counts_zero(self):
         page = self.find_page(pinned=True)
