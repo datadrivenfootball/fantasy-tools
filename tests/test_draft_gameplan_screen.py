@@ -11,6 +11,8 @@ Coverage:
    changing, Go after and Back off, New and Dropped targets, undo, names with
    an apostrophe, phone width and dark mode.
 8. The plan from before the draft is held once sales start.
+9. One held plan a draft (HeldPlanTest): leagues with the same settings,
+   Duplicate, links, sign-in, reloads, other devices, no storage.
 
 No plan number is written here: each is read from the page before the draft.
 """
@@ -21,9 +23,10 @@ import re
 import unittest
 from pathlib import Path
 
-from tests import _render_env
+from tests import _render_env, test_draft_leagues
 from tests._dist_server import serve
 from tests.draft_app_fixture import PULLED_AT, bundle
+from tests.test_draft_leagues import ME
 
 ROOT = Path(__file__).resolve().parents[1]
 LINEUP = json.loads((ROOT / "config" / "lineup_parameters.json").read_text())
@@ -454,6 +457,409 @@ class GameplanScreenTest(unittest.TestCase):
         widths = page.evaluate("[...document.querySelectorAll('.gp-pos-row small')].map(e => e.getBoundingClientRect().width)")
         self.assertGreater(min(widths), 200)
         self.assertEqual(self.errors, [])
+
+
+LATE = "There is no first plan to compare with: this draft was already under way when its plan started here."
+STORE = "ddf:draft:gameplan"
+
+
+class HeldPlanTest(test_draft_leagues.Leagues):
+    """Which first plan belongs to which draft, with the saved leagues' fake server.
+
+    The plans are told apart by prices: dear() values other players, and new
+    prices arrive at a reload (refresh), so a plan made again or borrowed from
+    another league shows other money."""
+
+    gp, rows, positions, section, money_in_plan = (getattr(GameplanScreenTest, n) for n in ("gp", "rows", "positions", "section", "money_in_plan"))
+
+    def device(self, width=1366, script=""):
+        ctx = super().device(width)
+        fresh = bundle()
+        for p in fresh["players"]:
+            if p["proj"] and p["pos"] == "WR":
+                p["proj"] = {k: round(v * 1.4, 1) for k, v in p["proj"].items()}
+        ctx.add_init_script("try { if (localStorage.getItem('test-refresh')) window.DRAFT_PREVIEW.bundle = %s; } catch (e) { }" % json.dumps(fresh))
+        if script:
+            ctx.add_init_script(script)
+        return ctx
+
+    @staticmethod
+    def dear():
+        """Preferences that change the plan: five receivers valued at $60."""
+        keys = [p["key"] for p in bundle()["players"] if p["pos"] == "WR"][:5]
+        return {"overrides": {k: 60 for k in keys}}
+
+    def setup(self, page):
+        page.click("nav [data-view=setup]")
+
+    def before(self, page):
+        """The plan on screen with nothing sold."""
+        self.gp(page)
+        self.assertEqual(self.positions(page), {}, "sales already")
+        return self.money_in_plan([r for r in self.rows(page) if "gp-own" not in r["cls"]])
+
+    def held(self, page):
+        """The first plan's money, as the screen shows it once sales started."""
+        self.gp(page)
+        return {p: v[0] for p, v in self.positions(page).items()}
+
+    def go(self, page, name):
+        self.setup(page)
+        self.open_league(page, name)
+
+    def refresh(self, page):
+        """A reload, with new prices."""
+        page.evaluate("DraftApp.app.latestSave()")
+        page.evaluate("try { localStorage.setItem('test-refresh', '1') } catch (e) { }")
+        page.reload()
+        page.wait_for_function("() => window.DraftApp && DraftApp.app.calc && document.querySelector('#app[data-view]')")
+
+    def link(self, page):
+        return "#s=" + page.evaluate("DraftApp.app.latestSave()")
+
+    def open_link(self, page, link):
+        page.evaluate("t => DraftApp.openLink(t)", link)
+
+    def assert_late(self, page):
+        self.gp(page)
+        self.assertIn(LATE, page.inner_text(".gp-wrap"))
+        self.assertTrue(self.rows(page), "the plan from here is still shown")
+        self.assertEqual(self.positions(page), {})
+        text = page.inner_text(".gp-wrap")
+        for words in ("since the first plan", "New targets", "Dropped targets", "How the plan is changing"):
+            self.assertNotIn(words, text)
+        self.assertEqual(page.locator(".gp-changed, .gp-was, .gp-new").count(), 0)
+
+    def records(self, page):
+        return page.evaluate("k => JSON.parse(localStorage.getItem(k) || '[]')", STORE)
+
+    def reset(self, page):
+        self.setup(page)
+        page.click("[data-act=reset-draft]")
+        page.click("[data-act=reset-draft]")
+        self.assertEqual(page.evaluate("DraftApp.app.state.picks.length"), 0)
+        page.evaluate("DraftApp.app.latestSave()")
+
+    # ------------------------------------------------- leagues with one set of settings
+    def test_leagues_with_the_same_settings_keep_their_own_plans(self):
+        self.server.add(ME, "One")
+        self.server.add(ME, "Two", **self.dear())
+        page = self.signed_in(open_="One")
+        one = self.before(page)
+        self.sell(page, 0)
+        self.assertEqual(self.held(page), one)
+        self.go(page, "Two")
+        two = self.before(page)
+        self.assertNotEqual(one, two)
+        self.sell(page, 0)
+        self.assertEqual(self.held(page), two, "the first league's plan was used")
+        self.go(page, "One")
+        self.assertEqual(self.held(page), one)
+        self.refresh(page)
+        self.assertEqual(self.held(page), one)
+        self.go(page, "Two")
+        self.assertEqual(self.held(page), two)
+
+    def test_opening_a_matching_league_with_no_sales_deletes_nothing(self):
+        self.server.add(ME, "One")
+        self.server.add(ME, "Empty")
+        page = self.signed_in(open_="One")
+        one = self.before(page)
+        self.sell(page, 0)
+        self.go(page, "Empty")
+        self.before(page)
+        self.refresh(page)
+        self.before(page)
+        self.go(page, "One")
+        self.assertEqual(self.held(page), one)
+
+    def test_duplicate_has_its_own_plan(self):
+        self.server.add(ME, "One")
+        page = self.signed_in(open_="One")
+        one = self.before(page)
+        self.sell(page, 0)
+        self.setup(page)
+        self.idle(page)
+        page.click("[data-league=duplicate]")
+        page.click("[data-league=submit]")
+        page.wait_for_selector("#leagues-card [aria-pressed=true]:text-is('One copy')")
+        self.idle(page)
+        self.refresh(page)  # the copy is drafted another day, at other prices
+        copy = self.before(page)
+        self.assertNotEqual(copy, one)
+        self.sell(page, 0)
+        self.assertEqual(self.held(page), copy)
+        self.go(page, "One")
+        self.assertEqual(self.held(page), one)
+        self.go(page, "One copy")
+        self.assertEqual(self.held(page), copy)
+
+    def test_an_import_starts_its_own_plan(self):
+        """The same league site settings imported into two leagues."""
+        paste = (ROOT / "tests/fixtures/draft_league/espn_settings_paste-real.txt").read_text()
+        for name in ("One", "Two"):
+            self.server.add(ME, name)
+        page = self.signed_in()
+        plans = {}
+        for name in ("One", "Two"):
+            self.go(page, name)
+            page.fill("#league-paste", paste)
+            page.click("[data-act=read-paste]")
+            page.wait_for_function("n => DraftApp.app.state.league.name !== n", arg=name)
+            self.idle(page)
+            lid = page.get_attribute("#leagues-card [aria-pressed=true]", "data-id")
+            plans[lid] = self.before(page)
+            self.sell(page, 0)
+            self.refresh(page)
+        one, two = plans.values()
+        self.assertNotEqual(one, two, "the second was imported at other prices")
+        self.assertEqual(self.held(page), two)
+        for lid, plan in plans.items():
+            self.setup(page)
+            self.idle(page)
+            if page.get_attribute(f"#lg-open-{lid}", "aria-pressed") != "true":
+                page.click(f"#lg-open-{lid}")
+                page.wait_for_selector(f"#lg-open-{lid}[aria-pressed=true]")
+                self.idle(page)
+            self.assertEqual(self.held(page), plan)
+        # Settings imported over a draft with sales clear them: a new plan.
+        self.setup(page)
+        page.fill("#league-paste", paste)
+        page.click("[data-act=read-paste]")
+        page.click("[data-act=read-paste]")
+        page.wait_for_function("DraftApp.app.state.picks.length === 0")
+        new = self.before(page)
+        self.sell(page, 1)
+        self.assertEqual(self.held(page), new)
+
+    # ------------------------------------------------------------- signed out
+    def test_signed_out_drafts_from_links(self):
+        a, b = ("#s=" + self.token(test_draft_leagues.state(n, **x)) for n, x in (("A", {}), ("B", self.dear())))
+        page = self.tab(self.device(), a)
+        first = self.before(page)
+        self.sell(page, 0)
+        early = self.link(page)
+        self.sell(page, 1)
+        latest = self.link(page)
+        self.open_link(page, b)
+        other = self.before(page)
+        self.assertNotEqual(other, first)
+        self.sell(page, 0)
+        self.assertEqual(self.held(page), other)
+        mine = self.link(page)
+        self.refresh(page)
+        self.assertEqual(self.held(page), other)
+        self.open_link(page, latest)
+        self.assertEqual(self.held(page), first)
+        self.open_link(page, mine)
+        self.assertEqual(self.held(page), other)
+        self.open_link(page, early)  # a bookmark from earlier in the draft
+        self.assertEqual(self.held(page), first)
+
+    def test_a_local_draft_saved_to_an_account_keeps_its_plan(self):
+        ctx = self.device()
+        page = self.tab(ctx, "#s=" + self.token(test_draft_leagues.state("Local")))
+        first = self.before(page)
+        self.sell(page, 0)
+        self.refresh(page)
+        self.assertEqual(self.held(page), first)
+        page.close()
+        self.server.add(ME, "Other")
+        page = self.signed_in(ctx)
+        self.assertEqual(self.held(page), first, "after signing in")
+        self.setup(page)
+        page.click("[data-league=save]")
+        page.wait_for_selector("#leagues-card [aria-pressed=true]:text-is('Local')")
+        self.idle(page)
+        self.go(page, "Other")  # nothing changed between the save and this
+        self.before(page)
+        self.go(page, "Local")
+        self.assertEqual(self.held(page), first, "found by its league")
+        self.sell(page, 1)
+        self.refresh(page)
+        self.assertEqual(self.held(page), first)
+        self.assertEqual(len(self.records(page)), 1)
+
+    # ------------------------------------------------------- before the first sale
+    def value(self, page, key, dollars):
+        """Our value for a player, typed on the Values screen."""
+        page.keyboard.press("v")
+        page.fill(f"#vrows tr[data-key='{key}'] [data-ovr-input]", str(dollars))
+        page.keyboard.press("Tab")
+        page.wait_for_function("([k, v]) => DraftApp.app.state.overrides[k] === v", arg=[key, dollars])
+        page.evaluate("document.activeElement.blur()")
+
+    def test_changes_before_the_first_sale_make_the_plan_again(self):
+        page = self.tab(self.device(), "#s=" + self.token(test_draft_leagues.state("A")))
+        plans = [self.before(page)]
+        top = page.evaluate("DraftApp.app.calc.derived.available.find(k => DraftApp.app.model.pos[k] === 'WR')")
+        keeper = test_draft_leagues.KEYS[3]
+        for change in (
+                lambda: self.value(page, top, 90),
+                lambda: (self.setup(page), page.fill("[data-slot=RB]", "4"), page.keyboard.press("Tab"),
+                         page.wait_for_function("DraftApp.app.state.league.slots.RB === 4"), page.evaluate("document.activeElement.blur()")),
+                lambda: page.evaluate("k => { DraftApp.app.state.picks.push([k, 0, 30, 2]); }", keeper)):
+            change()
+            plans.append(self.before(page))
+            self.assertNotEqual(plans[-1], plans[-2])
+            page.evaluate("DraftApp.app.latestSave()")
+        self.sell(page, 0)
+        self.assertEqual(self.held(page), plans[-1])
+        # Our values changed after it move what is recommended now, not the first plan.
+        self.value(page, top, 1)
+        self.assertEqual(self.held(page), plans[-1])
+        self.refresh(page)
+        self.assertEqual(self.held(page), plans[-1])
+
+    def test_reset_starts_a_new_plan(self):
+        page = self.tab(self.device(), "#s=" + self.token(test_draft_leagues.state("A")))
+        old = self.before(page)
+        self.sell(page, 0)
+        self.refresh(page)
+        self.assertEqual(self.held(page), old)
+        self.reset(page)
+        self.assertEqual(self.records(page), [])
+        new = self.before(page)
+        self.assertNotEqual(new, old)
+        self.sell(page, 1)
+        self.assertEqual(self.held(page), new)
+
+    # ---------------------------------------------------------- started elsewhere
+    def test_a_link_opened_part_way_says_there_is_no_first_plan(self):
+        link = "#s=" + self.token(test_draft_leagues.state("A", [test_draft_leagues.sale(0), test_draft_leagues.sale(1, 0, 20)]))
+        page = self.tab(self.device(), link)
+        self.assert_late(page)
+        self.assertIn("You have $180 left", page.inner_text(".gp-wrap"))
+        self.sell(page, 2)
+        self.assert_late(page)
+        self.refresh(page)
+        self.assert_late(page)
+        self.assertEqual(self.records(page), [])
+        self.reset(page)
+        new = self.before(page)
+        self.sell(page, 0)
+        self.assertEqual(self.held(page), new)
+
+    def test_second_device_and_a_reset_there(self):
+        self.server.add(ME, "One")
+        here = self.signed_in(open_="One")
+        first = self.before(here)
+        self.sell(here, 0)
+        self.setup(here)
+        self.idle(here)
+        there = self.signed_in(open_="One")
+        self.assert_late(there)
+        # More sales there: the plan made here is still this draft's.
+        self.sell(there, 1)
+        self.setup(there)
+        self.idle(there)
+        self.refresh(here)
+        here.wait_for_function("DraftApp.app.state.picks.length === 2")
+        self.assertEqual(self.held(here), first)
+        # Reset there and drafted again: it is the earlier draft's.
+        self.reset(there)
+        self.sell(there, 2)
+        self.setup(there)
+        self.idle(there)
+        here.reload()
+        here.wait_for_function("() => window.DraftApp && DraftApp.app.calc && DraftApp.app.state.picks.length === 1")
+        self.assert_late(here)
+
+    def test_another_team_or_lineup_is_not_compared(self):
+        page = self.tab(self.device(), "#s=" + self.token(test_draft_leagues.state("A")))
+        first = self.before(page)
+        self.sell(page, 0)
+        page.evaluate("DraftApp.app.state.me = 3")
+        self.gp(page)
+        self.assertIn("made for a different team or lineup", page.inner_text(".gp-wrap"))
+        self.assertEqual(self.positions(page), {})
+        page.evaluate("DraftApp.app.state.me = 0")
+        self.assertEqual(self.held(page), first)
+
+    # ---------------------------------------------------- copies and other accounts
+    def test_delete_then_undo_and_another_account_keep_the_plan(self):
+        self.server.add(ME, "One")
+        ctx = self.device()
+        page = self.signed_in(ctx, open_="One")
+        first = self.before(page)
+        self.sell(page, 0)
+        self.refresh(page)
+        self.setup(page)
+        self.idle(page)
+        page.click("[data-league=delete]")
+        page.click("#lg-ask-yes")
+        page.wait_for_selector("[data-league=undo]")
+        self.before(page)
+        self.setup(page)
+        self.idle(page)
+        page.click("[data-league=undo]")
+        page.wait_for_selector("#leagues-card [aria-pressed=true]:text-is('One')")
+        self.idle(page)
+        self.assertEqual(self.held(page), first)
+        self.refresh(page)
+        self.assertEqual(self.held(page), first)
+        # The same draft on the page when another person signs in.
+        page.evaluate("h => { location.hash = h; }", self.server.hash(test_draft_leagues.OTHER))
+        page.wait_for_selector("[data-league=confirm-yes]")
+        page.click("[data-league=confirm-yes]")
+        page.wait_for_function("e => document.querySelector('#leagues-card').innerText.includes('Signed in as ' + e)", arg=test_draft_leagues.OTHER)
+        self.idle(page)
+        self.assertEqual(self.held(page), first)
+        self.refresh(page)
+        self.assertEqual(self.held(page), first)
+
+    def test_an_unsaved_copy_kept_here_finds_its_plan(self):
+        self.server.add(ME, "One")
+        self.server.add(ME, "Two")
+        page = self.signed_in(open_="Two")
+        self.go(page, "One")
+        first = self.before(page)
+        self.server.fail[("PATCH", "/draft_leagues")] = (500, {})
+        self.sell(page, 0)
+        self.go(page, "Two")
+        self.server.fail.clear()
+        self.refresh(page)
+        self.go(page, "One")  # the account's copy has no sales
+        self.before(page)
+        self.setup(page)
+        page.click("#lg-kept [data-league=open-kept]")
+        page.wait_for_function("DraftApp.app.state.picks.length === 1")
+        self.assertEqual(self.held(page), first)
+
+    # ----------------------------------------------------------------- storage
+    def test_no_storage_or_full_storage(self):
+        full = "Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError'); };"
+        none = "for (const n of ['localStorage', 'sessionStorage']) Object.defineProperty(window, n, { get() { throw new DOMException('denied', 'SecurityError'); } });"
+        for script in (full, none):
+            with self.subTest(script[:12]):
+                page = self.tab(self.device(script=script), "#s=" + self.token(test_draft_leagues.state("A")))
+                first = self.before(page)
+                self.sell(page, 0)
+                self.sell(page, 1)
+                self.assertEqual(self.held(page), first)
+                page.reload()  # the draft is in the address, its plan is nowhere
+                page.wait_for_function("() => window.DraftApp && DraftApp.app.calc")
+                self.assert_late(page)
+
+    def test_old_plans_do_not_pile_up(self):
+        links = ["#s=" + self.token(test_draft_leagues.state("League %d" % i)) for i in range(14)]
+        page = self.tab(self.device(), links[0])
+        for i, link in enumerate(links):
+            if i:
+                self.open_link(page, link)
+            self.sell(page, 0)
+            self.sell(page, 1)
+        first = self.held(page)
+        self.assertEqual(len(self.records(page)), 12)
+        self.assertLess(page.evaluate("k => localStorage.getItem(k).length", STORE), 400000)
+        self.refresh(page)
+        self.assertEqual(self.held(page), first)
+
+
+def load_tests(loader, _tests, _pattern):
+    """Both classes, without the saved leagues' own tests, which HeldPlanTest inherits."""
+    own = [n for n in vars(HeldPlanTest) if n.startswith("test_")]
+    return unittest.TestSuite([loader.loadTestsFromTestCase(GameplanScreenTest)] + [HeldPlanTest(n) for n in sorted(own)])
 
 
 if __name__ == "__main__":

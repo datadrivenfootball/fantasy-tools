@@ -2,17 +2,19 @@
 // snake drafts. Loaded before draft-app.js, which calls create() and adds
 // the "gameplan" view to its render switch.
 //
-// DraftGameplanScreen.create(host) -> { html, keep }
-//   host: { app }   (DraftCore, DraftGamePlan, DraftTendencies already on root)
+// DraftGameplanScreen.create(host) -> { html, keep, stored }
+//   host: { app, draft(): the open draft, draft-leagues.js's current() }
+//     (DraftCore, DraftGamePlan, DraftTendencies already on root)
 //   keep() holds the plan from before the draft; draft-app.js calls it after
-//   every change.
+//   every change. stored(token) writes it once the draft's link is saved.
 (function (root) {
   "use strict";
 
   var T = root.DraftTendencies;
 
-  // The plans held for drafts under way, newest first, in localStorage.
-  var STORE_KEY = "ddf:draft:gameplan", HELD_MAX = 4;
+  // The plans held for drafts under way, last changed first, in localStorage.
+  // The oldest goes when there are more. LINKS_MAX: more than a whole auction.
+  var STORE_KEY = "ddf:draft:gameplan", HELD_MAX = 12, LINKS_MAX = 300;
 
   // Unavailability reason -> user-facing text.
   var WHY = {
@@ -258,7 +260,7 @@
   function create(host) {
     var app = host.app;
     var C = root.DraftCore, GP = root.DraftGamePlan;
-    var held = {}; // this page's copy, for a browser with no storage
+    var mine = {}; // this page's copy, for a browser with no storage too
 
     function tendOpts(heat) {
       return heat && T ? { tendencyFor: function (k) { return T.hookFor(heat, k); } } : {};
@@ -266,22 +268,39 @@
 
     function salesOf(state) { return state.picks.filter(function (p) { return !C.isKeeper(p); }); }
 
-    // What makes it the same draft. Prices, value edits and past auctions are
-    // left out on purpose: none of them may replace the plan once sales start.
-    function draftId(state) {
-      var lg = state.league;
-      return JSON.stringify([state.me, lg.slots, lg.scoring, lg.minBid, lg.teams.map(function (t) { return t.budget; }),
-        state.picks.filter(C.isKeeper).map(function (p) { return p[0] + "|" + p[1] + "|" + p[2]; }).sort()]);
+    // Which draft is on the page is draft-leagues.js's to say (current()): its
+    // league id once it is saved, and before that the link it was loaded from.
+    // Settings never say it: two leagues can have the same ones.
+    //
+    // mine[draft.key], one for each draft opened on this page:
+    //   key    its record in storage      plan   the first plan, or null
+    //   team   who the plan was made for  links  the draft's saved links, newest first
+    //   ready  seen here with nothing sold, so the plan can still be made
+    function draft() { return (host.draft && host.draft()) || { key: "page" }; }
+    function planFor(state) { return JSON.stringify([state.me, state.league.slots]); }
+    function saleId(p) { return p.slice(0, 3).join("|"); }
+
+    // A link token as a short number (cyrb53), or null. Takes a whole link too.
+    function linkId(text) {
+      var m = /([A-Za-z0-9_-]{8,})(?:\+|%2B|%20| )([A-Za-z0-9_-]{2})/i.exec(String(text || ""));
+      if (!m) return null;
+      var s = m[1] + m[2], a = 0xdeadbeef, b = 0x41c6ce57;
+      for (var i = 0; i < s.length; i += 1) {
+        a = Math.imul(a ^ s.charCodeAt(i), 2654435761);
+        b = Math.imul(b ^ s.charCodeAt(i), 1597334677);
+      }
+      a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+      b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+      return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
     }
 
     function saved() {
       try {
         var list = JSON.parse(root.localStorage.getItem(STORE_KEY));
-        return Array.isArray(list) ? list : [];
+        return Array.isArray(list) ? list.filter(function (x) { return x && x.key && x.plan && Array.isArray(x.links) && Array.isArray(x.start); }) : [];
       } catch (e) { return []; }
     }
-    function save(list) { try { root.localStorage.setItem(STORE_KEY, JSON.stringify(list)); } catch (e) { /* no storage */ } }
-    function others(list, id) { return list.filter(function (x) { return x && x.id !== id; }); }
+    function save(list) { try { root.localStorage.setItem(STORE_KEY, JSON.stringify(list)); } catch (e) { /* no storage, or full: this page still has it */ } }
 
     // The plan as it was before any sale: keepers in, and the room heat from
     // past auctions alone (app.heat moves with this draft's sales).
@@ -292,36 +311,60 @@
       return GP.first(before, model, tendOpts(heat));
     }
 
-    function forget(id) {
-      var list = saved(), rest = others(list, id);
-      delete held[id];
-      if (rest.length !== list.length) save(rest);
+    // The plan held for a draft that was loaded with sales in it.
+    function find(d, sales) {
+      var link = linkId(d.token), list = saved(), from = mine[d.copyOf];
+      function own(x) { return { key: x.key, plan: x.plan, team: x.team, links: x.links }; }
+      function copy(x) { return { key: d.key, plan: x.plan, team: x.team, links: [] }; }
+      if (from && from.plan) return copy(from);
+      var hits = list.filter(function (x) { return link && x.links.indexOf(link) !== -1; });
+      var hit = hits.filter(function (x) { return d.id && x.id === d.id; })[0] || hits.filter(function (x) { return !x.id; })[0];
+      if (hit) return own(hit);
+      if (hits.length && !d.id) return copy(hits[0]); // a league's link opened as a draft of its own
+      // The league moved on elsewhere. With none of the sales in common it was
+      // reset there, and this plan is the earlier draft's.
+      hit = list.filter(function (x) { return d.id && x.id === d.id && sales.some(function (p) { return x.start.indexOf(saleId(p)) !== -1; }); })[0];
+      return hit ? own(hit) : { key: d.key, plan: null, links: [] };
     }
 
-    // Until the first sale the plan follows today's prices. From then on it is
-    // held, through reloads, new prices and undo, until no sale is left.
-    function firstPlan() {
-      var state = app.state, id = draftId(state);
-      if (!salesOf(state).length) { forget(id); return build(); }
-      if (held[id]) return held[id];
-      var list = saved();
-      var hit = list.filter(function (x) { return x && x.id === id; })[0];
-      if (hit) return (held[id] = hit.plan);
-      var plan = build();
-      if (plan.available) {
-        held[id] = plan;
-        save([{ id: id, plan: plan }].concat(list).slice(0, HELD_MAX));
-      }
-      return plan;
-    }
-
-    // Called after every change, so the plan is held from the first sale even
-    // if the tab is not opened until later.
+    // Called after every change. Until the first sale the plan follows today's
+    // settings, prices and keepers. The first sale holds it, through reloads,
+    // new prices and undo, until no sale is left.
     function keep() {
       var state = app.state;
-      if (!state || !app.model || state.snake || GP.unavailable(state, app.model)) return;
-      if (salesOf(state).length) firstPlan();
-      else forget(draftId(state));
+      if (!state || !app.model || state.snake) return;
+      var d = draft(), held = mine[d.key], sales = salesOf(state);
+      if (!sales.length) {
+        mine[d.key] = { key: held ? held.key : d.key, plan: null, links: [], ready: !GP.unavailable(state, app.model) };
+        return;
+      }
+      if (!held) held = mine[d.key] = find(d, sales);
+      if (held.ready) {
+        var plan = build();
+        held.ready = false;
+        if (plan.available) { held.plan = plan; held.team = planFor(state); }
+      }
+    }
+
+    // Stored with the draft: when its link is saved (token), and when it becomes
+    // a league (no token), so that a reload finds both or neither.
+    function stored(token) {
+      keep();
+      var d = draft(), held = mine[d.key], link = linkId(token);
+      if (!held || app.state.snake) return;
+      var mark = [link, d.id, !!held.plan].join("|");
+      if (mark === held.mark) return;
+      held.mark = mark;
+      var list = saved(), was = list.filter(function (x) { return x.key === held.key; })[0];
+      var rest = list.filter(function (x) { return x !== was; });
+      if (!held.plan) { if (was) save(rest); return; }
+      held.links = (link ? [link] : []).concat(held.links, was ? was.links : [])
+        .filter(function (x, i, all) { return all.indexOf(x) === i; }).slice(0, LINKS_MAX);
+      if (!d.id && !held.links.length) return; // nothing to find it by
+      // An older draft of this league keeps its plan, by its links only.
+      rest = rest.map(function (x) { return d.id && x.id === d.id ? Object.assign({}, x, { id: null }) : x; });
+      save([{ key: held.key, id: d.id || null, links: held.links, start: salesOf(app.state).slice(0, 5).map(saleId), team: held.team, plan: held.plan }]
+        .concat(rest).slice(0, HELD_MAX));
     }
 
     function html() {
@@ -334,14 +377,17 @@
         return "<main class=\"gp-wrap\"><div class=\"card\"><p class=\"gp-unavail\">" + unavailMsg(why) + "</p></div></main>";
       }
 
-      var first = firstPlan();
+      keep();
+      var hasSales = salesOf(state).length > 0, held = mine[draft().key];
+      // With no first plan there is nothing to compare with: only the plan now.
+      var late = hasSales && (!held.plan ? "There is no first plan to compare with: this draft was already under way when its plan started here."
+        : held.team !== planFor(state) ? "The first plan was made for a different team or lineup, so it is not compared here." : "");
+      var first = !hasSales ? build() : late ? GP.plan(state, model, tendOpts(app.heat)) : held.plan;
       if (!first.available) {
         return "<main class=\"gp-wrap\"><div class=\"card\"><p class=\"gp-unavail\">" + unavailMsg(first.reason) + "</p></div></main>";
       }
 
       var B = makeBuilder(model, state.league);
-
-      var hasSales = salesOf(state).length > 0;
 
       var h = "<main class=\"gp-wrap\">";
 
@@ -378,7 +424,7 @@
         var now = view.now;
         var nc = view.changed;
         var openCount = now.spots.filter(function (s) { return s.status !== "own"; }).length;
-        var summaryMsg = nc + " of " + view.spots.length + " spots " + (nc === 1 ? "has" : "have") + " changed since the first plan.";
+        var summaryMsg = late || nc + " of " + view.spots.length + " spots " + (nc === 1 ? "has" : "have") + " changed since the first plan.";
         if (openCount > 0) {
           summaryMsg += " You have " + money(now.left) + " left for " + openCount + " open " + (openCount === 1 ? "spot." : "spots.");
         }
@@ -394,19 +440,21 @@
         h += B.oneDollarHtml(now.oneDollar);
 
         // How the plan is changing + groups
-        h += "<div class=\"card stack\">";
-        h += "<h3>How the plan is changing</h3>";
-        h += B.positionsHtml(view.positions);
-        h += "</div>";
+        if (!late) {
+          h += "<div class=\"card stack\">";
+          h += "<h3>How the plan is changing</h3>";
+          h += B.positionsHtml(view.positions);
+          h += "</div>";
+        }
 
-        h += B.groupsHtml(view.goAfter, view.backOff, view.added, view.dropped, true);
+        h += B.groupsHtml(view.goAfter, view.backOff, view.added, view.dropped, !late);
       }
 
       h += "</main>";
       return h;
     }
 
-    return { html: html, keep: keep };
+    return { html: html, keep: keep, stored: stored };
   }
 
   var DraftGameplanScreen = { create: create };

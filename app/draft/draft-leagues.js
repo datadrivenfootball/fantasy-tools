@@ -43,7 +43,7 @@
     var cur = null;         // the draft on this page, once there is one
     var seen = null;        // the person this page last drew
     var list = null, unreadable = 0, listError = null, listing = 0;
-    var busy = false, note = null, gone = null, asking = null, timer = null, blankDraft = null;
+    var busy = false, note = null, gone = null, goneKey = null, asking = null, timer = null, blankDraft = null;
     var form = null;        // {kind: "new" | "duplicate", name}
     // open: the person pressed Sign in. ways: the providers that are on, or null until known.
     var sign = { email: "", sent: null, error: null, confirm: null, retry: false, open: false, ways: null, working: false };
@@ -78,9 +78,11 @@
 
     // base: the draft as it is known to be somewhere else (the account, or the
     // link it was opened from). null: nowhere else.
+    // token: the link it was loaded from. copyOf: the key of the draft on this
+    // page it is a copy of. The Game plan finds its first plan by these and id.
     function draft(more) {
       return Object.assign({ id: null, userId: null, version: null, key: Date.now().toString(36) + Math.random().toString(36).slice(2, 10), base: null, saver: null,
-        checked: false, checkedAt: 0, checking: null, saves: 0, choice: null, error: null, out: false, last: null, kept: true, old: [], lost: null }, more || {});
+        checked: false, checkedAt: 0, checking: null, saves: 0, choice: null, error: null, out: false, last: null, kept: true, old: [], lost: null, token: null, copyOf: null }, more || {});
     }
     function savedDraft(league, who) {
       return draft({ id: league.id, userId: who, version: league.version, base: canon(league.state), saver: A.createSaver(account, league), checked: true, checkedAt: Date.now() });
@@ -109,6 +111,7 @@
     }
     // Written together with the draft's own link, by the same token.
     function persist() {
+      if (host.moved) host.moved();
       var who = cur && (cur.userId || userId());
       if (!who) return;
       var d = dirty();
@@ -133,7 +136,7 @@
     // Which league the draft just loaded belongs to: the one stored with the
     // same token, this tab's first. Before anything changes or saves it.
     function begin(token) {
-      cur = draft();
+      cur = draft({ token: token });
       if (!on() || !token) return;
       var from = [readJson(session, OPEN_KEY), readJson(local, OPEN_KEY)].filter(function (p) { return p && p.token === token && typeof p.userId === "string"; })[0];
       var copies = kept().filter(function (e) { return e.token === token; });
@@ -260,7 +263,7 @@
       if (cur.userId && cur.userId !== seen) {
         persist(); // the other person's unsaved changes stay theirs
         keepLatest(cur);
-        cur = draft({ userId: seen, base: canon(app.state) });
+        cur = draft({ userId: seen, base: canon(app.state), copyOf: cur.key });
       } else { cur.userId = seen; cur.checked = false; cur.error = cur.choice = null; }
       persist();
       loadList();
@@ -398,14 +401,14 @@
     }
     // get() -> an account result with a league. Then this draft is saved, and
     // the page moves to that one.
-    function moveTo(get, said) {
+    function moveTo(get, said, copyOf) {
       var from = cur, who = userId();
       return get().then(function (r) {
         if (!r.ok) return bad(r);
         listed(r.league, who);
         return settle().then(function () {
           if (cur !== from || seen !== userId()) return paint(); // another draft was opened meanwhile
-          return become(savedDraft(r.league, who), r.league.state, said(r.league.name));
+          return become(Object.assign(savedDraft(r.league, who), { copyOf: copyOf || null }), r.league.state, said(r.league.name));
         });
       });
     }
@@ -479,7 +482,7 @@
           if (!st || st.error) { note = { bad: true, text: "That copy could not be read. It was left as it is." }; return undefined; }
           return settle().then(function () {
             if (cur !== from) return;
-            become(draft({ id: e.id || null, userId: e.userId, version: e.version, out: !!e.out, old: sameDraft(key) }), st, "Opened " + e.name + ".");
+            become(draft({ id: e.id || null, userId: e.userId, version: e.version, out: !!e.out, old: sameDraft(key), token: e.token }), st, "Opened " + e.name + ".");
           });
         });
       }, "lg-title");
@@ -532,7 +535,7 @@
             drop(KEPT_KEY + d.key);
             d.base = canon(app.state);
             become(draft({ userId: userId() }), newState(), "Deleted " + state.league.name + ".");
-            gone = state;
+            gone = state; goneKey = d.key;
             return undefined;
           });
         });
@@ -540,19 +543,19 @@
     }
     function undoDelete() {
       var state = gone;
-      return act(function () { return moveTo(function () { return account.add(state); }, function (n) { return "Put " + n + " back."; }); })
+      return act(function () { return moveTo(function () { return account.add(state); }, function (n) { return "Put " + n + " back."; }, goneKey); })
         .then(function () { focus(cur.id ? "lg-open-" + cur.id : "lg-undo"); });
     }
 
     // ----------------------------------------------- what the page tells us
     // A link is opened over the draft on this page.
     // -> why it can not be: the draft on the page would be lost. Otherwise "".
-    function linkOpened(state) {
+    function linkOpened(state, token) {
       if (!on() || !cur) return "";
       persist();
       if (dirty() && !cur.kept) return STAYS;
       cur.left = canon(app.state);
-      cur = draft({ userId: userId(), base: canon(state) });
+      cur = draft({ userId: userId(), base: canon(state), token: token });
       gone = null; note = null;
       return "";
     }
@@ -773,7 +776,7 @@
     }
 
     return { redirect: redirect, begin: begin, start: start, finish: function () { finish(false); }, saved: saved, html: html, bind: bind,
-      linkOpened: linkOpened, importWarning: importWarning, signedIn: function () { return on() && !!userId(); }, focus: focus };
+      linkOpened: linkOpened, importWarning: importWarning, signedIn: function () { return on() && !!userId(); }, focus: focus, current: function () { return cur; } };
   }
 
   root.DraftLeagues = { create: create, OPEN_KEY: OPEN_KEY, KEPT_KEY: KEPT_KEY };

@@ -283,6 +283,7 @@
       try { root.history.replaceState(null, "", linkUrl()); } catch (e) { /* sandboxed frame */ }
       store(function (s) { s.setItem(STORE_KEY, token); });
       Le.saved();
+      if (Gp) Gp.stored(token);
       return token;
     }, function () { if (seq === saveSeq) { app.token = null; Le.saved(); } return null; });
     return latestSave();
@@ -1997,7 +1998,7 @@
         app.setup.linkMsg = !st ? "No saved draft found in that text." : st.error === "checksum" ? "That link is cut off or mistyped (its check does not match). Copy it again." : "That link could not be read.";
         app.setup.linkOk = false; render(); return null;
       }
-      var stays = Le.linkOpened(st);
+      var stays = Le.linkOpened(st, text);
       if (stays) {
         app.setup.linkMsg = stays; app.setup.linkOk = false;
         if (app.token) root.history.replaceState(null, "", linkUrl()); // the address may already hold the other link
@@ -2317,9 +2318,9 @@
     if (!Dr) Dr = root.DraftDrafted.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems });
     if (!Ke) Ke = root.DraftKeepers.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems, shared: Dr.shared, pickLabel: pickLabel });
     if (!Ro) Ro = root.DraftRosters.create({ app: app, esc: esc, player: player, render: render, pickLabel: pickLabel, clash: function () { return snakeClash(app.seats) !== -1; } });
-    if (!Gp && root.DraftGameplanScreen) Gp = root.DraftGameplanScreen.create({ app: app });
+    if (!Gp && root.DraftGameplanScreen) Gp = root.DraftGameplanScreen.create({ app: app, draft: function () { return Le && Le.current(); } });
     if (!Po && root.DraftPosts) Po = root.DraftPosts.create({ app: app, esc: esc, player: player, on: newsOn });
-    if (!Le) Le = root.DraftLeagues.create({ app: app, esc: esc, player: player, plural: plural, latest: latestSave, replace: replaceDraft, setView: setView, beta: currentBeta,
+    if (!Le) Le = root.DraftLeagues.create({ app: app, esc: esc, player: player, plural: plural, latest: latestSave, replace: replaceDraft, setView: setView, beta: currentBeta, moved: function () { if (Gp) Gp.stored(); },
       setBeta: function (text) { app.flags = F.fromQuery(text); recompute(); render(); saveLink(); } });
     Le.redirect(); // first: a sign-in link's tokens leave the address before anything reads it
     // Flags in the fragment (a preview link) win over ?beta=.

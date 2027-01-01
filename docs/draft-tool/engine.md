@@ -699,8 +699,10 @@ the simulator's planner to give the same bid.
 ## The Game plan (JEG-2303, 2027-01-01)
 
 `app/draft/draft-gameplan.js` (`window.DraftGamePlan`) holds the logic of the
-Game plan tab. **No page loads it yet.** It returns facts and dollars as plain
-data and remembers nothing, so an undo is just the earlier state.
+Game plan tab. It returns facts and dollars as plain data and remembers
+nothing, so an undo is just the earlier state. The tab
+(`draft-gameplan-screen.js`) holds the first plan, one for each draft:
+[which draft it belongs to](saved-leagues.md#the-game-plans-first-plan).
 
 | Function | What it returns |
 | --- | --- |
