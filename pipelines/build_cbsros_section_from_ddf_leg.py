@@ -108,6 +108,7 @@ def section_from_leg(fixture: dict, source_url: str, combo_keys: list[str]) -> d
     # The CBS ROS leg has no player_keys in combos (it's leg.values[]), so
     # we collect triples from the leg itself, not from any fixture section.
     snapshot_ids = set()
+    team_games: dict[str, int] = {}
     leg_triples: list = []
     leg_built_at = None
     leg_content_vintage = None
@@ -145,6 +146,9 @@ def section_from_leg(fixture: dict, source_url: str, combo_keys: list[str]) -> d
             "n": len(values),
             "index_total": index_total,
         }
+        for v in cbs_leg["values"]:
+            if v.get("team_games"):
+                team_games[v["player_norm"]] = v["team_games"]
         vintage = vintage or cbs_leg.get("inputs", {}).get("cbsros_snapshot_date")
         snapshot_ids.add((cbs_leg.get("inputs") or {}).get("cbsros_snapshot_id"))
         # First leg wins (all legs in one build should share vintage + built_at;
@@ -182,10 +186,15 @@ def section_from_leg(fixture: dict, source_url: str, combo_keys: list[str]) -> d
         # label (same as ESPN); a missing label reads as a bad week stamp.
         "week_designated": "rest of season",
         "method": ("CBS rest-of-season projections (nonppr page; half/full PPR "
-                   "computed as CBS fpts + 0.5/1.0 per reception, per-game = ROS/gp), "
+                   "computed as CBS fpts + 0.5/1.0 per reception, per game = total / the "
+                   "games the team has left), "
                    "translated to the 0-70 scale with the DDF two-tier "
                    "value-above-waivers method. CBS projections only; no expert blend."),
         "method_group": "ddf-methodology",
+        # JEG-2192: the players whose CBS total is spread over more games than
+        # CBS projects them for, and that count. The fidelity pulse checks the
+        # natives with it; no page reads it.
+        "team_games": team_games,
         "combos": values_by_combo,
         "vintage": vintage,
         "snapshot_id": snapshot_id,

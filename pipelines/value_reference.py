@@ -69,6 +69,19 @@ PLAYERS = REPO / "data" / "fixtures" / "current" / "players.json"
 HISTORY = REPO / "dist" / "assets" / "history"
 DIVERGENCE_RESOLUTIONS = REPO / "data" / "source-divergence-resolutions.json"
 
+
+def sum(values):  # noqa: A001 - on purpose, so every total in this module adds the way the page does
+    """Left to right, one rounding per step: the additions value-model.js makes.
+
+    From Python 3.12 the built-in sum() carries the rounding error along, so its last bit can differ from the page's.
+    That bit decides an exact tie: two players on the same projected points swapped places here only, and the last
+    rosterable spot went to another player than on the page (JEG-2109, tests/test_value_reference_ties.py)."""
+    total = 0
+    for v in values:
+        total += v
+    return total
+
+
 # ---------------------------------------------------------------------------
 # VP-0 definitions and constants
 # ---------------------------------------------------------------------------
@@ -81,6 +94,16 @@ IMPUTE_MIN_FIT = 3
 ESTIMATE_FIT_N = 10
 DEFAULT_BENCH_SHARE = 0.15
 PIE_PER_STARTING_SLOT = 28.0
+# The pie's total basis (JEG-1745). "per_team" = budget_per_team x teams, so a
+# league's values sum to its budget; the default since Jeremy, 2026-12-09: "in
+# a 12 team league, the whole pie is 12 x 200". "per_slot_28" = the old OC-1
+# total, 28 x teams x starting slots, kept to reproduce earlier results. The
+# pipeline is linear in the pie, so the two differ by 200 / (28 x starters).
+PIE_BASIS_PER_SLOT = "per_slot_28"
+PIE_BASIS_PER_TEAM = "per_team"
+PIE_BASES = (PIE_BASIS_PER_SLOT, PIE_BASIS_PER_TEAM)
+DEFAULT_PIE_BASIS = PIE_BASIS_PER_TEAM
+BUDGET_PER_TEAM = 200.0
 GROUPS = tuple(f"{p}|{r}" for p in POSITIONS for r in ("starter", "bench"))
 
 # The page's sources (VP-0) and series (VP-11).
@@ -254,6 +277,12 @@ def setting_id(s: dict) -> str:
         keys = basis.get("sources") or ([basis["source"]] if basis.get("source") else sorted(w))
         base += "/basis:" + basis["mode"] + ":" + "+".join(
             f"{k}.{w[k]}" if k in w and basis["mode"] == "blend" else str(k) for k in keys)
+    # JEG-1745: a non-default pie basis or budget is part of the setting's
+    # identity (the default, $200 per team, adds nothing).
+    if s.get("pie_basis") not in (None, DEFAULT_PIE_BASIS):
+        base += f"/pie:{s['pie_basis']}"
+    elif s.get("budget_per_team") not in (None, BUDGET_PER_TEAM):
+        base += f"/pie:{DEFAULT_PIE_BASIS}{s['budget_per_team']:g}"
     lineup = s.get("lineup")
     if not lineup:
         return base
@@ -314,6 +343,9 @@ class League:
     # projections their own split; live since the flip). Setting resolves it (argument, then the DDF_VALUE_SPLIT
     # environment variable); a League built directly takes this default.
     ddf_split: str = "charts"   # JEG-1569 flip (Jeremy's go: "Flip all now.", 2026-11-09 CT; "Flip now", 2026-11-11)
+    # JEG-1745: the pie's total basis (PIE_BASES); default $200 per team.
+    pie_basis: str = DEFAULT_PIE_BASIS
+    budget_per_team: float = BUDGET_PER_TEAM
 
     @property
     def starting_slots(self) -> int:
@@ -321,8 +353,18 @@ class League:
 
     @property
     def pie(self) -> float:
-        """VP-5.1 (OC-1): 28 per starting slot."""
-        return PIE_PER_STARTING_SLOT * self.teams * self.starting_slots
+        """VP-5.1: budget x teams (per_team, the default); per_slot_28: 28 per starting slot."""
+        return pie_total(self.teams, self.starting_slots, self.pie_basis, self.budget_per_team)
+
+
+def pie_total(teams: int, starting_slots: int, basis: str = DEFAULT_PIE_BASIS,
+              budget_per_team: float = BUDGET_PER_TEAM) -> float:
+    """VP-5.1: the league's value total under the chosen basis (JEG-1745)."""
+    if basis == PIE_BASIS_PER_SLOT:
+        return PIE_PER_STARTING_SLOT * teams * starting_slots
+    if basis == PIE_BASIS_PER_TEAM:
+        return float(budget_per_team) * teams
+    raise ValueError(f"unknown pie basis {basis!r}; expected one of {PIE_BASES}")
 
 
 @dataclass
@@ -340,13 +382,16 @@ class SourceInput:
 
 def projection_holds(source: str, players: dict | None) -> frozenset | None:
     """value-model.js projectionHolds: ESPN and CBS rest of season have no per-player hold rule; Razzball's holds are
-    the rz_held rows of the players its values were read from (JEG-555, JEG-611: never filled, never zero). None =
-    unknown: a saved week (players None) or a bake with no rz_held row."""
+    the rz_held rows of the players its values were read from (JEG-555, JEG-611: never filled, never zero). Nobody
+    held is a known, empty list when any row carries the field (null = judged, not held; JEG-2190). None = unknown:
+    a saved week (players None) or a bake from before the field."""
     if source in ("espn", "cbsros"):
         return frozenset()
     if source != "razzball" or players is None:
         return None
-    return frozenset(k for k, p in players.items() if p.get("rz_held")) or None
+    if not any("rz_held" in p for p in players.values()):
+        return None
+    return frozenset(k for k, p in players.items() if p.get("rz_held"))
 
 
 def saved_week_holds(source: str, saved) -> frozenset | None:
@@ -661,15 +706,24 @@ def _blend_runs(mix: list, runs: list, m: dict) -> dict:
     heavy = max(range(len(mix)), key=lambda j: mix[j][0])
     alloc = mix[heavy][1]
     rows = out["rows"]
-    # A row's estimate and reason labels are the heaviest vertex's, so they
-    # agree with each other (a union could say both "estimated" and "below
-    # rosterable depth" for one source).
+    # A row's estimate and reason labels start as the heaviest vertex's; the
+    # estimates made only at lighter ones are added below.
     for i, r in rows.items():
         hr = runs[heavy]["rows"].get(i)
         if hr is not None:
             for f in ("estimated", "reasons"):
                 if f in hr:
                     r[f] = dict(hr[f]) if isinstance(hr[f], dict) else hr[f]
+    # JEG-2143: a player one chart estimates only at a lighter vertex has part of
+    # that estimate in his blended value, so his row is marked too, with the label
+    # of the heaviest vertex that estimated him; the "below rosterable depth"
+    # reason is then no longer true. Labels only: no value is read or written.
+    for j in sorted(range(len(mix)), key=lambda j: (-mix[j][0], j)):
+        for i, r in rows.items():
+            for src, label in ((runs[j]["rows"].get(i) or {}).get("estimated") or {}).items():
+                if src not in r["estimated"]:
+                    r["estimated"][src] = label
+                    r["reasons"].pop(src, None)
     for r in rows.values():
         r.pop("ddf_tier", None)
     _tiers(rows, alloc, m)
@@ -824,8 +878,11 @@ def _at_least(n: int, q: float, k: int) -> float:
 def chart_sigma(league: League, sources: dict, chart_keys: list, pos_of: dict,
                 *, flex_bench_seats: bool = True) -> dict:
     """ES-15.3: the chart family's relative spread per position, on the
-    included charts' listed natives put on one common scale."""
-    import statistics
+    included charts' listed natives put on one common scale.
+
+    Mean and spread are value-model.js esMean and esStdev step by step. `statistics` rounds once at the end instead: on
+    three or more charts that can split a tie the page sees, and move a player across the band edge (JEG-2255). The two
+    source orders (SOURCES here, PIPELINE_SOURCE_KEYS on the page) swap only the first two charts, so the sums match."""
     lists = [sources[k].values for k in chart_keys]
     shared = set.intersection(*(set(v) for v in lists)) if lists else set()
     factors = []
@@ -857,8 +914,12 @@ def chart_sigma(league: League, sources: dict, chart_keys: list, pos_of: dict,
             for i, x in v.items():
                 if pos_of.get(i) == p:
                     acc.setdefault(i, []).append(x * f)
-        rows = sorted(((statistics.mean(xs), statistics.stdev(xs), i) for i, xs in acc.items() if len(xs) >= 2),
-                      key=lambda r: (-r[0], r[2]))
+        rows = []
+        for i, xs in acc.items():
+            if len(xs) >= 2:
+                mu = sum(xs) / len(xs)
+                rows.append((mu, math.sqrt(sum((x - mu) * (x - mu) for x in xs) / (len(xs) - 1)), i))
+        rows.sort(key=lambda r: (-r[0], r[2]))
         dedicated = league.teams * int(league.slots.get(p, 0))
         extra = league.teams * int(league.superflex) + (
             league.teams * int(league.flex) if p in league.flex_eligible else 0)
@@ -1214,13 +1275,16 @@ def two_qb_native_weights(w: dict, details: dict, included: list, computed_share
 
 
 def ddf_weights(league: League, details: dict, included: list, computed_share: bool = False,
-                family: str = "chart") -> dict:
+                family: str = "chart", reader_base: dict | None = None) -> dict:
     """VP-4: the average of the included sources' mixes, bench fixed at bs.
     computed_share (ES-15.1): the mean of the sources' own 8-group weights,
     renormalized; the bench share applied is then an output.
     league.ddf_split "charts" (JEG-1569): only the included sources of
     `family` are averaged and the JEG-1366 2-QB rule is not applied (no such
-    source with weights: every source in I with the rule, as "all")."""
+    source with weights: every source in I with the rule, as "all").
+    reader_base (JEG-1616): the charts' weights before reader shares. Given
+    for the projections' own split, which the reader's shares then scale by
+    share / reader_base share, renormalized to 1, instead of replacing it."""
     split_src, two_qb_rule = included, True
     if league.ddf_split == "charts":
         fam = [k for k in included if details[k]["family"] == family and details[k]["weights"] is not None]
@@ -1267,15 +1331,21 @@ def ddf_weights(league: League, details: dict, included: list, computed_share: b
         w = two_qb_native_weights(w, details, included, computed_share, bs_eff)
         if computed_share:
             bs_eff = sum(w[f"{p}|bench"] for p in POSITIONS)
+    before = dict(w)
     if league.position_shares:
+        basis = reader_base if reader_base is not None else before
         for p in POSITIONS:
             share = league.position_shares.get(p)
-            tot = w[f"{p}|starter"] + w[f"{p}|bench"]
+            tot = basis[f"{p}|starter"] + basis[f"{p}|bench"]
             if share is None or tot == 0:
                 continue
             for r in ("starter", "bench"):
                 w[f"{p}|{r}"] = w[f"{p}|{r}"] * share / tot
-    return {"starter_mix_mean": s_raw, "bench_mix_mean": b_raw, "bench_share_applied": bs_eff, "weights": w}
+        if reader_base is not None and sum(w.values()) > 0:
+            total = sum(w.values())
+            w = {g: v / total for g, v in w.items()}
+    return {"starter_mix_mean": s_raw, "bench_mix_mean": b_raw, "bench_share_applied": bs_eff, "weights": w,
+            "weights_before_shares": before}
 
 
 def _price(detail: dict, budgets: dict, pie: float, timing_factor: float = 1.0) -> None:
@@ -1436,7 +1506,7 @@ def run_pipeline(league: League, sources: dict, pos_of: dict, included: list,
     if league.ddf_split == "charts" and any(details[k]["family"] == "chart" and details[k]["weights"] is not None for k in inc):
         if any(details[k]["family"] == "projection" and details[k]["weights"] is not None for k in inc):
             wts_proj = ddf_weights(league, details, inc, computed_share=es is not None and share_in is None,
-                                   family="projection")
+                                   family="projection", reader_base=wts["weights_before_shares"])
             budgets_proj = {g: pie * wts_proj["weights"][g] for g in GROUPS}
     # JEG-528: timing factor = remaining-season fraction.
     FULL_SEASON_WEEKS = 17  # LINEUP_DEFAULT_LEAGUE_WEEKS.playoff_weeks[1]
@@ -1841,7 +1911,7 @@ class Inputs:
             canon[key] = {
                 "player_key": key, "name": name, "pos": p["pos"],
                 "espn_ppg": p.get("espn_ppg") or None, "rz_ppg": p.get("rz_ppg") or None,
-                "cbsros_ppg": p.get("cbsros_ppg") or None, "rz_held": p.get("rz_held") or None,
+                "cbsros_ppg": p.get("cbsros_ppg") or None, **({"rz_held": p["rz_held"]} if "rz_held" in p else {}),
                 "espn_zero": espn_projects_zero(p),
             }
         key_of = {}
@@ -2065,8 +2135,11 @@ class Setting:
                  promotion_model: bool = True, flex_bench_seats: bool = True,
                  basis: dict | None = None, week: int | None = None,
                  league_rostered=None, bench_level: str = "ddf", league_reserve=(),
-                 ddf_split: str | None = None):
-        """league_rostered / bench_level / league_reserve: JEG-1188, a loaded
+                 ddf_split: str | None = None, pie_basis: str = DEFAULT_PIE_BASIS,
+                 budget_per_team: float = BUDGET_PER_TEAM):
+        """pie_basis / budget_per_team: JEG-1745, the pie's total basis
+        (League fields; the default is $200 per team).
+        league_rostered / bench_level / league_reserve: JEG-1188, a loaded
         league's rostered keys, the bench level to price at and the keys in
         IR or taxi slots (League fields).
         basis: JEG-1044, the reader's value basis (None = default).
@@ -2105,7 +2178,9 @@ class Setting:
             position_shares=position_shares, bench_share_override=bench_share_override,
             league_rostered=tuple(league_rostered) if league_rostered is not None else None,
             bench_level=bench_level, league_reserve=tuple(league_reserve or ()),
-            ddf_split=resolve_ddf_split(ddf_split))
+            ddf_split=resolve_ddf_split(ddf_split),
+            pie_basis=pie_basis,
+            budget_per_team=BUDGET_PER_TEAM if budget_per_team is None else float(budget_per_team))
         self.pos_of = {k: p["pos"] for k, p in inp.players.items()}
         self._current = None
         self._prior = None
@@ -2327,10 +2402,17 @@ class Setting:
                                          flex_bench_seats=self.flex_bench_seats, basis=self.basis)
         return self._current
 
+    def window_change(self) -> str | None:
+        """JEG-2109: why this week shows no change (a source in I averages through another NFL week than the week
+        before did), or None. I itself does not change."""
+        from build_week_history import window_change_reason  # noqa: PLC0415
+        st = self.state()
+        return window_change_reason(self.hist.index, st["current_week"], st["included"]) if st["prior"] else None
+
     def prior_result(self) -> dict | None:
         """VP-8: the same L, I and pie on the prior week's inputs."""
         st = self.state()
-        if not st["prior"]:
+        if not st["prior"] or self.window_change():
             return None
         if self._prior is None:
             now = self._sources(st["current"], st["saved_held"])
@@ -2422,7 +2504,10 @@ def compute(inp: Inputs, setting_spec: dict, views=VIEWS, hist: History | None =
                 # JEG-1188: a loaded league (absent = the modeled bench).
                 league_rostered=setting_spec.get("league_rostered"),
                 bench_level=setting_spec.get("bench_level", "ddf"),
-                league_reserve=setting_spec.get("league_reserve", ()))
+                league_reserve=setting_spec.get("league_reserve", ()),
+                # JEG-1745: the pie's total basis (absent = $200 per team).
+                pie_basis=setting_spec.get("pie_basis") or DEFAULT_PIE_BASIS,
+                budget_per_team=setting_spec.get("budget_per_team", BUDGET_PER_TEAM))
     res, st = s.result(), s.state()
     prior = s.prior_result()
     out = {"setting": setting_spec, "views": {}, "prior": {}, "composite": {}}
@@ -2451,7 +2536,7 @@ def compute(inp: Inputs, setting_spec: dict, views=VIEWS, hist: History | None =
                      "values": {i: v for i, v in pv.items() if v is not None},
                      "currentValues": {i: v for i, v in cv.items() if v is not None}}
         else:
-            entry = {"available": False, "sources": []}
+            entry = {"available": False, "sources": [], "reason": s.window_change()}
         for view in views:
             out["prior"].setdefault(view, {})[version] = entry
     out["composite_inputs"] = list(st["included"])

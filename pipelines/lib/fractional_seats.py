@@ -32,6 +32,15 @@ PRUNE = 1e-3        # mix entries lighter than this are dropped, then renormaliz
 _BISECT = 200
 
 
+def sum(values):  # noqa: A001 - on purpose, as in value_reference.py: every total here adds the way the page does
+    """Left to right, one rounding per step, as value-model.js and fractional-seats.js add. From Python 3.12 the
+    built-in sum() carries the rounding error along, so its last bit can differ (JEG-2109, JEG-2255)."""
+    total = 0
+    for v in values:
+        total += v
+    return total
+
+
 def phi(z: float) -> float:
     """Standard normal CDF."""
     return 0.5 * (1.0 + math.erf(z / math.sqrt(2.0)))

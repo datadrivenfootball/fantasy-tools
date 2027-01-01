@@ -7,6 +7,8 @@
   var esc = function(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
   var sum = function(list){ return list.reduce(function(t, p){ return t + p.v; }, 0); };
   var num = function(v){ return Math.abs(v).toFixed(2); };
+  /* JEG-1912: the DD unit after a number priced by DDF Value or DDF Value (projections); a trade chart's number has none */
+  var ddUnit = function(name){ return /^DDF( Value)?( \(projections\))?$/.test(String(name)) ? '<span class="dd-unit">\u202FDD</span>' : ''; };
   var signed = function(v){ return Math.abs(v) < EPS ? '0.00' : (v > 0 ? '+' : '−') + num(v); };
   var sign = function(v){ return Math.abs(v) < EPS ? 0 : v > 0 ? 1 : -1; };
   var lastName = function(n){ var parts = String(n).trim().split(/\s+/); return parts.length > 1 ? parts.slice(1).join(' ') : parts[0]; };
@@ -150,7 +152,7 @@
 
     var verdict = '<section class="tc-verdict tc-' + v.tone + '" aria-labelledby="' + id + '-v">' +
       '<p class="tc-eyebrow">Verdict · by ' + esc(main.name) + (basisLabel(main.name) ? ' · ' + esc(basisLabel(main.name)) : '') + '</p>' +
-      '<h3 class="tc-headline" id="' + id + '-v">' + (v.lead ? esc(v.lead) + ' ' : '') + '<span class="tc-big" data-tc-count="' + main.net.toFixed(4) + '">' + signed(main.net) + '</span>' + (v.tail ? ' ' + esc(v.tail) : '') + '</h3>' +
+      '<h3 class="tc-headline" id="' + id + '-v">' + (v.lead ? esc(v.lead) + ' ' : '') + '<span class="tc-big" data-tc-count="' + main.net.toFixed(4) + '">' + signed(main.net) + '</span>' + ddUnit(main.name) + (v.tail ? ' ' + esc(v.tail) : '') + '</h3>' +
 /*<private>*/      '<p class="tc-agree">' + esc(agreement(rows)) + '</p>' +
       '<div class="tc-grid tc-verdict-chart"><p class="tc-caption">From 0: down by each player you give, then up by each you receive, then the result — same scale as the table below.</p>'/*</private>*//*<public>'<div class="tc-grid tc-verdict-chart"><p class="tc-caption">From 0: down by each player you give, then up by each you receive, then the result.</p>'</public>*/ +
       '<div class="tc-cell-wf">' + waterfall(main, scale, true, ariaFor(main)) + '</div></div></section>';
@@ -161,12 +163,12 @@
       var players = hasPlayers ? '<button type="button" class="tc-show" aria-expanded="false" aria-controls="' + pid + '">Show players</button>' : '';
       var row = '<div class="tc-grid tc-row' + (i === mainIdx ? ' is-main' : '') + '" role="row">' +
         '<span class="tc-src" role="rowheader"><strong>' + esc(r.name) + '</strong>' + (i === mainIdx ? '<small class="tc-tag">Decides the verdict</small>' : '') + players + '</span>' +
-        '<span class="tc-num tc-c-give" role="cell" data-label="Give">' + num(r.give) + '</span>' +
-        '<span class="tc-num tc-c-recv" role="cell" data-label="Receive">' + num(r.receive) + '</span>' +
+        '<span class="tc-num tc-c-give" role="cell" data-label="Give">' + num(r.give) + ddUnit(r.name) + '</span>' +
+        '<span class="tc-num tc-c-recv" role="cell" data-label="Receive">' + num(r.receive) + ddUnit(r.name) + '</span>' +
         '<span class="tc-cell-wf" role="cell">' + waterfall(r, scale, false, ariaFor(r)) + '</span>' +
-        '<span class="tc-num tc-net" role="cell"><b class="' + (s > 0 ? 'is-pos' : s < 0 ? 'is-neg' : 'is-even') + '">' + signed(r.net) + '</b><small>' + plain(r.net) + '</small></span></div>';
+        '<span class="tc-num tc-net" role="cell"><b class="' + (s > 0 ? 'is-pos' : s < 0 ? 'is-neg' : 'is-even') + '">' + signed(r.net) + ddUnit(r.name) + '</b><small>' + plain(r.net) + '</small></span></div>';
       if(hasPlayers){
-        var list = r.giveList.map(function(p){ return '<li>Give ' + esc(p.n) + ' <span>' + num(p.v) + '</span></li>'; }).concat(r.receiveList.map(function(p){ return '<li>Receive ' + esc(p.n) + ' <span>' + num(p.v) + '</span></li>'; })).join('');
+        var list = r.giveList.map(function(p){ return '<li>Give ' + esc(p.n) + ' <span>' + num(p.v) + ddUnit(r.name) + '</span></li>'; }).concat(r.receiveList.map(function(p){ return '<li>Receive ' + esc(p.n) + ' <span>' + num(p.v) + ddUnit(r.name) + '</span></li>'; })).join('');
         row += '<div class="tc-grid tc-players" role="row" id="' + pid + '" hidden><ul class="tc-plist" role="cell">' + list + '</ul><span class="tc-cell-wf" role="cell">' + waterfall(r, scale, true, r.name + ' by player: ' + ariaFor(r)) + '</span></div>';
       }
       return row;

@@ -169,9 +169,12 @@ def judge_section(source: str, fixture: dict, store=None, ident=None) -> tuple[b
         day_rows = store.snapshot_rows(mod, latest) if latest else []
         # JEG-2174: the section also prices the players Razzball dropped in the last 3 days. Without them here each
         # would count as extra, and a good rebuild would stay held.
+        rows, carried = fp.dedupe_snapshot(day_rows, mod), fp.carried_on(store, mod, latest, day_rows)
+        final = fp.final_week.FinalWeek()
+        if final.final:  # JEG-2109: the build is made from the kept copy, not from a save made since
+            (rows, latest), carried = fp.site_copy(mod, rows, final, ident), []
         result, _ = fp.stage_projection_chart(source, mod, fixture, None, store, ident, fp.utcnow(), latest,
-                                              fp.dedupe_snapshot(day_rows, mod),
-                                              latest_carried=fp.carried_on(store, mod, latest, day_rows))
+                                              rows, latest_carried=carried)
     except (Exception, SystemExit) as e:  # noqa: BLE001 - a check that cannot run releases nothing
         return False, f"the check did not run: {type(e).__name__}: {str(e)[:200]}"
     counts = result.get("counts") or {}

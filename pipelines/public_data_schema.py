@@ -22,7 +22,8 @@ from pathlib import Path
 
 # Section 4, then mkt_basis and notice (Jeremy, 2026-12-11: Market Consensus from projections, the switch said on the site).
 # Then ddf_basis (JEG-2063, Jeremy 2026-12-22: DDF Value on the projections under 2 current trade charts).
-GRID_KEYS = ["v", "build", "as_of", "week", "prior_week", "held", "stamp", "cells", "mkt_basis", "notice", "ddf_basis"]
+GRID_KEYS = ["v", "build", "as_of", "week", "prior_week", "held", "stamp", "cells", "mkt_basis", "notice", "ddf_basis",
+             "prior_note"]
 MARKET_BASES = frozenset({"projections"})
 DDF_BASES = frozenset({"charts", "projections"})
 PLAYERS_KEYS = ["v", "build", "fields", "rows"]
@@ -88,7 +89,7 @@ def grid_findings(name: str, doc) -> list[str]:
     for k in ("week", "prior_week"):
         if not (doc[k] is None or isinstance(doc[k], int)):
             out.append(f"{name}: {k} is not a week")
-    for k in ("stamp", "notice"):
+    for k in ("stamp", "notice", "prior_note"):
         if not (doc[k] is None or isinstance(doc[k], str)):
             out.append(f"{name}: {k} is not text")
     if doc["mkt_basis"] not in MARKET_BASES:

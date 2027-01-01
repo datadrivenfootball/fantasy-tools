@@ -433,6 +433,11 @@ class BuildTest(unittest.TestCase):
             self.assertNotRegex(text, r'src="ddf-engine\.js', rel)
         for rel in ("values.html", "learn.html"):
             self.assertIn('src="ddf-engine-public.js', self.pages()[rel])
+        for rel, text in self.pages().items():   # JEG-2205: a data file that hangs is asked for again there too
+            if 'src="ddf-engine-public.js' in text:
+                shim = re.findall(r"window\.DDFFilesLoading ?=", text)
+                self.assertEqual(len(shim), 1, rel)
+                self.assertLess(text.index(shim[0]), text.index('src="ddf-engine-public.js'), rel)
 
     def test_local_links_resolve(self):
         shipped = set(bps.shipped_files(self.manifest))

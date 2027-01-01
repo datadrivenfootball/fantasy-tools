@@ -108,3 +108,18 @@ Every other job here is scheduled by Supabase pg_cron (AGENTS.md "Supabase
 first"). This one is the watchdog for those schedules. On Oct 20 and 21, 2026
 the probes logged nothing for two days, a Tuesday included, and nothing
 noticed. A check that shares the scheduler it watches goes quiet with it.
+
+## Projections after the season's cutoff (JEG-2109)
+
+ESPN, CBS rest of season and Razzball are in the same file at Week 17, for
+another reason: the site keeps their last numbers from before the first Week 17
+kickoff (`pipelines/lib/final_week.py`, docs/methodology.md). They turn `final`
+at that kickoff, Thursday 2026-12-31 19:15 Central. From then on this monitor
+stops asking for a newer week from them. It still reports a change check that
+stopped or a save that is overdue, because the checks go on.
+
+The cutoff itself clears nothing. The import health check and the fidelity
+pulse measure age at the cutoff, so a source that had gone quiet before it
+stays flagged. A red hold because our chart did not match our own rows clears
+itself once the chart equals the kept copy. Any other red hold stays until
+`verified_copy` in `config/source_season_end.json` names the checked copy.

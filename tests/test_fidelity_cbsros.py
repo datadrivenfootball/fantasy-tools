@@ -80,7 +80,7 @@ class ContractTest(unittest.TestCase):
         self.assertEqual(cbsros.SOURCE, "cbsros")
         self.assertEqual(cbsros.STORED_TABLE, "cbs_ros_projections")
         self.assertEqual(cbsros.SNAPSHOT_COLUMN, "cbs_snapshot_date")
-        self.assertEqual(cbsros.CHART_DECIMALS, 3)
+        self.assertEqual(cbsros.CHART_DECIMALS, 6)  # 3 until JEG-2192: a spread total has more
         cols = cbsros.STORED_SELECT.split(",")
         for c in ("player_key", "cbs_snapshot_date", "created_at", "ros_standard", "ros_half_ppr", "ros_ppr",
                   "per_game_standard", "per_game_half_ppr", "per_game_ppr"):

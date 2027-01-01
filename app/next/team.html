@@ -181,12 +181,13 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
 .team-page .opp-waivers{margin:10px 0 0;color:#4a5560;font-size:15px}
 .team-page .opp-note{display:block;margin-top:6px;color:#4a5560;font-size:14px}
 @media(max-width:760px){.team-page .opp-tier{font-size:19px}}
-</style><link rel="stylesheet" href="actionbar.css"><script src="actionbar.js"></script></head><body class="team-shell"><header><div class="header-inner"><div class="brand">DDF<small>DATA DRIVEN FOOTBALL</small></div><nav aria-label="Main navigation"><a href="index.html">Home</a><a href="build.html">Build a Trade</a><a href="find.html">Trade &amp; Waiver Recommendations</a><a href="values.html">Values</a><div class="morewrap"><button type="button" aria-expanded="false" aria-controls="team-more">More ▾</button><div class="menu" id="team-more"><a href="build.html">Build a Trade</a><a href="find.html">Trade &amp; Waiver Recommendations</a><a href="waivers.html">Waivers</a><a href="team.html">Team assessment</a><a href="explore.html">Pick players</a><a href="partners.html">Pick trading partners</a><a href="values.html">Values</a><a href="values.html#buy-sell">Buy / Sell</a><a href="values.html#overrides">Overrides</a><a href="learn.html">Learn</a><a href="learn.html#numbers/pie">How we get our numbers</a><a href="ai.html">Use DDF with AI</a><a href="connect.html">Paste my league</a><a href="setup.html">Your team</a><a href="settings.html">League settings</a></div></div></nav></div></header><div class="ctx-strip"><span></span><a href="connect.html?edit=1">Edit league</a></div><main class="team-page">
+</style><link rel="stylesheet" href="actionbar.css"><script src="actionbar.js"></script></head><body class="team-shell"><header><div class="header-inner"><div class="brand">DDF<small>DATA DRIVEN FOOTBALL</small></div><nav aria-label="Main navigation"><a href="index.html">Home</a><a href="build.html">Build a Trade</a><a href="find.html">Trade &amp; Waiver Recommendations</a><a href="values.html">Values</a><div class="morewrap"><button type="button" aria-expanded="false" aria-controls="team-more">More ▾</button><div class="menu" id="team-more"><a href="build.html">Build a Trade</a><a href="find.html">Trade &amp; Waiver Recommendations</a><a href="waivers.html">Waivers</a><a href="team.html">Team assessment</a><a href="explore.html">Pick players</a><a href="partners.html">Pick trading partners</a><a href="values.html">Values</a><a href="values.html#buy-sell">Buy / Sell</a><a href="values.html#overrides">Overrides</a><a href="learn.html">Learn</a><a href="learn.html#numbers/pie">How we get our numbers</a><a href="ai.html">Use DDF with AI</a><a href="connect.html">Paste my league</a><a href="setup.html">Your team</a><a href="settings.html">League settings</a></div></div></nav></div><p class="ddf-dd-caption">DDF value, worth $1 per <abbr title="1 DD = $1 of a $200 draft budget">DD</abbr> of a $200 draft budget</p></header><div class="ctx-strip"><span></span><a href="connect.html?edit=1">Edit league</a></div><main class="team-page">
 <section class="card empty-league" id="no-league" hidden aria-labelledby="no-league-title">
 <h1 id="no-league-title">Add your league to see your team</h1>
 <p>Paste your league's rosters and we will show your starters, your roster by position and how every team in the league compares, all at your league's settings.</p>
 <p><a class="button primary" href="connect.html">Add your league</a></p>
 </section>
+<p id="values-fail-note" class="notice" hidden role="alert">The values did not load. Reload the page to try again.</p>
 <section class="part" id="your-team" aria-labelledby="team-title">
 <h1 id="team-title">Your team at a glance</h1>
 <p class="muted" id="team-intro">Your starting lineup and roster, position by position, with where you are strong and where you are thin. Best eligible lineup on DDF Value at your league's settings.</p>
@@ -198,11 +199,11 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
 <p class="team-context" id="team-context"></p>
 
 <section class="card opp" id="opportunity" aria-labelledby="opp-title">
-<h2 id="opp-title">Your best move right now <details class="info"><summary aria-label="How this is sized">ⓘ</summary><span>We look for the biggest gain from one waiver pickup or one trade of one or two players a side that fits both rosters. The gain is in DDF Value, with your starters in full and each bench player at the <a href="learn.html#numbers/glossary/bench-weight">bench weight</a> for his position (the share of that position’s DDF Value the league’s bench players hold), and it is shown as a share of your team’s value counted the same way, before the move.<em class="opp-denom" id="opp-denom">The team value it divides by shows here once your best move is sized.</em> A gain inside the normal noise of the values counts as no move. Under 3% is no meaningful move, 3 to 6% a small edge, 6 to 10% a real opportunity, 10% or more a big one. One place in a league's value ranking is often about 4 to 6%. Teams you skip on Pick trading partners and players you hold are left out, as on Trade &amp; Waiver Recommendations. Where to look compares each of your starting slots with the typical player in that slot across your league on the analyst charts (CBS Sports, USA Today and FantasyPros), so it can point somewhere the DDF read does not. These lines were set from one week of three 12-team half-PPR leagues, so treat them as a guide, especially in superflex or full-PPR leagues. The other team always decides what it accepts.</span></details></h2>
+<h2 id="opp-title">Your best move right now <details class="info"><summary aria-label="How this is sized">ⓘ</summary><span>We look for the biggest gain from one waiver pickup or one trade of one or two players a side that fits both rosters. The gain is in DDF Value, with your starters in full and each bench player at the <a href="learn.html#numbers/glossary/bench-weight">bench weight</a> for their position (the share of that position’s DDF Value the league’s bench players hold), and it is shown as a share of your team’s value counted the same way, before the move.<em class="opp-denom" id="opp-denom">The team value it divides by shows here once your best move is sized.</em> A gain inside the normal noise of the values counts as no move. Under 3% is no meaningful move, 3 to 6% a small edge, 6 to 10% a real opportunity, 10% or more a big one. One place in a league's value ranking is often about 4 to 6%. Teams you skip on Pick trading partners and players you hold are left out, as on Trade &amp; Waiver Recommendations. Where to look compares each of your starting slots with the typical player in that slot across your league on the analyst charts (CBS Sports, USA Today and FantasyPros), so it can point somewhere the DDF read does not. These lines were set from one week of three 12-team half-PPR leagues, so treat them as a guide, especially in superflex or full-PPR leagues. The other team always decides what it accepts.</span></details></h2>
 <div class="opp-body" aria-live="polite"><p class="opp-tier" id="opp-tier">Sizing your best move…</p>
 <p class="opp-line" id="opp-line"></p>
 <p class="opp-look" id="opp-look" hidden></p>
-<p class="opp-waivers" id="opp-waivers" hidden></p></div>
+<p class="opp-waivers" id="opp-waivers" hidden></p><p id="opp-trade-note" class="notice" hidden></p></div>
 </section>
 
 <section class="pos-table" id="positions" aria-labelledby="pos-title">
@@ -224,7 +225,7 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
 <dl class="league-facts"><div><dt>Format</dt><dd id="fact-format"></dd></div><div><dt>Lineup</dt><dd id="fact-lineup"></dd></div><div><dt>Source</dt><dd id="fact-source"></dd></div></dl><p class="edit-teams-line"><a href="teams.html">Edit teams</a>: fix a roster by hand, or paste your league again when rosters change.</p>
 <section class="team-table" aria-labelledby="cmp-title"><h3 id="cmp-title">How the league compares</h3><p id="cmp-intro">Select any team to see its overview. Bars show each team against the league: Strong is the top third, Average the middle third, Weak the bottom third.</p>
 <ul class="tier-legend" aria-label="Strength key" id="cmp-legend"></ul>
-<div class="table-wrap"><table><caption class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Every team in the league with starter and roster value on DDF<span class="analyst-only"> and on the analyst charts</span>; select a row to see that team</caption><thead><tr><th scope="col" aria-sort="none"><button data-sort="name" aria-label="Sort by TEAM">TEAM ↕</button> <details class="info"><summary aria-label="About TEAM">ⓘ</summary><span>Team name; Your team is the team you picked as yours.</span></details></th><th scope="col" aria-sort="none"><button data-sort="starter" aria-label="Sort by STARTER DDF">STARTER DDF ↕</button> <details class="info"><summary aria-label="About STARTER DDF">ⓘ</summary><span>Best eligible starting lineup on DDF value.</span></details></th><th scope="col" aria-sort="none"><button data-sort="analystStarter" aria-label="Sort by STARTER ANALYST">STARTER ANALYST ↕</button> <details class="info"><summary aria-label="About STARTER ANALYST">ⓘ</summary><span>Best eligible starting lineup on the analyst charts: the average of the CBS Sports, USA Today and FantasyPros indexed values (each chart on DDF Value’s common scale), with no adjustment for your league. A chart that doesn’t price a player counts him at zero: a value the engine fills in for a chart that does not list him is an estimate, not that chart’s own number, so it counts as 0 here. A chart that is not current this week is left out of the average.</span></details></th><th scope="col" aria-sort="none"><button data-sort="roster" aria-label="Sort by ROSTER DDF">ROSTER DDF ↕</button> <details class="info"><summary aria-label="About ROSTER DDF">ⓘ</summary><span>Full roster on DDF value.</span></details></th><th scope="col" aria-sort="none"><button data-sort="analystRoster" aria-label="Sort by ROSTER ANALYST">ROSTER ANALYST ↕</button> <details class="info"><summary aria-label="About ROSTER ANALYST">ⓘ</summary><span>Full roster on the analyst charts: the average of the CBS Sports, USA Today and FantasyPros indexed values (each chart on DDF Value’s common scale), with no adjustment for your league.</span></details></th></tr></thead><tbody id="league-rows"></tbody></table></div><p class="notice" id="analyst-zero">A chart that doesn’t price a starter counts him at zero.</p><p class="notice" id="sort-status" role="status"></p>
+<div class="table-wrap"><table><caption class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Every team in the league with starter and roster value on DDF<span class="analyst-only"> and on the analyst charts</span>; select a row to see that team</caption><thead><tr><th scope="col" aria-sort="none"><button data-sort="name" aria-label="Sort by TEAM">TEAM ↕</button> <details class="info"><summary aria-label="About TEAM">ⓘ</summary><span>Team name; Your team is the team you picked as yours.</span></details></th><th scope="col" aria-sort="none"><button data-sort="starter" aria-label="Sort by STARTER DDF">STARTER DDF ↕</button> <details class="info"><summary aria-label="About STARTER DDF">ⓘ</summary><span>Best eligible starting lineup on DDF value.</span></details></th><th scope="col" aria-sort="none"><button data-sort="analystStarter" aria-label="Sort by STARTER ANALYST">STARTER ANALYST ↕</button> <details class="info"><summary aria-label="About STARTER ANALYST">ⓘ</summary><span>Best eligible starting lineup on the analyst charts: the average of the CBS Sports, USA Today and FantasyPros indexed values (each chart on DDF Value’s common scale), with no adjustment for your league. A chart that doesn’t price a player counts them at zero: a value the engine fills in for a chart that does not list them is an estimate, not that chart’s own number, so it counts as 0 here. A chart that is not current this week is left out of the average.</span></details></th><th scope="col" aria-sort="none"><button data-sort="roster" aria-label="Sort by ROSTER DDF">ROSTER DDF ↕</button> <details class="info"><summary aria-label="About ROSTER DDF">ⓘ</summary><span>Full roster on DDF value.</span></details></th><th scope="col" aria-sort="none"><button data-sort="analystRoster" aria-label="Sort by ROSTER ANALYST">ROSTER ANALYST ↕</button> <details class="info"><summary aria-label="About ROSTER ANALYST">ⓘ</summary><span>Full roster on the analyst charts: the average of the CBS Sports, USA Today and FantasyPros indexed values (each chart on DDF Value’s common scale), with no adjustment for your league.</span></details></th></tr></thead><tbody id="league-rows"></tbody></table></div><p class="notice" id="analyst-zero">A chart that doesn’t price a starter counts them at zero.</p><p class="notice" id="sort-status" role="status"></p>
 <div class="card asset-areas" id="team-overview" aria-live="polite" hidden></div></section>
 </section>
 <div class="next-step next-end"><a class="button" href="settings.html">Back</a><span class="next-label" id="next-end-label">Next: pick players. All of your players start included.</span><a class="button primary" id="team-next" href="explore.html" data-sticky-next data-back-href="settings.html" data-back-label="Back" data-next-label="Next: pick players" data-summary="Next: pick players" data-skip-href="find.html" data-skip-label="Skip to trades">Next: pick players</a></div>
@@ -247,12 +248,13 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fx = v => (typeof v === 'number' && isFinite(v)) ? v.toFixed(1) : '—';
+  const ddf = v => fx(v) + (fx(v) === '—' ? '' : '<span class="dd-unit">\u202FDD</span>');   // JEG-1912: a DDF number with its DD unit; a dash has none
   const TIER_LABEL = {strong: 'Strong', average: 'Average', weak: 'Weak'};
   const SOURCE_LABEL = {link: 'From your chat', pasted: 'Pasted rosters', saved: 'Your saved league'};
   const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({1:'st',2:'nd',3:'rd'}[n % 10] || 'th'));
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
   const POS_LABEL = {QB: 'QB', RB: 'RB', WR: 'WR', TE: 'TE', FLEX: 'FLEX', SUPERFLEX: 'SUPERFLEX'};
-  const NP = '<span class="np">Not priced<details class="info"><summary aria-label="About not priced">ⓘ</summary><span>The value engine has no DDF Value for this player (kickers and defenses are not valued). He is listed, not counted as 0.</span></details></span>';
+  const NP = '<span class="np">Not priced<details class="info"><summary aria-label="About not priced">ⓘ</summary><span>The value engine has no DDF Value for this player (kickers and defenses are not valued). This player is listed, not counted as 0.</span></details></span>';
   const last = name => String(name).split(' ').slice(-1)[0];
   let sortKey = null, sortAsc = false, table = [], tiers = null, cur = null;
 
@@ -275,16 +277,27 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
     if (window.DDF && DDF.actionBar && DDF.actionBar.setDisabled) DDF.actionBar.setDisabled(true, 'Add your league first');
   }
 
+  /* JEG-2211: the values did not load. A reader who has a league is told that, not to add one; values that come later replace it. */
+  function renderFailed() {
+    renderEmpty();
+    if (!DDF.leagueMeta || !DDF.leagueMeta.info()) return;
+    const note = $('values-fail-note');
+    $('no-league').hidden = true; note.hidden = false;
+    if (DDF.actionBar && DDF.actionBar.setDisabled) DDF.actionBar.setDisabled(true, note.textContent);
+  }
+
   function renderMine(c, mine) {
     const L = DDF.league.lineup(mine);
     const row = table.find(r => r.index === mine.index);
     const n = table.length;
-    $('val-starter').textContent = fx(L.starterValue);
-    $('val-roster').textContent = fx(L.total);
+    $('val-starter').innerHTML = ddf(L.starterValue);
+    $('val-roster').innerHTML = ddf(L.total);
     $('rank-starter').textContent = row ? '#' + row.ranks.starter + ' of ' + n : '';
     $('rank-roster').textContent = row ? '#' + row.ranks.roster + ' of ' + n : '';
     $('sub-starter').textContent = 'DDF value · ' + plural(L.starters.length, 'offense starter');
-    $('sub-roster').textContent = 'DDF value · ' + plural(mine.players.length, 'player') + (L.unpriced.length ? ' (' + L.unpriced.length + ' not priced)' : '');
+    // JEG-2238: a paste keeps its kicker and defense lines apart; they are on the team too
+    const noValue = L.unpriced.concat((mine.kdefLines || []).map(u => ({name: u.line || u.name, pos: u.pos})));
+    $('sub-roster').textContent = 'DDF value · ' + plural(mine.rostered, 'player') + (noValue.length ? ' (' + noValue.length + ' not priced)' : '');
     $('team-context').innerHTML = row
       ? `<strong>${esc(mine.name)}</strong> ranks <strong>${ordinal(row.ranks.roster)}</strong> of ${n} in roster value and <strong>${ordinal(row.ranks.starter)}</strong> in starter value on DDF${row.analystHeld ? '' : `, and ${ordinal(row.ranks.analystStarter)} in starter value on the analyst charts`}. The bars below show where that value sits by position.`
       : '';
@@ -293,13 +306,13 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
     const mineTiers = tiers.teams.find(t => t.index === mine.index);
     const rows = Object.keys(POS_LABEL).filter(p => mineTiers && mineTiers.positions[p]).map(p => {
       const x = mineTiers.positions[p];
-      const names = x.players.map(r => esc(last(r.n)) + ' ' + fx(r.ddf)).join(' · ') + (x.empty ? (x.players.length ? ' · ' : '') + plural(x.empty, 'empty slot') : '');
-      if (x.ratio === null) return `<tr><th scope="row"><span class="posname">${p}</span><span class="players">${names || 'No starter'}</span></th><td class="num">${fx(x.value)}</td><td class="strength-cell"><div class="meter"><span class="track neutral" aria-hidden="true"></span><span><b class="tier none">No tier</b><span class="pct">No league median yet</span></span></div></td></tr>`;
+      const names = x.players.map(r => esc(last(r.n)) + ' ' + ddf(r.ddf)).join(' · ') + (x.empty ? (x.players.length ? ' · ' : '') + plural(x.empty, 'empty slot') : '');
+      if (x.ratio === null) return `<tr><th scope="row"><span class="posname">${p}</span><span class="players">${names || 'No starter'}</span></th><td class="num">${ddf(x.value)}</td><td class="strength-cell"><div class="meter"><span class="track neutral" aria-hidden="true"></span><span><b class="tier none">No tier</b><span class="pct">No league median yet</span></span></div></td></tr>`;
       const width = Math.min(x.ratio / 1.25, 1) * 100;
-      return `<tr data-pos="${p}" data-tier="${x.tier}"><th scope="row"><span class="posname">${p}</span><span class="players">${names}</span></th><td class="num">${fx(x.value)}</td><td class="strength-cell"><div class="meter"><span class="track" aria-hidden="true"><i class="fill ${x.tier}" data-grow="x" style="width:${width.toFixed(1)}%"></i><i class="median"></i></span><span><b class="tier ${x.tier}">${TIER_LABEL[x.tier]}</b><span class="pct">${Math.round(x.ratio * 100)}% of league median</span></span></div></td></tr>`;
+      return `<tr data-pos="${p}" data-tier="${x.tier}"><th scope="row"><span class="posname">${p}</span><span class="players">${names}</span></th><td class="num">${ddf(x.value)}</td><td class="strength-cell"><div class="meter"><span class="track" aria-hidden="true"><i class="fill ${x.tier}" data-grow="x" style="width:${width.toFixed(1)}%"></i><i class="median"></i></span><span><b class="tier ${x.tier}">${TIER_LABEL[x.tier]}</b><span class="pct">${Math.round(x.ratio * 100)}% of league median</span></span></div></td></tr>`;
     });
-    const bench = L.bench.length ? `<tr><th scope="row"><span class="posname">Bench</span><span class="players full">${L.bench.map(r => esc(r.n) + ' ' + fx(r.ddf)).join(' · ')}</span></th><td class="num">${fx(L.benchValue)}</td><td class="strength-cell"><span class="pct">Not in the best lineup</span></td></tr>` : '';
-    const np = L.unpriced.length ? `<tr><th scope="row"><span class="posname">Not priced</span><span class="players full">${L.unpriced.map(p => esc(p.name) + (p.pos ? ' (' + esc(p.pos) + ')' : '')).join(' · ')}</span></th><td class="num">${NP}</td><td class="strength-cell"><span class="pct">Not counted</span></td></tr>` : '';
+    const bench = L.bench.length ? `<tr><th scope="row"><span class="posname">Bench</span><span class="players full">${L.bench.map(r => esc(r.n) + ' ' + ddf(r.ddf)).join(' · ')}</span></th><td class="num">${ddf(L.benchValue)}</td><td class="strength-cell"><span class="pct">Not in the best lineup</span></td></tr>` : '';
+    const np = noValue.length ? `<tr><th scope="row"><span class="posname">Not priced</span><span class="players full">${noValue.map(p => esc(p.name) + (p.pos ? ' (' + esc(p.pos) + ')' : '')).join(' · ')}</span></th><td class="num">${NP}</td><td class="strength-cell"><span class="pct">Not counted</span></td></tr>` : '';
     document.querySelector('#pos-grid tbody').innerHTML = rows.join('') + bench + np;
     if (DDF.growBars) DDF.growBars();
 
@@ -360,9 +373,9 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
   }
   function renderOpportunity(c, mine) {
     const run = ++oppRun, box = $('opportunity');
-    const tier = $('opp-tier'), line = $('opp-line'), look = $('opp-look'), wv = $('opp-waivers');
+    const tier = $('opp-tier'), line = $('opp-line'), look = $('opp-look'), wv = $('opp-waivers'), note = $('opp-trade-note');
     box.hidden = false;
-    tier.removeAttribute('data-tier'); tier.textContent = 'Sizing your best move…'; line.textContent = ''; look.hidden = true; wv.hidden = true;
+    tier.removeAttribute('data-tier'); tier.textContent = 'Sizing your best move…'; line.textContent = ''; look.hidden = true; wv.hidden = true; note.hidden = true;
     $('opp-denom').textContent = 'The team value it divides by shows here once your best move is sized.';
     if (!window.DDFOpportunity || !DDF.find) { tier.textContent = 'Your best move could not be sized here.'; return; }
     DDFOpportunity.computeTeam(c, mine, () => run !== oppRun).then(o => {
@@ -382,10 +395,12 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
       }
       const wvText = !window.TradeValueWaivers || o.reason === 'unsized' ? '' : !o.candidates ? 'Waivers: no available players to check yet. Add them on the Waivers page.'
         : !o.waiver || o.waiver.gain <= 0.05 ? 'Waivers: nothing available beats your bench right now.'
-        : o.waiversEmpty ? `Waivers: the best pickup adds about ${o.waiver.gain.toFixed(1)} value, within the normal noise of the values.`
-        : o.source === 'waiver' ? '' : `Waivers: the best pickup adds about ${o.waiver.gain.toFixed(1)} value, less than the trade.`;
+        : o.waiversEmpty ? `Waivers: the best pickup adds about ${o.waiver.gain.toFixed(1)} DD value, within the normal noise of the values.`
+        : o.source === 'waiver' ? '' : `Waivers: the best pickup adds about ${o.waiver.gain.toFixed(1)} DD value, less than the trade.`;
       wv.textContent = wvText; wv.hidden = !wvText;
       if (o.skipped > 0 || o.held > 0) line.insertAdjacentHTML('beforeend', ` <span class="opp-note">Teams you skipped on Pick trading partners and players you hold are left out, as on Trade &amp; Waiver Recommendations.</span>`);
+      /*<private>*/note.textContent = 'Trades aren\u2019t counted right now, because fewer than two trade charts are current.';   // JEG-2195
+      note.hidden = DDF.engine.meta().ddfBasis !== 'projections';/*</private>*/
     }, e => { console.error(e); if (run === oppRun) tier.textContent = 'Your best move could not be sized here.'; });
   }
 
@@ -416,7 +431,7 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
     /*<private>*/if (r.analystHeld && key.startsWith('analyst')) return '';/*</private>*/
     const max = Math.max(...table.map(x => x[key]).filter(v => isFinite(v)), 1);
     const t = r.tiers[key];
-    return `<td class="number"><i class="vbar ${t}" data-grow="x" style="--w:${(r[key] / max).toFixed(3)}"></i><span class="cell"><span${complete === false ? ' title="Some players are not on all three analyst charts and are left out"' : ''}>${fx(r[key])}${complete === false ? '*' : ''}</span><b class="tier ${t}">${TIER_LABEL[t]}</b></span></td>`;
+    return `<td class="number"><i class="vbar ${t}" data-grow="x" style="--w:${(r[key] / max).toFixed(3)}"></i><span class="cell"><span${complete === false ? ' title="Some players are not on all three analyst charts and are left out"' : ''}>${(key === 'starter' || key === 'roster' ? ddf : fx)(r[key])}${complete === false ? '*' : ''}</span><b class="tier ${t}">${TIER_LABEL[t]}</b></span></td>`;
   }
   function renderTable() {
     /*<private>*/showAnalyst();/*</private>*/
@@ -438,13 +453,15 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
     ov.innerHTML = `<h3>${esc(r.name)} overview</h3><p class="team-context">${esc(r.name)} ranks <strong>${ordinal(r.ranks.roster)}</strong> in roster value and <strong>${ordinal(r.ranks.starter)}</strong> in starter value on DDF${r.analystHeld ? '' : ` (${ordinal(r.ranks.analystRoster)} and ${ordinal(r.ranks.analystStarter)} on the analyst charts)`}.</p>
 <div><h3>Strong at</h3><p>${by('strong').join(', ') || 'No position at 110% or more of the league median'}</p></div>
 <div><h3>Thin at</h3><p>${by('weak').join(', ') || 'No position under 90% of the league median'}</p></div>
-<div><h3>Starters</h3><p>${L.starters.map(p => esc(p.n) + ' ' + fx(p.ddf)).join(' · ') || 'None priced'}</p></div>`;
+<div><h3>Starters</h3><p>${L.starters.map(p => esc(p.n) + ' ' + ddf(p.ddf)).join(' · ') || 'None priced'}</p></div>`;
     ov.hidden = false;
   }
 
   function render(c) {
     cur = c;
+    $('values-fail-note').hidden = true;
     if (!c) { renderEmpty(); return; }
+    if (DDF.actionBar && DDF.actionBar.setDisabled) DDF.actionBar.setDisabled(null);
     $('no-league').hidden = true; $('your-team').hidden = false; $('league').hidden = false;
     document.querySelector('.next-end').hidden = false;
     table = DDF.league.leagueTable();
@@ -478,7 +495,8 @@ body.league-pending [data-ddf-values-state]{visibility:visible}</public>*/
 
   document.body.classList.add('league-pending');
   const done = () => document.body.classList.remove('league-pending');
-  DDF.league.ready.then(c => { render(c); done(); DDF.league.on(render); }, e => { console.error(e); renderEmpty(); done(); });
+  DDF.league.ready.catch(e => { console.error(e); renderFailed(); done(); });
+  DDF.league.arrived.then(c => { render(c); done(); DDF.league.on(render); });
 
   const more = document.querySelector('.morewrap'), moreButton = more && more.querySelector('button');
   if (moreButton) document.addEventListener('click', () => moreButton.setAttribute('aria-expanded', String(more.classList.contains('open'))));

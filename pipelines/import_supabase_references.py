@@ -76,6 +76,8 @@ from import_source_snapshot import (  # noqa: E402
     slug,
     utc_now,
 )
+import nfl_week  # noqa: E402
+from lib import final_week, trade_value_reads  # noqa: E402
 
 DB_SOURCES = ("fantasycalc", "usatoday", "fantasypros", "espn", "cbs", "cbsros", "razzball")
 DASHBOARD_SOURCES = DB_SOURCES
@@ -327,18 +329,26 @@ def latest_week_param(table: str, params: str) -> str:
     so the selection is unchanged. Superflex rows (qb_slots = 2) never pick
     the week (split_qb_slots: NULL counts as 1). Returns "" when no row
     carries a week (the unscoped read and its fail-closed paths are kept).
+
+    JEG-2047: source_trade_values is asked scoring by scoring within this
+    season, which its index answers, and the full read then keeps to the
+    season too. With no row this season (before the first save of a new one)
+    the read over every season below decides, as before.
     """
-    probe = params.replace("select=*", "select=week,qb_slots", 1)
-    top = fetch_supabase_rows(
-        table,
-        f"{probe}&week=not.is.null&or=(qb_slots.is.null,qb_slots.eq.1)"
-        "&order=week.desc&limit=1",
-    )
+    probe = (params.replace("select=*", "select=week,qb_slots", 1)
+             + "&week=not.is.null&or=(qb_slots.is.null,qb_slots.eq.1)")
+    top = []
+    if table == trade_value_reads.INDEXED_TABLE:
+        top = trade_value_reads.newest_row_per_scoring(
+            lambda p: fetch_supabase_rows(table, p), probe, nfl_week.SEASON)
+    season = f"&season=eq.{nfl_week.SEASON}" if top else ""
+    if not top:
+        top = fetch_supabase_rows(table, f"{probe}&order=week.desc&limit=1")
     weeks = [
         r.get("week") for r in top
         if r.get("week") is not None and parse_int(r.get("qb_slots")) in (None, 1)
     ]
-    return f"&week=eq.{max(weeks)}" if weeks else ""
+    return f"{season}&week=eq.{max(weeks)}" if weeks else ""
 
 
 def latest_date_param(table: str, date_key: str) -> str:
@@ -392,10 +402,20 @@ def _select_latest_bake(
     Fail-closed when no row carries created_at -- recency would be a guess.
     Rows with bake_id NULL (pre-versioning writes) form their own bake and
     lose to any timestamped bake.
+
+    JEG-2258: a bake with fewer rows than its bake_id says is still being
+    written, or its save died halfway. It is not a version of the week yet,
+    so the newest whole bake is used; with none, fail closed.
     """
     bakes: dict[Any, list[dict[str, Any]]] = {}
     for r in rows:
         bakes.setdefault(r.get("bake_id"), []).append(r)
+    unfinished = [b for b, rs in bakes.items() if trade_value_reads.is_unfinished(b, rs)]
+    for b in unfinished:
+        print(f"::warning title=unfinished save skipped::{b}: {len(bakes.pop(b))} rows read", file=sys.stderr)
+    if unfinished and not bakes:
+        raise SystemExit(f"Fail closed: the week's only save is unfinished ({', '.join(map(str, unfinished))}).")
+    rows = [r for r in rows if r.get("bake_id") in bakes] if unfinished else rows
     if len(bakes) == 1:
         return rows, next(iter(bakes))
     stamps = {
@@ -555,9 +575,9 @@ def build_db_snapshot(source: str) -> tuple[dict[str, Any], dict[str, Any]]:
 
 def build_source_trade_values_snapshot(source: str) -> tuple[dict[str, Any], dict[str, Any]]:
     """The big three: public.source_trade_values, variant='as_published' only."""
-    params = f"?select=*&source=eq.{source}&variant=eq.as_published"
+    params = f"?select=*&source=eq.{source}&variant=eq.as_published" + final_week.stopped_chart_cap(source)
     params += latest_week_param("source_trade_values", params)
-    raw_rows = fetch_supabase_rows("source_trade_values", params)
+    raw_rows = trade_value_reads.newest_save_rows(lambda p: fetch_supabase_rows("source_trade_values", p), params)
 
     # ECR backstop: the SQL filter names the source, but even if it is widened
     # later, anything ECR-flavored is dropped here and can never be imported.
@@ -792,7 +812,7 @@ def build_cbs_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
     save_espn_cbs_references.py); they flow into the standard/half_ppr/ppr
     combos exactly like the live fixture's cbs section.
     """
-    params = "?select=*&source=eq.cbs&variant=eq.as_published"
+    params = "?select=*&source=eq.cbs&variant=eq.as_published" + final_week.stopped_chart_cap("cbs")
     params += latest_week_param("cbs_trade_values", params)
     rows = fetch_supabase_rows("cbs_trade_values", params)
     ecr_dropped = [r for r in rows if is_ecr_flavored(r.get("source"))]
@@ -1032,6 +1052,8 @@ def build_cbsros_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
         "review_count": len(review_rows),
     }
     manifest_fields = {
+        # When we saved it (JEG-2109, taken out again by import_source).
+        "saved_at": max((str(r["pulled_at"]) for r in rows if r.get("pulled_at")), default=None),
         "supabase_table": SOURCE_TABLES["cbsros"],
         "from_file": None,
         "filter": (
@@ -1217,6 +1239,8 @@ def build_razzball_snapshot() -> tuple[dict[str, Any], dict[str, Any]]:
         ],
     }
     manifest_fields = {
+        # When we saved it (JEG-2109, taken out again by import_source).
+        "saved_at": max((str(r["pulled_at"]) for r in rows if r.get("pulled_at") and not r.get("carried_from")), default=None),
         "supabase_table": SOURCE_TABLES["razzball"],
         "from_file": None,
         "filter": (
@@ -1287,10 +1311,17 @@ def import_source(
     source: str,
     *,
     output_dir: Path = DEFAULT_OUTPUT_DIR,
+    final=None,
 ) -> dict[str, Any]:
-    """Run the import. Returns a result dict; raises SystemExit fail-closed."""
+    """Run the import. Returns a result dict; raises SystemExit fail-closed.
+    final: this job's final_week.FinalWeek (JEG-2109); None takes the newest save, as every week but the last."""
     name = check_source(source)
-    snapshot, fields = build_db_snapshot(name)
+    kept = final.sealed(name) if final else None
+    snapshot, fields = kept or build_db_snapshot(name)
+    saved_at = fields.pop("saved_at", None)
+    if final and not kept and name in ("cbsros", "razzball"):
+        final.follow_schedule(fetch_supabase_rows)
+        snapshot, fields = final.settle(name, snapshot, fields, saved_at)
 
     if not snapshot["rows"]:
         raise SystemExit(f"Fail closed: source '{name}' resolved to zero rows. Never writing an empty snapshot.")
@@ -1353,6 +1384,8 @@ def import_source(
         if isinstance(prior, dict) and prior.get("supersedes"):
             manifest["supersedes"] = prior["supersedes"]
     manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    if final:
+        final.save()
 
     return {
         "source": name,
@@ -1374,7 +1407,7 @@ def main() -> int:
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     args = parser.parse_args()
 
-    result = import_source(args.source, output_dir=args.output_dir)
+    result = import_source(args.source, output_dir=args.output_dir, final=final_week.FinalWeek())
     status = "already stamped" if result["already_stamped"] else "stamped"
     print(
         f"{status}: {result['row_count']} {result['source']} rows "

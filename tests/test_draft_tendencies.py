@@ -12,6 +12,8 @@ Gates covered here:
 - the fade: with no sale the heat is the prior; each sale at the position moves it by n / (n + 3); sales paid exactly
   at the expected price pull it back to 1 (no compounding); settled after 6 at the position;
 - keepers (JEG-2147): the top three RBs kept in a room that pays market reads as market, not as underpaying;
+- keepers in this draft (JEG-2312): not sales, so they move neither the heat nor the settled count; their money does;
+- kept K/DEF (JEG-2206): the cost comes off the money left; a K/DEF that was sold stays out;
 - no paste: state, link and board are exactly what they are without the tendencies module.
 
 Fixtures: Yahoo is real (tests/fixtures/draft_auction_paste/uso_xviii_2026_raw.txt). No real ESPN or Sleeper auction
@@ -310,6 +312,68 @@ const topThree = f => ({ 1: f(mc.curve.RB[0]), 2: f(mc.curve.RB[1]), 3: f(mc.cur
 """
 
 
+class ReplayCacheSeesTheKeeperMark(unittest.TestCase):
+    def test_marking_a_sale_as_a_keeper_replays_the_later_sales(self):
+        # A bargain keeper lifts the prices the draft opened with; the same pick as a sale does not (JEG-2311).
+        r = run("""
+const st = C.newState(C.defaultLeague());
+st.picks = [[model.order[0], 1, 5], [model.order[2], 2, 40]];
+const last = live => live.sales[live.sales.length - 1].expected;
+const sold = last(T.live(st, model, C));
+st.picks[0] = [model.order[0], 1, 5, 2];
+return { sold, warm: last(T.live(st, model, C)), cold: last(T.live(st, Object.assign({}, model), C)) };
+""")
+        self.assertEqual(r["warm"], r["cold"])
+        self.assertGreater(r["warm"], r["sold"])
+
+
+class KeepersAreNotSales(unittest.TestCase):
+    """JEG-2312 (Jeremy, 2026-12-31: "A"): a keeper's price is a league rule, not bidding, so it says nothing about the room."""
+
+    SETUP = """
+const keep = (st, n, mark) => C.derive(st, model).available.filter(k => model.pos[k] === 'RB').filter((k, i) => i % 2).slice(0, n)
+  .forEach((k, i) => st.picks.push(mark ? [k, i % 12, 5, mark] : [k, i % 12, 5]));
+const fresh = () => { const st = C.newState(C.defaultLeague()); st.tend = [uso.draft]; return st; };
+const rb = st => C.derive(st, model).available.find(k => model.pos[k] === 'RB');
+"""
+
+    def test_bargain_keepers_leave_the_heat_at_the_prior(self):
+        r = run(self.SETUP + """
+return [0, 2, 3].map(mark => { const st = fresh(); keep(st, 8, mark); const h = T.heat(st, model, C), a = h.at(rb(st));
+  return { heat: a.heat, prior: Math.max(0.6, Math.min(1.6, a.priorFactor)), n: a.n, settled: a.settled, live: [h.live.total, h.live.skill, h.live.count.RB, h.live.sales.length] }; });
+""")
+        sold, kept, over = r
+        self.assertEqual((sold["n"], sold["settled"], sold["live"]), (8, True, [8, 8, 8, 8]))
+        self.assertLess(sold["heat"], sold["prior"])  # the same picks as sales read as a cold room
+        for k in (kept, over):  # 3 = a keeper saved over the team's limit
+            self.assertEqual((k["n"], k["settled"], k["live"]), (0, False, [0, 0, 0, 0]))
+            self.assertEqual(k["heat"], k["prior"])
+
+    def test_sales_after_keepers_count_with_the_keepers_money_and_spots_gone(self):
+        r = run(self.SETUP + """
+const st = fresh(); keep(st, 8, 2);
+const key = rb(st), expected = E.opponentModel(C.engineState(st, model, C.derive(st, model)), key, {}).clearing;
+const bare = E.opponentModel(C.engineState(fresh(), model, C.derive(fresh(), model)), key, {}).clearing;
+st.picks.push([key, 9, 50]);
+const h = T.heat(st, model, C), teams = C.derive(st, model).teams;
+return { sales: h.live.sales.map(s => [s.key, s.paid, s.expected]), key, expected, bare, total: h.live.total, spent: teams.reduce((t, x) => t + x.spent, 0) };
+""")
+        self.assertEqual(r["sales"], [[r["key"], 50, r["expected"]]])
+        self.assertNotEqual(r["expected"], r["bare"])
+        self.assertEqual((r["total"], r["spent"]), (1, 90))
+
+    def test_keepers_do_not_settle_the_draft(self):
+        r = run(self.SETUP + """
+const st = fresh(); keep(st, 8, 2);
+const kd = Object.keys(model.pos).filter(k => model.pos[k] === 'K' || model.pos[k] === 'DST');
+kd.slice(0, 16).forEach((k, i) => st.picks.push([k, i % 12, 1, 2]));
+kd.slice(16, 32).forEach((k, i) => st.picks.push([k, i % 12, 1]));
+const h = T.heat(st, model, C);
+return [st.picks.length, h.live.total, h.settled];
+""")
+        self.assertEqual(r, [40, 16, False])  # 36 sales settle a draft
+
+
 class KeepersHoldTheirRankSlot(unittest.TestCase):
     """JEG-2147: a keeper takes the slot this season's market ranks him at, and the money is what keepers left."""
 
@@ -426,6 +490,100 @@ return { back: back.tend[0], d, same: JSON.stringify(priorOf(back.tend[0])) === 
         self.assertEqual(r["junk"], [["5", None], ["6", None], ["7", None], ["8", 3]])
         self.assertEqual(r["uso"], ["label", "budget", "QB", "RB", "WR", "TE"])  # no keepers: the old shape
 
+
+KDEF_JS = KEEPER_JS + r"""
+const K5 = '1.\tBooth Kicksworth (Dal - K) K\t$5\tSome Team', DEF15 = '1.\tDenver Broncos (Den - DEF) (K)\t$15\tSome Team';
+const K5_SOLD = K5.replace(') K', ')'), DEF15_SOLD = DEF15.replace(' (K)', '');
+"""
+
+
+class KeptKickersAndDefenses(unittest.TestCase):
+    """JEG-2206: a kept K or DEF has no rank slot, but its cost left the room's money like any keeper's."""
+
+    def test_budget_scale_by_hand(self):
+        # A 10-team, $100 league = $1000. RB1 (market $100) kept at $20, a K at $5, a DEF at $15; one RB sold at $48.
+        # Market left: 1000 - 100 - 5 - 15 = 880. Past money left: 1000 - 20 - 5 - 15 = 960. 48 x 880 / 960 = 44.
+        # RB1's slot is taken, so the $48 sale sits beside RB2's $50. Leaving the K and DEF out gives 48 x 900 / 980.
+        r = run(r"""
+const players = [{ player_key: 'a', name: 'Alvin Aardman', pos: 'RB', team: 'DET' }, { player_key: 'b', name: 'Burt Bixby', pos: 'RB', team: 'DAL' }];
+const toy = { pos: { a: 'RB', b: 'RB' }, prices: { market: { a: 100, b: 50 } } };
+const text = ['Draft Results', '1.\tAlvin Aardman (Det - RB) K\t$20\tT', '2.\tBurt Bixby (Dal - RB)\t$48\tT',
+  '3.\tBooth Kicksworth (Dal - K) K\t$5\tT', '4.\tDenver Broncos (Den - DEF) (K)\t$15\tT'].join('\n');
+const got = T.readPast(text, players, { budget: 100 });
+const band = T.prior(T.normalizeDrafts([got.draft]), toy, { budget: 100, teams: 10 }).bands.RB[0];
+return { ok: got.ok, keep: got.draft.keep, band };
+""")
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["keep"], [["a", 20], ["", 5], ["", 15]])
+        self.assertEqual((r["band"]["n"], r["band"]["market"]), (1, 50))
+        self.assertAlmostEqual(r["band"]["paid"], 44, places=9)
+
+    def test_counts_do_not_overlap_and_equal_costs_both_survive_the_link(self):
+        r = run(KDEF_JS + """
+const got = read({ RB: { 1: 20 } }, { extra: [K5, DEF15.replace('$15', '$5'), '1.\\tSold Kicker (Mia - K)\\t$1\\tSome Team'], budgets: Array(12).fill(200) });
+const st = C.newState(league); st.tend = [got.draft];
+const back = (await C.decodeLink('#s=' + await C.encodeState(st))).tend[0];
+return { ok: got.ok, keepers: got.keepers, kdef: got.kdef, d: got.draft, back, same: JSON.stringify(priorOf(back)) === JSON.stringify(priorOf(got.draft)) };
+""")
+        self.assertTrue(r["ok"])
+        self.assertEqual((r["keepers"], r["kdef"]), (3, 1))  # RB, K and DEF kept; one K sold
+        self.assertEqual(r["back"]["keep"][1:], [["", 5], ["", 5]])
+        self.assertEqual(r["back"], r["d"])
+        self.assertTrue(r["same"])
+
+    def test_only_a_kicker_kept_changes_no_price_and_restores_a_net_budget(self):
+        # The known cost stands for both sides, so alone it moves nothing. Eleven $200 teams and one at $0, whose
+        # kept DEF cost all $200 (absurd, but plain to add up), are a 12-team $200 league.
+        r = run(KDEF_JS + """
+const raws = d => T.SKILL.map(p => priorOf(d).bands[p].map(b => [b.n, b.paid, b.market]));
+const net = read({}, { extra: [DEF15.replace('$15', '$200')], budgets: [0].concat(Array(11).fill(200)) });
+return { plain: raws(read({}).draft), kept: raws(read({}, { extra: [K5] }).draft), net: [net.ok, net.draft.budget, net.draft.teams] };
+""")
+        for p, q in zip(r["plain"], r["kept"]):
+            for a, b in zip(p, q):
+                self.assertEqual((a[0], a[2]), (b[0], b[2]))
+                self.assertAlmostEqual(a[1], b[1], places=9)
+        self.assertEqual(r["net"], [True, 200, 12])
+
+    def test_a_kept_kicker_over_the_past_budget_is_refused_with_its_line(self):
+        r = run(KDEF_JS + """
+const got = read({}, { extra: [K5.replace('$5', '$201')] });
+return { ok: got.ok, errors: got.errors, line: page({}, { extra: [K5] }).split('\\n').length };
+""")
+        self.assertFalse(r["ok"])
+        self.assertEqual(len(r["errors"]), 1)
+        self.assertEqual(r["errors"][0]["lineNo"], r["line"])
+        self.assertIn("Booth Kicksworth", r["errors"][0]["text"])
+        self.assertIn("cost $201 over the past budget $200", r["errors"][0]["reason"])
+
+    def test_sold_kickers_and_defenses_stay_out(self):
+        r = run(KDEF_JS + """
+const out = [{}, { RB: { 1: 20 } }].map(kept => {
+  const a = read(kept), b = read(kept, { extra: [K5_SOLD, DEF15_SOLD] });
+  return { same: JSON.stringify(a.draft) === JSON.stringify(b.draft), keepers: [a.keepers, b.keepers], kdef: [a.kdef, b.kdef], keys: Object.keys(b.draft) };
+});
+return out;
+""")
+        shape = ["label", "budget", "QB", "RB", "WR", "TE"]
+        self.assertEqual(r[0], {"same": True, "keepers": [0, 0], "kdef": [0, 2], "keys": shape})
+        self.assertEqual(r[1], {"same": True, "keepers": [1, 1], "kdef": [0, 2], "keys": shape + ["keep"]})
+
+    def test_listed_kicker_multi_line_loads_in_readpast(self):
+        """JEG-2214: a listed K player in multi-line format (name / 'Dal - K' / cost)
+        must load in readPast without error; it counts in kdef, not sales or unread."""
+        r = run("""
+const kplayers = [{ player_key: 'kk1', name: 'Listed Kicker', pos: 'K', team: 'DAL' },
+                  { player_key: 'rb1', name: 'Some Running Back', pos: 'RB', team: 'DET' }];
+const kpaste = 'Draft Results\\n1.\\tSome Running Back (Det - RB)\\t$30\\tT\\nListed Kicker\\nDal - K\\n$2\\n';
+const got = T.readPast(kpaste, kplayers, { budget: 200 });
+return { ok: got.ok, errors: got.errors || [], kdef: got.kdef, keepers: got.keepers };
+""")
+        self.assertTrue(r["ok"], r["errors"])
+        self.assertEqual(r["errors"], [])
+        self.assertEqual(r["kdef"], 1)
+        self.assertEqual(r["keepers"], 0)
+
+
 class NoPasteIsUnchanged(unittest.TestCase):
     def test_state_link_and_board_are_byte_identical(self):
         r = run("""
@@ -460,6 +618,185 @@ return { same: JSON.stringify(back) === JSON.stringify(C.normalizeState(st)), rb
         self.assertTrue(r["same"])
         self.assertEqual(r["rb"], len(uso_prices_by_pos()["RB"]))
         self.assertLess(r["len"], 2000)
+
+
+TOYMODEL_JS = """
+// Synthetic model: QB=[20,10], RB=[40,20,10], WR=[30,15], TE=[8]; budget $200.
+// Draft objects are built directly (bypassing readPast/auction-paste.js) so that
+// these unit tests depend only on prior() and positionShare(), not on paste parsing.
+//
+// Hand-computed paid totals (scale = 200/200 = 1):
+//   QB $24+$8=32  market 20+10=30
+//   RB $44+$22+$11=77  market 40+20+10=70
+//   WR $33+$12=45  market 30+15=45
+//   TE $10         market 8
+//   totalPaid=164  totalMarket=153
+const tmPos = {}, tmMkt = {};
+const tmPrices = { QB: [20, 10], RB: [40, 20, 10], WR: [30, 15], TE: [8] };
+['QB','RB','WR','TE'].forEach(p => tmPrices[p].forEach((m, i) => { tmPos[p+(i+1)]=p; tmMkt[p+(i+1)]=m; }));
+const toyModel = { pos: tmPos, prices: { market: tmMkt }, tiers: {} };
+// A draft object in the shape prior() and normalizeDraft() accept.
+const toyDraftA = { label: 'A', budget: 200, QB: [24, 8], RB: [44, 22, 11], WR: [33, 12], TE: [10] };
+// Draft B: QB-light, RB-heavy (deliberately different position mix from A).
+// hand-computed: QB $12+$4=16, RB $44+$22=66, WR $33+$12=45, TE $10; total=137
+const toyDraftB = { label: 'B', budget: 200, QB: [12, 4], RB: [44, 22], WR: [33, 12], TE: [10] };
+// Keeper draft: RB1 (market $40) kept at $10; past budget $100; 12-team past league.
+// budgetScale = 200/100 x (1 - 40/2400) / (1 - 10/1200)
+//             = 2 x (59/60) / (119/120) = 2 x 59x120/(60x119) = 14160/7140 = 236/119.
+// Sales: QB $24+$8, RB $22+$11 (ranks 2+3, slot 1 taken), WR $33+$12, TE $10.
+// Scaled paid: each x 236/119; scale cancels in the ratio.
+//   QB=32, RB=33, WR=45, TE=10; total=120 -> shares are 32/120, 33/120, 45/120, 10/120.
+// Market (rank 1 skipped for RB): QB=30, RB=20+10=30, WR=45, TE=8; total=113
+//   market shares: 30/113, 30/113, 45/113, 8/113.
+const toyDraftK = { label: 'K', budget: 100, teams: 12,
+  QB: [24, 8], RB: [22, 11], WR: [33, 12], TE: [10],
+  keep: [['RB1', 10]] };
+"""
+
+
+class PositionMoneyShare(unittest.TestCase):
+    """JEG-2239: positionShare() shows how room and market split skill-player money by position."""
+
+    def test_hand_computed_no_keepers(self):
+        """Literal expected fractions worked out by hand; a wrong implementation would produce different values.
+
+        Toy model: QB market [20,10], RB [40,20,10], WR [30,15], TE [8]; budget $200 (scale=1).
+        Draft pays: QB $24+$8=32, RB $44+$22+$11=77, WR $33+$12=45, TE $10; totalPaid=164.
+        Market totals: QB 30, RB 70, WR 45, TE 8; totalMarket=153.
+        Draft objects are built directly (not via readPast) so this test covers only
+        prior() + positionShare(), independent of paste parsing.
+        """
+        r = run(TOYMODEL_JS + """
+const pr = T.prior([toyDraftA], toyModel, C.defaultLeague());
+const ps = T.positionShare(pr, [toyDraftA]);
+return ps;
+""")
+        # QB: 32/164, RB: 77/164, WR: 45/164, TE: 10/164
+        self.assertAlmostEqual(r["pos"]["QB"]["room"], 32 / 164, places=12)
+        self.assertAlmostEqual(r["pos"]["RB"]["room"], 77 / 164, places=12)
+        self.assertAlmostEqual(r["pos"]["WR"]["room"], 45 / 164, places=12)
+        self.assertAlmostEqual(r["pos"]["TE"]["room"], 10 / 164, places=12)
+        # QB: 30/153, RB: 70/153, WR: 45/153, TE: 8/153
+        self.assertAlmostEqual(r["pos"]["QB"]["market"], 30 / 153, places=12)
+        self.assertAlmostEqual(r["pos"]["RB"]["market"], 70 / 153, places=12)
+        self.assertAlmostEqual(r["pos"]["WR"]["market"], 45 / 153, places=12)
+        self.assertAlmostEqual(r["pos"]["TE"]["market"],  8 / 153, places=12)
+        # single draft: per is empty
+        self.assertEqual(r["per"], [])
+
+    def test_hand_computed_with_keepers_different_budget(self):
+        """Literal shares with a keeper holding a rank slot and a past budget different from the league's.
+
+        Draft object built directly (bypassing readPast). See TOYMODEL_JS comment for derivation.
+        Room shares (scale cancels): QB=32/120, RB=33/120, WR=45/120, TE=10/120.
+        Market shares: QB=30/113, RB=30/113 (rank 1 slot skipped), WR=45/113, TE=8/113.
+        A build that ignores the keeper slot uses RB market 40+20=60, giving RB=60/143 ≠ 30/113.
+        """
+        r = run(TOYMODEL_JS + """
+const drafts = T.normalizeDrafts([toyDraftK]);
+const pr = T.prior(drafts, toyModel, C.defaultLeague());
+const ps = T.positionShare(pr, drafts);
+return ps;
+""")
+        # room shares (scale cancels): QB=32/120, RB=33/120, WR=45/120, TE=10/120
+        self.assertAlmostEqual(r["pos"]["QB"]["room"], 32 / 120, places=10)
+        self.assertAlmostEqual(r["pos"]["RB"]["room"], 33 / 120, places=10)
+        self.assertAlmostEqual(r["pos"]["WR"]["room"], 45 / 120, places=10)
+        self.assertAlmostEqual(r["pos"]["TE"]["room"], 10 / 120, places=10)
+        # market shares: QB=30/113, RB=30/113 (slot 1 skipped), WR=45/113, TE=8/113
+        self.assertAlmostEqual(r["pos"]["QB"]["market"], 30 / 113, places=10)
+        self.assertAlmostEqual(r["pos"]["RB"]["market"], 30 / 113, places=10)
+        self.assertAlmostEqual(r["pos"]["WR"]["market"], 45 / 113, places=10)
+        self.assertAlmostEqual(r["pos"]["TE"]["market"],  8 / 113, places=10)
+
+    def test_zero_total_and_zero_position_returns_null(self):
+        """Null, never 0, when no sale was compared — across all positions or at one position."""
+        # Case 1: no market prices at all -> every position null
+        r1 = run("""
+const noMkt = Object.assign({}, model, { prices: { market: {} } });
+const pr = T.prior([uso.draft], noMkt, C.defaultLeague());
+const ps = T.positionShare(pr, [uso.draft]);
+return ps.pos;
+""")
+        for pos in ["QB", "RB", "WR", "TE"]:
+            with self.subTest(case="no market", pos=pos):
+                self.assertIsNone(r1[pos]["room"])
+                self.assertIsNone(r1[pos]["market"])
+
+        # Case 2: draft has no QB sales -> QB is null, others are non-null
+        r2 = run(TOYMODEL_JS + """
+// Draft with no QB sales; RB/WR/TE have sales (direct object, no readPast)
+const noQbDraft = { label: 'NoQB', budget: 200, QB: [], RB: [44, 22, 11], WR: [33, 12], TE: [10] };
+const pr = T.prior([noQbDraft], toyModel, C.defaultLeague());
+const ps = T.positionShare(pr, [noQbDraft]);
+return ps.pos;
+""")
+        with self.subTest(case="no QB sales"):
+            self.assertIsNone(r2["QB"]["room"])
+            self.assertIsNone(r2["QB"]["market"])
+            self.assertIsNotNone(r2["RB"]["room"])
+            self.assertIsNotNone(r2["WR"]["market"])
+
+    def test_two_draft_per_draft_shares_different_mixes(self):
+        """Per-draft shares are labelled correctly and differ when drafts have different position mixes.
+
+        Draft A: QB $24+$8=32, RB $44+$22+$11=77, WR $33+$12=45, TE $10; total=164
+          QB per = 32/164, RB per = 77/164
+        Draft B: QB $12+$4=16, RB $44+$22=66, WR $33+$12=45, TE $10; total=137
+          QB per = 16/137, RB per = 66/137
+        These are clearly different; a swapped or pooled implementation would not match.
+        Draft objects built directly (not via readPast).
+        """
+        r = run(TOYMODEL_JS + """
+const drafts = T.normalizeDrafts([toyDraftA, toyDraftB]);
+const pr = T.prior(drafts, toyModel, C.defaultLeague());
+const ps = T.positionShare(pr, drafts);
+return { per: ps.per };
+""")
+        self.assertEqual(len(r["per"]), 2)
+        a, b = r["per"][0], r["per"][1]
+        self.assertEqual(a["label"], "A")
+        self.assertEqual(b["label"], "B")
+        # Draft A: QB=32/164, RB=77/164
+        self.assertAlmostEqual(a["pos"]["QB"], 32 / 164, places=12)
+        self.assertAlmostEqual(a["pos"]["RB"], 77 / 164, places=12)
+        # Draft B: QB=16/137, RB=66/137
+        self.assertAlmostEqual(b["pos"]["QB"], 16 / 137, places=12)
+        self.assertAlmostEqual(b["pos"]["RB"], 66 / 137, places=12)
+        # They differ (different position mixes)
+        self.assertNotAlmostEqual(a["pos"]["QB"], b["pos"]["QB"], places=4)
+        self.assertNotAlmostEqual(a["pos"]["RB"], b["pos"]["RB"], places=4)
+
+    def test_no_history_posshare_is_null(self):
+        """With no past auction heat() returns null, so posShare is never computed."""
+        r = run("return T.heat(C.newState(C.defaultLeague()), model, C);")
+        self.assertIsNone(r)
+
+    def test_posshare_on_heat_does_not_alter_at_or_board(self):
+        """posShare field on heat() does not change at() values or board numbers.
+
+        With no live sales, heat = clamp(priorFactor) for each ranked player.
+        Board independence is pinned by test_board_numbers_do_not_use_heat.
+        at(key).heat == clamp(at(key).priorFactor) is pinned here with USO data.
+        """
+        r = run("""
+const st = C.newState(C.defaultLeague()); st.tend = [uso.draft];
+const h = T.heat(st, model, C);
+// pick a QB at rank 1 (band 0 has prior data from USO)
+const key = Object.keys(h.prior.rank).filter(k => model.pos[k] === 'QB')
+  .sort((a, b) => h.prior.rank[a] - h.prior.rank[b])[0];
+const a = h.at(key);
+// board with tend == board without
+const board1 = JSON.stringify(C.board(C.normalizeState(st), model).board);
+const st2 = C.newState(C.defaultLeague()); // no tend
+const board2 = JSON.stringify(C.board(C.normalizeState(st2), model).board);
+return { posShareExists: 'posShare' in h, heat: a.heat, priorFactor: a.priorFactor, boardSame: board1 === board2 };
+""")
+        self.assertTrue(r["posShareExists"])
+        self.assertTrue(r["boardSame"])
+        # heat with no live sales: exactly clamp(priorFactor)
+        expected = max(0.6, min(1.6, r["priorFactor"]))
+        self.assertAlmostEqual(r["heat"], expected, places=12)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 // JEG-1335: the page's fixed-pie check (curve-widget.js fixedPieDiagnostics)
 // on an engine run of the worked example, at a given seat sigma. Prints
 // {mix, checks: [{source, total, target, vorpTotal, groups, sliceGap, rowGap}],
-// indexed, order: [{source, inversions, gap}], bothLabels}. Used by tests/test_fractional_seats_pie.py.
+// indexed, order: [{source, inversions, gap}], bothLabels, rowLabels, estimates}. Used by tests/test_fractional_seats_pie.py.
 "use strict";
 const ValueModel = require(process.argv[2]);
 const doc = require(process.argv[3]);
@@ -62,4 +62,7 @@ let bothLabels = 0;
 Object.values(result.rows).forEach(row => Object.keys(row.estimated || {}).forEach(s => {
   if (/Below rosterable depth/.test((row.reasons || {})[s] || "")) bothLabels++;
 }));
-console.log(JSON.stringify({mix: (result.allocationMix || []).length, checks, indexed, order, bothLabels}));
+// JEG-2143: every player a source's records hold as an estimate, and every row label, as "player|source".
+const estimates = Object.entries(result.sources).flatMap(([s, src]) => Object.entries(src.players).filter(([, p]) => p.estimated).map(([k]) => `${k}|${s}`)).sort();
+const rowLabels = Object.entries(result.rows).flatMap(([k, row]) => Object.keys(row.estimated || {}).filter(s => row.estimatedPath[s]).map(s => `${k}|${s}`)).sort();
+console.log(JSON.stringify({rowLabels, estimates, mix: (result.allocationMix || []).length, checks, indexed, order, bothLabels}));

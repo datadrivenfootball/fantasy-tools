@@ -27,8 +27,8 @@ A held section in the fixture carries `validationHold: {reason, ...}`; a reason 
 | Pulse names a stage (publisher, stored, chart) | The publisher moved, or our save or match is wrong. Tolerances: `docs/fidelity-tolerances.md`. | Fix the save or match and re-run the producer ([weekly-refresh.md](weekly-refresh.md) step 4). Do not loosen a tolerance to clear a red. |
 | Value check lists mismatches | Engine and `pipelines/value_reference.py` disagree. | Treat as a code bug; reproduce with [sweep-and-rank-guard.md](sweep-and-rank-guard.md). |
 | Import health `stale` | A producer did not write. | Re-dispatch it. |
-| One Razzball row far below ESPN and CBS | The missed-games guard (`razzball_outlier_reason`, JEG-555) holds that row, not the source. | See `rz_held` in `review_rows` and `docs/risk-register.md` GAP-RZ-MISSED-GAMES-DISCOUNT. |
-| Pulse: Razzball amber, "hold list changed after the live chart was built" | A CBS or ESPN update changed who the guard holds; the live chart is one update behind (JEG-2150). | None. It clears after the next deploy. If it stays, check why the site is not deploying. |
+| One Razzball row far below ESPN and CBS | Usually Razzball's own cut for games it expects him to miss. It counts as it is since JEG-2190 (2026-12-30); the missed-games guard is off. | None for one row. `docs/risk-register.md` GAP-RZ-MISSED-GAMES-DISCOUNT. If he is a sentinel star, the pulse turns the whole source red (`SENTINEL_LOW_RATIO`). |
+| Pulse: Razzball amber, "hold list changed after the live chart was built" | Only with the guard on (off since JEG-2190). A CBS or ESPN update changed who the guard holds; the live chart is one update behind (JEG-2150). | None. It clears after the next deploy. If it stays, check why the site is not deploying. |
 
 ## 3. Release
 

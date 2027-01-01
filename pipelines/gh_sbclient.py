@@ -45,6 +45,20 @@ def _label(path):
     return path.split("/rest/v1/", 1)[-1].split("?", 1)[0]
 
 
+# Parameters whose value the retry line may show. The rest show their name only.
+_SHOWN = ("order", "limit", "source", "season", "week")
+
+
+def _describe(params):
+    """'?select=*&source=eq.x&id=gt.1&limit=9' -> 'select source=eq.x id limit=9'."""
+    out = []
+    for part in params.lstrip("?").split("&"):
+        name, _, value = part.partition("=")
+        text = f"{name}={value}" if name in _SHOWN else name
+        out.append("".join(c for c in text if c.isascii() and (c.isalnum() or c in "_.,=-"))[:60])
+    return " ".join(out)
+
+
 def _count(method, path, nbytes, wire=None):
     key = (method, _label(path))
     entry = _BYTES.setdefault(key, [0, 0])
@@ -196,7 +210,7 @@ def _request(method, path, body=None, params="", prefer="return=representation",
                 delay = attempts_remaining.pop(0) + random.uniform(0, _RETRY_JITTER)
                 retries_done = len(_RETRY_DELAYS) - len(attempts_remaining)
                 print(
-                    f"[sbclient-retry] 57014 on GET {_label(path)}"
+                    f"[sbclient-retry] 57014 on GET {_label(path)} ({_describe(params)})"
                     f" attempt={retries_done}/{len(_RETRY_DELAYS)}"
                     f" sleeping={delay:.1f}s",
                     file=sys.stderr,

@@ -14,18 +14,21 @@
   var esc = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); };
   var BUILD = "build.html";
   var SOURCE_WORD = {link: "From your chat", pasted: "Pasted", saved: "Saved league"};
-  var W = {players: []}, TABLE = null, pending = null, lastOut = null;
+  var W = {players: [], moved: []}, TABLE = null, pending = null, lastOut = null;
 
   function load() {
     var saved = null;
     try { saved = DDF.state.get("available", null); } catch (e) { saved = null; }
     W.players = saved && Array.isArray(saved.players) ? saved.players.filter(function (p) { return p && typeof p.n === "string"; }).map(function (p) { return {n: p.n, pos: p.pos || ""}; }) : [];
+    W.moved = saved && Array.isArray(saved.moved) ? saved.moved.filter(function (m) { return m && typeof m.n === "string"; }) : [];
   }
-  function save() { try { DDF.state.set("available", {source: "list", players: W.players}); } catch (e) { /* this visit only */ } }
+  function save() { try { DDF.state.set("available", Object.assign({source: "list", players: W.players}, W.moved.length ? {moved: W.moved} : {})); } catch (e) { /* this visit only */ } }
   function moves() { var m = DDF.state ? DDF.state.get("moves", []) : []; return Array.isArray(m) ? m : []; }
   function setMoves(list) {
-    if (DDF.league && DDF.league.setMoves) DDF.league.setMoves(list);
-    else { DDF.state.set("moves", list); if (DDF.league && DDF.league.refresh) DDF.league.refresh(); }
+    if (DDF.league && DDF.league.setMoves) return DDF.league.setMoves(list);
+    var kept = DDF.state.set("moves", list);
+    if (DDF.league && DDF.league.refresh) DDF.league.refresh();
+    return kept;
   }
   function myTeam() { return DDF.league && DDF.league.current() ? DDF.league.myTeam() : null; }
   function rosterNames() { var me = myTeam(); return me ? me.players.map(function (p) { return p.unpriced ? p.name : p.n; }) : []; }
@@ -56,7 +59,7 @@
     $("status-title").textContent = n ? n + " available player" + (n === 1 ? "" : "s") + " entered"
       : cand.entries.length ? cand.entries.length + " available players in your league" : "No available players entered";
     $("status-source").textContent = n ? "Your best adds are judged on this list." : cand.source === "link" ? "From your chat link." : cand.source === "league" ? "Everyone with a value who is on no roster in your league. Paste your league site's list to use it instead." : "";
-    var roster = rosterNames().length;
+    var roster = me ? me.rostered : 0;   // JEG-2238: the number every page shows
     $("roster-line").innerHTML = !cur ? 'Your league is not entered yet · <a href="connect.html">add it on Paste my league</a>'
       : me ? "Your roster: " + roster + ' players · <a href="connect.html">edit on Paste my league</a>' : 'Your team is not confirmed yet · <a href="setup.html">confirm your team</a>';
     $("list").innerHTML = W.players.map(function (p, i) { return "<li>" + esc(p.n) + (p.pos ? " <small>" + esc(p.pos) + "</small>" : "") + '<button type="button" data-remove="' + i + '" aria-label="Remove ' + esc(p.n) + '">✕</button></li>'; }).join("");
@@ -74,7 +77,8 @@
         : !cand.entries.length ? "Add the players available in your league below to see your best adds." : "";
     $("adds-empty").hidden = !$("adds-empty").innerHTML;
     var ctx = DDF.find.context();
-    lastOut = cur && me && ctx && cand.entries.length ? DDF.find.pickups(ctx, DDF.find.entriesOf(me), cand.entries, "DDF", DDF.find.openSpots(cur, me, ctx.shape)) : null;   // JEG-1759
+    var got = cur && me && ctx && cand.entries.length ? DDF.find.teamPickups(ctx, me, cand.entries, "DDF", DDF.find.openSpots(cur, me, ctx.shape), $("adds-kdef").checked) : null;   // JEG-1759, JEG-1867
+    lastOut = got && got.shown;
     var askedBasis = $("adds-basis").value, askedMin = +$("adds-min").value;
     // JEG-1759: a choice that lists nothing is loosened (any gain, then Both) for this render only; the selects keep the
     // reader's choice (entries typed one at a time are judged on it again), and the note says what is shown.
@@ -88,13 +92,13 @@
       return '<li class="wa-card' + (i === 0 ? " is-best" : "") + '" data-pickup data-pickup-gain="' + (Math.round(e.gain * 10) / 10) + '" data-basis="' + e.basis + '" data-add="' + esc(r.candidate.player_key) + '" data-drop="' + esc(r.drop ? r.drop.player_key : "") + '">'
         + '<div class="wa-main">' + (i === 0 ? '<span class="wa-best">Best add</span>' : "") + '<p class="wa-move"><span><small>You add</small><b>' + esc(r.name) + " · " + esc(r.pos) + "</b></span>"
         + "<span><small>You drop</small><b>" + esc(drop || "Nobody (open roster spot)") + "</b></span></p>"
-        + '<p class="wa-meta">' + esc(r.verdict) + " · with bench " + DDF.find.shown(r.totalDelta) + '</p><p class="wa-basis">' + DDF.find.BASES[e.basis] + "</p></div>"
-        + '<div class="wa-gain"><small>' + (bench ? "Depth value (bench, DDF)" : "Your starters (DDF)") + "</small><b>" + DDF.find.shown(e.gain) + "</b></div>"
+        + '<p class="wa-meta">' + esc(r.verdict) + " · with bench " + DDF.find.shown(r.totalDelta) + ' DD</p><p class="wa-basis">' + DDF.find.BASES[e.basis] + "</p></div>"
+        + '<div class="wa-gain"><small>' + (bench ? "Depth value (bench, DDF)" : "Your starters (DDF)") + "</small><b>" + DDF.find.shown(e.gain) + " DD</b></div>"
         + '<div class="wa-act"><button type="button" data-add-move="' + i + '">Add to my team</button><a class="button" href="' + esc(href) + '">Evaluate pickup</a></div></li>';
     }).join("");
     box.hidden = !pass.length;
     box._list = pass;
-    note.textContent = (picked.loosened ? "Nothing met " + DDF.find.filterWords(askedBasis, askedMin) + ", so this list shows " + DDF.find.filterWords(basis, min) + ". " : "") + (!lastOut ? "" : !picked.total ? (basis === "starter" ? "No available player improves your starters right now."
+    note.textContent = (picked.loosened ? "Nothing met " + DDF.find.filterWords(askedBasis, askedMin) + ", so this list shows " + DDF.find.filterWords(basis, min) + ". " : "") + (!lastOut ? "" : !picked.total ? (got.onlyKDef ? "The only players you could drop are kickers and defenses. Check “Include kickers and defenses” to include them." : basis === "starter" ? "No available player improves your starters right now."
       : basis === "bench" ? "No available player beats a bench player without also improving a starter right now." : "No available player improves your starters or your bench right now.")
       : below ? below + (below === 1 ? " more add sits" : " more adds sit") + " below the " + min + "-point bar. Lower the minimum gain to see " + (below === 1 ? "it" : "them") + "." : "");
     note.dataset.loosened = picked.loosened ? "1" : "";
@@ -114,7 +118,9 @@
     var done = pending.name;
     pending = null;
     $("confirm-move").hidden = true;
-    setMoves(list);
+    if (!setMoves(list)) { render(); $("moves-status").textContent = "That did not save. Try again."; return; }   // JEG-2237
+    // JEG-2238: kept with the list, for Undo: {add: his key, n, pos, at: his place on the list}
+    W.players.forEach(function (p, i) { if (p.n === done) W.moved.push({add: list[list.length - 1].add, n: p.n, pos: p.pos, at: i}); });
     W.players = W.players.filter(function (p) { return p.n !== done; });
     save();
     render();
@@ -123,14 +129,23 @@
 
   /* ---------- entry (paste / add one) ---------- */
   async function playerTable() {
-    if (TABLE) return TABLE;
+    if (TABLE) return TABLE.concat(others());
     try {
       var rows = await (await fetch("players-table-1.json")).json();
       TABLE = rows.map(function (r) { var parts = String(r).split("|"); return {n: (parts[0] || "").trim(), pos: (parts[1] || "").trim()}; })
         .filter(function (p) { return p.n.length >= 5; }).sort(function (a, b) { return b.n.length - a.n.length; });
     } catch (e) { TABLE = []; }
-    $("all-players").innerHTML = TABLE.slice().sort(function (a, b) { return a.n.localeCompare(b.n); }).map(function (p) { return '<option value="' + esc(p.n) + '">'; }).join("");
-    return TABLE;
+    fillNames();
+    if (!others().length && DDF.engine && DDF.engine.ready) DDF.engine.ready.then(fillNames, function () { /* the values did not load: the table's names only */ });
+    return TABLE.concat(others());
+  }
+  /* JEG-1505: players no source prices can be typed or pasted too; the table's names come first */
+  function others() {
+    var have = new Set((TABLE || []).map(function (p) { return p.n; }));
+    return DDF.engine && DDF.engine.controls() ? DDF.engine.unpriced().filter(function (p) { return !have.has(p.n) && p.n.length >= 5; }).map(function (p) { return {n: p.n, pos: p.pos}; }) : [];
+  }
+  function fillNames() {
+    $("all-players").innerHTML = TABLE.concat(others()).sort(function (a, b) { return a.n.localeCompare(b.n); }).map(function (p) { return '<option value="' + esc(p.n) + '">'; }).join("");
   }
   // "Name · POS" lines, otherwise known player names found in messy site text (the same rules as build.html).
   function parseAvailable(text, table) {
@@ -181,12 +196,13 @@
       ($("list").querySelector("button") || $("pool")).focus();
     };
     $("clear-list").onclick = function () {
-      var n = W.players.length; W.players = []; save(); render();
+      var n = W.players.length; W.players = []; W.moved = []; save(); render();
       $("list-status").textContent = "List cleared: " + n + " player" + (n === 1 ? "" : "s") + " removed.";
       $("entry").open = true; $("pool").focus();
     };
     $("adds-min").addEventListener("change", render);
     $("adds-basis").addEventListener("change", render);
+    $("adds-kdef").addEventListener("change", render);
     $("adds").addEventListener("click", function (e) {
       var b = e.target.closest("[data-add-move]"); if (!b) return;
       var r = $("adds")._list[+b.dataset.addMove]; if (r) askMove(r);
@@ -195,7 +211,15 @@
     $("confirm-yes").onclick = confirmMove;
     $("undo-move").onclick = function () {
       var list = moves(); if (!list.length) return;
-      list.pop(); setMoves(list); render();
+      var last = list.pop();
+      if (!setMoves(list)) { render(); $("moves-status").textContent = "That did not save. Try again."; return; }   // JEG-2238
+      var back = W.moved[W.moved.length - 1];
+      if (back && back.add === last.add) {
+        W.moved.pop();
+        if (!W.players.some(function (p) { return p.n === back.n; })) W.players.splice(back.at, 0, {n: back.n, pos: back.pos});
+        save();
+      }
+      render();
       $("moves-status").textContent = "Last move undone.";
     };
     document.querySelectorAll("[data-provider]").forEach(function (b) {

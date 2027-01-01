@@ -206,7 +206,10 @@
   // input = {
   //   setting: {teams, slots: {QB,RB,WR,TE}, flex, superflex, bench_per_team,
   //             bench_share (optional; 0.15 default), position_shares
-  //             (optional {pos: share})},
+  //             (optional {pos: share}), pie_basis (optional; "per_team"
+  //             default = budget_per_team x teams, "per_slot_28" = the old
+  //             28 x teams x starting slots, JEG-1745), budget_per_team
+  //             (optional; 200)},
   //   players: {key: {pos, name?}},
   //   sources: {key: {family: "projection"|"chart", status: "included" |
   //             <exclusion reason>, values: {playerKey: native}, label?}},
@@ -233,6 +236,23 @@
   var VP_ESTIMATE_FIT_N = 10;
   var VP_DEFAULT_BENCH_SHARE = 0.15;
   var VP_PIE_PER_STARTING_SLOT = 28;
+  // JEG-1745 (Jeremy, 2026-12-09): "in a 12 team league, the whole pie is
+  // 12 x 200". The default pie is $200 per team; "per_slot_28" keeps the old
+  // OC-1 total (28 x teams x starting slots) to reproduce earlier results.
+  // A pure scale: every value is the old one times 200 / (28 x starters).
+  var VP_PIE_BASIS_PER_SLOT = "per_slot_28";
+  var VP_PIE_BASIS_PER_TEAM = "per_team";
+  var VP_DEFAULT_PIE_BASIS = VP_PIE_BASIS_PER_TEAM;
+  var VP_BUDGET_PER_TEAM = 200;
+
+  function vpPieTotal(teams, startingSlots, basis, budgetPerTeam) {
+    var b = basis || VP_DEFAULT_PIE_BASIS;
+    if (b === VP_PIE_BASIS_PER_SLOT) return VP_PIE_PER_STARTING_SLOT * teams * startingSlots;
+    if (b === VP_PIE_BASIS_PER_TEAM) {
+      return (Number.isFinite(budgetPerTeam) ? budgetPerTeam : VP_BUDGET_PER_TEAM) * teams;
+    }
+    throw new Error("unknown pie basis " + b);
+  }
   var VP_FLEX_ELIGIBLE = ["RB", "WR", "TE"];
   var VP_ROLES = ["starter", "bench"];
 
@@ -1337,16 +1357,20 @@
   // the holds are known, null when they are not. A projection's missing player is an implied 0 only when he is not
   // held, so null means nobody missing from it counts (skipped, never 0).
   //   ESPN, CBS rest of season: no per-player hold rule, so [] always.
-  //   Razzball: the bake drops a rate under 60% of the ESPN/CBS mean and writes rz_held on the player's row
+  //   Razzball: the bake can hold a rate far below the ESPN/CBS mean and writes why in rz_held on the player's row
   //   (bake_players.razzball_outlier_reason, JEG-555, JEG-611: "never filled, never zero"). `rows` = the players
-  //   rows its values were read from; none for a saved week (savedWeekHolds). No row held at all
-  //   reads as unknown too: an older bake carries no rz_held.
+  //   rows its values were read from; none for a saved week (savedWeekHolds). The hold is off since JEG-2190
+  //   (2026-12-30): rows that carry rz_held as null say nobody is held, and the list is empty. No row with the
+  //   field at all reads as unknown: a bake from before it.
   function projectionHolds(source, rows) {
     if (source === "espn" || source === "cbsros") return [];
     if (source !== "razzball" || !rows) return null;
-    var keys = [];
-    rows.forEach(function (p) { if (p.rz_held) keys.push(Number(p.player_key)); });
-    return keys.length ? keys : null;
+    var keys = [], known = false;
+    rows.forEach(function (p) {
+      if (p.rz_held !== undefined) known = true;
+      if (p.rz_held) keys.push(Number(p.player_key));
+    });
+    return known ? keys : null;
   }
 
   // JEG-2105: `held` for a source priced on its saved copy of the week shown (it already serves a later week).
@@ -1372,7 +1396,7 @@
 
   // Why a projection we hold back for a player is missing, in plain words, or null when we do not hold it (JEG-2098:
   // the page said "doesn't project this player"). `player` = his players row. The hold: bake_players.py
-  // razzball_outlier_reason (JEG-555).
+  // razzball_outlier_reason (JEG-555), off since JEG-2190: only a row baked before that has rz_held.
   function projectionMissReason(source, label, player) {
     if (source === "razzball" && player && player.rz_held) {
       // JEG-2174: a number kept after Razzball dropped him is held by the same rule.
@@ -1511,7 +1535,7 @@
     var startingSlots = POSITION_ORDER.reduce(function (s, p) { return s + (Number(slots[p]) || 0); }, 0)
       + (Number(setting.flex) || 0) + (Number(setting.superflex) || 0);
     var pie = vpFinite(input.pie) ? input.pie
-      : VP_PIE_PER_STARTING_SLOT * (Number(setting.teams) || 0) * startingSlots;
+      : vpPieTotal(Number(setting.teams) || 0, startingSlots, setting.pie_basis, setting.budget_per_team);
     var bsInput = vpFinite(setting.bench_share) ? setting.bench_share : VP_DEFAULT_BENCH_SHARE;
     // ES-5 / ES-14: with lineup parameters the parts replace the slices and
     // the bench share is computed unless the reader's override is set.
@@ -1906,17 +1930,24 @@
     Object.keys(W).forEach(function (g) { WBase[g] = W[g]; });
     var shares = setting.position_shares;
     if (shares && typeof shares === "object") {
-      [W, Wp].forEach(function (Wx) {
-        if (!Wx) return;
-        POSITION_ORDER.forEach(function (pos) {
-          if (!vpFinite(shares[pos])) return;
-          var st = Wx[vpGroupKey(pos, "starter")], be = Wx[vpGroupKey(pos, "bench")];
-          var sum = st + be;
-          if (!(sum > 0)) return;
-          Wx[vpGroupKey(pos, "starter")] = st * shares[pos] / sum;
-          Wx[vpGroupKey(pos, "bench")] = be * shares[pos] / sum;
-        });
+      // JEG-1616: W takes the reader's shares as they are. The projections keep
+      // their own split, scaled by the change the reader made to W (share / W's
+      // own share) and renormalized to 1, so a small edit is a small change.
+      var wpTotal = 0;
+      POSITION_ORDER.forEach(function (pos) {
+        var stKey = vpGroupKey(pos, "starter"), beKey = vpGroupKey(pos, "bench");
+        var sum = WBase[stKey] + WBase[beKey];
+        if (vpFinite(shares[pos]) && sum > 0) {
+          W[stKey] = WBase[stKey] * shares[pos] / sum;
+          W[beKey] = WBase[beKey] * shares[pos] / sum;
+          if (Wp) {
+            Wp[stKey] = Wp[stKey] * shares[pos] / sum;
+            Wp[beKey] = Wp[beKey] * shares[pos] / sum;
+          }
+        }
+        if (Wp) wpTotal += Wp[stKey] + Wp[beKey];
       });
+      if (Wp && wpTotal > 0) Object.keys(Wp).forEach(function (g) { Wp[g] /= wpTotal; });
     }
 
     // --- VP-5 budgets, rates, Adjusted, VORP display.
@@ -2434,14 +2465,27 @@
     mix.forEach(function (v, j) { if (v[0] > mix[heavy][0]) heavy = j; });
     var alloc = mix[heavy][1];
     var rows = out.rows, rowKeys = Object.keys(runs[heavy].rows);
-    // A row's estimate and reason labels are the heaviest allocation's, so
-    // they agree with each other (a union could say both "estimated" and
-    // "below rosterable depth" for one source).
+    // A row's estimate and reason labels start as the heaviest allocation's;
+    // the estimates made only in lighter ones are added below.
     Object.keys(rows).forEach(function (k) {
       var hr = runs[heavy].rows[k];
       if (!hr) return;
       ["estimated", "estimatedPath", "reasons"].forEach(function (f) {
         if (Object.prototype.hasOwnProperty.call(hr, f)) rows[k][f] = vpIsPlainObject(hr[f]) ? Object.assign({}, hr[f]) : hr[f];
+      });
+    });
+    // JEG-2143: a player one chart estimates only in a lighter allocation has part of that estimate in his blended value,
+    // so his row is marked too, with the label of the heaviest allocation that estimated him; the "below rosterable
+    // depth" reason is then no longer true. Labels only: no value is read or written here.
+    mix.map(function (v, j) { return j; }).sort(function (a, b) { return mix[b][0] - mix[a][0] || a - b; }).forEach(function (j) {
+      Object.keys(rows).forEach(function (k) {
+        var r = rows[k], lr = runs[j].rows[k];
+        Object.keys((lr && lr.estimated) || {}).forEach(function (src) {
+          if (r.estimated[src]) return;
+          r.estimated[src] = lr.estimated[src];
+          r.estimatedPath[src] = lr.estimatedPath[src];
+          delete r.reasons[src];
+        });
       });
     });
     rowKeys.forEach(function (k) { delete rows[k].tier; });
@@ -2587,6 +2631,11 @@
     PROMOTION_MODEL_ENABLED: PROMOTION_MODEL_ENABLED,
     VP_DEFAULT_BENCH_SHARE: VP_DEFAULT_BENCH_SHARE,
     VP_PIE_PER_STARTING_SLOT: VP_PIE_PER_STARTING_SLOT,
+    VP_PIE_BASIS_PER_SLOT: VP_PIE_BASIS_PER_SLOT,
+    VP_PIE_BASIS_PER_TEAM: VP_PIE_BASIS_PER_TEAM,
+    VP_DEFAULT_PIE_BASIS: VP_DEFAULT_PIE_BASIS,
+    VP_BUDGET_PER_TEAM: VP_BUDGET_PER_TEAM,
+    vpPieTotal: vpPieTotal,
     projectionHolds: projectionHolds,
     savedProjectionHolds: savedProjectionHolds,
     savedWeekHolds: savedWeekHolds,

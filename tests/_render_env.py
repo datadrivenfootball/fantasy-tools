@@ -104,6 +104,20 @@ def chromium_executable(playwright=None):
     return None
 
 
+def launch_chromium(playwright, executable=None):
+    """Start the hermetic browser, trying once more if it fails (JEG-2314: a busy Mac can fail to start it).
+
+    A second failure is unavailable(): an error in the publish gate, a skip on a machine without a browser."""
+    for last in (False, True):
+        try:
+            return playwright.chromium.launch(args=HERMETIC_ARGS,
+                                              executable_path=executable or chromium_executable(playwright))
+        except Exception as exc:
+            if last:
+                raise unavailable(f"Chromium is not available: {exc}") from exc
+            print(f"Chromium did not start: {str(exc).splitlines()[0]}; trying once more", file=sys.stderr)
+
+
 def pin_data_week_script() -> str:
     """Init script pinning the page's clock (window.TRADE_VALUE_TODAY) to a day
     in the served data's content week, the JEG-787/JEG-791 pin. Without it,

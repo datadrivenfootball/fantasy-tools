@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "rule": "Findings of public.monitoring_security_posture() that Jeremy approved. pipelines/monitor_alerts.py leaves out exactly these names and alerts on every other finding. Only public_definer_views can be approved, by exact name. files holds every SQL file that names the view (in supabase/, sql/ and pipelines/sql/, also one that only mentions it), each with its shasum -a 256; defined_in is the one that creates it now. If a listed file changes or another file names the view, no approval counts. To approve again, review the view, then update files, defined_in and the date.",
+  "approved": [
+    {
+      "kind": "public_definer_views",
+      "object": "public.draft_projections_latest",
+      "approved_on": "2027-01-01",
+      "approved_by": "Jeremy (\"Yes, add it.\" JEG-2329, 2027-01-01)",
+      "reason": "The draft page needs player names and, for leagues that score points per carry, projected carries. The view adds only the name and rush_att to projections that are already public.",
+      "defined_in": "supabase/migrations/draft_projections_carries_20261230.sql",
+      "files": {
+        "supabase/migrations/draft_projections_latest_20261128.sql": "f5a210deff9eba527e442890b291f72ec4577fc99c2b55136f3dfb5d9b14196a",
+        "supabase/migrations/draft_projections_carries_20261230.sql": "6a6e3e6692258d09bfddc88226daec31ef3f285a47c9be395db848bd3ee18bd6",
+        "supabase/rollbacks/draft_projections_carries_20261230.sql": "55e949409655988fba86f2e87002ca53dbe29e12a71eeb7294a0cb66f6a877d4"
+      }
+    },
+    {
+      "kind": "public_definer_views",
+      "object": "public.draft_injury_status",
+      "approved_on": "2026-12-29",
+      "approved_by": "Jeremy (\"Yes read a small public view of injury history.\")",
+      "reason": "The draft page needs to flag players whose injury status changed after they were priced, and readers can't read public.player_status_history. The view shows only player_key, snapshot_date and injury_status.",
+      "defined_in": "supabase/migrations/draft_injury_status_20261229.sql",
+      "files": {
+        "supabase/migrations/draft_injury_status_20261229.sql": "aed5598f4bdd6c0ae102920820f182d2b97041335f02eb202bc96e8decbaa0dc",
+        "supabase/rollbacks/draft_injury_status_20261229.sql": "8553680fba4dc465e7c68fba1b3355ec2b5e2bf810a49ee5ba0b0a3f4f3a9e61"
+      }
+    }
+  ]
+}

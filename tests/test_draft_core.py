@@ -79,9 +79,11 @@ class WorkedExample(unittest.TestCase):
             for field in ("walkAway", "pushFloor", "buyLimit"):
                 if field in exp:
                     self.assertEqual(row[field], exp[field], f"{key} {field} ({factor})")
-            for field in ("oursInflated", "marketInflated"):
-                if field in exp:
-                    self.assertAlmostEqual(row[field], exp[field], places=6, msg=f"{key} {field} ({factor})")
+            if "oursInflated" in exp:
+                self.assertAlmostEqual(row["oursInflated"], exp["oursInflated"], places=6, msg=f"{key} oursInflated ({factor})")
+            # Market is held where the draft opened (JEG-2311): $90 for 12 spots is $78 spare over $40 of
+            # value, so 1.95 all draft. The fixture's own 1.25 is the engine without heldFactors.
+            self.assertAlmostEqual(row["marketInflated"], 1 + (FIXTURE["auction"]["players"][key]["market"] - 1) * 1.95, places=6, msg=f"{key} marketInflated ({factor})")
         return out
 
     def test_room_inflation_matches_to_the_dollar(self):
@@ -89,7 +91,7 @@ class WorkedExample(unittest.TestCase):
         out = self.check("room", exp["rows"])
         self.assertEqual(out["maxBids"], {"0": 13, "1": 13, "2": 27})
         self.assertAlmostEqual(out["inflation"]["room"], 1.25)
-        self.assertAlmostEqual(out["inflation"]["market"], 1.25)
+        self.assertAlmostEqual(out["inflation"]["market"], 1.95)
         self.assertEqual(out["inflation"]["moneyLeft"], 58)
         self.assertEqual([t["budgetLeft"] for t in out["teams"]], [15, 14, 29])
         self.assertEqual({k: v for k, v in out["teams"][0]["open"].items() if v}, {"QB": 1, "WR": 1, "TE": 1})
@@ -111,6 +113,154 @@ class WorkedExample(unittest.TestCase):
         self.assertEqual({k: v for k, v in out["teams"][1]["open"].items() if v}, {"QB": 1, "WR": 1})
         self.assertEqual(out["rows"]["P5"]["buyLimit"], 13)
         self.assertEqual(out["rows"]["P5"]["pushFloor"], 12)
+
+
+HELD_JS = """
+const st = C.newState(C.defaultLeague());
+if (input.teams) st.league.teams = st.league.teams.slice(0, input.teams);
+const N = st.league.teams.length;
+const m = C.buildModel(input.bundle, st.league, {}, LINEUP);
+const sell = (n, share) => { for (let i = 0; i < n; i++) { const k = C.derive(st, m).available[0]; st.picks.push([k, i % N, Math.max(1, Math.round((m.prices.market[k] || 1) * share))]); } };
+const state = () => C.engineState(st, m, C.derive(st, m));
+const live = () => { const s = state(); delete s.heldFactors; return s; };
+const { pricer } = await import(process.cwd() + '/tools/draft_inflation_rules.mjs');
+const { startPrices } = await import(process.cwd() + '/tools/draft_start_rules.mjs');
+const OURS = ['ours', 'oursInflated', 'oursInflatedRoom', 'walkAway', 'rosterValue', 'buyLimit', 'pushFloor', 'myMaxBid', 'rivalCeiling'];
+"""
+
+
+class HeldRoomPrices(unittest.TestCase):
+    """Should sell, Consensus and Draft site hold still all draft (JEG-2311) and, in rooms of 10 or more,
+    open at the published price plus equal dollars (JEG-2353). Jeremy, 2026-12-31: "A" to both."""
+
+    def test_sales_do_not_move_the_room_and_do_not_touch_ours(self):
+        for teams, small in ((12, False), (8, True)):
+            with self.subTest(teams=teams):
+                out = run(HELD_JS + """
+const open = E.board(state()), openLive = E.board(live()), pub = m.prices.published;
+const rule = pub ? (q => k => q.map[k])(startPrices('Q', state(), pub.market)) : pricer('B', state(), m.prices.market, { held: openLive.inflation.market.factor });
+sell(N * 5, 0.6);
+const now = E.board(state()), was = E.board(live()), at = Object.fromEntries(open.rows.map(r => [r.key, r]));
+return { published: !!pub, liveMove: was.inflation.market.factor / openLive.inflation.market.factor,
+  moved: now.rows.filter(r => r.marketInflated !== at[r.key].marketInflated || r.platformInflated !== at[r.key].platformInflated).length,
+  oursDiffer: now.rows.filter((r, i) => OURS.some(f => r[f] !== was.rows[i][f])).length,
+  rule: Math.max(...now.rows.map(r => Math.abs((r.marketInflated ?? 0) - (m.prices.market[r.key] > 0 ? rule(r.key) : 0)))),
+  room: now.rows.slice(0, 20).map(r => [E.opponentModel(state(), r.key, {}).roomPrice, (r.marketInflated + r.platformInflated) / 2]),
+  priced: now.rows.filter(r => r.marketInflated != null).length };
+""", {"bundle": bundle(), "teams": teams})
+                self.assertEqual(out["published"], not small)
+                self.assertGreater(out["liveMove"], 1.1)  # these sales would have moved it
+                self.assertGreater(out["priced"], 50)
+                self.assertEqual(out["moved"], 0)
+                self.assertEqual(out["oursDiffer"], 0)
+                self.assertLess(out["rule"], 1e-9)  # the rule that passed the test
+                for got, want in out["room"]:
+                    self.assertAlmostEqual(got, want, places=9)  # Should sell reads the held prices
+
+    def test_keepers_count_and_later_changes_are_picked_up(self):
+        for teams in (12, 8):
+            with self.subTest(teams=teams):
+                out = run(HELD_JS + """
+const IDS = ['market', 'platform'], pub = m.prices.published;
+const f = () => { const h = state().heldFactors; return IDS.map(x => pub ? h[x].add : h[x]); };
+const want = keep => { const s = Object.assign({}, st, { picks: keep }), es = Object.assign(C.engineState(s, m, C.derive(s, m)), { heldFactors: null });
+  return IDS.map(x => pub ? startPrices('Q', es, pub[x]).add : E.boardCache(es)[x].factor); };
+const res = [], check = keep => res.push({ got: f(), want: want(keep) });
+check([]);
+const keep = [[m.order[0], 1, 5, 2], [m.order[3], 2, 9, 3]];
+st.picks = keep.slice(); check(keep);
+sell(N * 2, 0.6); check(keep);
+const late = [m.order[100], 4, 40, 2]; st.picks.push(late); check(keep.concat([late]));
+st.league.teams[0].budget = 120; check(keep.concat([late]));
+return res;
+""", {"bundle": bundle(), "teams": teams})
+                for i, r in enumerate(out):
+                    for got, want in zip(r["got"], r["want"]):
+                        self.assertAlmostEqual(got, want, places=9, msg=f"step {i}")
+                self.assertGreater(out[1]["got"][0], out[0]["got"][0])  # bargain keepers leave the room more money
+                self.assertEqual(out[1]["got"], out[2]["got"])  # sales change nothing
+                self.assertNotEqual(out[2]["got"], out[3]["got"])  # a keeper added late does
+                self.assertNotEqual(out[3]["got"], out[4]["got"])  # so does a budget
+
+    def test_new_prices_are_picked_up(self):
+        # Same league and keepers, other prices: a rebuilt model, then new price maps on the same model.
+        out = run(HELD_JS + """
+const f = mm => C.engineState(st, mm, C.derive(st, mm)).heldFactors.market.add;
+const less = () => Object.assign({}, m.prices, { published: { platform: m.prices.published.platform,
+  market: Object.fromEntries(Object.entries(m.prices.published.market).map(([k, v]) => [k, 1 + (v - 1) / 2])) } });
+const first = f(m), rebuilt = f(Object.assign({}, m, { prices: less() })), again = f(m);
+m.prices = less();
+return { first, rebuilt, again, swapped: f(m) };
+""", {"bundle": bundle()})
+        self.assertGreater(out["rebuilt"], out["first"] + 1)  # cheaper list, same money: more dollars each
+        self.assertEqual(out["again"], out["first"])
+        self.assertEqual(out["swapped"], out["rebuilt"])
+
+    def test_ten_teams_is_where_the_new_prices_start(self):
+        out = run("""
+const at = teams => { const L = { teams, budget: 200, minBid: 1, slots: { RB: 1, BN: 1, K: 1 } }, raw = { a: 61, b: 11, c: 2, d: 1, e: 0 };
+  const r = E.roomPrices(raw, L); return { r, old: E.rescaleDollars(raw, L) }; };
+return { nine: at(9), ten: at(10), half: E.roomPrices({ a: 61, b: 11 }, { teams: 10, budget: 100, minBid: 1, slots: { RB: 1 } }) };
+""")
+        self.assertEqual(out["nine"]["r"], {"dollars": out["nine"]["old"], "published": None})
+        ten = out["ten"]["r"]
+        self.assertEqual(ten["published"], {"a": 61, "b": 11, "c": 2})  # $1 and $0 players get no price
+        # $1,970 above the minimums less $71 of listed value, over three listed players.
+        for k, v in {"a": 61, "b": 11, "c": 2}.items():
+            self.assertAlmostEqual(ten["dollars"][k], v + 1899 / 3, places=9)
+        self.assertAlmostEqual(out["half"]["published"]["a"], 1 + 60 * 99 / 199, places=9)  # lists assume $200
+
+    def test_prices_never_go_under_the_minimum_bid(self):
+        # Dear lists in a poor room: the dollars are negative and the cheapest player stops at $1.
+        out = run("""
+const L = { teams: 10, budget: 200, minBid: 1, slots: { BN: 1 } }, raw = {};
+for (let i = 0; i < 10; i++) raw['k' + i] = i < 9 ? 230 : 5;
+return E.roomPrices(raw, L).dollars;
+""")
+        self.assertEqual(out["k9"], 1)
+        self.assertAlmostEqual(sum(out.values()), 10 * 200 - 0, places=6)
+
+
+class OpeningPricesOfBothLists(unittest.TestCase):
+    """JEG-2353: each list opens on its own prices, and only players who fit the open spots share the dollars."""
+
+    def test_draft_site_uses_its_own_list(self):
+        b = bundle()
+        for p in b["players"]:  # make the two lists differ
+            p["espn"] = {k: (v * 0.5 + 3 if v else v) for k, v in p["espn"].items()}
+            for f in p["ecr"].values():
+                if f.get("rank") is not None:
+                    f["rank"] = f["rank"] + (15 if p["pos"] == "RB" else 0)
+        out = run(HELD_JS + """
+const rows = E.board(state()).rows, es = state(), pub = m.prices.published, raw = Object.fromEntries(input.bundle.players.map(p => [p.key, p.espn[m.formats.espn]]));
+const gap = x => { const q = startPrices('Q', es, pub[x]).map; return Math.max(...rows.filter(r => q[r.key] != null).map(r => Math.abs(r[x + 'Inflated'] - q[r.key]))); };
+return { gaps: [gap('market'), gap('platform')], raw: Object.keys(pub.platform).every(k => Math.abs(pub.platform[k] - raw[k]) < 1e-9),
+  differ: Object.keys(pub.platform).filter(k => pub.market[k] !== pub.platform[k]).length };
+""", {"bundle": b})
+        self.assertTrue(out["raw"])  # a $200 league: exactly what the site published
+        self.assertGreater(out["differ"], 20)
+        self.assertLess(max(out["gaps"]), 1e-9)
+
+    def test_only_as_many_players_as_there_are_spots(self):
+        out = run("""
+const L = { teams: 10, budget: 200, minBid: 1, slots: { RB: 1, BN: 1 } }, raw = {}, pos = {};
+for (let i = 0; i < 40; i++) { raw['k' + (10 + i)] = 60 - i; pos['k' + (10 + i)] = 'RB'; }
+const r = E.roomPrices(raw, L), open = { RB: 0, BN: 1 };
+const teams = Array.from({ length: 10 }, (_, id) => ({ id, budgetLeft: 100, open })), available = Object.keys(raw).slice(10);
+return { priced: Object.keys(r.published).length, add: E.openingDollars({ league: L, teams, available, pos }, r.published) };
+""")
+        self.assertEqual(out["priced"], 20)  # 10 teams x 2 spots, of 40 listed
+        # 10 spots left, $990 above the minimums; the next ten list at $50 down to $41 ($445 above $1).
+        self.assertAlmostEqual(out["add"], (990 - 445) / 10, places=9)
+
+    def test_dollars_stop_at_the_open_spots_when_more_players_are_listed(self):
+        out = run("""
+const L = { teams: 10, budget: 200, minBid: 1, slots: { RB: 1, BN: 1 } }, pub = {}, pos = {};
+for (let i = 0; i < 20; i++) { pub['k' + (10 + i)] = 60 - i; pos['k' + (10 + i)] = 'RB'; }
+const teams = Array.from({ length: 10 }, (_, id) => ({ id, budgetLeft: 100, open: { RB: 0, BN: 1 } }));
+return E.openingDollars({ league: L, teams, available: Object.keys(pub), pos }, pub);
+""")
+        self.assertAlmostEqual(out, (990 - 545) / 10, places=9)  # $60 down to $51 is $545 above $1
 
 
 class LinkRoundTrip(unittest.TestCase):
@@ -166,6 +316,73 @@ return [at + H, at + 24 * H, at + 26 * H, at + 80 * H].map(t => D.staleness(inpu
         self.assertEqual(out[0]["pullDate"], "2026-11-28")
         self.assertIsNone(out[4]["pullDate"])
         self.assertEqual(PULLED_AT[:10], "2026-11-28")
+
+
+    def test_january_to_may_allows_the_weekly_pull(self):
+        """JEG-2247: the pull is weekly January to May, so a 3-day-old pull is not stale then."""
+        out = run("""
+const ages = (day, hours) => hours.map(h => D.staleness({ asOf: { pullDate: day, pulledAt: day + 'T11:15:00Z' } }, Date.parse(day + 'T11:15:00Z') + h * 3600000));
+return { jan: ages('2027-01-04', [72, 191, 193]), may: ages('2027-05-17', [191, 193]), june: ages('2027-06-02', [24, 26]) };
+""")
+        self.assertEqual([s["stale"] for s in out["jan"]], [False, False, True])
+        self.assertEqual([s["stale"] for s in out["may"]], [False, True])
+        self.assertEqual([s["stale"] for s in out["june"]], [False, True])
+
+
+class SeasonRollover(unittest.TestCase):
+    """JEG-2247: FantasyPros and ESPN change season on different days; the board never mixes the two."""
+
+    BODY = """
+const rank = (id, name) => ({ source: 'fantasypros_ecr', scoring: 'HALF', source_player_id: id, player_name: name, pos: 'RB', team: 'DET', rank_overall: 1, tier: 1 });
+const price = (id, name, dollars) => ({ source: 'espn', scoring: 'PPR', source_player_id: id, player_name: name, pos: 'RB', team: 'DET', dollars });
+const rows = { 'fantasypros_ecr|2027-05-10': [rank('1', 'Old Back')], 'espn|2027-05-10': [price('9', 'Old Back', 55)], 'espn|2027-05-17': [price('9', 'Old Back', 55)],
+  'fantasypros_ecr|2027-05-17': [rank('2', 'New Back')], 'espn|2027-05-24': [price('8', 'New Back', 60)] };
+const pull = (source, pull_date, season) => ({ source, pull_date, season, status: 'ok', pulled_at: pull_date + 'T11:15:00Z' });
+const load = async pulls => {
+  const newest = {}; pulls.forEach(p => { if (!newest[p.source] || p.pull_date > newest[p.source]) newest[p.source] = p.pull_date; });
+  const asked = [];
+  const fetch = async url => {
+    const u = decodeURIComponent(url), at = u.split('/rest/v1/')[1], table = at.split('?')[0]; asked.push(at);
+    let out = [];
+    if (table === 'draft_pulls') out = pulls.slice().sort((a, b) => a.pull_date < b.pull_date ? 1 : -1);
+    if (table === 'draft_market_latest') out = Object.keys(newest).flatMap(s => rows[s + '|' + newest[s]]);
+    if (table === 'draft_market_values') out = rows[/source=eq[.](\\w+)/.exec(at)[1] + '|' + /pull_date=eq[.]([\\d-]+)/.exec(at)[1]];
+    if (table === 'draft_adp_latest') out = [{ scoring: 'HALF', teams: 12, player_name: 'New Back', pos: 'RB', team: 'DET', adp: 3, drafts_from: '2027-05-01', drafts_to: '2027-05-20' }];
+    return { ok: true, status: 200, json: async () => out };
+  };
+  const b = await D.loadSupabase({ fetch });
+  return { season: b.season, players: b.players.map(p => [p.name, !!p.ecr.HALF, p.espn.PPR || null]), sources: Object.values(b.asOf.sources).map(s => s.season),
+    pullDate: b.asOf.pullDate, adp: Object.keys(b.adp || {}), projections: asked.find(a => /^draft_projections/.test(a)), latest: asked.some(a => /^draft_market_latest/.test(a)) };
+};
+const old = [pull('fantasypros_ecr', '2027-05-10', 2026), pull('espn', '2027-05-10', 2026)];
+return {
+  before: await load(old),
+  half: await load(old.concat([pull('fantasypros_ecr', '2027-05-17', 2027), pull('espn', '2027-05-17', 2026)])),
+  both: await load(old.concat([pull('fantasypros_ecr', '2027-05-17', 2027), pull('espn', '2027-05-24', 2027)])),
+};
+"""
+
+    def setUp(self):
+        self.out = run(self.BODY)
+
+    def test_one_source_ahead_keeps_the_whole_board_on_the_old_season(self):
+        half = self.out["half"]
+        self.assertEqual((half["season"], half["sources"]), (2026, [2026, 2026]))
+        self.assertEqual(half["players"], [["Old Back", True, 55]])
+        self.assertIn("season=eq.2026", half["projections"])
+        self.assertEqual(half["adp"], [])
+
+    def test_the_board_moves_when_both_sources_have(self):
+        both = self.out["both"]
+        self.assertEqual((both["season"], both["sources"]), (2027, [2027, 2027]))
+        self.assertEqual(both["players"], [["New Back", True, 60]])
+        self.assertIn("season=eq.2027", both["projections"])
+        self.assertEqual(both["adp"], ["HALF"])
+
+    def test_one_season_reads_the_latest_view_as_before(self):
+        before = self.out["before"]
+        self.assertEqual((before["season"], before["latest"]), (2026, True))
+        self.assertEqual(before["players"], [["Old Back", True, 55]])
 
 
 class BoardSpeed(unittest.TestCase):
@@ -345,6 +562,87 @@ def _dst_raw(espn_team: str = "BUF", fp_team: str = "BUF", extra_market: list | 
          "rank_overall": 1, "tier": 1, "rank_sd": 2.0},
     ] + (extra_market or [])
     return {"pulls": [], "projections": [], "market": market, "vegas": []}
+
+
+class OnePlayerTwoPositions(unittest.TestCase):
+    """JEG-2304: sources that disagree on position must not make one person two players."""
+
+    @staticmethod
+    def _row(source, sid, name, pos, team, **kw):
+        return dict({"source": source, "scoring": "STD", "source_player_id": sid, "player_name": name, "pos": pos, "team": team}, **kw)
+
+    def _players(self, rows, name, projections=()):
+        b = run("return D.assemble(input);", {"pulls": [], "vegas": [], "market": rows, "projections": list(projections)})
+        return [p for p in b["players"] if p["name"] == name], b
+
+    def test_joins_on_name_and_team(self):
+        got, b = self._players([self._row("espn", "5", "Connor Heyward", "TE", "JAX", dollars=1, aav=0.2),
+                                self._row("fantasypros_ecr", "9", "Connor Heyward", "RB", "JAC", rank_overall=300, tier=12)], "Connor Heyward")
+        self.assertEqual([(p["key"], p["pos"]) for p in got], [("espn:5", "TE")])
+        self.assertEqual((got[0]["espn"]["STD"], got[0]["ecr"]["STD"]["rank"]), (1, 300))
+        self.assertEqual(b["keyAliases"], {"fp:9": "espn:5"})  # an old link to the other copy still opens
+
+    def test_projection_position_wins(self):
+        proj = {"player_key": "77", "player_name": "Connor Heyward", "position": "TE", "team": "LV"}
+        got, _ = self._players([self._row("espn", "5", "Connor Heyward", "RB", "LV", dollars=1)], "Connor Heyward", [proj])
+        self.assertEqual([(p["key"], p["pos"], p["espn"]["STD"]) for p in got], [("77", "TE", 1)])
+
+    HEYWARD = [dict(source="espn", scoring="STD", source_player_id="5", player_name="Connor Heyward", pos="TE", team="LV"),
+               dict(source="fantasypros_ecr", scoring="STD", source_player_id="9", player_name="Connor Heyward", pos="RB", team="LV", rank_overall=300)]
+
+    def test_draft_position_joins_at_either_position(self):
+        for pos in ("TE", "RB"):
+            b = run("return D.assemble(input);", {"pulls": [], "vegas": [], "projections": [], "market": self.HEYWARD,
+                                                  "adp": [{"scoring": "HALF", "teams": 12, "player_name": "Connor Heyward", "pos": pos, "team": "LV", "adp": 180.5}]})
+            self.assertEqual([p.get("adp") for p in b["players"]], [{"HALF": 180.5}])
+
+    def test_alias_follows_a_later_projection_key(self):
+        proj = {"player_key": "77", "position": "TE", "team": "LV"}  # no name: takes over the market player's key
+        got, b = self._players(self.HEYWARD, "Connor Heyward", [proj])
+        self.assertEqual(([p["key"] for p in got], b["keyAliases"]), (["77"], {"fp:9": "77"}))
+
+    def test_three_positions_are_one_player(self):
+        third = dict(self.HEYWARD[1], source="other", source_player_id="3", pos="WR")
+        self.assertEqual(len(self._players(self.HEYWARD + [third], "Connor Heyward")[0]), 1)
+
+    def test_two_people_stay_two(self):
+        other_team = [self._row("espn", "5", "Sam Same", "TE", "LV"), self._row("fantasypros_ecr", "9", "Sam Same", "RB", "SEA", rank_overall=9)]
+        no_team = [self._row("espn", "5", "Sam Same", "TE", "LV"), self._row("fantasypros_ecr", "9", "Sam Same", "RB", None, rank_overall=9)]
+        same_team = [self._row("espn", "5", "Sam Same", "TE", "LV"), self._row("fantasypros_ecr", "9", "Sam Same", "RB", "LV", rank_overall=9),
+                     self._row("fantasypros_ecr", "8", "Sam Same", "TE", "LV", rank_overall=50)]
+        for rows in (other_team, no_team, same_team):
+            got, b = self._players(rows, "Sam Same")
+            self.assertEqual((len(got), b["keyAliases"]), (2, {}))
+
+
+class AdpJoin(unittest.TestCase):
+    """JEG-1959: average draft position joins by name and position, defenses by team, and changes nothing else."""
+
+    ADP = [{"scoring": "HALF", "teams": 12, "player_name": "Bills Defense", "pos": "DST", "team": "BUF", "adp": 140.2, "drafts_from": "2026-09-08", "drafts_to": "2026-09-13"},
+           {"scoring": "PPR", "teams": 12, "player_name": "Nobody We Know", "pos": "RB", "team": "BUF", "adp": 9.1, "drafts_from": "2026-09-08", "drafts_to": "2026-09-15"}]
+
+    def test_joins_and_adds_no_player(self):
+        raw = _dst_raw()
+        plain = run("return D.assemble(input);", raw)
+        got = run("return D.assemble(input);", dict(raw, adp=self.ADP))
+        self.assertEqual(plain["adp"], {})
+        self.assertEqual(got["adp"], {"HALF": {"from": "2026-09-08", "to": "2026-09-13", "teams": 12}})  # no PPR player matched
+        dst = next(p for p in got["players"] if p["pos"] == "DST")
+        self.assertEqual(dst.pop("adp"), {"HALF": 140.2})
+        got["adp"] = {}
+        self.assertEqual(got, plain)  # nothing else moved, and the unknown player was not added
+
+    def test_failed_adp_request_still_loads_the_board(self):
+        r = run("""
+const asked = [];
+const page = adp => async url => { asked.push(url); if (/draft_adp_latest/.test(url)) return adp;
+  const rows = /draft_pulls/.test(url) ? input.pulls : /draft_market_latest/.test(url) ? input.market : [];
+  return { ok: true, status: 200, json: async () => rows, text: async () => '' }; };
+const good = await D.loadSupabase({ fetch: page({ ok: true, status: 200, json: async () => input.adp }) });
+const bad = await D.loadSupabase({ fetch: page({ ok: false, status: 500, json: async () => ({}), text: async () => 'no' }) });
+return { good: good.adp, bad: bad.adp, same: good.players.length === bad.players.length, asked: asked.filter(u => /draft_adp/.test(u)).length };
+""", dict(_dst_raw(), adp=self.ADP))
+        self.assertEqual((list(r["good"]), r["bad"], r["same"], r["asked"]), (["HALF"], {}, True, 2))
 
 
 class DstTeamJoin(unittest.TestCase):

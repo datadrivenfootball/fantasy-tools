@@ -7,9 +7,13 @@ rebuild chain runs `make validate-data` (validate-base + data-gate) and the
 Pages build runs the same two. test-core keeps gating PRs (preview.yml
 shards) and every deploy except an automated data commit ("Automated ..."). These guards pin that split so it cannot drift either way.
 """
+import os
 import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 MAKEFILE = (ROOT / "Makefile").read_text(encoding="utf-8")
@@ -64,6 +68,7 @@ REPLAYS = (
     "tests.test_seeded_hold_build.SourceScenarioRenderTest",
     "tests.test_view_invariants.ViewInvariants.test_every_unheld_series_is_measured",
     "tests.test_week_history.WeekTransitionSentinelTest",
+    "tests.test_week_history.LateChartsTest",
     "tests.test_week_history.DeltaRecomputeTest.test_delta_guard_fails_on_broken_states",
     "tests.test_week_history.DeltaRecomputeTest.test_unmatched_served_week_is_a_warning_not_a_crash",
 )
@@ -145,6 +150,41 @@ class DataGateDefinition(unittest.TestCase):
     def test_the_runbook_names_every_data_check(self):
         for test_id in gate_ids():
             self.assertIn(test_id.split(".", 1)[1], RUNBOOK, f"{test_id} is not documented")
+
+
+class TheDataGateNeverSkipsItsBrowser(unittest.TestCase):
+    """JEG-2314: the Mac's publish runs `make data-gate` with RENDER_TESTS_REQUIRED unset."""
+
+    def test_make_sets_it_for_the_data_gate(self):
+        env = {k: v for k, v in os.environ.items() if k != "RENDER_TESTS_REQUIRED"}
+        first = "\ndata-gate:\n\t@echo required=$$RENDER_TESTS_REQUIRED; exit 7\n"  # stops before the real checks
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "Makefile").write_text(MAKEFILE.replace("\ndata-gate:\n", first, 1), encoding="utf-8")
+            run = subprocess.run(["make", "-f", str(Path(tmp, "Makefile")), "data-gate"], cwd=ROOT, env=env,
+                                 capture_output=True, text=True)
+        self.assertIn("required=1\n", run.stdout, run.stderr[-400:])
+
+    def test_a_browser_gets_two_starts_and_then_fails(self):
+        from tests import _render_env
+        playwright = mock.Mock()
+        launch = playwright.chromium.launch
+
+        def start(required, *results):
+            """What a start gives: a browser or the exception's type, never a skip of this test. And its tries."""
+            launch.reset_mock()
+            launch.side_effect = results
+            with mock.patch.dict(os.environ, RENDER_TESTS_REQUIRED=required):
+                try:
+                    got = _render_env.launch_chromium(playwright, "chromium")
+                except (RuntimeError, unittest.SkipTest) as exc:
+                    self.assertIn("no start", str(exc))
+                    got = type(exc)
+            return got, launch.call_count
+
+        fail = RuntimeError("no start")
+        for required, given_up in (("1", RuntimeError), ("", unittest.SkipTest)):
+            self.assertEqual(start(required, fail, "browser"), ("browser", 2))
+            self.assertEqual(start(required, fail, fail, "browser"), (given_up, 2))
 
 
 class PublicationUsesTheDataGate(unittest.TestCase):

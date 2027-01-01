@@ -134,8 +134,10 @@ class SnakeBoardPage(unittest.TestCase):
         return {k: TIMER.sub("_", v) if isinstance(v, str) else v for k, v in page.evaluate(self.SCREENS).items()}
 
     def test_auction_is_unchanged_apart_from_the_draft_type_card(self):
-        off, on = self.open("", state=self.AUCTION), self.open(state=self.AUCTION)
-        bare = self.open("", state=self.AUCTION, blank=["draft-snake.js"])
+        # snake is DEFAULT_ON (JEG-1960): compare with every other default on but snake off,
+        # so the only difference is the snake Draft type card.
+        off, on = self.open("?beta=none,opponents,nominations,news", state=self.AUCTION), self.open(state=self.AUCTION)
+        bare = self.open("?beta=none,opponents,nominations,news", state=self.AUCTION, blank=["draft-snake.js"])
         for page_round in range(2):
             a, b, c = self.screens(off), self.screens(on), self.screens(bare)
             self.assertEqual((a.pop("cards"), b.pop("cards"), c.pop("cards")), (0, 1, 0))
@@ -145,9 +147,8 @@ class SnakeBoardPage(unittest.TestCase):
             self.assertNotIn('"snake"', a["state"])
             self.assertNotIn("nake", a["setup"])
             for page in (off, on, bare):
-                page.keyboard.type("7")
-                page.keyboard.press("s")
-                page.keyboard.press("b")
+                # S + team-letter removed in JEG-2291; use DraftApp API
+                page.evaluate("() => { DraftApp.select(DraftApp.app.calc.derived.available[0]); DraftApp.setBid('7'); DraftApp.sell(1); }")
             self.assertEqual(len(self.picks(off)), 41 + page_round)
 
     # -------------------------------------------------------------------- 2
@@ -197,6 +198,7 @@ class SnakeBoardPage(unittest.TestCase):
         # not confirmed: nothing changes, and the select shows the slot we still have
         page.select_option("#snake-slot", "3")
         self.assertIn("clears all 10 picks", page.inner_text("#snake-ask"))
+        self.assertRegex(page.inner_text("#snake-ask"), r"^Change to: \S.*\. That would change who")  # says which change
         self.assertEqual((self.state(page), page.input_value("#snake-slot")), (before, "1"))
         page.select_option("#snake-at-1", "3")
         self.assertEqual((self.state(page), page.input_value("#snake-at-1")), (before, "1"))
@@ -239,8 +241,8 @@ class SnakeBoardPage(unittest.TestCase):
         self.assertIn("AUCTION DRAFT", page.inner_text(".brand"))
         self.assertEqual(page.title(), "DDF · Auction draft")
         page.keyboard.press("b")  # the auction board works again
-        page.keyboard.type("9")
-        page.keyboard.press("m")
+        # M shortcut removed in JEG-2291; use DraftApp API
+        page.evaluate("() => { DraftApp.select(DraftApp.app.calc.derived.available[0]); DraftApp.setBid('9'); DraftApp.sell(DraftApp.app.state.me); }")
         self.assertEqual([p[1:] for p in self.picks(page)], [[0, 9]])
         # and auction sales are confirmed on the way to snake
         page.keyboard.press("l")
@@ -344,6 +346,23 @@ class SnakeBoardPage(unittest.TestCase):
         page.keyboard.press("Enter")
         self.assertEqual(self.picks(page), [[KEYS["DST"][0], 0, 0]])
 
+    def test_adp_column_only_when_the_pull_has_it(self):
+        page = self.open(state=snake_state())
+        heads = "[...document.querySelectorAll('#snake-list thead th')].map(t => t.textContent)"
+        self.assertNotIn("ADP", page.evaluate(heads))
+        self.assertNotIn("fantasyfootballcalculator", page.content())
+        before = page.evaluate("JSON.stringify([DraftApp.app.snakeCalc.rec, DraftApp.app.model.prices])")
+        first, second = page.evaluate("""() => { const a = DraftApp.app, ks = [...document.querySelectorAll('#rows tr')].map(r => r.dataset.key), f = a.model.formats.ecr;
+          a.bundle.adp = { [f]: { from: '2026-09-08', to: '2026-09-13', teams: 12 } };
+          a.model.players[ks[0]].adp = { [f]: 7 };
+          document.querySelector('[data-pos=ALL]').click(); return ks; }""")[:2]
+        self.assertEqual(page.evaluate(heads)[:5], ["Player", "Ours", "Rank", "ADP", "Tier"])
+        cell = lambda k: page.locator(f'#rows tr[data-key="{k}"] [data-f=adp]').text_content()
+        self.assertEqual((cell(first), cell(second)), ("7.0", "–"))
+        self.assertEqual(page.evaluate("[...new Set([...document.querySelectorAll('#rows tr')].map(r => r.cells.length))]"), [7])
+        self.assertEqual(page.get_attribute("a[href*=fantasyfootballcalculator]", "href"), "https://fantasyfootballcalculator.com")
+        self.assertEqual(page.evaluate("JSON.stringify([DraftApp.app.snakeCalc.rec, DraftApp.app.model.prices])"), before)  # reading only
+
     def test_search_keeps_the_snake_list(self):
         page = self.open(state=snake_state())
         page.keyboard.press("/")
@@ -398,9 +417,59 @@ class SnakeBoardPage(unittest.TestCase):
         page.click("button[data-act=read-paste]")
         self.assertEqual((self.state(page)["league"]["platform"], self.state(page)["picks"], "snake" in self.state(page)), ("yahoo", [], True))
 
+    def test_draft_order_is_read_from_the_league(self):
+        fx = lambda name: json.loads((LEAGUE_FX / name).read_text())
+        lg, n = fx("sleeper_league.json"), fx("sleeper_league.json")["total_rosters"]
+        draft = {"draft_id": "9", "type": "snake", "settings": {"reversal_round": 3}, "slot_to_roster_id": {str(s): n + 1 - s for s in range(1, n + 1)}}
+        answers = {"/drafts": [draft], "/users": fx("sleeper_users.json"), "/rosters": [{"roster_id": i + 1, "owner_id": None} for i in range(n)]}
+
+        def sleeper(route):
+            body = next((v for k, v in answers.items() if route.request.url.endswith(k)), lg)
+            route.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps(body))
+
+        def fetch(page, done):
+            page.fill("#league-ref", "https://sleeper.com/leagues/%s" % lg["league_id"])
+            page.click("button[data-act=fetch-league]")
+            page.wait_for_function(done)
+
+        want = {"draftType": "snake", "draftOrder": list(range(n - 1, -1, -1)), "thirdRoundReversal": True}
+        # already a snake draft
+        page = self.open(state=snake_state(), routes={"**/api.sleeper.app/**": sleeper})
+        page.keyboard.press("l")
+        fetch(page, "() => /third-round reversal are from Sleeper/.test((document.querySelector('#snake-msg') || {}).textContent)")
+        self.assertEqual(self.state(page)["snake"], want)
+        # league first, then Snake
+        page = self.open(routes={"**/api.sleeper.app/**": sleeper})
+        page.keyboard.press("l")
+        fetch(page, "() => DraftApp.app.state.league.platform === 'sleeper'")
+        self.assertNotIn("snake", self.state(page))
+        page.click("[data-act=draft-type-snake]")
+        self.assertEqual(self.state(page)["snake"], want)
+        self.assertEqual(self.saved(page)["snake"], want)
+        # an order for teams that have since changed is not used
+        page.click("[data-act=draft-type-auction]")
+        page.evaluate("DraftApp.app.state.league.teams[0].name = 'Someone else'")
+        page.click("[data-act=draft-type-snake]")
+        self.assertEqual(self.state(page)["snake"], {"draftType": "snake", "draftOrder": list(range(n)), "thirdRoundReversal": False})
+        # a saved draft with the same team names is another draft: it does not get this league's order
+        fetch(page, "() => /third-round reversal are from Sleeper/.test((document.querySelector('#snake-msg') || {}).textContent)")
+        page.click("[data-act=draft-type-auction]")
+        page.evaluate("async () => { const s = JSON.parse(JSON.stringify(DraftApp.app.state)); s.league.platform = 'espn'; await DraftApp.openLink('#s=' + await DraftCore.encodeState(s), true); }")
+        self.assertEqual(self.state(page)["league"]["platform"], "espn")
+        self.assertEqual(page.locator("#snake-msg").count(), 0)
+        page.click("[data-act=draft-type-snake]")
+        self.assertEqual(self.state(page)["snake"], {"draftType": "snake", "draftOrder": list(range(n)), "thirdRoundReversal": False})
+        self.assertNotIn("from", page.inner_text("#snake-msg"))
+        # not set yet: the page says so and keeps the list's order
+        draft.pop("slot_to_roster_id")
+        fetch(page, "() => /not set on Sleeper yet/.test((document.querySelector('#snake-msg') || {}).textContent)")
+        self.assertEqual(self.state(page)["snake"]["draftOrder"], list(range(n)))
+
     def set_field(self, page, selector, value):
         page.fill(selector, str(value))
         page.press(selector, "Tab")
+        page.wait_for_timeout(50)  # redrawn once the focus has moved on
+        page.evaluate("document.activeElement.blur()")  # Tab lands in the next field, where a shortcut key would be typed
 
     def test_team_count(self):
         page = self.open(state=snake_state(KEYS["RB"][:2], order=[2, 0, 3, 1]))
@@ -450,16 +519,20 @@ class SnakeBoardPage(unittest.TestCase):
         for _ in range(6):
             page.keyboard.press("Enter")
         saved = self.saved(page)
-        self.assertIn("beta=snake", page.url)
+        # snake is DEFAULT_ON (JEG-1960): save link has no beta param (clean URL)
+        self.assertIn("#s=", page.url)
+        self.assertNotIn("beta=snake", page.url)
         again = self.open(fragment=page.evaluate("location.hash"))
         self.assertEqual((self.state(again), self.state(page)), (saved, saved))
         self.assertEqual(again.inner_text("#snake-now"), "2.03")
         self.assertEqual(again.inner_text(".snake-grid"), page.inner_text(".snake-grid"))
 
     def test_flag_off_snake_link(self):
+        """?beta=none is the flag-off state; snake picks in a fragment are preserved (JEG-1960)."""
         src = self.open(state=snake_state(KEYS["RB"][:5]))
         saved, fragment = self.saved(src), src.evaluate("location.hash")
-        page = self.open("", fragment=fragment)
+        # ?beta=none turns off the snake board; the fragment's picks are kept
+        page = self.open("?beta=none", fragment=fragment)
         self.assertIn("This is a snake draft", page.inner_text("#snake-off"))
         self.assertIn("5 picks", page.inner_text("#snake-off"))
         for sel in ("#rows", "#sales", "#last-sale", "#infl-main", "#maxbids", "#block"):
@@ -475,7 +548,9 @@ class SnakeBoardPage(unittest.TestCase):
         page.keyboard.press("b")
         page.click("[data-act=snake-enable]")
         self.assertEqual((page.inner_text("#snake-now"), self.saved(page)), ("2.02", saved))
-        self.assertIn("beta=snake", page.url)
+        # after enable: only snake comes back on, and the link says so
+        self.assertIn("beta=none,snake", page.url.replace("%2C", ","))
+        self.assertNotIn("beta=snake", page.url)  # snake is now DEFAULT_ON
 
     def test_link_whose_picks_do_not_match_its_order(self):
         bad = snake_state([[KEYS["RB"][0], 0, 0], [KEYS["RB"][1], 2, 0], [KEYS["RB"][2], 1, 0]])  # the order says 0, 1, 2
@@ -537,7 +612,7 @@ class SnakeBoardPage(unittest.TestCase):
         before = self.state(page)
         for key in ("7", "+", "-", "Backspace", "w", "p", "m", "s", "a", "b", "o"):
             page.keyboard.press(key)
-        self.assertEqual((self.state(page), page.evaluate("DraftApp.app.bid"), page.evaluate("DraftApp.app.buyerMode")), (before, "", False))
+        self.assertEqual((self.state(page), page.evaluate("DraftApp.app.bid"), page.evaluate("DraftApp.app.buyer")), (before, "", None))
 
     def test_undo(self):
         page = self.open(state=snake_state())
@@ -564,7 +639,8 @@ class SnakeBoardPage(unittest.TestCase):
         got = page.evaluate("() => [DraftApp.app.heat, DraftApp.app.noms, DraftApp.app.opp]")
         self.assertEqual(got, [None, None, None])
         self.assertEqual(len(self.state(page)["tend"]), 1)  # league history is kept for an auction
-        for view in ("b", "r", "v", "l"):
+        self.assertEqual(page.inner_text(".tabs [data-view=sold]"), "Drafted")
+        for view in ("b", "r", "v", "z", "l"):
             page.keyboard.press(view)
             text = page.inner_text("#app")
             self.assertNotRegex(text, r"(?i)\$0\b|\bsales?\b|\bsold\b|max bid|inflation|walk-away|push floor|minimum bid|budget|spent|nominat", view)

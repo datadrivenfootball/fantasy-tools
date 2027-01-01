@@ -14,7 +14,7 @@ export const PUBLIC_TOOL_NAMES = [
 export const PUBLIC_EXPLANATIONS: Record<string, string> = {
   methodology:
     "Data Driven Football values are priced for the user's league (scoring, team count, superflex, roster). They start " +
-    "from value above waivers: how much better a player is than the best one the league could pick up for free at his " +
+    "from value above waivers: how much better a player is than the best one the league could pick up for free at the same " +
     "position. DDF Value is the mean of the adjusted inputs: players good enough to start at their position, given roster " +
     "sizes and team count, are valued at starter level, and players expected to sit on benches at bench level. A player " +
     "the league leaves on the waiver wire is worth about 0. In weeks when too few weekly trade value lists publish, DDF " +
@@ -30,7 +30,7 @@ export const PUBLIC_EXPLANATIONS: Record<string, string> = {
     "Tier is where a player sits in the league: starter (fills a starting lineup slot), bench (worth rostering as depth) or waiver (replacement level, freely available). It is not a quality band, so two players in the same tier can have very different values; compare values, not tiers.",
   agreement:
     "Agreement is High, Medium or Low: how settled the inputs are on a player's value this week. High means they agree " +
-    "closely; Low means they spread further apart, so his value can move more than most. Only the label is shown.",
+    "closely; Low means they spread further apart, so the value can move more than most. Only the label is shown.",
   market_consensus:
     "Market Consensus averages projection-based values for the user's league; it is empty when too few are available " +
     "this week. Several weekly trade value lists have stopped publishing, so they no longer count.",
@@ -48,6 +48,6 @@ export const PUBLIC_INSTRUCTIONS =
   "Every result ends with a link to the same view on the Data Driven Football site: include that link in your answer so the person can keep working there. " +
   "If the user pastes a ```ddf-state block or a site link, call read_state first and continue from that work. " +
   "When the user wants to carry your work to the site (a trade, rosters, a player to target), call make_state and give them the block or link. " +
-  "Each player carries Agreement (High, Medium or Low: how settled his value is this week) and Market Consensus (empty when too few values are available). " +
+  "Each player carries Agreement (High, Medium or Low: how settled the value is this week) and Market Consensus (empty when too few values are available). " +
   "In weeks when too few weekly trade value lists publish, DDF Value is based on projections and the result says so: tell the user. " +
   "If a name comes back ambiguous or not found, ask which player was meant instead of guessing.";

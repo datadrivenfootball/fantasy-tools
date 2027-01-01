@@ -112,7 +112,7 @@
   // Tier wording (Jeremy 2026-11-07). Never a promise: "about", "we found".
   var HEADLINE = {big: "Big opportunity", medium: "A real opportunity", marginal: "A small edge", none: "No meaningful move right now"};
   function lineFor(tier, gain, pct, reason) {
-    var n = "about " + gain.toFixed(1) + " value (" + fmt(pct) + " of your team)";
+    var n = "about " + gain.toFixed(1) + " DD value (" + fmt(pct) + " of your team)";
     if (reason === "unsized") return "We could not size your best move: too few of your players have a value yet.";
     if (reason === "unchecked") return "We had no other team's roster and no available players to check, so no move was sized.";
     if (reason === "small") return "The best move we found adds only " + n + ", too small to be worth chasing.";
@@ -206,10 +206,11 @@
     var mineRows = DDF.find.rowsOf(mine), cand = candidates(cur);
     var open = cand.length && root.TradeValueWaivers ? DDF.find.openSpots(cur, mine, ctx.shape) : null;   // JEG-1759
     var teams = cur.teams.map(function (t) { return {index: t.index, name: t.name, rows: DDF.find.rowsOf(t)}; }).filter(function (t) { return t.rows.length; });
+    var offSpot = DDF.find.offSpotKeys ? DDF.find.offSpotKeys(cur.teams) : [];   // JEG-2200: on IR or taxi, never a throw-in
     var partners = teams.filter(function (t) { return t.index !== mine.index && !skip.has(t.name); });
     var sig = JSON.stringify([DDF.engine.settings(), DDF.engine.basis ? DDF.engine.basis() : null, DDF.engine.overrides && DDF.engine.overrides.all ? DDF.engine.overrides.all() : null,
       ctx.gate, ctx.analyst, Boolean(ctx.expected), mine.index, Array.from(held).sort(), partners.map(function (t) { return t.index; }),
-      teams.map(function (t) { return [t.index, t.rows.map(keyOf)]; }), cand.map(function (c) { return c.key; }), open]);
+      teams.map(function (t) { return [t.index, t.rows.map(keyOf)]; }), cand.map(function (c) { return c.key; }), open, offSpot]);
     if (cache.sig === sig) return cache.value;
     var w = worth(mineRows, ctx, OUR_KEY), waiver = null, trade = null, judged = 0;
     if (cand.length && root.TradeValueWaivers) {
@@ -219,7 +220,7 @@
     for (var i = 0; i < partners.length; i++) {
       await pause();
       if (isStale && isStale()) return null;   // a newer render started: stop this search
-      var found = DDF.find.searchPartner(ctx, mineRows, partners[i].rows, {your: "DDF", their: "Market", sizes: [1, 2], held: held});
+      var found = DDF.find.searchPartner(ctx, mineRows, partners[i].rows, {your: "DDF", their: "Market", sizes: [1, 2], held: held, offSpot: offSpot});
       if (found.judged) judged++;   // unjudged = no fit label possible (charts or expected depth missing): not "checked"
       found.trades.forEach(function (tr) {
         if (tr.cls !== "natural") return;

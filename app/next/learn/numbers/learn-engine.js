@@ -1,10 +1,7 @@
 /* Learn > How we get our numbers: read-only view of the live engine (JEG-1536).
-   No value math here. Every number is read from the engine that runs hidden on this page
-   (window.DDF.engine, ddf-engine.js, over TradeValueCurveControls): getInspection() for each
-   source's published / indexed / adjusted values, getAllRows() for DDF Value, getPublishedMath()
-   for each chart's index factor. The Health check and Source build-up models come from the same
-   modules the old #values-auditing tabs used (AuditPie in v2/audit-pie.js, DDFAuditSource in
-   v2/audit-source.js), so their checks and rows are computed in one place only.
+   No value math here: every number is read from the engine hidden on this page (window.DDF.engine over
+   TradeValueCurveControls: getInspection(), getAllRows(), getPublishedMath()). The Health check and Source build-up come
+   from v2/audit-pie.js and v2/audit-source.js, so they are computed in one place only.
    A value the engine does not have stays null and is shown as a dash: missing is never zero. */
 (function () {
   'use strict';
@@ -22,13 +19,10 @@
   function engine() { return window.DDF && window.DDF.engine ? window.DDF.engine : null; }
 
   /* ---- the engine, started on demand (JEG-1762) ----
-     learn.html keeps the engine (its hidden page, scripts and data islands, as build_root_pages.py injects it) in
-     <template id="learn-engine"> so the Writing tab loads without it. boot() puts it into the page once and runs its
-     scripts in document order: the external ones are all requested at once and run in order (async = false), and an
-     inline script runs once every external script before it has run. That is the order those inline scripts relied
-     on when the parser ran them (some wait for DOMContentLoaded, i.e. for the deferred engine scripts, before reading
-     window.TradeValueProductData). Its data files are fetched up front (see below), so they download in parallel too.
-     A page without the template (the engine already in the page) boots at once. */
+     learn.html keeps the engine in <template id="learn-engine"> (build_root_pages.py) so the Writing tab loads without
+     it. boot() puts it in the page once and runs its scripts in document order: external ones are requested at once
+     (async = false), and an inline script waits for every external one before it, as when the parser ran them. Data
+     files are fetched up front. A page without the template boots at once. */
   var booting = null, pendingRebuild = [];
   function runScript(old) {
     return new Promise(function (resolve, reject) {
@@ -107,13 +101,12 @@
     return e && e[pk] ? e[pk].path || null : null;
   }
 
-  /* JEG-2102: what each projection gives one player in DDF Value, read from the engine's own list of the sources it
-     averaged for him (ddfByVersion.blended.sources), so the shown sum has the engine's divisor.
-       value  averaged at its adjusted value; lastListed = the date Razzball dropped him after, while his last
-              number is kept (3 days, JEG-2174), or absent
+  /* JEG-2102: what each projection gives one player in DDF Value, from the engine's own list of the sources it averaged
+     for him (ddfByVersion.blended.sources), so the shown sum has the engine's divisor.
+       value  averaged at its adjusted value; lastListed = the date Razzball dropped him after (number kept 3 days, JEG-2174)
        zero   averaged as 0: it prices his position but does not project him (JEG-2081)
        held   not averaged: held for the week, or our hold on this one number (rz_held)
-       none   not averaged for another reason (it does not price the position, or whether he is held is unknown) */
+       none   not averaged for another reason (does not price the position, or whether he is held is unknown) */
   function projectionParts(inputs, heldInputs, averaged, sources, row, earlier) {
     return PROJECTIONS.filter(function (s) { return inputs.indexOf(s) >= 0 || heldInputs.indexOf(s) >= 0; }).map(function (s) {
       var adj = sources[s] ? sources[s].adjusted : null;
@@ -199,7 +192,8 @@
 
     var startSlots = ['QB', 'RB', 'WR', 'TE', 'FLEX', 'SUPERFLEX'].reduce(function (t, k) { return t + (settings.roster[k] || 0); }, 0);
     var pie = finite(vp.pie);
-    var perSlot = pie !== null && settings.teams && startSlots ? pie / (settings.teams * startSlots) : null;
+    // JEG-1745: the pie is 200 per team by default (budget x teams).
+    var perTeam = pie !== null && settings.teams ? pie / settings.teams : null;
 
     var srcMeta = {};
     SOURCES.forEach(function (s) {
@@ -223,9 +217,9 @@
 
     return {
       settings: settings,
-      meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf || null, build: meta.buildTag || null,
+      meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf || null, build: meta.buildTag || null, builtAt: meta.builtAt || null,
         ddfBasis: meta.ddfBasis || null },   // JEG-2063 / JEG-1992: "charts" | "projections"
-      pie: pie, perSlot: perSlot !== null && Math.abs(perSlot - Math.round(perSlot)) < 1e-6 ? Math.round(perSlot) : perSlot,
+      pie: pie, perTeam: perTeam !== null && Math.abs(perTeam - Math.round(perTeam)) < 1e-6 ? Math.round(perTeam) : perTeam,
       startSlots: startSlots,
       family: family, inputs: inputs, heldInputs: heldInputs, lateInputs: lateInputs, charts: charts, earlier: !!meta.earlierWeek,
       basis: basis ? { isDefault: basis.isDefault !== false, label: basis.label || '', percents: basis.percents || {} } : { isDefault: true, label: '', percents: {} },
@@ -252,12 +246,10 @@
     var S = window.DDFAuditSource;
     return S ? S.build(snap.inspection, source, position) : null;
   }
-  /* One player's path from a source's own number to its Adjusted value (JEG-1393, R1-CX-07 / R1-OP-07): the engine's
-     own intermediates (getInspection players[source][key] and valuePipeline.sources[source]), for a trade chart as well
-     as a projection. A readout the engine does not expose stays null. R2-OP-03 / R2-OP-05 / R2-CX-02 add the inputs the
-     formulas need, read from the same records: the pie-scaled value above waivers (vorpDisplay, vorpFactor), each
-     group's budget (value pie × DDF weight) and this source's group total, and the chance he fills in from the bench,
-     the one derived readout (lineup share ÷ availability − chance above the starter line, the engine's own identity). */
+  /* One player's path from a source's own number to its Adjusted value (JEG-1393): the engine's own intermediates
+     (getInspection players[source][key], valuePipeline.sources[source]). A readout the engine does not expose stays
+     null. The formulas' inputs come from the same records; one readout is derived, the chance he fills in from the
+     bench (lineup share ÷ availability − chance above the starter line, the engine's own identity). */
   function worked(snap, source, key) {
     var ins = snap && snap.inspection;
     var p = ins && ins.players && ins.players[source] && ins.players[source][String(key)];
@@ -335,11 +327,10 @@
     var line = groups.reduce(function (t, g) { return t + g.share * g.line; }, 0);
     return { groups: groups, line: line, waiver: waiver };
   }
-  /* JEG-1393 R6-OP-01: where the waiver line comes from (value-model.js VP-2.3: a chart reads the one player at the
-     first seat past the rostered count, work[W]; a projection the mean of the 7 players around it). Each league
-     allocation lists its own players, so the line is read from each allocation's own run (TradeValueCurveHarness
-     .runPipelineWith, read-only, the same call Full value logic's builder makes), once per snapshot. A league whose
-     waiver line follows a replacement player's own row is left without a derivation. */
+  /* JEG-1393 R6-OP-01: where the waiver line comes from (VP-2.3: a chart reads the player at the first seat past the
+     rostered count, work[W]; a projection the mean of the 7 around it). Read once per snapshot from each league
+     allocation's own run (TradeValueCurveHarness.runPipelineWith, read-only). A league whose waiver line follows a
+     replacement player's own row has no derivation. */
   function allocationRuns(snap) {
     if (snap._allocRuns !== undefined) return snap._allocRuns;
     var H = window.TradeValueCurveHarness, vp = (snap.inspection && snap.inspection.valuePipeline) || {};
@@ -427,13 +418,11 @@
   }
   var ROLES = ['starter', 'bench'];
   var POS4 = ['QB', 'RB', 'WR', 'TE'];
-  /* R7-CX-01: each DDF weight's derivation, read back from the engine's own inputs (value-model.js vpWeightsOver, ES-15.1
-     and JEG-1366, then VP-4 saved position shares). Default (JEG-1569 charts-only split): each group's weight is the
-     mean of the included trade charts' own shares, renormalized over the 8 groups; on the old "all" split, of every
-     included source's. In a league with two or more QB slots and no superflex, the QB groups are the
-     mean of the included projections' own QB shares (held ones too) and RB, WR and TE keep their relative shares of the
-     rest. Saved position shares then scale each position's starter and bench weights to its share, in their own ratio.
-     The page prints the derivation only when it reproduces the engine's weight (verified); otherwise it names the gap. */
+  /* R7-CX-01: each DDF weight's derivation, from the engine's own inputs (value-model.js vpWeightsOver, ES-15.1, JEG-1366).
+     Default (JEG-1569): the mean of the included charts' own shares, renormalized over the 8 groups; "all" split: of
+     every included source's. With two or more QB slots and no superflex, QB is the mean of the included projections' QB
+     shares (held ones too), and the rest keep their relative shares. Saved position shares come last (VP-4). The page
+     prints the derivation only when it reproduces the engine's weight. */
   function twoQbRule(vp) {  /* off on the charts-only split (JEG-1569 decision 4) */
     var st = vp.setting || {}, slots = st.slots || {};
     return Math.floor(Number(slots.QB) || 0) >= 2 && !(Number(st.superflex) > 0) && vp.ddfSplit !== 'charts';
@@ -462,12 +451,16 @@
       }
     }
     var shares = vp.setting && vp.setting.position_shares && typeof vp.setting.position_shares === 'object' ? vp.setting.position_shares : null;
-    var final = {};
+    /* JEG-1616 (VP-4.6): the projections' split is scaled by share / the charts' own share, then renormalized. */
+    var charts = shares && family === 'projection' ? weightModel(vp, 'chart').base : null, ref = charts || base;
+    var final = {}, ownShare = {}, sum = 0;
     POS4.forEach(function (p) {
-      var sh = shares ? finite(shares[p]) : null, bt = base[p + '|starter'] + base[p + '|bench'];
-      ROLES.forEach(function (role) { var g = p + '|' + role; final[g] = sh !== null && bt > 0 ? base[g] * sh / bt : base[g]; });
+      var sh = shares ? finite(shares[p]) : null, bt = ref[p + '|starter'] + ref[p + '|bench'];
+      ownShare[p] = bt;
+      ROLES.forEach(function (role) { var g = p + '|' + role; final[g] = sh !== null && bt > 0 ? base[g] * sh / bt : base[g]; sum += final[g]; });
     });
-    return { means: means, total: total, base: base, two: two, shares: shares, final: final };
+    if (charts && sum > 0) Object.keys(final).forEach(function (g) { final[g] /= sum; });
+    return { means: means, total: total, base: base, two: two, shares: shares, final: final, scaled: charts ? { chartShare: ownShare, sum: sum } : null };
   }
   function weightInputs(vp, group, pos, sourceFamily) {
     var family = splitFamily(vp, sourceFamily);
@@ -486,7 +479,8 @@
       out.twoQb = { projections: M.two.projections.map(function (s) { return { source: s, label: LABELS[s] || s, share: srcs[s].weights['QB|' + role] }; }),
         qbStarter: M.two.qbStarter, qbBench: M.two.qbBench, remainder: M.two.remainder, restRaw: M.two.restRaw };
     }
-    if (sh !== null) out.shares = { share: sh, baseStarter: M.base[pos + '|starter'], baseBench: M.base[pos + '|bench'] };
+    if (sh !== null) out.shares = { share: sh, baseStarter: M.base[pos + '|starter'], baseBench: M.base[pos + '|bench'],
+      chartShare: M.scaled ? M.scaled.chartShare[pos] : null, scaledSum: M.scaled ? M.scaled.sum : null };
     return out;
   }
   /* How each filled-in player at a source got his estimate (value-model.js estimateFor: "peers" = scaled from the other
@@ -539,7 +533,7 @@
     players.forEach(function (p, i) { p.rank = i + 1; });
     return {
       settings: settings,
-      meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf ? String(meta.asOf).slice(0, 10) : null, build: meta.buildTag || null, ddfBasis: meta.ddfBasis || null },
+      meta: { week: meta.week === undefined ? null : meta.week, asOf: meta.asOf ? String(meta.asOf).slice(0, 10) : null, build: meta.buildTag || null, builtAt: meta.builtAt || null, ddfBasis: meta.ddfBasis || null },
       players: players,
       overrides: players.filter(function (p) { return p.overrideSet; }).length
     };
@@ -588,10 +582,26 @@
     var b = C.getBasis ? C.getBasis() : null;
     if (b && b.isDefault === false) C.setBasis(null, false);
   }
+  /* JEG-1774: when assets/comparison-sources-data.json cannot be fetched, the engine never becomes ready and
+     ddf-engine.js gives up only after a minute. product-data.js (JEG-1774) exposes `detailFailed`, a Promise
+     that rejects the moment the detail asset has exhausted all its attempts. We race it against E.ready so the
+     error box appears immediately — no polling timer, no multiple-timer risk from repeated load() calls. */
+  function readyOrDataFailure(ready) {
+    var P = window.TradeValueProductData;
+    var fail = P && P.detailFailed ? P.detailFailed : null;
+    return fail ? Promise.race([ready, fail]) : ready;
+  }
+  /* JEG-2205: after a load() that failed because there was no engine yet: fn runs once when it comes, and load() works. */
+  var cameLate = false;
+  function onArrival(fn) {
+    boot().then(function (E) {
+      if (E.arrived && !(E.controls && E.controls())) E.arrived.then(function () { cameLate = true; fn(); });
+    }, function () { /* no engine */ });
+  }
   function load(settings) {
     /*<public>pending += 1;
     var done = function (v) { pending -= 1; return v; }, fail = function (e) { pending -= 1; throw e; };
-    </public>*/return boot().then(function (E) { return E.ready; }).then(function (C) {
+    </public>*/return boot().then(function (E) { return cameLate ? E.arrived : readyOrDataFailure(E.ready); }).then(function (C) {
       var E = engine();
       C = E.controls() || C;
       pinDefaultBasis(C);
@@ -609,7 +619,7 @@
   window.DDFLearnEngine = {
     /*<private>*/CHARTS: CHARTS, LABELS: LABELS, /*</private>*/SCORING_LABEL: SCORING_LABEL,
     load: load, snapshot: snapshot, /*<private>*/health: health, buildUp: buildUp, worked: worked, fillMethods: fillMethods, buildUpSources: buildUpSources, sourceUrl: sourceUrl,/*</private>*/
-    rosterLabel: rosterLabel, boot: boot,
+    rosterLabel: rosterLabel, boot: boot, onArrival: onArrival,
     onRebuild: /*<private>*/function (fn) { var E = engine(); if (E && E.on) E.on(fn); else pendingRebuild.push(fn); }/*</private>*//*<public>function (fn) {
       var settled = function () { var E = engine(); if (!pending && !(E.status && E.status().state === 'working')) fn(); };
       var E = engine();

@@ -82,7 +82,8 @@ class WaiversOneScreenTest(unittest.TestCase):
         """The reader's own steps: no league, League settings, "Looks right, continue", then other pages."""
         page, errors = self._page(browser, base, None)
         page.goto(f"{base}/settings.html", wait_until="load", timeout=60000)
-        page.wait_for_function("() => document.querySelector('#finish-setup') && window.DDF && DDF.link", timeout=60000)
+        # The button is locked until the league settings have loaded (JEG-2194); a click before that is ignored.
+        page.wait_for_function("() => document.querySelector('#finish-setup') && window.DDF && DDF.link && !document.querySelector('#finish-setup').hasAttribute('aria-disabled')", timeout=60000)
         page.evaluate("() => document.querySelector('#finish-setup').click()")
         page.wait_for_function("() => (JSON.parse(sessionStorage.getItem('ddf:league') || '{}')).settings", timeout=60000)
         return page, errors
@@ -165,7 +166,7 @@ class WaiversOneScreenTest(unittest.TestCase):
         src = (DIST / "site.js").read_text()
         hook = "a.hidden = teams; a.style.display = teams ? 'none' : ''; });"
         self.assertIn(hook, src)
-        bad = src.replace(hook, "a.hidden = teams; });")   # the attribute alone: the footer link still shows
+        bad = src.replace(hook, "});")   # nothing hides the link (since JEG-2223 the attribute alone does)
         with serve(DIST, {"site.js": bad.encode()}) as base, self.sync_playwright() as pw:
             browser = _launch(pw)
             try:
