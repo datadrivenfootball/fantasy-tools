@@ -82,7 +82,7 @@ LIB = ROOT / "pipelines" / "lib"
 sys.path.insert(0, str(LIB))
 
 from canonical_players import (  # noqa: E402
-    load_registry, resolve, resolve_skill, require_canonical_name,
+    load_registry, resolve, resolve_skill, sleeper_key, require_canonical_name,
     assert_canonical_names, norm_plain, SKILL_POSITIONS,
 )
 from scoring import fantasy_points  # noqa: E402
@@ -101,6 +101,7 @@ import projection_identity  # noqa: E402
 import nfl_universe  # noqa: E402
 from pull_player_status import check_snapshot  # noqa: E402
 from pull_sleeper_identity import MIN_FANTASY_PLAYERS  # noqa: E402
+from sync_sleeper_players import load_idmap_keys  # noqa: E402
 
 SKILL_BIN = os.environ.get(
     "SUPABASE_FOOTBALL_SIGNAL_BIN",
@@ -628,32 +629,28 @@ def last_season_played(actuals, history, snapshot=IDENTITY_SNAPSHOT):
     return out
 
 
-def sleeper_key(name, pos, registry):
-    """The skill player's player_key for a Sleeper name, or None."""
-    key = resolve(name, position=pos, registry=registry)
-    if key is None:
-        key = resolve_skill(name, registry=registry)
-    if key is None:
-        return None
-    entry = registry.by_key.get(key) or {}
-    return key if entry.get("position") in SKILL_POS else None
-
-
-def nfl_universe_keys(base, registry):
+def nfl_universe_keys(base, registry, refused=None):
     """({player_key: universe record}, [records with no key]).
 
     The key is the players-table row the bake's own resolver places the
     Sleeper name on (position first, then a unique skill-position name, the
     same rule as the ESPN leg). A player the table does not carry yet has no
     row this bake; sync_sleeper_players.py (Sleeper identity refresh) inserts
-    him, and meta.universe.nfl_active lists him meanwhile.
+    him, and meta.universe.nfl_active lists him meanwhile. So does a player
+    in refused (nfl_universe.refused_accent_ties, worked out here if not given).
     """
     universe = nfl_universe.active_universe(base)
-    keys = nfl_universe.assign_keys(universe, lambda name, pos: sleeper_key(name, pos, registry))
+    if refused is None:
+        refused = nfl_universe.refused_accent_ties(base, registry)
+    keys = nfl_universe.assign_keys(universe, lambda name, pos: sleeper_key(name, pos, registry),
+                                    refused)
     out = {key: universe[sid] for sid, key in keys.items()}
     unkeyed = [universe[sid] for sid in sorted(universe) if sid not in keys]
     print(f"nfl universe: {len(universe)} active QB/RB/WR/TE "
           f"({len(out)} on the players table, {len(unkeyed)} not yet)")
+    for sid in sorted(universe.keys() & refused.keys()):
+        print(f"::warning title=accent-only name::review {universe[sid]['name']} "
+              f"({universe[sid]['pos']}, sleeper {sid}): {refused[sid]}")
     return out, unkeyed
 
 
@@ -942,7 +939,8 @@ def bake(args):
     # no row for them) and no other leg: the engine shows 0 where a source is
     # fully loaded and a reason elsewhere (row.missingReasons).
     identity_base = load_identity_base(getattr(args, "identity_base", None))
-    universe, universe_unkeyed = nfl_universe_keys(identity_base, registry)
+    refused = nfl_universe.refused_accent_ties(identity_base, registry, load_idmap_keys())
+    universe, universe_unkeyed = nfl_universe_keys(identity_base, registry, refused)
     if nfl_universe.lost_its_clubs(identity_base):
         print("::warning title=sleeper-clubs::the Sleeper identity base has almost no clubs; "
               "no team is blanked and nobody is called a free agent on its word")
@@ -952,7 +950,8 @@ def bake(args):
     clubs = nfl_universe.with_newer_clubs(universe, identity_base, player_status)
     # JEG-2169: the same answer for players outside the active universe.
     listed_clubs = nfl_universe.listed_clubs(
-        identity_base, player_status, lambda name, pos: sleeper_key(name, pos, registry), MIN_FANTASY_PLAYERS)
+        identity_base, player_status, lambda name, pos: sleeper_key(name, pos, registry),
+        MIN_FANTASY_PLAYERS, refused)
     have = {k for k, _r, _s in skill_rows}
     skill_rows += [(k, {"comps": {}, "pos": (registry.by_key.get(k) or {}).get("position") or u["pos"],
                         "team": u["team"], "universe_only": True}, "absent")
