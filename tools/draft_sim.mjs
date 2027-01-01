@@ -36,6 +36,8 @@
 //   C         B on targets; B plus bounded overreach (push floor C) otherwise
 //   plan      the roster planner's breakeven (draft_planner.mjs, JEG-2288);
 //             our nominations stay the engine's, so only the bid differs
+//   agent     bids come from policy.agent({prices, me}) -> {bid(key), sale(sale)},
+//             told of every sale (the Game plan test, draft_gameplan_room.mjs)
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -146,6 +148,7 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
   const sales = [];
   const maxBids = {};
   const planner = policy === "plan" ? createPlanner(prices, pos, { benchWeight: pol.benchWeight }) : null;
+  const agent = policy === "agent" ? pol.agent({ prices, me }) : null;
   // Our bid for one player: {limit, mode, value, walkAway}.
   const ourBid = (key, cache) => {
     const mb = E.maxBid(state.teams[me], simLeague);
@@ -165,6 +168,7 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
     else if (policy === "A") { limit = pf.classification === "fade" ? (pf.pushFloor.A || 0) : pf.walkAway; mode = pf.classification === "fade" ? "push" : "buy"; }
     else if (policy === "B") limit = pf.buyLimit;
     else if (policy === "plan") limit = planner.breakeven(state, key, cache);
+    else if (policy === "agent") limit = agent.bid(key);
     else { limit = pf.classification === "target" ? pf.buyLimit : (pf.pushFloor.C || 0); mode = (pf.pushFloor.C || 0) > pf.buyLimit ? "push" : "buy"; }
     // Bid level (JEG-2284): our limit times pol.scale, never past our max bid.
     if (pol.scale != null && pol.scale !== 1) limit = Math.min(mb, Math.round((limit || 0) * pol.scale));
@@ -182,6 +186,7 @@ export function simulate({ prices: realPrices, league, policy: pol, draft, seed,
     const sale = M.auction(state, key, mine && mine.limit, live);
     const { price, bids } = sale, won = sale.winner === me;
     if (planner) planner.record(state, key, price, cache);
+    if (agent) agent.sale({ key, team: sale.winner, price });
     state = M.record(state, sale);
     sales.push({ key, band: bandOf(realPrices.market[key]), price, ours: won });
     // We set the price: what the winner would have paid without us.
