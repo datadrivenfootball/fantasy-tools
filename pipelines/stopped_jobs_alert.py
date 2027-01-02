@@ -20,20 +20,14 @@ import sys
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
-from pathlib import Path as _Path
+from pathlib import Path
 
-_sys_path_insert = sys.path.insert
-_sys_path_insert(0, str(_Path(__file__).resolve().parent))
-from monitor_alerts import Alert, GitHubIssues, reconcile  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from monitor_alerts import (  # noqa: E402
+    STOPPED_JOBS_KEY, Alert, GitHubIssues, in_stopped_jobs_scope, reconcile)
 
-STOPPED_JOBS_KEY = "scheduled-jobs-stopped"
 WATCHED_WORKFLOW = "source-vintage-check.yml"
 DISPATCH_STALE_HOURS = 3
-
-
-def in_stopped_jobs_scope(key: str) -> bool:
-    """True only for the stopped-jobs alert key."""
-    return key == STOPPED_JOBS_KEY
 
 
 def newest_dispatch_run_at(repo: str, token: str) -> datetime | None:
@@ -95,21 +89,17 @@ def stopped_jobs_alert(newest_at: datetime | None, now: datetime,
     return Alert(
         STOPPED_JOBS_KEY,
         "Scheduled data jobs have stopped",
-        f"No `{WATCHED_WORKFLOW}` dispatch has started since **{since}** "
-        f"(more than {stale_hours:.0f} h ago).\n\n"
-        "**What this means:** the Supabase pg_cron job that dispatches every data "
-        "pipeline via the GitHub API is failing silently (the dispatch returns 401). "
-        "The site keeps serving its last data snapshot but gets no new updates. "
-        "The per-source lateness checks and the projection warehouse freshness check "
-        "are also off, because they run as dispatched jobs too.\n\n"
-        "**What to check first:**\n"
-        "1. The GitHub token saved in Supabase Vault as `github_dispatch_token` "
-        "may have expired. Only Jeremy can replace it: generate a new PAT with "
-        "`workflow` scope and save it in the Vault under that name. "
-        "Never print or log the token itself.\n"
-        "2. If the token is current, check whether pg_cron is running in Supabase "
-        "(Dashboard → Database → pg_cron; the `dispatch_job` entries should show "
-        "recent `next_run` timestamps).",
+        f"The database starts our data jobs on GitHub. The hourly one (`{WATCHED_WORKFLOW}`) last started "
+        f"**{since}**, more than {stale_hours:g} h before this check, so the others have probably stopped too.\n\n"
+        "The site keeps its last data but gets no updates. The checks for wrong numbers and for a site that is "
+        "behind start the same way, so they are probably off as well.\n\n"
+        "**What to check, in order:**\n"
+        "1. The GitHub token saved in Supabase Vault as `github_dispatch_token`. If it has expired, GitHub answers "
+        "`401 Bad credentials`: read `status_code` in `net._http_response`. Only Jeremy replaces the token, and it "
+        "never goes in an issue, a log or a chat.\n"
+        "2. Whether pg_cron still runs the jobs: read the newest `start_time` in `cron.job_run_details`. It says "
+        "`succeeded` even when GitHub refuses the call.\n"
+        "3. Whether GitHub Actions is down or switched off for the repo.",
     )
 
 
@@ -160,8 +150,9 @@ def main(argv=None):
             scope=in_stopped_jobs_scope,
             source="source-lateness.yml",
         )
-    except Exception as exc:  # noqa: BLE001 - never fail the workflow step
+    except Exception as exc:  # noqa: BLE001 - red step; continue-on-error keeps the job green
         print(f"::warning title=stopped-jobs-alert::delivery failed: {type(exc).__name__}: {exc!s:.200}")
+        return 1
     return 0
 
 

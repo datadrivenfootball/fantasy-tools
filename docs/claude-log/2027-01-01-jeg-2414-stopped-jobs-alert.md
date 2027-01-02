@@ -4,7 +4,7 @@
 
 `pipelines/stopped_jobs_alert.py`: a standalone script that asks the GitHub API
 for the newest `workflow_dispatch` run of `source-vintage-check.yml` on `main`.
-If the newest run is more than 3 hours old (or the list is empty), it opens one
+If the newest run is more than 3 hours old, it opens one
 `ops-alert` GitHub issue with key `scheduled-jobs-stopped`. It closes the issue
 when runs resume. When the API is unreadable or returns empty/malformed data it
 prints a warning and leaves any open issue alone.
@@ -26,7 +26,11 @@ call reconcile.
 
 ## Verified (check named)
 
-- `python3 -m unittest tests.test_stopped_jobs_alert` — all 12 tests pass
+- `tests/test_stopped_jobs_alert.py` passes, including `main` run against a
+  faked GitHub: opens when stopped, closes on resume, touches nothing when the
+  list is unreadable, and exits 1 when the alert can't be delivered
+- With main's `monitor_alerts.py` the new test file fails
+- The tests that pin `source-lateness.yml` and the alert keys pass
 - Dry run against real repo: newest dispatch run is 4.4 h old → alert text
   printed, "dry run: no issues touched"
 - `in_stopped_jobs_scope` and `_default_scope` are unit-tested for both scope

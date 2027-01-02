@@ -4,6 +4,7 @@ Covers: stopped (>3 h), running (recent), exactly at the boundary, unreadable
 with an open issue, resumed closes it, and the two scope directions
 (stopped-jobs scope owns its key; health-artifacts default scope does not).
 """
+import json
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
@@ -103,13 +104,6 @@ class StoppedJobsAlertTest(unittest.TestCase):
         self.assertEqual([], to_open)
         self.assertEqual([], to_close)
 
-    def test_unreadable_leaves_open_issue_alone(self):
-        # newest_at=None → no alert → plan with no alerts over stopped-jobs scope
-        # → open issue is closed (resumed logic). But the stopped_jobs_alert
-        # returns None on unreadable, so in main() we skip reconcile entirely.
-        # This test verifies the stopped_jobs_alert returns None when unreadable.
-        self.assertIsNone(sja.stopped_jobs_alert(None, NOW))
-
     # ----------------------------------------------------------------- main
 
     def test_main_dry_run_no_credentials(self):
@@ -117,15 +111,52 @@ class StoppedJobsAlertTest(unittest.TestCase):
             rc = sja.main(["--dry-run"])
         self.assertEqual(0, rc)
 
-    def test_main_dry_run_with_credentials(self):
-        newest_at = NOW - timedelta(hours=STALE + 2)
-        with mock.patch.object(sja, "newest_dispatch_run_at", return_value=newest_at), \
-             mock.patch.object(ma, "GitHubIssues") as mock_gh, \
-             mock.patch.dict("os.environ", {"GITHUB_REPOSITORY": "org/repo",
-                                            "GITHUB_TOKEN": "tok"}):
-            rc = sja.main(["--dry-run"])
-        mock_gh.return_value.ensure_label.assert_not_called()
+    def run_main(self, runs, args=(), issues=(), error=None):
+        """main() with GitHub's run list answering `runs`; returns (rc, the issue client)."""
+        client = mock.Mock()
+        client.open_issues.return_value = list(issues)
+        if error:
+            client.ensure_label.side_effect = error
+        answer = mock.MagicMock()
+        answer.__enter__.return_value.read.return_value = json.dumps(runs).encode()
+        with mock.patch.object(sja.urllib.request, "urlopen", return_value=answer), \
+             mock.patch.object(sja, "GitHubIssues", return_value=client), \
+             mock.patch.dict("os.environ", {"GITHUB_REPOSITORY": "org/repo", "GITHUB_TOKEN": "tok"}, clear=True):
+            return sja.main(list(args)), client
+
+    @staticmethod
+    def started(hours_ago):
+        at = datetime.now(timezone.utc) - timedelta(hours=hours_ago)
+        return {"workflow_runs": [{"created_at": at.strftime("%Y-%m-%dT%H:%M:%SZ")}]}
+
+    def test_main_opens_one_issue_when_stopped(self):
+        rc, client = self.run_main(self.started(5))
         self.assertEqual(0, rc)
+        self.assertEqual(1, client.create.call_count)
+        client.close.assert_not_called()
+
+    def test_main_closes_the_issue_when_jobs_run_again(self):
+        rc, client = self.run_main(self.started(0.5), issues=[make_issue(sja.STOPPED_JOBS_KEY)])
+        self.assertEqual(0, rc)
+        self.assertEqual(1, client.close.call_count)
+        client.create.assert_not_called()
+
+    def test_main_touches_nothing_when_the_list_is_unreadable(self):
+        for runs in ({}, {"workflow_runs": []}, [], {"workflow_runs": [{}]},
+                     {"workflow_runs": [{"created_at": "not a date"}]}):
+            with self.subTest(runs=runs):
+                rc, client = self.run_main(runs, issues=[make_issue(sja.STOPPED_JOBS_KEY)])
+                self.assertEqual(0, rc)
+                self.assertEqual([], client.method_calls)
+
+    def test_main_dry_run_touches_nothing(self):
+        rc, client = self.run_main(self.started(5), args=["--dry-run"])
+        self.assertEqual(0, rc)
+        self.assertEqual([], client.method_calls)
+
+    def test_main_fails_when_the_alert_cannot_be_delivered(self):
+        rc, _ = self.run_main(self.started(5), error=RuntimeError("GitHub said no"))
+        self.assertEqual(1, rc)
 
 
 if __name__ == "__main__":

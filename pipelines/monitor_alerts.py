@@ -294,6 +294,7 @@ def pulse_alerts(pulse):
 
 
 SITE_KEY = "site-not-deployed"
+STOPPED_JOBS_KEY = "scheduled-jobs-stopped"  # owned by stopped_jobs_alert.py
 
 
 class SiteUnknown(Exception):
@@ -340,7 +341,7 @@ def in_pulse_scope(key):
 
 def in_stopped_jobs_scope(key):
     """The key stopped_jobs_alert.py owns (JEG-2414)."""
-    return key == "scheduled-jobs-stopped"
+    return key == STOPPED_JOBS_KEY
 
 
 def evaluate(summary, import_health, now, stuck_days=SOURCE_STUCK_DAYS, stale_hours=REBUILD_STALE_HOURS,
