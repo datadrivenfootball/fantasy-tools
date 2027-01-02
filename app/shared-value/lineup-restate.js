@@ -69,6 +69,23 @@
     return out;
   }
 
+  // The same curves from values given by place ({pos: [values, highest first]}): the best projected player at a position
+  // gets the first value, and so on. Past the end a place is worth nothing.
+  function placeCurves(points, pos, values) {
+    var out = { pos: {}, total: 0 };
+    POSITIONS.forEach(function (p) {
+      var x = [], v = [], top = 0, mine = values[p] || [];
+      var pts = Object.keys(points).filter(function (k) { return pos[k] === p; }).map(function (k) { return points[k]; }).sort(function (a, b) { return a - b; });
+      pts.forEach(function (at, i) {
+        var worth = mine[pts.length - 1 - i] || 0;
+        out.total += worth; top = Math.max(top, worth);
+        if (x.length && x[x.length - 1] === at) v[v.length - 1] = top; else { x.push(at); v.push(top); }
+      });
+      out.pos[p] = { x: x, v: v };
+    });
+    return out;
+  }
+
   // Where the curve leaves 0: the last point worth nothing (its lowest point when none is).
   function zeroAt(c) { var i = 0; while (i + 1 < c.x.length && c.v[i + 1] <= 0) i += 1; return c.x[i]; }
   // Above the best projected player the curve keeps the slope it has averaged from zero to him.
@@ -160,6 +177,10 @@
   //   - How much all QBs are worth comes from the shared build. The list says only how good each is beside the others.
   //     A one-QB list charges more for QBs than the build does; read as skill, that was counted again in a two-QB league.
   //   - With a superflex spot, a QB counts only above the best RB, WR or TE left on waivers, who could start there.
+  // Version 4 (2027-01-01) adds input.valuesByPlace, a function of starting spots that returns DDF Value by place
+  // (ddf-value-places.js). With it, both curves are DDF Value itself and not the build's projections-only fallback, and
+  // the last rule above is skipped: the charts' two-QB lists already count who else could fill a superflex spot.
+  // Plan: docs/draft-tool/learnings/2027-01-01-jeg-2394-two-qb-v4-plan.md.
   // input is restate()'s, except: from also has BN (the list's bench), and leaguePoints is points with the tight end
   // bonus (optional). points has every other scoring rule of the league.
   function restateForQbs(input) {
@@ -168,8 +189,14 @@
     if (count(from, "QB") === count(slots, "QB") && count(from, "SUPERFLEX") === count(slots, "SUPERFLEX")) return same;
     var build = input.build || sharedBuild, floor = input.floor, after = input.leaguePoints || input.points;
     var listSlots = Object.assign({}, slots, { QB: count(from, "QB"), SUPERFLEX: count(from, "SUPERFLEX"), BN: count(from, "BN") });
-    var a = curves(input.points, pos, Object.assign({}, league, { slots: listSlots }), input.lineup, build);
-    var b = curves(after, pos, league, input.lineup, build);
+    var byPlace = input.valuesByPlace, a, b;
+    if (byPlace) {
+      a = placeCurves(input.points, pos, byPlace(listSlots));
+      b = placeCurves(input.points, pos, byPlace(slots));
+    } else {
+      a = curves(input.points, pos, Object.assign({}, league, { slots: listSlots }), input.lineup, build);
+      b = curves(after, pos, league, input.lineup, build);
+    }
     var above = function (k) { return finite(list[k]) && POSITIONS.indexOf(pos[k]) !== -1 ? Math.max(0, list[k] - floor) : 0; };
     var worth = { QB: 0, rest: 0 }, paid = { QB: 0, rest: 0 }, side = function (p) { return p === "QB" ? "QB" : "rest"; };
     POSITIONS.forEach(function (p) { a.pos[p].v.forEach(function (v) { worth[side(p)] += v; }); });
@@ -177,7 +204,7 @@
     if (!(worth.QB > 0) || !(worth.rest > 0) || !(paid.QB > 0) || !(paid.rest > 0)) return same;
 
     var base = 0;
-    if (count(slots, "SUPERFLEX") > 0) base = valueAt(b.pos.QB, Math.max.apply(null, ["RB", "WR", "TE"].map(function (p) { return zeroAt(b.pos[p]); })));
+    if (!byPlace && count(slots, "SUPERFLEX") > 0) base = valueAt(b.pos.QB, Math.max.apply(null, ["RB", "WR", "TE"].map(function (p) { return zeroAt(b.pos[p]); })));
     var raw = {}, rawTotal = 0, prices = Object.assign({}, list);
     POSITIONS.forEach(function (p) {
       var at = function (k) { return finite(rank[k]) ? rank[k] : Infinity; }, price = function (k) { return finite(list[k]) ? list[k] : -1; };
