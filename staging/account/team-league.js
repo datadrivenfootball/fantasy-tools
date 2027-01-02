@@ -52,19 +52,20 @@
     }).map(function (o) { return o.t; });
     var runs = plan && plan.sim && isNum(plan.sim.runs) ? plan.sim.runs.toLocaleString("en-US") : null;
     var sb = d.weekly && d.weekly.scoring_basis;
-    var fine = plan
+    var noOdds = plan && plan.sim && plan.sim.playoff_p === null && plan.sim.reason ? "Playoff odds are not available: " + plan.sim.reason : null;
+    var fine = noOdds ? "Posture is not available: " + plan.sim.reason + "." : plan
       ? "Posture comes from " + (runs || "many") + " simulated seasons, each game from weekly player projections" +
-        (sb && sb.rescored === false ? " in each source's default scoring (your league's settings are not in the data)" : " rescored with your league's scoring settings") +
+        (sb && sb.rescored === false ? " in each source's default scoring (your league's settings are not in the data)" : " rescored with your league's scoring settings" + (sb && (sb.missing || []).length ? " (not counted: " + sb.missing.join(", ") + ")" : "")) +
         "; games independent, tiebreak points for. DDF Value is not used. The playoff and title odds themselves are on the Season Plan page."
       : "Posture is not available: " + planError + ".";
     fine += " W-L and waiver budget left are as " + platformName() + " had them when the league data was pulled. A dash (—) means the number is missing, not zero.";
     fine += " Posture is how often the team makes the playoffs in those seasons, not a judgement: in = nearly always, likely = most of the time, bubble = somewhere near even, long shot = now and then, out = almost never.";
-    return {teams: teams, fine: fine, planError: planError};
+    return {teams: teams, fine: fine, planError: planError, noOdds: noOdds};
   }
 
   function posture(p) { return p >= 0.99 ? "in" : p >= 0.75 ? "likely" : p >= 0.25 ? "bubble" : p >= 0.01 ? "long shot" : "out"; }
   function row(t) {
-    var noOdds = data.planError || "This team is not in the simulation";
+    var noOdds = data.planError || data.noOdds || "This team is not in the simulation";
     function td(key, child) { return el("td", {class: "tl-num tl-" + key}, child); }
     return el("tr", {class: t.mine ? "tl-mine" : null},
       el("th", {scope: "row", class: "tl-team"}, t.name || "Unnamed team", t.mine ? el("span", {class: "tl-you", text: "You"}) : null),

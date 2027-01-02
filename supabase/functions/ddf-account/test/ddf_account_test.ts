@@ -499,3 +499,49 @@ Deno.test("Flaim stand-in league: reads like any league, refuses a live refresh,
   // confirming settings works the same as for a direct league
   assertEquals((await call(h, "POST", "/leagues/00000000-0000-4000-8000-0000000000aa/confirm", "jwt-me", { settings: snap.settings.ddf })).status, 200);
 });
+
+Deno.test("JEG-2424: a partial player-ID read is never cached and never replaces the good copy", async () => {
+  const snap = JSON.parse(await Deno.readTextFile(new URL("supabase/functions/ddf-account/test/flaim-snapshot.example.json", ROOT)));
+  const skill = snap.teams[0].roster.find((x: { position: string }) => ["QB", "RB", "WR", "TE"].includes(x.position));
+  const yid = /\.p\.(\d+)$/.exec(skill.player_id)![1];
+  let sleeperReads = 0, sleeperUp = true, ddUp = true, now = Date.parse("2026-11-27T12:00:00Z");
+  const fetch = async (u: string | URL | Request) => {
+    const url = String(u instanceof Request ? u.url : u);
+    if (url.includes("api.sleeper.app/v1/players")) sleeperReads++;
+    if (url.includes("api.sleeper.app/v1/players")) return sleeperUp ? jsonRes({ s1: { full_name: skill.name, position: skill.position, team: skill.nfl_team, espn_id: 1 } }) : jsonRes(null, 403);
+    if (url.includes("dynasty-daddy.com")) return ddUp ? jsonRes([{ sleeper_id: "s1", yahoo_id: yid, full_name: skill.name, position: skill.position }]) : jsonRes(null, 403);
+    return jsonRes(null, 404);
+  };
+  const { deps, store } = makeDeps({ fetch: fetch as Deps["fetch"], now: () => new Date(now) });
+  const uid = "11111111-1111-4111-8111-111111111111", id = "00000000-0000-4000-8000-0000000000aa";
+  const conn = await store.upsertConnection({ user_id: uid, platform: "flaim", external_id: "flaim", display_name: "Flaim", secret_ciphertext: null, secret_iv: null, token_expires_at: null });
+  store.lgs.push({ id, user_id: uid, connection_id: conn.id, platform: "yahoo", league_key: snap.league_key, season: snap.season,
+    name: snap.name, my_team_key: snap.my_team_key, summary: snap, raw: snap, confirmed_settings: null, confirmed_at: null, pulled_at: snap.pulled_at, source: "flaim" });
+  const h = makeApp(deps);
+  const matched = async () => {
+    const r = await call(h, "GET", `/leagues/${id}/weekly`, "jwt-me");
+    assertEquals(r.status, 200);
+    return (await r.json()).weekly.players[skill.player_id].match;
+  };
+  const cachedIds = async () => (await store.cacheGet("player_id_xwalk_v1"))?.body ?? null;
+  // both lists down, nothing cached: unmatched, and the empty read is not kept
+  sleeperUp = ddUp = false;
+  assertEquals([await matched(), await cachedIds()], [null, null]);
+  // one list down: still not kept
+  sleeperUp = true;
+  assertEquals([await matched(), await cachedIds()], [null, null]);
+  // both back: matched at once, and kept
+  ddUp = true;
+  assertEquals(await matched(), "id");
+  const good = await cachedIds();
+  assert(good);
+  // a day later one list is down again: the good copy still answers and is not overwritten
+  store.cache.get("player_id_xwalk_v1")!.fetched_at = new Date(now).toISOString(); // the memory store stamps real time
+  now += 25 * 3600 * 1000; ddUp = false;
+  const before = sleeperReads;
+  assertEquals([await matched(), await cachedIds()], ["id", good]);
+  assert(sleeperReads > before, "the day-old copy was refreshed, not just reused");
+  // another allowlisted user cannot read the weekly numbers
+  store.allow.add("other@example.com");
+  assertEquals((await call(h, "GET", `/leagues/${id}/weekly`, "jwt-other")).status, 404);
+});

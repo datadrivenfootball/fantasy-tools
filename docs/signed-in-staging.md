@@ -10,7 +10,7 @@ DDF Yahoo app; Claude sets the Auth URL config.
 | App (staging) | https://ddf-app.github.io/ (repo `ddf-app/ddf-app.github.io`, its own origin since 2026-11-28, so the sign-in is remembered; source `staging/account/`, publish with `staging/publish.sh`). The old `datadrivenfootball.github.io/ddf-staging/` now redirects there. |
 | Edge function | `ddf-account` in project `iskiybsimubiujwuchsl` (`supabase/functions/ddf-account/`) |
 | Schema | `ddf_accounts` (`supabase/migrations/jeg1732_ddf_accounts_20261127.sql`): allowlist, connections, oauth_states, leagues, platform_cache. RLS on, no policies, not exposed to PostgREST |
-| Tests | `deno test --allow-read supabase/functions/ddf-account/test/` (also run by `tests/test_edge_functions_parse.py`) |
+| Tests | `deno test --allow-read supabase/functions/ddf-account/test/` (also run by `tests/test_edge_functions_parse.py`; the Mac gate runs neither, so run them by hand) |
 
 ## How it works
 

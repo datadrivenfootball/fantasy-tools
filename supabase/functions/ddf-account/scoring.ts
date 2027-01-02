@@ -81,4 +81,11 @@ export function rescore(kind: "espn" | "sleeper" | "K" | "DEF", stats: Record<st
   return { points: Math.round(pts * 100) / 100, missing };
 }
 
+// League rules in no group above (first downs, carries, completions, sacks taken, ...): never scored, so always listed.
+export function unmappedRules(r: Rules | null): string[] {
+  if (!r) return [];
+  const known = Object.values(GROUP);
+  return [...r.mods].filter(([id, val]) => val !== 0 && !known.some((g) => g.has(id))).map(([id]) => r.names.get(id) || id);
+}
+
 export function rulesNotes(r: Rules | null) { return r ? kickerSplitNote(r) : []; }

@@ -115,11 +115,24 @@ export function makeApp(d: Deps) {
     return (hit?.body as T) ?? null; // a stale copy beats nothing; the as_of on the response says how old
   }
 
+  // Player ids: only a complete read is cached. On a partial one the last good copy wins, and with no good copy the
+  // partial list serves this request alone, so an outage never outlives itself.
+  async function xwalk(): Promise<XwalkRow[]> {
+    let partial: XwalkRow[] = [];
+    const good = await cached<XwalkRow[]>(XWALK_CACHE, DAY, async () => {
+      const got = await fetchXwalk(d.fetch);
+      if (got.complete) return got.rows;
+      partial = got.rows;
+      throw new Error("partial player id read");
+    });
+    return good ?? partial;
+  }
+
   async function weekly(summary: unknown) {
     return await buildWeekly(summary, {
       rows: (season, from, e, s) => d.store.warehouseRows(season, from, e, s),
       schedule: (season) => d.store.nflSchedule(season),
-      xwalk: async () => (await cached<XwalkRow[]>(XWALK_CACHE, DAY, () => fetchXwalk(d.fetch))) ?? [],
+      xwalk,
       kdef: (season) => cached<{ as_of: string; players: KdefRow[] }>(KDEF_CACHE + season, DAY / 4, () => fetchEspnKdef(d.fetch, season, d.now())),
     });
   }

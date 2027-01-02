@@ -9,7 +9,7 @@
 //  - Byes from the nflverse schedule (latest run): bye = true, points 0, shown as BYE.
 import { getJSON, type Fetch } from "./errors.ts";
 import { PRO_TEAM } from "./espn.ts";
-import { leagueRules, rescore, rulesNotes } from "./scoring.ts";
+import { leagueRules, rescore, rulesNotes, unmappedRules } from "./scoring.ts";
 
 // deno-lint-ignore no-explicit-any
 type J = any;
@@ -82,7 +82,7 @@ export async function buildWeekly(summary: J, deps: WeeklyDeps) {
   const people = leaguePlayers(summary);
   // the league's own scoring rules (Yahoo statModifiers); without them every number is the source's default scoring
   const rules = leagueRules(summary);
-  const missingStats = new Set<string>();
+  const missingStats = new Set<string>(unmappedRules(rules));
   const scored = (kind: "espn" | "sleeper" | "K" | "DEF", stats: Record<string, number> | null | undefined, fallback: number | null) => {
     if (!rules) return { points: fallback, rescored: false };
     const r = rescore(kind, stats, rules);
@@ -108,7 +108,7 @@ export async function buildWeekly(summary: J, deps: WeeklyDeps) {
     if (platform === "sleeper") r = bySleeper.get(p.player_id) ?? ([p.player_id, null, null, p.name, p.pos, p.nfl_team] as XwalkRow);
     else if (platform === "espn") r = byEspn.get(p.player_id) ?? ([null, p.player_id, null, p.name, p.pos, p.nfl_team] as XwalkRow);
     else { const y = yahooNum(p.player_id); r = y ? byYahoo.get(y) : undefined; }
-    if (!r) { unmatched.push({ player_id: p.player_id, name: p.name, reason: "No Yahoo id in the Sleeper or Dynasty Daddy player lists" }); continue; }
+    if (!r) { unmatched.push({ player_id: p.player_id, name: p.name, reason: xw.length ? "No Yahoo id in the Sleeper or Dynasty Daddy player lists" : "The player ID lists could not be read just now" }); continue; }
     ids.set(p.player_id, { sleeper_id: r[0], espn_id: r[1], match: "id" });
   }
   const espnIds = [...new Set([...ids.values()].map((i) => i.espn_id).filter((x): x is string => !!x))];
@@ -128,7 +128,7 @@ export async function buildWeekly(summary: J, deps: WeeklyDeps) {
   const byes: Record<string, number[]> = {};
   const allTeams = new Set<string>(); for (const s of plays.values()) for (const t of s) allTeams.add(t);
   for (const t of allTeams) byes[t] = weeks.filter((w) => plays.has(w) && !plays.get(w)!.has(t));
-  const isBye = (team: string | null, w: number) => { const c = teamCode(team); return !!c && plays.has(w) && !plays.get(w)!.has(c); };
+  const isBye = (team: string | null, w: number) => { const c = teamCode(team); return !!c && allTeams.has(c) && plays.has(w) && !plays.get(w)!.has(c); }; // an unknown code (FA) is not a bye
   // kickoff per NFL team per week (nflverse gameday + gametime, US Eastern), for the live week: banked vs still to play
   const kickoffs: Record<string, Record<string, string>> = {};
   for (const g of games) {
@@ -200,8 +200,11 @@ export async function buildWeekly(summary: J, deps: WeeklyDeps) {
     }
     players[p.player_id] = { name: p.name, pos: p.pos, nfl_team: p.nfl_team, sleeper_id: id?.sleeper_id ?? null, espn_id: id?.espn_id ?? null, match: id?.match ?? null, weeks: out };
   }
+  // a shown number whose source gave no stat line keeps that source's default scoring
+  const defaultScored = Object.values(players).some((p) => Object.values(p.weeks as Record<string, Cell>).some((c) => c.points !== null && !c.rescored));
   const scoring_basis = rules
-    ? { rescored: true, text: "Every weekly number is the source's projected stat line rescored with your league's scoring settings.", missing: [...missingStats].sort(), notes: rulesNotes(rules) }
+    ? { rescored: true, text: (defaultScored ? "Weekly numbers are the source's projected stat line rescored with your league's scoring settings, except where a source gave no stat line: those keep its default scoring and are marked."
+      : "Every weekly number is the source's projected stat line rescored with your league's scoring settings.") + (missingStats.size ? " Some of your league's rules could not be counted." : ""), missing: [...missingStats].sort(), notes: rulesNotes(rules) }
     : { rescored: false, text: `Your league's scoring settings are not in the league data, so these are each source's default ${scoring.replace("_", "-").toUpperCase()} scoring, not your league's.`, missing: [], notes: [] };
   return { shape: "ddf-league-weekly/0", season, scoring, scoring_basis, weeks, as_of: asOf, players, unmatched, byes, kickoffs };
 }
@@ -209,8 +212,9 @@ export async function buildWeekly(summary: J, deps: WeeklyDeps) {
 // ---- live sources (fetched by the function, cached in platform_cache) ----
 
 // Sleeper player DB + Dynasty Daddy, merged on sleeper_id: [sleeper, espn, yahoo, name, pos, team].
-export async function fetchXwalk(f: Fetch): Promise<XwalkRow[]> {
-  const sl = (await getJSON(f, "https://api.sleeper.app/v1/players/nfl", {}, "Sleeper")).body as Record<string, J> | null;
+// complete = both lists were read. Without one of them most Yahoo ids are missing, so the caller must not cache it.
+export async function fetchXwalk(f: Fetch): Promise<{ rows: XwalkRow[]; complete: boolean }> {
+  const sl = (await getJSON(f, "https://api.sleeper.app/v1/players/nfl", {}, "Sleeper").then((r) => r.body).catch(() => null)) as Record<string, J> | null;
   const dd = await getJSON(f, "https://dynasty-daddy.com/api/v1/player/all/today", {}, "Dynasty Daddy").then((r) => r.body as J[] | null).catch(() => null);
   const m = new Map<string, XwalkRow>();
   for (const [sid, p] of Object.entries(sl || {})) {
@@ -226,7 +230,8 @@ export async function fetchXwalk(f: Fetch): Promise<XwalkRow[]> {
     if (!row[2] && p?.yahoo_id) row[2] = String(p.yahoo_id);
     if (sid) m.set(sid, row); else if (row[1] || row[2]) m.set("dd:" + (row[1] || row[2]), row);
   }
-  return [...m.values()].filter((r) => r[1] || r[2] || r[0]);
+  const complete = Object.keys(sl || {}).length > 0 && Array.isArray(dd) && dd.length > 0;
+  return { rows: [...m.values()].filter((r) => r[1] || r[2] || r[0]), complete };
 }
 
 // ESPN's weekly projections for every K and D/ST, all weeks in one read (statSourceId 1 = projection).

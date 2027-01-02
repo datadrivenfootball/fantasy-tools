@@ -120,11 +120,12 @@
 
     var facts = el("dl", {class: "gl-facts"});
     function fact(label, value, sub) { facts.appendChild(el("div", {}, el("dt", {text: label}), el("dd", {}, value, sub ? el("small", {text: sub}) : null))); }
+    var noSim = sim.reason ? "Not available: " + sim.reason : "The season has not been simulated";
     /* the objective as the headline (Jeremy, 2026-11-29): title odds first, the steps to it as context */
-    if (!MONEY) fact("Win the championship", pct(sim.title_p, "Title odds need the full bracket in the data"), "What this page optimizes for");
-    fact("Make the playoffs", pct(sim.playoff_p, "The season has not been simulated"), isNum(lg.playoff_teams) ? "Top " + lg.playoff_teams + " get in" : null);
-    fact("Expected seed", one(sim.expected_seed, "The season has not been simulated"), null);
-    fact("Top seed", pct(sim.top_seed_p, "The season has not been simulated"), null);
+    if (!MONEY) fact("Win the championship", pct(sim.title_p, sim.reason ? "Not available: " + sim.reason : "Title odds need the full bracket in the data"), "What this page optimizes for");
+    fact("Make the playoffs", pct(sim.playoff_p, noSim), isNum(lg.playoff_teams) ? "Top " + lg.playoff_teams + " get in" : null);
+    fact("Expected seed", one(sim.expected_seed, noSim), null);
+    fact("Top seed", pct(sim.top_seed_p, noSim), null);
     if (sim.bye_p != null) fact("First-round bye", pct(sim.bye_p), null);
     fact("Expected wins", one(wins.expected, "No win chances yet"), isNum(wins.games) ? "of " + wins.games + " left" : null);
     box.appendChild(facts);

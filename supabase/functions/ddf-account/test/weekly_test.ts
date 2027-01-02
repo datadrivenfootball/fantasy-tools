@@ -577,3 +577,74 @@ Deno.test("the trade window closes after the deadline day (local date)", () => {
   assert(!W.tradeOpen({ week: null, date: null, none: true, source: null }, new Date(2026, 10, 1)), "no deadline date: no trade line");
   assert(!W.tradeOpen(null));
 });
+
+// ---------- PR 2604 review (JEG-2424) ----------
+Deno.test("JEG-2424: no projections means no odds, with the reason, never a certainty", async () => {
+  const lg = league();
+  const plan = W.plan(lg, await buildWeekly(lg, deps(lg, { kdefDown: true })), { runs: 300 });
+  const s = plan.sim;
+  assertEquals([s.playoff_p, s.title_p, s.top_seed_p, s.expected_seed, s.clinch_wins, s.safe_wins, s.runs], [null, null, null, null, null, null, null]);
+  assert(/week/.test(s.reason) && /13, 14/.test(s.reason), s.reason);
+  const words = JSON.stringify([plan.need, plan.goals, plan.games.map((g: { opp_note: string; stake: unknown }) => [g.opp_note, g.stake])]);
+  assert(!/every simulated season|do not reach|\d%|NaN/.test(words), words);
+  assert(plan.need.some((x: string) => /not available/.test(x)));
+  assert(plan.missing.some((m: { what: string }) => m.what === "Playoff and title odds"));
+  assert(plan.standings.every((t: { playoff_p: unknown; title_p: unknown }) => t.playoff_p === null && t.title_p === null));
+  assert(plan.games.every((g: { high_score: { chance: unknown }; odds_per_point: unknown }) => g.high_score.chance === null && g.odds_per_point === null));
+  // prize money is not invented either
+  const money = W.plan(lg, await buildWeekly(lg, deps(lg, { kdefDown: true })), { runs: 300, objective: "money", payouts: { place: { 1: 100, 2: 50 } } });
+  assertEquals(money.money.expected, null);
+});
+
+Deno.test("JEG-2424: playoff weeks without projections give no title odds, and keep the playoff odds", async () => {
+  const lg = league();
+  (lg.settings as Record<string, unknown>).playoff_teams = 2; // one round, week 15
+  const wk = await buildWeekly(lg, deps(lg));
+  for (const q of Object.values(wk.players)) if (q.weeks[15]) q.weeks[15] = { points: null, source: null, bye: false, note: "No row" };
+  const plan = W.plan(lg, wk, { runs: 300 });
+  assertEquals(plan.sim.title_p, null);
+  assert(plan.sim.playoff_p > 0 && plan.sim.playoff_p <= 1);
+  assert(/week 15/.test(plan.sim.reason), plan.sim.reason);
+  const po = plan.games.filter((g: { phase: string }) => g.phase === "playoffs")[0];
+  assertEquals([po.win.ddf, po.reach], [null, null]);
+  assert(!/do not reach/.test(po.opp_note), po.opp_note);
+});
+
+Deno.test("JEG-2424: a team filled in with the league average is named, with the week", async () => {
+  const lg = league();
+  const wk = await buildWeekly(lg, deps(lg));
+  wk.players["470.p.301"].weeks[14] = { points: null, source: null, bye: false, note: "No ESPN or Sleeper row this week" }; // Team 3's only QB
+  const plan = W.plan(lg, wk, { runs: 300 });
+  assert(plan.sim.playoff_p !== null);
+  const m = plan.missing.filter((x: { what: string }) => x.what === "Team 3");
+  assertEquals(m.length, 1);
+  assert(/QB3/.test(m[0].reason) && /league-average total in week 14$/.test(m[0].reason), m[0].reason);
+  assertEquals(W.plan(lg, await buildWeekly(lg, deps(lg)), { runs: 300 }).missing.filter((x: { what: string }) => /^Team/.test(x.what)), []);
+});
+
+Deno.test("JEG-2424: league rules DDF cannot map are listed as not counted", async () => {
+  const lg = league();
+  const extra = [["79", "Rushing 1st Downs", 1], ["8", "Rushing Attempts", 0.1], ["3", "Completions", 0]] as const;
+  (lg.settings as Record<string, unknown>).scoring_raw = [...USO_RULES, ...extra.map(([statId, displayName, value]) => ({ statId, displayName, value }))];
+  const b = (await buildWeekly(lg, deps(lg))).scoring_basis;
+  assert(b.missing.includes("Rushing 1st Downs") && b.missing.includes("Rushing Attempts"), b.missing.join());
+  assert(!b.missing.includes("Completions"), "a rule worth 0 costs nothing");
+  assert(!/^Every/.test(b.text), "these rows have no stat lines, so the numbers are default scoring");
+  assert(/could not be counted/.test(b.text));
+});
+
+Deno.test("JEG-2424: an unknown NFL team is not on bye, and ESPN's Out codes are replaced", async () => {
+  const lg = league();
+  lg.teams[0].roster[0] = p(101, "QB1", "QB", "FA", "QB");
+  const d = deps(lg);
+  const xw = d.xwalk;
+  d.xwalk = async () => (await xw()).filter((r) => r[2] !== "101");
+  const wk = await buildWeekly(lg, d);
+  assertEquals([wk.players["470.p.101"].weeks[13].points, wk.players["470.p.101"].weeks[13].bye], [null, false]);
+  for (const code of ["OUT", "INJURY_RESERVE"]) {
+    const l2 = league();
+    l2.teams[1].roster[1].status = code; // the opponent's WR a
+    const g = W.plan(l2, await buildWeekly(l2, deps(l2)), { runs: 200 }).games[0];
+    assert(g.theirs.filled.some((f: { out: string }) => f.out === "WR2a"), code);
+  }
+});

@@ -51,7 +51,10 @@ Missing is never 0: a value nothing gave is `null` with a reason.
   spread: {sd, basis},                    // weekly spread of one team's score and where it came from
   wins: {dist: [{wins, p}], expected, games},     // remaining regular-season games, DDF win chances
   sim: {runs, playoff_p, top_seed_p, bye_p|null, expected_seed, by_final_wins: [{wins, p_reach, playoff_p}],
-        clinch_wins|null, safe_wins|null},
+        clinch_wins|null, safe_wins|null, reason|null},
+                                          // reason: why odds are null. A week where no team has a projected total cannot
+                                          // be simulated, so every odds number resting on it is null, never a guess.
+                                          // A single team with no total uses the league average and is named in missing.
   need: [string],                          // header sentences: record and need
   goals: [{id, label, detail}],            // high_score | record | seed | playoffs
   games: [{
