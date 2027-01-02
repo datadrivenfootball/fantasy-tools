@@ -382,7 +382,7 @@ class PublicBuildGateStepTest(unittest.TestCase):
     SYNC_MARKER = "make sync-public"
     COMMANDS = ["make sync-public", "python3 pipelines/public_privacy.py dist-public",
                 "PUBLIC_BUILD_REQUIRED=1 python3 -m unittest tests.test_public_site_render"
-                " tests.test_public_build_why"]
+                " tests.test_public_build_why tests.test_jeg1728_public_render"]
 
     def _gate_step(self, text, label):
         blk = get_step(steps(job(text, "preview-build" if "preview-build" in text else "build")),
@@ -423,7 +423,7 @@ class PublicBuildGateStepTest(unittest.TestCase):
 
     def test_page_crawl_cannot_reach_the_live_deploy(self):
         """pages.yml runs test-core and the registry without dist-public, so the crawl there would block every deploy."""
-        only_here = (self.CRAWL, "tests.test_public_build_why")
+        only_here = (self.CRAWL, "tests.test_public_build_why", "tests.test_jeg1728_public_render")
         for name in only_here:
             self.assertNotIn(name, PAGES)
         root = Path(__file__).resolve().parents[1]
