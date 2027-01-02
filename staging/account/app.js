@@ -6,9 +6,11 @@
   var PUBLISHABLE_KEY = "sb_publishable_pzHxlyPf-jZFpStnejUUsQ_OaYuj4j7"; /* public by design */
   var FN = window.DDF_STAGING_FN || SUPABASE_URL + "/functions/v1/ddf-account"; /* override only in the local test harness */
   var HERE = location.origin + location.pathname;
-  /* The session lives in this tab's sessionStorage, not localStorage: the origin is shared with the public
-     site (datadrivenfootball.github.io), and other tabs on it cannot read another tab's sessionStorage. */
-  var sb = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY, {auth: {flowType: "implicit", detectSessionInUrl: true, persistSession: true, storage: window.sessionStorage}});
+  /* Staying signed in (Jeremy, 2026-11-28: the app moves to its own address, https://ddf-app.github.io).
+     On its own origin the session is remembered (localStorage), like FantasyPros. On the shared
+     ddf.galleryparkholdings.com origin (the public site lives there too) it stays in this tab only. */
+  var REMEMBER = location.hostname !== "ddf.galleryparkholdings.com";
+  var sb = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY, {auth: {flowType: "implicit", detectSessionInUrl: true, persistSession: true, storage: REMEMBER ? window.localStorage : window.sessionStorage}});
   var $ = function (id) { return document.getElementById(id); };
   var NAMES = {espn: "ESPN", yahoo: "Yahoo", sleeper: "Sleeper"};
   var state = {me: null, league: null, view: "plain"};
@@ -150,7 +152,10 @@
     /* the ways in for a private league */
     $("choice-signin").hidden = !fast;
     $("choice-signin-p").textContent = IS_APP ? "ESPN's own sign-in opens. DDF never sees your ESPN password." : "DDF finds the leagues for the ESPN account signed in to Chrome. It never sees your ESPN password.";
-    $("choice-helper").hidden = fast || IS_PHONE;
+    /* Computers: the free drag-to-bookmarks-bar button (Jeremy, 2026-11-28: "go" on the free path). The
+       Chrome helper shows only once it has a store listing, so nobody sees Developer-mode steps. */
+    $("choice-drag").hidden = fast || IS_PHONE;
+    $("choice-helper").hidden = fast || IS_PHONE || !EXT_STORE_URL;
     $("helper-store").hidden = !EXT_STORE_URL; if (EXT_STORE_URL) $("helper-store").href = EXT_STORE_URL;
     $("ext-help").hidden = !!EXT_STORE_URL;
     $("choice-computer").hidden = fast || !IS_PHONE;
@@ -274,14 +279,17 @@
      page in the same tab with it in the URL fragment, which never reaches a server. A head script takes
      it out of the address bar at once; this page sends it to DDF's server and forgets it. */
   var BOOKMARKLET = "javascript:(function(){" +
-    "if(!/(^|[.])espn[.]com$/.test(location.hostname)){alert('Open espn.com first, signed in, then tap DDF ESPN.');return}" +
+    "if(!/(^|[.])espn[.]com$/.test(location.hostname)){alert('Open espn.com first, signed in, then use the DDF ESPN bookmark.');return}" +
     "var g=function(n){var m=document.cookie.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?m[1]:''};" +
     "var s2=g('espn_s2'),sw=decodeURIComponent(g('SWID'));" +
     "var inEspn=!!(window.espn&&espn.core&&espn.core.loggedIn);" +
     "if(!s2&&inEspn){alert('ESPN shows you signed in, but did not let DDF read your sign-in. Tell DDF (code s2-hidden).');return}" +
-    "if(!s2||!sw){alert('Sign in to ESPN first, then tap DDF ESPN again.');return}" +
+    "if(!s2||!sw){alert('Sign in to ESPN first, then use the DDF ESPN bookmark again.');return}" +
     "location.href='" + HERE + "#espn='+encodeURIComponent(btoa(JSON.stringify({espn_s2:s2,swid:sw})))})()";
   $("bm-code").value = BOOKMARKLET;
+  $("bm-drag").href = BOOKMARKLET;
+  $("bm-drag").addEventListener("click", function (e) { e.preventDefault(); say("Drag the DDF ESPN button up to your bookmarks bar, then open ESPN and click it there.", "ok"); });
+  $("espn-open2").addEventListener("click", function () { location.href = "https://www.espn.com/fantasy/football/"; });
   $("bm-copy").addEventListener("click", function () {
     var done = function () { $("bm-copied").textContent = "Copied"; };
     try { navigator.clipboard.writeText(BOOKMARKLET).then(done, function () { $("bm-code").select(); }); } catch (e) { $("bm-code").select(); }
@@ -370,7 +378,9 @@
     state.me.leagues.forEach(function (l) {
       ll.appendChild(el("li", {},
         el("span", {}, el("strong", {text: l.name || l.league_key}), el("small", {class: "muted", text: "  " + (l.source === "flaim" ? (NAMES[l.platform] || l.platform) + " via Flaim (stand-in until Yahoo is approved) · pulled " : (NAMES[l.platform] || l.platform) + " · updated ") + when(l.pulled_at) + (l.confirmed_at ? " · settings confirmed" : "")})),
-        el("button", {type: "button", text: "Open", onclick: busy(null, async function () { var j = await api("GET", "/leagues/" + l.id); openLeague(j.league); })})));
+        el("span", {class: "cluster"},
+          l.my_team_key ? el("a", {class: "button", href: "plan.html?league=" + encodeURIComponent(l.id), text: "Season Plan"}) : null, /* same tab: the session is in this tab's sessionStorage */
+          el("button", {type: "button", text: "Open", onclick: busy(null, async function () { var j = await api("GET", "/leagues/" + l.id); openLeague(j.league); })}))));
     });
     if (!state.league) step("connect");
   }
