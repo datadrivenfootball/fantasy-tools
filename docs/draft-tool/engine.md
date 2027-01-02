@@ -729,8 +729,9 @@ data and remembers nothing, so an undo is just the earlier state.
   once those prices are fixed: numbers in the
   [learnings](learnings/2027-01-01-jeg-2303-game-plan-logic.md).
 
-Whether following it beats sticking with the first plan is untested:
-[test plan](learnings/2027-01-01-jeg-2303-game-plan-test-plan.md).
+Following it did not beat sticking with the first plan, so the tab is to
+show facts only, with no lean or ease advice:
+[result](learnings/2027-01-01-jeg-2399-game-plan-result.md).
 `tests/test_draft_gameplan.py` replays whole mocks and checks the plan before
 every sale.
 

@@ -150,7 +150,7 @@ export function dollarCurve(points) {
   };
 }
 
-// {prices: for simulate(), pos, ppg: preseason points per game, curve, bye, rank}
+// {model: the page's own, prices: for simulate(), pos, ppg: preseason points per game, curve, bye, rank}
 export function market(year) {
   return once(`market${year}`, () => {
     const bundle = year === 2026 ? bundle2026() : pastBundle(year), scoring = { ...E.SCORING_PRESETS.yahoo_half };
@@ -169,7 +169,7 @@ export function market(year) {
     const rank = {};
     const overall = Object.fromEntries(skill.filter(k => rankOf(k) != null).sort((a, b) => rankOf(a) - rankOf(b)).map((k, i) => [k, i + 1]));
     SKILL.forEach(s => skill.filter(k => model.pos[k] === s && rankOf(k) != null).sort((a, b) => rankOf(a) - rankOf(b)).forEach((k, i) => { rank[k] = i + 1; }));
-    return { prices, pos: Object.fromEntries(skill.map(k => [k, model.pos[k]])), ppg, curve, rank, overall,
+    return { model, prices, pos: Object.fromEntries(skill.map(k => [k, model.pos[k]])), ppg, curve, rank, overall,
       bye: Object.fromEntries(skill.map(k => [k, model.players[k].bye])) };
   });
 }
