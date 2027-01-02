@@ -177,15 +177,15 @@ function step(mock, choice = {}) {
 // The mock before the last step; the mock itself when nothing has been done.
 function undo(mock) { return mock.before || mock; }
 
-// The mock against its first plan: DraftGamePlan.check. Our prices are all it
-// values a roster with, and it counts a player without one as nothing, so with
-// any such player roster and difference are null here: pricedRoster is the
-// total of the others, and unpriced names who is left out.
+// The mock against its first plan: DraftGamePlan.check, which leaves
+// players we have no price for out of the roster total. roster and difference
+// are null when any skill player on our roster is unpriced; pricedRoster is
+// the priced-only total, and unpriced names who is left out.
 function compare(mock, model) {
   const c = G.check(mock.plan, mock.state, model);
   if (!c.available) return c;
-  const unpriced = c.roster.filter(r => SKILL.includes(model.pos[r.key]) && model.prices.ours[r.key] == null).map(r => r.key);
-  const roster = cents(c.value.roster);
+  const unpriced = c.unpriced.keys;
+  const roster = c.value.roster;
   return { ...c, value: { plan: c.value.plan, roster: unpriced.length ? null : roster,
     difference: unpriced.length ? null : c.value.difference, pricedRoster: roster, unpriced } };
 }
