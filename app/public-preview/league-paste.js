@@ -58,11 +58,32 @@
         return {name: row.name || p.name, key: String(p.id), pos: row.pos || p.pos || "", team: row.team || "", slot: p.slot || "", line: String(p.sourceLine || "").trim().slice(0, 80),
           id: ids[String(p.id)] === undefined ? null : ids[String(p.id)]};
       }),
-      /* a bare slot label ("DEF", "K") is the row's position cell, not a kicker or defense of its own */
-      unmatched: (unmatched || []).filter(function (u) {
-        var line = String(u.line || "").trim(), lib = P();
-        return !((u.pos === "K" || u.pos === "DEF") && (!/[a-z]/.test(line) || (lib && lib.isSlotLabel && lib.isSlotLabel(line))));
-      }).map(function (u) {
+      /* a bare slot label ("DEF", "K") is the row's position cell, not a kicker or defense of its own.
+         Position-indicator lines like "ARI K", "Ari - K", "K - ARI" are also redundant when a real
+         kicker or defense name was found in the same block (JEG-2405). */
+      unmatched: (function (list) {
+        var lib = P();
+        var K_IND = /^(?:[A-Za-z]{2,3}[\s-]+K|K[\s-]+[A-Za-z]{2,3})$/;
+        var D_IND = /^(?:[A-Za-z]{2,3}[\s-]+D(?:EF|\/ST)|D(?:EF|\/ST)[\s-]+[A-Za-z]{2,3})$/;
+        var isInd = function (u) {
+          var s = String(u.line || "").trim();
+          return (u.pos === "K" && K_IND.test(s)) || (u.pos === "DEF" && D_IND.test(s));
+        };
+        return list.filter(function (u) {
+          var line = String(u.line || "").trim();
+          if (!(u.pos === "K" || u.pos === "DEF")) return true;
+          if (lib && lib.isSlotLabel && lib.isSlotLabel(line)) return false;
+          if (isInd(u)) {
+            // Exclude slot labels ("K", "DEF") — they are not player names and are already
+            // removed by the isSlotLabel check above, so must not count as a "real name" here.
+            return !list.some(function (o) {
+              return o !== u && o.pos === u.pos && !isInd(o) &&
+                     !(lib && lib.isSlotLabel && lib.isSlotLabel(String(o.line || "").trim()));
+            });
+          }
+          return /[a-z]/.test(line);
+        });
+      })(unmatched || []).map(function (u) {
         var out = {line: String(u.line || "").trim().slice(0, 80), reason: reasonOf(u), pos: u.pos || ""};
         if (out.reason !== "kdef" && Array.isArray(u.candidates) && u.candidates.length) {
           out.options = u.candidates.slice(0, 5).map(function (c) { return {name: String(c.name || ""), pos: String(c.pos || ""), team: String(c.team || "")}; });
