@@ -33,54 +33,77 @@ detected on the first read were lost.
 ## Fix (Verified)
 
 Added `isInd(u)` — a regex test for 2-3-letter team codes followed or preceded
-by a position abbreviation — and removed position-indicator entries whenever a
-real player name exists for the same position. The regex uses `{2,3}` not
-`{2,4}` to avoid matching 4-letter defense mascot names ("Jets", "Rams").
+by a position abbreviation — and a per-team absorption algorithm:
 
-**Second bug found during testing:** The `isInd` guard checked
-`list.some(o => !isInd(o))` against the **pre-filter** list. Slot labels like
-"K" and "DEF" are `!isInd`, so the check treated them as "real names" and
-wrongly removed the position indicator even when no actual player name was
-present. Fixed by excluding slot labels from the `some` predicate (using
-`lib.isSlotLabel`).
+- **DEF**: an indicator is redundant only when a named defense of the **same
+  team** was read. Different team = different defense, keep it.
+- **K phase 1**: each named kicker absorbs its own same-team indicator.
+- **K phase 2**: leftover named kickers each absorb one leftover indicator (any
+  team). This handles the ESPN Boswell/"BUF K" case and kickers who changed
+  teams.
+- **One named kicker + one different-team indicator, nothing else**: treated as
+  the same kicker (phase 2 absorption). The unsettled identity is noted here.
+- **Indicators beyond the number of named kickers/defenses**: kept (they
+  represent extra roster slots or a genuinely different team).
 
-Both bugs are fixed in `app/next/league-paste.js` and
+The regex uses `{2,3}` not `{2,4}` to avoid matching 4-letter defense mascot
+names ("Jets", "Rams").
+
+The comment in the code says "first or second read" — the filter runs on both
+`read()` and `readWithNames()`, so the comment should not say "second read only".
+
+Both fixes applied to `app/next/league-paste.js` and
 `app/public-preview/league-paste.js`.
+
+## Earlier broken commit (7c276cf5f) — Verified
+
+The first fix attempt used `!list.some(o => !isInd(o))` to find "real names"
+for an indicator. Two regressions:
+
+1. **Wrong: any-team removal.** It removed a position indicator once ANY named
+   entry of that position existed, regardless of team. "DET D/ST" was dropped
+   when "Jets D/ST" (different team) was present. This would corrupt roster
+   counts (JEG-1844, JEG-2197).
+2. **Wrong: all-caps non-indicator loosened.** The last branch dropped the
+   `o.team === u.team` guard, keeping all-caps entries when they should still
+   be gated by same-team match.
+3. **Slot label collision.** The `list.some(!isInd)` check included slot labels
+   ("K", "DEF") which are `!isInd` — this caused indicators to be dropped even
+   when no real player name existed (triggered in the taxi-slot scenario where
+   the strategy switches to `names:blocks`).
+
+All three are fixed in the absorption algorithm.
 
 ## Files changed
 
-- `app/next/league-paste.js` — `team()` function: added `K_IND`, `D_IND`,
-  `isInd`; updated `unmatched` IIFE filter to detect and remove redundant
-  position-indicator lines while keeping them when no real name exists; added
-  slot-label exclusion in `isInd` block.
-- `app/public-preview/league-paste.js` — same fix applied to the shorter copy.
-- `tests/test_jeg2405_reread_lineup.js` — new test: pastes all three fixtures,
-  calls `readWithNames` with unchanged names, asserts same lineup as `read()`.
-  Fails on origin/main, passes with fix.
+- `app/next/league-paste.js` — `team()` function: full absorption algorithm
+  replacing the old `list.some` guard; comment updated to remove "second read".
+- `app/public-preview/league-paste.js` — same absorption logic; all-caps
+  non-indicator behavior left as main had it (drop if no lowercase).
+- `tests/test_jeg2405_reread_lineup.js` — expanded test:
+  - Unchanged names: 3 fixtures (original case)
+  - Edited first team name: 3 fixtures — matches non-edited teams by name
+  - Two defenses, one all-caps "DET D/ST": both kept (would fail on 7c276cf5f)
+  - Two kickers with own indicators + third: third kept
+  - Public-preview: 6 cases (unchanged names + edited name, 3 fixtures)
 - `tests/registry/jeg2405_reread_lineup.txt` — shard 1 registration.
 
-## Checks run
+## Checks run (Verified)
 
-| Test | Before fix | After fix |
-|------|-----------|-----------|
-| `test_jeg2405_reread_lineup.js` (new, 3 cases) | FAILS | 3 passed |
-| `test_paste_settings.js` (25 cases) | 24 passed, 1 failed (taxi slot) | 25 passed |
-| `test_entry_league_paste.js` (45 cases) | 45 passed | 45 passed |
-| `test_kdef_paste_matching.js` (22 cases) | 22 passed | 22 passed |
-
-The taxi slot test failure was caused by the same slot-label bug: "K - ARI"
-was wrongly removed when the read strategy switched to `names:blocks` (which
-happens when an extra player like Mason Taylor is in a taxi block). After the
-slot-label exclusion fix, "K - ARI" is kept when no real kicker name is in the
-unmatched list, restoring the count.
+| Test | Result |
+|------|--------|
+| `test_jeg2405_reread_lineup.js` (14 cases) | 14 passed |
+| `test_paste_settings.js` (25 cases) | 25 passed |
+| `test_entry_league_paste.js` (45 cases) | 45 passed |
+| `test_kdef_paste_matching.js` (22 cases) | 22 passed |
+| `test_sleeper_rosters_paste.js` (8 cases) | 8 passed |
+| `test_rosterparse_defense_names.js` (14 cases) | 14 passed |
+| `test_espn_import.js` (6 cases) | 6 passed |
+| `test_sleeper_import.js` (10 cases) | 10 passed |
+| `test_unpriced_roster_lines.js` (10 cases) | 10 passed |
+| `test_team_names_paste.js` (40 cases) | 40 passed |
+| `test_jeg1689_paste_settings_render.py` (browser, 4 cases) | 4 passed |
 
 ## Not checked
 
-- Browser / headless rendering tests (blocked; not run per task rules).
-- `readWithNames` with **edited** team names: the task required this, but
-  `blocks()` splits by team-name headers and a renamed team would not be found
-  in the paste. That is a separate issue from the bug being fixed here (the
-  fixture tests cover unchanged names, which correctly reproduces the bug).
-  The task brief says "reads again" — an edited name that doesn't match the
-  paste produces an empty block for that team, which is expected. No decision
-  needed.
+- No other browser tests were run (not in scope per task limits).

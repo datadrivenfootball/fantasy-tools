@@ -60,7 +60,9 @@
       }),
       /* a bare slot label ("DEF", "K") is the row's position cell, not a kicker or defense of its own.
          Position-indicator lines like "ARI K", "Ari - K", "K - ARI" are also redundant when a real
-         kicker or defense name was found in the same block (JEG-2405). */
+         kicker or defense name was found in the same block.  Each indicator is absorbed by one
+         real name: DEF by a same-team named defense; K by a same-team named kicker first, then
+         any leftover named kicker absorbs one leftover indicator (JEG-2405). */
       unmatched: (function (list) {
         var lib = P();
         var K_IND = /^(?:[A-Za-z]{2,3}[\s-]+K|K[\s-]+[A-Za-z]{2,3})$/;
@@ -69,18 +71,31 @@
           var s = String(u.line || "").trim();
           return (u.pos === "K" && K_IND.test(s)) || (u.pos === "DEF" && D_IND.test(s));
         };
+        var isSlot = function (u) { var s = String(u.line || "").trim(); return !!(lib && lib.isSlotLabel && lib.isSlotLabel(s)); };
+        var realK = list.filter(function (o) { return o.pos === "K"   && !isSlot(o) && !isInd(o); });
+        var realD = list.filter(function (o) { return o.pos === "DEF" && !isSlot(o) && !isInd(o); });
+        var freeIndK = list.filter(function (o) { return o.pos === "K"   && isInd(o); });
+        var freeIndD = list.filter(function (o) { return o.pos === "DEF" && isInd(o); });
+        var absorbed = [];
+        realD.forEach(function (nk) {
+          for (var i = 0; i < freeIndD.length; i++) {
+            if (freeIndD[i].team === nk.team) { absorbed.push(freeIndD.splice(i, 1)[0]); break; }
+          }
+        });
+        var freeNamedK = [];
+        realK.forEach(function (nk) {
+          var found = false;
+          for (var i = 0; i < freeIndK.length; i++) {
+            if (freeIndK[i].team === nk.team) { absorbed.push(freeIndK.splice(i, 1)[0]); found = true; break; }
+          }
+          if (!found) freeNamedK.push(nk);
+        });
+        freeNamedK.forEach(function () { if (freeIndK.length) absorbed.push(freeIndK.shift()); });
         return list.filter(function (u) {
           var line = String(u.line || "").trim();
           if (!(u.pos === "K" || u.pos === "DEF")) return true;
-          if (lib && lib.isSlotLabel && lib.isSlotLabel(line)) return false;
-          if (isInd(u)) {
-            // Exclude slot labels ("K", "DEF") — they are not player names and are already
-            // removed by the isSlotLabel check above, so must not count as a "real name" here.
-            return !list.some(function (o) {
-              return o !== u && o.pos === u.pos && !isInd(o) &&
-                     !(lib && lib.isSlotLabel && lib.isSlotLabel(String(o.line || "").trim()));
-            });
-          }
+          if (isSlot(u)) return false;
+          if (isInd(u)) return absorbed.indexOf(u) === -1;
           return /[a-z]/.test(line);
         });
       })(unmatched || []).map(function (u) {
