@@ -6,7 +6,8 @@ republish it with each site update. Unlisted: every page keeps noindex. Opening 
 
 - Addresses set in `config/public_build/manifest.json`; the launch check went from 22 findings to 0 and now runs in the PR gate.
 - `public-host/`: a proxy for the two functions, so their project is never named. `ci/local/deploy-public.sh`: build, check,
-  upload. It runs after the private publish and cannot fail it.
+  upload. It runs after the private publish and cannot fail it or hold up the next one: the review found that it kept the
+  private deploy lock while it ran, so it now has its own queue and a time limit.
 - A public AI skill (`skill.zip`), which the prompt links to and the launch check requires.
 - How it works and how to move it to its own domain: `docs/public-build.md`, "Publishing".
 

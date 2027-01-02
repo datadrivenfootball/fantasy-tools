@@ -53,13 +53,23 @@ for (const bad of [reply("Supabase: boot error", 500), reply("Supabase", 503), r
   assert.equal(await r.text(), '{"error":"not available right now"}');
   assert.equal(r.headers.get("location"), null);
 }
-// A worker that stopped is asked again; a refusal is not.
+// Nor does a refusal from the host in front of the function.
+for (const status of [401, 403, 404]) {
+  answer = reply("Requested function was not found at x.supabase.co", status);
+  r = await ask(mcp, `${SITE}/mcp`, {method: "POST", body: "{}"});
+  assert.equal(r.status, status);
+  assert.equal(await r.text(), '{"error":"not available right now"}');
+}
+// A worker that stopped is asked again; a refusal or the function's own error is not.
 calls = 0; queue = [reply("x", 546)]; answer = reply('{"v":1}');
 r = await ask(values, `${SITE}/api/values?op=cell`);
 assert.deepEqual([r.status, calls], [200, 2]);
 calls = 0; answer = reply("{}", 429);
 r = await ask(mcp, `${SITE}/mcp`, {method: "POST", body: "{}"});
 assert.deepEqual([r.status, calls], [429, 1]);
+calls = 0; answer = reply("{}", 500);
+r = await ask(values, `${SITE}/api/values`, {method: "POST", body: "{"});
+assert.deepEqual([r.status, calls], [500, 1]);
 // Other methods stop here.
 seen = null;
 r = await ask(values, `${SITE}/api/values`, {method: "DELETE"});

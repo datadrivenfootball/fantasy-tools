@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import zipfile
 from pathlib import Path
@@ -103,6 +104,100 @@ class Publish(unittest.TestCase):
         code, calls, out = self.publish(drops=99)
         self.assertEqual((code, len(calls)), (1, 5))
         self.assertNotIn("Deploy complete", out)
+
+
+class AfterThePrivateSite(unittest.TestCase):
+    """The pages.yml branch of run-workflow.sh, with stand-ins for git, the private deploy and deploy-public.sh."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name).resolve()
+        self.locks = self.home / "ddf-runner" / "locks"
+        self.pages_lock = self.locks / "pages.yml.lock"
+        self.calls, self.go = self.home / "calls", self.home / "go"
+        self.calls.touch()
+        scripts, stubs = self.home / "scripts", self.home / "stubs"
+        for folder in (scripts, stubs, self.home / "ddf-runner" / "repo" / ".git"):
+            folder.mkdir(parents=True)
+        for name in ("run-workflow.sh", "run-lock.sh"):
+            shutil.copy(ROOT / "ci" / "local" / name, scripts / name)
+        (scripts / "secrets.sh").write_text("", encoding="utf-8")
+        public = (f'echo "start $NAME" >> "{self.calls}"\n[ "$PUBLIC" = fail ] && exit 1\n'
+                  f'while [ ! -e "{self.go}" ]; do sleep 0.1; done\necho "end $NAME" >> "{self.calls}"')
+        self.script(self.home / "deploy-public.sh", public)
+        self.script(scripts / "deploy-cloudflare.sh", f'echo "private $NAME" >> "{self.calls}"\n[ "$PRIVATE" != fail ]')
+        self.script(stubs / "df", "echo head; echo 'x 1 1 99999'")
+        self.script(stubs / "git", f'case "$3 $4" in\n"worktree add") mkdir -p "$6/ci/local"; cp "{self.home}/deploy-public.sh" '
+                                   '"$6/ci/local/";;\n"worktree remove") rm -rf "$6";;\nesac')
+        self.stubs, self.scripts, self.runs = stubs, scripts, []
+        self.addCleanup(self.stop)
+
+    def script(self, path: Path, body: str):
+        path.write_text(f"#!/bin/bash\n{body}\n", encoding="utf-8")
+        path.chmod(0o755)
+
+    def stop(self):
+        self.go.touch()
+        for run in self.runs:
+            if run.poll() is None:
+                run.kill()
+            run.communicate()
+
+    def start(self, name: str, **env) -> subprocess.Popen:
+        run = subprocess.Popen(["/bin/bash", str(self.scripts / "run-workflow.sh"), "pages.yml"], text=True,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               env={"HOME": str(self.home), "PATH": f"{self.stubs}:{Path(sys.executable).parent}:/usr/bin:/bin",
+                                    "NAME": name, "PUBLIC": "", "PRIVATE": "", "DDF_RUN_LOCK_POLL_S": "0.1", **env})
+        self.runs.append(run)
+        return run
+
+    def lines(self) -> list[str]:
+        return self.calls.read_text(encoding="utf-8").splitlines()
+
+    def until(self, done, what: str):
+        deadline = time.time() + 20
+        while not done():
+            self.assertLess(time.time(), deadline, f"timed out waiting for {what}: {self.lines()}")
+            time.sleep(0.05)
+
+    def test_the_next_private_deploy_never_waits_and_the_newest_public_one_wins(self):
+        a = self.start("a")
+        self.until(lambda: "start a" in self.lines(), "a's public step")
+        later = []
+        for name in "bc":
+            self.assertFalse(self.pages_lock.exists())
+            later.append(self.start(name))
+            self.until(lambda: f"private {name}" in self.lines() and not self.pages_lock.exists(), f"{name}'s private deploy")
+        self.go.touch()
+        out = [run.communicate(timeout=30)[0] for run in (a, *later)]
+        self.assertEqual([run.returncode for run in (a, *later)], [0, 0, 0], out)
+        self.assertEqual(self.lines(), ["private a", "start a", "private b", "private c", "end a", "start c", "end c"])
+        self.assertIn("A newer run is waiting", out[1])
+        self.assertEqual([p.name for p in self.locks.iterdir() if p.name.endswith((".lock", ".lock.d"))], [])
+        self.assertEqual(list((self.home / "ddf-runner" / "runs").iterdir()), [])
+
+    def test_finishing_leaves_the_next_runs_lock_alone(self):
+        a = self.start("a")
+        self.until(lambda: "start a" in self.lines(), "a's public step")
+        self.pages_lock.write_text("1", encoding="utf-8")
+        self.go.touch()
+        a.communicate(timeout=30)
+        self.assertEqual(self.pages_lock.read_text(encoding="utf-8"), "1")
+
+    def test_a_failed_or_stuck_public_step_does_not_change_the_result(self):
+        for env, rc in (({"PUBLIC": "fail"}, 1), ({"DDF_PUBLIC_LIMIT_S": "1"}, 124)):
+            with self.subTest(env):
+                run = self.start("a", **env)
+                out = run.communicate(timeout=30)[0]
+                self.assertEqual(run.returncode, 0, out)
+                self.assertIn(f"deploy-public.sh failed (rc={rc};", out)
+                self.assertFalse((self.locks / "public-site.lock.d").exists())
+
+    def test_no_public_step_after_a_failed_private_deploy(self):
+        run = self.start("a", PRIVATE="fail")
+        out = run.communicate(timeout=30)[0]
+        self.assertEqual((run.returncode, self.lines()), (1, ["private a"]), out)
 
 
 if __name__ == "__main__":

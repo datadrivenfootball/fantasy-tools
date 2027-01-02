@@ -24,16 +24,21 @@ python3.12 pipelines/build_public_site.py --cells ppr-12-sf0-q1w2f1-b7 --out /tm
 
 ## Publishing (JEG-2401)
 
-- **Where.** Cloudflare Pages project `ddf-public`, apart from the private site's `ddf`. Every page carries noindex.
+- **Where.** Cloudflare Pages project `ddf-public`, apart from the private site's `ddf`. Every page carries noindex. The
+  domain's DNS is at Wix: `public` is a CNAME to `ddf-public.pages.dev`. Without that record the pages still open at
+  ddf-public.pages.dev, but the AI tool, the skill link and leagues outside the grid fail. Check it with
+  `dig +short public.galleryparkholdings.com`; the launch check does not.
 - **When.** After each private publish, `ci/local/run-workflow.sh` runs `ci/local/deploy-public.sh` in the same checkout:
   `make sync-public`, `public_privacy.py dist-public --launch`, then the upload. If any step fails, nothing is uploaded,
   the last good public site stays up, the failure is logged and alerted, and the private site's result does not change.
+  It starts once the private site is live and has released its lock, so the next private publish never waits for it. It
+  has its own queue (`publish_public`), a 30-minute limit, and low priority; of several waiting, only the newest publishes.
   Only the Mac does this. If `DDF_DEPLOY_OWNER` ever moves publishing to GitHub, `pages.yml` needs the same step.
 - **The upload runs from `public-host/`**, never the repo root: wrangler also publishes the `functions/` folder of the
   folder it runs in, and the root's belongs to the private site.
 - **Its two addresses.** `public-host/functions/mcp.js` and `api/values.js` pass requests to `mcp-public` and
   `get-values-public`, so no page, prompt or reply names the project behind them. They send the reader's address on for the
-  rate limit, drop cookies and sign-in headers, and replace the text of any server error.
+  rate limit, drop cookies and sign-in headers, and replace the text of anything but the functions' own refusals.
 - **The AI skill.** `config/public_build/skill/SKILL.md` ships as `skill.zip`, and as `skill.txt` so the source-name
   scans read the same text.
 - **Moving to its own domain:** change `addresses` in the manifest and the host in `public_privacy.ALLOWED_HOSTS`, set the

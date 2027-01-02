@@ -88,11 +88,15 @@ RUN_DIR=""
 source "${SCRIPT_DIR}/run-lock.sh"
 
 cleanup_lock() {
-  rm -f "${LOCK_FILE}"
+  # Empty once publish_public has let it go: by then it can belong to the next run.
+  if [ -n "${LOCK_FILE}" ]; then rm -f "${LOCK_FILE}"; fi
   run_queue_leave
   if [ "${HOLD_RUN_LOCK}" -eq 1 ]; then
-    # Still holding the run lock, so no act job is using ~/.cache/act: reclaim disk.
-    DDF_RUN_LOCK_PID=$$ DDF_RUN_DIR="${RUN_DIR}" bash "${SCRIPT_DIR}/cleanup.sh" >> "${LOG_FILE}" 2>&1 || true
+    # Still holding the run lock, so no act job is using ~/.cache/act: reclaim disk. A pages.yml run never holds that
+    # one, only the public site's.
+    if [ "${IS_PAGES}" -eq 0 ]; then
+      DDF_RUN_LOCK_PID=$$ DDF_RUN_DIR="${RUN_DIR}" bash "${SCRIPT_DIR}/cleanup.sh" >> "${LOG_FILE}" 2>&1 || true
+    fi
     run_lock_release
   fi
   [ -n "${RUN_DIR}" ] && rm -f "${RUN_DIR}.event.json"
@@ -194,6 +198,37 @@ alert_on_failure() {
   fi
 }
 
+# JEG-2401: the public site, after the private one is live, from the same checkout. It can never hold up, stop or change
+# the result of a private deploy: the pages.yml lock is released first, and this has its own queue and time limit. It
+# joins the queue before that release, so public publishes keep the order of the private ones and an older one never
+# lands on top of a newer one. Of several waiting, only the newest publishes.
+publish_public() {
+  local rc=0
+  [ -x "${RUN_DIR}/ci/local/deploy-public.sh" ] || return 0
+  # Read by run-lock.sh, sourced above.
+  # shellcheck disable=SC2034
+  RUN_LOCK="${LOCK_DIR}/public-site.lock.d" RUN_QUEUE="${LOCK_DIR}/public-site-queue.d" RUN_LOCK_LABEL="public site lock"
+  run_queue_join
+  rm -f "${LOCK_FILE}"
+  LOCK_FILE=""
+  run_lock_acquire
+  _run_queue_head
+  if [ -n "${RUN_QUEUE_HEAD}" ]; then
+    log "A newer run is waiting to publish the public site; leaving it to that one"
+    run_lock_release
+    return 0
+  fi
+  log "Publishing the public site (deploy-public.sh)"
+  nice -n 10 timeout -k 30 "${DDF_PUBLIC_LIMIT_S:-1800}" "${RUN_DIR}/ci/local/deploy-public.sh" >> "${LOG_FILE}" 2>&1 || rc=$?
+  run_lock_release
+  if [ "${rc}" -eq 0 ]; then
+    log "deploy-public.sh succeeded"
+  else
+    log_err "deploy-public.sh failed (rc=${rc}; 124 means it ran out of time); the private site is live, the public site was not updated"
+    WORKFLOW_NAME="public-site" alert_on_failure "${rc}"
+  fi
+}
+
 # Special case: pages.yml uses Cloudflare Pages instead of act
 if [ "${WORKFLOW_NAME}" = "pages.yml" ]; then
   log "Delegating to deploy-cloudflare.sh"
@@ -217,19 +252,7 @@ if [ "${WORKFLOW_NAME}" = "pages.yml" ]; then
     else
       log "Skipping record_monitor_check.py (secrets missing)"
     fi
-    # JEG-2401: then the public site, from the same checkout. Its result is logged and alerted on its own and never
-    # changes this run's: the private site is already live.
-    if [ -x "${RUN_DIR}/ci/local/deploy-public.sh" ]; then
-      log "Publishing the public site (deploy-public.sh)"
-      PUBLIC_RC=0
-      "${RUN_DIR}/ci/local/deploy-public.sh" >> "${LOG_FILE}" 2>&1 || PUBLIC_RC=$?
-      if [ "${PUBLIC_RC}" -eq 0 ]; then
-        log "deploy-public.sh succeeded"
-      else
-        log_err "deploy-public.sh failed (rc=${PUBLIC_RC}); the private site is live, the public site was not updated"
-        WORKFLOW_NAME="public-site" alert_on_failure "${PUBLIC_RC}"
-      fi
-    fi
+    publish_public || log_err "the public site step stopped early; the private site is live"
   else
     log_err "deploy-cloudflare.sh failed (rc=${RC})"
     if [ -n "${SUPABASE_URL:-}" ] && [ -n "${SUPABASE_SERVICE_KEY:-}" ]; then
