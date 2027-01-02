@@ -52,3 +52,8 @@ call reconcile.
 
 None. The alert text says "check `github_dispatch_token` in Supabase Vault"
 (no token value printed or read). Only Jeremy replaces the token when it expires.
+
+### 2027-01-02, after GitHub's early test
+- `test_timestamps.test_no_raw_calls` failed on `0e0ebd6a2`: the alert read the run's time with `datetime.fromisoformat`,
+  which breaks on some times before Python 3.11. It now uses `parse_iso_timestamp`. Verified: `test_timestamps` and
+  `test_stopped_jobs_alert` pass.

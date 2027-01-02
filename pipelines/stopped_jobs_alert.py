@@ -23,6 +23,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lib.timestamps import parse_iso_timestamp  # noqa: E402
 from monitor_alerts import (  # noqa: E402
     STOPPED_JOBS_KEY, Alert, GitHubIssues, in_stopped_jobs_scope, reconcile)
 
@@ -62,7 +63,7 @@ def newest_dispatch_run_at(repo: str, token: str) -> datetime | None:
         return None
 
     try:
-        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        dt = parse_iso_timestamp(raw)
         return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
     except ValueError:
         print(f"::warning title=stopped-jobs-alert::cannot parse created_at: {raw!r}")
