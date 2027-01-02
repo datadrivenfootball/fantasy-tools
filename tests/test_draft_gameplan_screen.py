@@ -483,6 +483,8 @@ class GameplanScreenTest(unittest.TestCase):
         self.assert_fits(page)  # before the draft
         self.play(page)
         self.assert_fits(page)
+        page.add_style_tag(content="* { font-family: Verdana, 'DejaVu Sans' !important }")  # as wide as fonts get
+        self.assert_fits(page)
         # header and rows keep the same columns with Backups hidden
         columns = page.evaluate("""() => [...document.querySelector('.gp-wrap table').rows].map(r =>
             [...r.cells].filter(c => getComputedStyle(c).display !== 'none').reduce((n, c) => n + c.colSpan, 0))""")

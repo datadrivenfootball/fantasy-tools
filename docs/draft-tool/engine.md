@@ -732,7 +732,7 @@ nothing, so an undo is just the earlier state. The tab
   [learnings](learnings/2027-01-01-jeg-2303-game-plan-logic.md).
 
 Following it did not beat sticking with the first plan, so the tab is to
-show facts only, with no lean or ease advice:
+show facts only, with no advice to move money between positions:
 [result](learnings/2027-01-01-jeg-2399-game-plan-result.md).
 `tests/test_draft_gameplan.py` replays whole mocks and checks the plan before
 every sale.
