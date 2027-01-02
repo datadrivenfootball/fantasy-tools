@@ -44,6 +44,17 @@ Typical error in a $200 budget, 2025 and 2026 unless it says otherwise. Negative
 
 Drawn singly, with one room per group, or without settings twins, every mark is also met.
 
+### Code fixed after review (2027-01-01): same prices, same verdict
+
+Codex found two faults on PR 2972. Both are fixed, and the plan, marks and rules are as they were. This is not a second score.
+
+- **A QB could lose his price, or gain one, in a tie for the room's last spot.** The board prices only as many players as the room has spots, and breaks a tie by name. Reproduced on made-up players, where a QB
+  went from $7.60 to no price. `pricesKeeping` now takes the number of spots and keeps every QB as he is today.
+- **Mark 8 was printed but didn't count towards the verdict.** Now it does: a change in total money, any QB's price or any Bid to fails it. The result is still a pass.
+- **The same 108 rooms priced again, into a new file: all 17,505 rows are identical,** and so is every other mark. The first file is untouched.
+- **The first QB check covered sold players only.** Checked now for every QB on the board, 10,302 in the 108 rooms: none gained or lost a price and no QB's Should sell moved, with the old code or the new one,
+  before the first sale. With the new code it also holds halfway through. Only 1 room has more listed players than spots, and its cut does fall on a tie, but no QB was moved by it.
+
 ### Before and after by position
 
 | | Money above $1: paid | Today | New | Average miss today (95%) | Average miss, new (95%) |

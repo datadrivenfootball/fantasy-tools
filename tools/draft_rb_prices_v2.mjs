@@ -13,7 +13,7 @@ import * as T from "./draft_two_qb_score.mjs";
 import * as V1 from "./draft_rb_prices.mjs";
 import { linkedGroups, loadRooms as loadOld, reasonOut } from "./draft_one_qb_split.mjs";
 
-const require = createRequire(import.meta.url), C = require("../app/draft/draft-core.js"), PP = require("../app/shared-value/position-prices.js");
+const require = createRequire(import.meta.url), C = require("../app/draft/draft-core.js"), E = require("../app/draft/draft-engine.js"), PP = require("../app/shared-value/position-prices.js");
 const arg = (n) => { const i = process.argv.indexOf("--" + n); return i < 0 ? null : process.argv[i + 1]; };
 const read = (f) => JSON.parse(fs.readFileSync(f, "utf8")), sha = (x) => createHash("sha256").update(x).digest("hex");
 const count = (xs) => xs.reduce((o, x) => { o[x] = (o[x] || 0) + 1; return o; }, {}), { f2, line, draw } = V1;
@@ -48,12 +48,16 @@ export function loadNew(stateFile, splitFile, set) {
 // ---- the two versions. 2025 and 2026: the board's own two lists. 2023 and 2024: real drafts stand in for ESPN's order.
 export function arms(L, base) {
   const site = L.espn || L.ffc, pos = {}; [L.rank, site].forEach((m) => Object.keys(m).forEach((k) => { pos[k] = k.split("|")[1]; }));
-  return { today: L.espn ? base : V1.withLists(base, L.fp, site), v2: V1.withLists(base, PP.pricesKeeping(L.fp, L.rank, site, pos, ["QB"]), site) };
+  const room = E.leagueShape(base.league), spots = room.teams * room.valuedSlotsPerTeam;
+  return { today: L.espn ? base : V1.withLists(base, L.fp, site), v2: V1.withLists(base, PP.pricesKeeping(L.fp, L.rank, site, pos, ["QB"], spots), site) };
 }
+// Money above $1, and the players whose Bid to or (quarterbacks) price differs, on the whole board at the start and halfway.
 function unchanged(w) {
   const money = ARMS.map((m) => ["market", "platform"].reduce((t, x) => t + Object.values(w.models[m].prices[x]).reduce((u, v) => u + v - 1, 0), 0)), picks = w.state.picks;
   const bid = [0, Math.floor(picks.length / 2)].map((n) => { const s = { ...w.state, picks: picks.slice(0, n) }, [x, y] = ARMS.map((m) => C.board(s, { ...w.models[m], pos: w.base.pos }).rows); return Object.keys(x).filter((k) => x[k].buyLimit !== y[k].buyLimit).length; });
-  return { money: Math.abs(money[0] - money[1]), bid: bid[0] + bid[1] };
+  const qb = [0, Math.floor(picks.length / 2)].map((n) => { const s = { ...w.state, picks: picks.slice(0, n) }, d = C.derive(s, w.base), gone = new Set(s.picks.map((p) => p[0])), unpriced = (m, k) => w.models[m].prices.market[k] == null;
+    return Object.keys(w.base.pos).filter((k) => w.base.pos[k] === "QB" && !gone.has(k) && !k.startsWith("lost:")).filter((k) => unpriced("today", k) !== unpriced("v2", k) || V1.sell(s, w.models.today, d, k) !== V1.sell(s, { ...w.models.v2, pos: w.base.pos }, d, k)).length; });
+  return { money: Math.abs(money[0] - money[1]), bid: bid[0] + bid[1], qb: qb[0] + qb[1] };
 }
 
 // ---- marks. Dollars are in a $200 budget.
@@ -72,12 +76,17 @@ export function marks(rows, rooms, by, draws = 2000) {
   MOVED.forEach((p) => put(`5 ${p} no worse, bench 6 to 9`, at(p, cut((i) => i.bench >= 6 && i.bench <= 9)), dR, harm, "harm"));
   MOVED.forEach((p) => put(`6 ${p} no worse, bench 5 or fewer`, at(p, cut((i) => i.bench <= 5)), dR, harm, "harm"));
   ["2023", "2024", "2025", "2026"].forEach((y) => { const x = rows.filter((r) => rooms[r.room].season === y && r.pos !== "QB"); put(`7 ${y}, RB, WR and TE together no worse`, x, dR, harm, "harm"); });
+  // Mark 8. A room that was not checked misses it.
+  const all = [...new Set(rows.map((r) => r.room))].map((i) => rooms[i].same || {}), exact = (name, bad) => { out[name] = { v: bad ? "missed" : "met", bad, key: "exact", n: all.length }; };
+  exact("8 total money the same", all.filter((x) => !(x.money < 0.005)).length);
+  exact("8 every QB's Should sell the same", all.filter((x) => x.qb !== 0).length + rows.filter((r) => r.pos === "QB" && r.today !== r.v2).length);
+  exact("8 Bid to the same", all.filter((x) => x.bid !== 0).length);
   return out;
 }
 export const verdict = (m) => { const v = Object.values(m).map((x) => x.v); return v.includes("missed") ? "fail" : v.every((x) => x === "met") ? "pass" : "unclear"; };
 function show(title, rows, rooms, by) {
   const n = new Set(rows.map((r) => r.room)).size; if (!n) return; const m = marks(rows, rooms, by); console.log(`\n## ${title}: ${n} rooms, ${new Set(rows.map(by)).size} drawn units, ${rows.length} sales -> ${verdict(m)}`);
-  line("Mark", "Rooms", "Today", "New", "Change (95%)", "Result"); Object.entries(m).forEach(([k, x]) => line(k, x.n, f2(x.today), f2(x.v2), ci(x.c), x.v));
+  line("Mark", "Rooms", "Today", "New", "Change (95%)", "Result"); Object.entries(m).forEach(([k, x]) => (x.c ? line(k, x.n, f2(x.today), f2(x.v2), ci(x.c), x.v) : line(k, x.n, "", "", `${x.bad} moved`, x.v)));
 }
 function report(out) {
   const { rooms, rows } = out, group = (r) => rooms[r.room].group, cut = (f, x = rows) => x.filter((r) => f(rooms[r.room])), main = cut((i) => bothLists(i.season)), all = Object.values(rooms);

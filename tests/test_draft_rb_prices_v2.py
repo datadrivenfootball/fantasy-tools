@@ -47,6 +47,23 @@ class QuarterbacksKept(unittest.TestCase):
         self.assertEqual(self.out["flat"]["verdict"], "fail")
         self.assertEqual(self.out["power"], [{"pass": 10}, {"fail": 10}])
 
+    def test_a_tie_at_the_last_spot_does_not_move_a_quarterback(self):
+        today, new = self.out["tieOut"]
+        self.assertEqual([today["raw"], today["priced"]], [2, 50])
+        self.assertGreater(today["board"], 2)
+        self.assertEqual(new, today)
+        today, new = self.out["tieIn"]
+        self.assertEqual([today["raw"], today["priced"], today["board"]], [2, 50, None])
+        self.assertEqual(new, today)
+
+    def test_mark_8_decides_too(self):
+        names = {"money": "8 total money the same", "qbBoard": "8 every QB's Should sell the same", "qbSold": "8 every QB's Should sell the same", "bid": "8 Bid to the same"}
+        for case, name in names.items():
+            with self.subTest(case):
+                self.assertEqual(self.out[case]["verdict"], "fail")
+                self.assertEqual([k for k, v in self.out[case]["marks"].items() if v != "met"], [name])
+        self.assertEqual(self.out["notChecked"]["verdict"], "fail")
+
 
 if __name__ == "__main__":
     unittest.main()
