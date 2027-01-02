@@ -285,9 +285,10 @@ narrow screens. Fixed by adding `.tag.warn { font-size: 11px }` after
   count lists "teams (assumed 12)" as not found.
 - Pasting draft results into the board, snake mode, nominations and the
   opponent model are later phases.
-- Superflex leagues get one-QB market and platform prices: FantasyPros ECR
-  and ESPN values are published for one-QB leagues only. Ours prices the
-  superflex slot; market and platform do not.
+- Superflex and two-QB leagues get one-QB market and platform prices. Ours
+  prices the extra QB spot; market and platform do not. FantasyPros ranks and,
+  from 2026, ESPN dollars do exist for superflex, but the pull doesn't keep them
+  (JEG-2394, `learnings/2027-01-01-jeg-2394-two-qb-should-sell.md`).
 - A projection row with no name is matched to a player by inference (the one
   market-only player of the same position and team). Sources join on name
   and position, so one player can show twice (a projected row and a
