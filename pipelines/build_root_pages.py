@@ -275,19 +275,26 @@ def ai_guide_text(connect_html: str, roster_config: Path = ROSTER_CONFIG) -> str
     return fill_roster(m.group(1).strip(), roster_config)
 
 
-def ai_guide_html(text: str) -> str:
+# JEG-1544: this page shows DDF Value, which FantasyCalc's terms ask us to credit. Private site only: the public build
+# calls ai_guide_html without it, because that site shows no source names.
+GUIDE_CREDIT = ('<footer>Sources: <a href="https://fantasycalc.com" target="_blank" rel="noopener noreferrer">'
+                "FantasyCalc</a></footer>")
+
+
+def ai_guide_html(text: str, credit: str = "") -> str:
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
             "<title>DDF · Guide for AI assistants</title></head><body><main>"
             "<h1>Data Driven Football: guide for AI assistants</h1>"
             "<p>Someone asked their AI assistant to read this page. Use the instructions below to help them.</p>"
             '<pre style="white-space:pre-wrap;font:15px/1.5 system-ui,sans-serif">' + html_lib.escape(text, quote=False)
-            + "</pre></main></body></html>\n")
+            + "</pre></main>" + credit + "</body></html>\n")
 
 
 def write_ai_guide(dist: Path, source: Path = SOURCE, roster_config: Path = ROSTER_CONFIG) -> Path:
     out = dist / AI_GUIDE
-    out.write_text(ai_guide_html(ai_guide_text((source / "connect.html").read_text(encoding="utf-8"), roster_config)),
+    out.write_text(ai_guide_html(ai_guide_text((source / "connect.html").read_text(encoding="utf-8"), roster_config),
+                                 GUIDE_CREDIT),
                    encoding="utf-8")
     return out
 

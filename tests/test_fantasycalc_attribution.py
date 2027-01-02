@@ -6,10 +6,15 @@ Jeremy, 2026-11-27 (JEG-1544 comment): the credit applies to the private live si
 public-preview/ and answers/ trees show no source names by design (privacy check), so they are exempt.
 """
 import re
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "pipelines"))
+import build_root_pages as brp  # noqa: E402
+
 DIST = ROOT / "dist"
 EXEMPT = ("public-preview/", "answers/")
 
@@ -41,6 +46,17 @@ class CreditHelpers(unittest.TestCase):
     def test_hidden_markup_does_not_count(self):
         self.assertFalse(has_credit('<!-- <a href="https://fantasycalc.com">FantasyCalc</a> -->'))
         self.assertFalse(shows_fantasycalc("<script>var l='DDF Value'</script><p>hi</p>"))
+
+
+class AiGuideCreditsFantasyCalc(unittest.TestCase):
+    """ai-instructions.html is written by the build, so a scan of app/ never sees it. Runs without a build."""
+
+    def test_private_guide_has_the_credit_and_the_public_one_does_not(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            page = brp.write_ai_guide(Path(tmp)).read_text(encoding="utf-8")
+        self.assertTrue(shows_fantasycalc(page))
+        self.assertTrue(has_credit(page))
+        self.assertNotIn("FantasyCalc", brp.ai_guide_html("the public prompt"))
 
 
 @unittest.skipUnless((DIST / "values.html").exists(), "needs the built dist/ (make sync)")
