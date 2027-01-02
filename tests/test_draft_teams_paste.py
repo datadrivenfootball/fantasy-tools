@@ -8,7 +8,8 @@
 6. As drawn at 390, 1366 and 1920 px with long names; escaped; focus kept; no auction words in a snake draft.
 
 Layouts: the ESPN settings page is a real paste (names replaced). The rosters pages are the site's own fixtures. The managers,
-members and standings pages here are written from what those pages are known to list; no real one has been seen.
+members and standings pages here are written from what those pages are known to list, except ESPN_MEMBERS: a real
+members page's layout (2027-01-01) with every name made up.
 """
 from __future__ import annotations
 
@@ -39,10 +40,22 @@ def rows(line, head=""):
     return head + "\n".join(line(t, m, c, i + 1) for i, (t, m, c) in enumerate(zip(TEAMS, MANAGERS, CODES)))
 
 
+# The real ESPN members page, select all and copy: a cell a line, a second manager
+# as its own row, a blank line before some teams, codes that are not all capitals.
+ESPN_CODES = ["GOB", "Polo", "7", "BLTZ"]
+ESPN_MEMBERS = ("Menu\nESPN\nMy Team\nLeague\nMembers\nOpposing Teams\n\n"
+                + "\n\n".join(f"{t} ({c})\n{m}{m if i == 0 else ''}" for i, (t, m, c) in enumerate(zip(TEAMS, MANAGERS, ESPN_CODES)) if i != 2)
+                + "\nGet Another Team\n\nLeague MembersSome League\n#\nABBRV\nTEAM NAME\nMANAGER NAME\nEMAIL\nSTATUS\nACTION\n"
+                + "\n".join(f"{i + 1}\n{c}\n" + ("\n" if i == 1 else "") + f"{t}\n{m}\nSend Email\nJoined"
+                            + ("\nSam\nSend Email\nJoined" if i == 0 else "") + ("\nADD 2ND MANAGERREMOVE MANAGER" if i == 2 else "")
+                            for i, (t, m, c) in enumerate(zip(TEAMS, MANAGERS, ESPN_CODES)))
+                + "\nSubmit Manager Info and/or Send InvitesCancel\nESPN.com | Member Services | Fantasy Games | Help\n\nFantasy Chat\n")
+
 # name: (page, managers expected)
 PAGES = {
     "rank, team, manager": (rows(lambda t, m, c, i: f"{i}\t{t}\t{m}", "Rank\tTeam\tManager\n"), True),
     "ESPN members, with codes, emails and status": (rows(lambda t, m, c, i: f"{i}\t{c}\t{t}\t{m}\t{m.lower()}@example.com\tJoined", "TM#\tABBRV\tTEAM NAME\tMANAGER NAME\tEMAIL\tMANAGER STATUS\n"), True),
+    "ESPN members, a real page's layout": (ESPN_MEMBERS, True),
     "Yahoo managers, cells over several lines, menus around": ("Home\nLeague\nPlayers\nTeam\tManager\tEmail\tMoves\n" + rows(lambda t, m, c, i: f"{i}.\nTeam logo\n{t}\n{m}\n{m.lower()}@example.com\t0\t0") + "\nHelp\nPrivacy", True),
     "manager first": (rows(lambda t, m, c, i: f"{m}\t{t}", "Manager\tTeam\n"), True),
     "Sleeper, handles under teams, menus around": ("Sleeper\nLEAGUE\nTEAM\n" + rows(lambda t, m, c, i: f"{t}\n@{m}\n0-0") + "\nChat", True),

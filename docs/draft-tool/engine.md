@@ -687,10 +687,82 @@ to, the verdict, the steps and nominations are as before (Jeremy, 2027-01-01:
   [learnings](learnings/2027-01-01-jeg-2288-planner-on-the-board.md).
 - **Hidden** in superflex leagues and when the minimum bid isn't $1, because the
   planner can't handle either. Also hidden for K and DST and with `?beta=none`.
+- **Hidden with two or more QB spots** (2027-01-01). Rivals' prices come from
+  one-QB rooms, so the planner expected good QBs to go cheap: at the start of a
+  12-team two-QB draft it read $11 on Joe Burrow when Bid to was $45, and was
+  under Bid to on all of the top 24 QBs, by $32 on average ($3 with one QB).
 - It was tested in a 12-team, one-QB league only.
 
 `tests/test_draft_plan_board.py` mirrors whole drafts and requires the board and
 the simulator's planner to give the same bid.
+
+## The Game plan (JEG-2303, 2027-01-01)
+
+`app/draft/draft-gameplan.js` (`window.DraftGamePlan`) holds the logic of the
+Game plan tab. **No page loads it yet.** It returns facts and dollars as plain
+data and remembers nothing, so an undo is just the earlier state.
+
+| Function | What it returns |
+| --- | --- |
+| `first(state, model, opts)` | The plan before the draft, keepers in. The same at any point of the draft |
+| `update(first, state, model, opts)` | The plan now with every spot, what each target became, money by position, lean into / ease off, groups, new and dropped targets |
+| `check(first, state, model)` | A mock against its plan: targets landed, miss on expected price, roster value. Plain data to save |
+| `unavailable(state, model)` | `snake`, `two_qb`, `superflex`, `min_bid`, `not_covered`, or null. The others return `{available: false, reason}`; a team with under $1 a spot gives `no_money` |
+
+- **The picker is the roster planner's** (`DraftPlan.bestPlan`, `BENCH`), with two
+  inputs of its own. A player costs his Should sell, not the planner's cost to
+  beat the best rival. Only players who should sell at or under Bid to are in
+  the pool. So every dollar on the tab is one the board shows, but this is not
+  exactly the plan JEG-2288 tested.
+- **Bid to is never under $1** for a spot in the plan: it has to be filled.
+- **A backup** fits the spot, should sell at or under Bid to, and keeps the plan
+  inside the budget if he replaces the target. One player can back up two spots.
+- **K and DST** are the best left by expert rank, at $1. They count in the spend
+  but not in landed, miss or value.
+- **Expected price** of a sale is his Should sell in the first plan.
+- **"New" group:** its average before the draft, over everyone then in it, was
+  not on that side.
+- **`opts.tendencyFor`** is the room heat the page gives Should sell when past
+  auctions are loaded. `first` needs the heat before the first sale.
+- **Off for leagues that start two or more QBs** (`two_qb`). Should sell comes from
+  one-QB drafts, so a 12-team plan took five QBs and left $92 unspent. Revisit
+  once those prices are fixed: numbers in the
+  [learnings](learnings/2027-01-01-jeg-2303-game-plan-logic.md).
+
+Following it did not beat sticking with the first plan, so the tab is to
+show facts only, with no lean or ease advice:
+[result](learnings/2027-01-01-jeg-2399-game-plan-result.md).
+`tests/test_draft_gameplan.py` replays whole mocks and checks the plan before
+every sale.
+
+## Playing a mock auction (JEG-2402, 2027-01-01)
+
+`app/draft/draft-mock-play.js` (`window.DraftMockPlay`) joins the rivals
+(`DraftMock`) to the Game plan (`DraftGamePlan`). **No page loads it yet.**
+
+| Function | What it does |
+| --- | --- |
+| `start(state, model, {seed})` | Makes the first plan, then the room. Returns `{available: false, reason}` where there is no plan (the reasons above) or when keepers leave a team unable to fill its roster (`keepers`) |
+| `next(mock)` | The sale that is up: nominator, the rival's player, our max bid, and whom we can put up on our turn |
+| `step(mock, {key, bid})` | One sale. `bid` is the most we will pay (0 or none: pass) |
+| `undo(mock)` | The mock before the last step |
+| `record(mock, model)` | Plain data: seed, setup, our choices, sales, the first plan and the result |
+| `load(record, model)` | The same mock again, or `bad_record`, `prices_changed`, `replay_differs` |
+| `compare(mock, model)` | `DraftGamePlan.check`, without counting an unpriced player as $0 |
+
+- **The real draft is left alone.** From its state the mock takes the league, our
+  team, the keepers, the value overrides and `ourFactor`. No sale and no past
+  auction goes in, and nothing is written.
+- **Our bid is a limit,** as in `DraftMock.auction`: one most-we-pay per player,
+  and the price is one minimum bid over the next limit.
+- **K and DST** are not auctioned. When the auction ends each open spot is filled
+  at the minimum bid, in seat order, best expert rank first. Nobody can nominate
+  one.
+- **The plan uses no past auctions** unless the caller passes `tendencyFor`.
+- **A saved mock replays from its seed and choices** only while prices, ranks and
+  rival rules are the same. The record itself stays readable when they move.
+- The rivals were tuned on a 12-team, one-QB league. Other shapes run by the
+  same rules but are not calibrated.
 
 ## Worked example (hand-checked; the test matches it to the dollar)
 
@@ -929,6 +1001,12 @@ from the same order. A player qualifying for Endgame is left to Endgame.
 is an Uncontested buy waiting; "early" for Price discovery is the same third
 as N2; Tier cliff skips a player the room would sell below our buy limit + $1
 (he is a buy for us, not an overpay).
+
+## No rival left (JEG-2400)
+
+`DraftEngine.noRivalLeft(teams, meId, league)` returns `{ winningPrice, ableCount }` or `null` when `meId` is null. An *able rival* has `openCount(t.open) > 0` (any slot including K and DST) and `maxBid(t, league) >= minBid`. The winning price = richest able rival's max bid + minBid (the minimum step above him); `minBid` when no able rival exists. A rival can bid his full max bid before us, so we must exceed it by one step — matching the Endgame (i): "Open $1 above the best of them." IR slots are excluded by `openCount`.
+
+The player card shows the "No rival left" line when: `winningPrice <= buyLimit`, `canRoster(me, pos)` is true, and `myMaxBid >= winningPrice`. Suppressed for snake drafts. Does not require the opponent model.
 
 **Mock auction.** `tests/test_draft_nominations.py` runs a whole auction in
 the USO XVIII room (12 teams, $200, its nomination order and the order its

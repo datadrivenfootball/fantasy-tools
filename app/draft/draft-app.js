@@ -510,7 +510,7 @@
 
   // The auction card, as in the approved mockup (v21): who is up, the answer,
   // two prices on one bar, the rivals on the same dollar scale, what happened.
-  // Only Bid to and Should sell are shown: opening, floor, squeeze and "rivals
+  // Only Bid to and Should sell are shown: opening, floor and "rivals
   // left" prices are untested on real sales, so they stay off the board.
   function blockHtml() {
     if (isSnakeDraft()) return snakeBlockHtml();
@@ -587,7 +587,7 @@
     h += DC.priceBarHtml(bar) + planLineHtml() + DC.stepsHtml(bar) +
       (!oppData ? "" : DC.rivalsHtml(bar, oppData.rivals.map(function (rv) {
         return { name: teams.filter(function (t) { return t.id === rv.id; })[0].name, max: rv.maxBid, starts: rv.need >= 1 };
-      })));
+      }))) + noRivalLeftHtml(buyLimit, myMaxBid);
 
     h += '<div class="facts"><span><b>' + esc(p.pos + (p.team ? " " + p.team : "")) + "</b>" + (p.bye ? " \u00b7 bye " + p.bye : "") +
       (tier ? " \u00b7 tier " + tier + " " + iBtn("tier") : "") + "</span>" +
@@ -629,6 +629,24 @@
     $("plan-v").innerHTML = planText(value);
   }
   function toastHtml() { return app.toast ? '<p class="note toast" id="toast" role="status">' + esc(app.toast) + "</p>" : ""; }
+  // JEG-2400: certain win — no rival has both an open roster slot (any slot,
+  // K and DST included) and the money to match our bid. Does not need the
+  // opponent model: openCount and maxBid are always available. Shown only when
+  // the price fits our buyLimit and we can roster and afford him.
+  function noRivalLeftHtml(buyLimit, myMaxBid) {
+    if (!E() || app.state.me == null) return "";
+    var s = app.state, league = s.league, teams = app.calc.derived.teams;
+    var r = E().noRivalLeft(teams, s.me, league);
+    if (!r) return "";
+    var p = r.winningPrice;
+    var me = teams[s.me];
+    var pos = app.model && app.model.pos && app.sel && app.model.pos[app.sel];
+    if (!me || myMaxBid < p || p > buyLimit || !E().canRoster(me, pos)) return "";
+    var msg = r.ableCount === 0
+      ? "No rival left: $" + p + " wins him. No other team can bid on him."
+      : "No rival left: $" + p + " wins him. No other team has the money to top it.";
+    return '<p class="cn" id="no-rival">' + msg + " " + root.DraftCard.iBtn("no-rival-left") + "</p>";
+  }
 
   // ---- the two type-to-find fields. The list opens only while its field has focus.
   function buyerName() { return app.buyer == null ? "" : teamLabel(app.buyer); }

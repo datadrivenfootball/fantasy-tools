@@ -9,7 +9,7 @@
   var TEXTS = {
     max:      ["Your max", "The most you would pay if he starts for you: our price for him now, rounded down, and never more than you can afford or need to beat the richest rival. When Bid to is lower, go by Bid to."],
     buy:      ["Bid to", "Your limit. The most he is worth to your team right now, given our value for him, your open spots and your money. Stop bidding here."],
-    plan:     ["Roster planner", "A second opinion on your limit, on trial. It plans the rest of your roster with him and without him, and stops at the price where the two plans are worth the same. It tends to pay more for stars and less for the middle. It beat Bid to in simulated seasons, but five real seasons were too close to call, so Bid to is still your limit."],
+    plan:     ["Roster planner", "A second opinion on your limit, on trial. It plans the rest of your roster with him and without him, and stops at the price where the two plans are worth the same. Early on it can be below Bid to on almost everyone, because it expects to find similar value for less. The gap usually shrinks as players sell. It beat Bid to in simulated seasons, but five real seasons were too close to call, so Bid to is still your limit."],
     clr:      ["Should sell", "Where we expect bidding to end, based on each team\u2019s needs and remaining money. It is about $1 over what the second-keenest rival should pay."],
     rivals:   ["Rivals still in", "Each line is a rival with a roster spot and money for him, on the same dollar scale as the bar above. Green has an open starting spot he fits. Gold could only put him on the bench. The number under a price is how many of them can still pay it."],
     push:     ["Push rivals to", "How high to bid on a player you don\u2019t want, so a rival pays more. Stop here, because any higher and you could be stuck with him."],
@@ -42,11 +42,13 @@
     "s-ours":   ["Value gained, ours", "How much more the team\u2019s players are worth than the picks used on them. Example: pick 12 is worth as much as our 12th most valuable player. If that is $30 and the team took a $36 player there, it gained 6. Values are ours, from before the draft. Keepers count against the pick they used up. A player too far down our list to be worth anything counts as $0. One we can\u2019t value, such as a kicker, is left out."],
     "s-cons":   ["Value gained, consensus", "The same count with consensus values: what each player is worth to expert rankings, minus the value of the player ranked at that pick number. Example: a player worth 36, taken at a pick worth 30, gains 6. Values are from before the draft. A player or pick with no consensus value is left out."],
     // Nomination plays, keyed "nom-" + the play id from draft-nominations.js.
-    "nom-drain":       ["Drain", "At least two rivals who need a starter look willing to outbid you. Nominate him so they spend their money, and stop at Push to."],
+    "nom-drain":       ["Drain", "At least two rivals who need a starter look willing to outbid you. Nominate him so they spend their money. Stop at the Push to price if one is shown. If there is no Push to price, don\u2019t bid past the opening bid."],
     "nom-discovery":   ["Price discovery", "A mid-priced player you don\u2019t need, at a position two or more rivals must fill. His price shows how freely the room is spending before your targets come up."],
     "nom-tierCliff":   ["Tier cliff", "More rivals need this position than there are players left in its best tier, and you are already set there. Nominate one and let them overpay."],
     "nom-uncontested": ["Uncontested buy", "He is worth at least $2 more to you than it should take to win him, and at most one rival has the need and the money. Nominate him and buy."],
-    "nom-endgame":     ["Endgame", "Every rival who could take him is down to a bid of $2 or less. Open $1 above the best of them and he is yours."]
+    "nom-endgame":     ["Endgame", "Every rival who could take him is down to a bid of $2 or less. Open $1 above the best of them and he is yours."],
+    // JEG-2400
+    "no-rival-left":   ["No rival left", "Shows when no other team has both an open roster slot and the money to top this price. Any slot counts, including kicker and defense slots, even if the slot does not fit the nominated player. Depends on every sale and budget being entered correctly."]
   };
 
   // ---- Pure verdict function (JEG-2291) ----

@@ -720,6 +720,26 @@
 
   function canRoster(team, pos) { return wouldStart(team, pos) || slotCount(team.open, ["BN"]) > 0; }
 
+  // JEG-2400: certainty check — no other team has both any open roster slot
+  // (any slot including K and DST, regardless of position) and enough money to
+  // match our bid. "Able" means openCount > 0 AND maxBid >= minBid. Returns the
+  // lowest whole-dollar bid no able rival can match (= richest able rival's max
+  // bid + minBid; minBid when none are able), and the count of able rivals.
+  // A rival can bid his full max bid before us, so we must exceed it by the
+  // minimum step. This matches the Endgame (i): "Open $1 above the best of
+  // them." IR slots are not roster slots: openCount already excludes them.
+  function noRivalLeft(teams, meId, league) {
+    if (meId == null) return null;
+    var minBid = leagueShape(league).minBid;
+    var able = teams.filter(function (t) {
+      return t.id !== meId && openCount(t.open) > 0 && maxBid(t, league) >= minBid;
+    });
+    var richest = able.length === 0 ? 0
+      : able.reduce(function (m, t) { return Math.max(m, maxBid(t, league)); }, 0);
+    var winningPrice = richest + minBid;
+    return { winningPrice: winningPrice, ableCount: able.length };
+  }
+
   // Most a team can bid and still fill every other open slot at the minimum.
   function maxBid(team, league) {
     var minBid = leagueShape(league).minBid;
@@ -1230,6 +1250,7 @@
     blendDollars: blendDollars,
     snakeRanks: snakeRanks,
     canRoster: canRoster,
+    noRivalLeft: noRivalLeft,
     maxBid: maxBid,
     inflation: inflation,
     inflatedPrice: inflatedPrice,
