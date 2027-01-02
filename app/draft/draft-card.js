@@ -101,11 +101,23 @@
   }
 
   // The same two prices as a plan, lowest first.
-  function stepsHtml(bar) {
+  // limitReason (JEG-2415): "rivals" | "money" | "value" | undefined.
+  // When sell > limit a rival outbids us regardless of reason, so use the existing sentence.
+  function stepsHtml(bar, limitReason) {
     if (bar.limit < 1) return "";
     var h = "";
     if (bar.sell != null && bar.sell < bar.limit) h += "<li><b>$" + bar.sell + "</b><span>Bidding should end about here.</span></li>";
-    h += "<li><b>$" + bar.limit + "</b><span>Stop here. " + (bar.sell != null && bar.sell > bar.limit ? "Let a rival have him." : "He isn't worth more to you.") + "</span></li>";
+    var stopMsg;
+    if (bar.sell != null && bar.sell > bar.limit) {
+      stopMsg = "Let a rival have him.";
+    } else if (limitReason === "rivals") {
+      stopMsg = "That already wins him.";
+    } else if (limitReason === "money") {
+      stopMsg = "That\u2019s the most you can bid.";
+    } else {
+      stopMsg = "He isn\u2019t worth more to you.";
+    }
+    h += "<li><b>$" + bar.limit + "</b><span>Stop here. " + stopMsg + "</span></li>";
     return '<ol class="stp" aria-label="How to bid">' + h + "</ol>";
   }
 

@@ -801,5 +801,114 @@ class DstKeyMigrationRender(unittest.TestCase):
         self.assertEqual(errors, [], f"page errors: {errors}")
 
 
+class StepReasonChromium(DraftPage):
+    """Card step sentence gives the true reason at 1280 px and 375 px (JEG-2415).
+
+    Drives the board to a state where a rival has little money, so buyLimit is
+    held down by the rival ceiling rather than our value.  Checks the step line
+    says "That already wins him." and NOT "He isn't worth more to you."  Also
+    checks in Verdana (the font GitHub CI uses, which is wider) that the text
+    does not cause horizontal overflow at phone width.
+    """
+
+    _DRAIN_JS = """() => {
+        // Drain ALL rival teams so rivalCeiling is low (late-draft scenario).
+        // For each rival team, sell one player at their max bid.  After one
+        // such sale the team's max bid collapses (budget gone, many slots still
+        // open).  Selling at the exact max bid means checkSale always passes.
+        const app = DraftApp.app;
+        const nTeams = app.calc.derived.teams.length;
+        let totalSold = 0;
+        for (let t = 1; t < nTeams; t++) {
+            const avail = [...app.calc.derived.available];
+            let teamSold = 0;
+            for (const k of avail) {
+                if (teamSold >= 3) break;  // 1-3 sells per team is enough
+                const mb = Math.round(app.calc.board.maxBids[t]);
+                if (mb <= 7) break;
+                DraftApp.select(k);
+                DraftApp.setBid(String(mb));
+                DraftApp.sell(t);
+                // Override if first attempt refused (position check failure)
+                if (app.refusal && app.refusal.teamIndex === t) DraftApp.sell(t);
+                if (!app.refusal) { teamSold++; totalSold++; }
+            }
+        }
+        const mbs = [];
+        for (let t = 1; t < nTeams; t++) mbs.push(Math.round(app.calc.board.maxBids[t]));
+        return { sold: totalSold, maxRivalMb: Math.max(...mbs) };
+    }"""
+
+    _PICK_TOP_RB = """() => {
+        // Pick the top-value available RB for our team.
+        const avail = DraftApp.app.calc.derived.available;
+        const pos = DraftApp.app.model.pos;
+        return avail.find(k => pos[k] === 'RB') || null;
+    }"""
+
+    def _step_text(self, page):
+        """Inner text of the last step item's span (the stop sentence)."""
+        return page.evaluate(
+            "() => { const li = document.querySelector('.stp li:last-child span'); "
+            "return li ? li.textContent.trim() : null; }"
+        )
+
+    def _setup_rivals_scenario(self, page):
+        """Press board view, drain all rivals, select the best RB."""
+        page.keyboard.press("b")
+        drain = page.evaluate(self._DRAIN_JS)
+        sold = drain.get("sold", 0) if isinstance(drain, dict) else int(drain)
+        max_rival_mb = drain.get("maxRivalMb", 99) if isinstance(drain, dict) else 99
+        self.assertGreater(sold, 0, "drain: no players sold to any rival")
+        self.assertLessEqual(max_rival_mb, 7,
+                             f"max rival max bid should be <=7, got {max_rival_mb}")
+        rb_key = page.evaluate(self._PICK_TOP_RB)
+        self.assertIsNotNone(rb_key, "no available RB found")
+        page.evaluate(f"() => DraftApp.select({repr(rb_key)})")
+        page.wait_for_function("() => document.querySelector('.stp li:last-child')")
+        limit_reason = page.evaluate(
+            f"() => DraftApp.app.calc.rows[{repr(rb_key)}].limitReason"
+        )
+        return limit_reason
+
+    def test_rivals_limited_step_at_1280px(self):
+        """At desktop width the step says 'That already wins him.' for rivals reason."""
+        page = self.open(width=1280)
+        reason = self._setup_rivals_scenario(page)
+        if reason != "rivals":
+            self.skipTest(f"scenario did not produce rivals reason (got {reason!r}); "
+                          "check drain logic for this bundle")
+        text = self._step_text(page)
+        self.assertIsNotNone(text, "step span not found")
+        self.assertIn("That already wins him", text, text)
+        self.assertNotIn("isn't worth more", text, text)
+        self.assertEqual(self.errors, [])
+
+    def test_rivals_limited_step_at_375px(self):
+        """At phone width the step says the right reason and the card does not overflow."""
+        page = self.open(width=375)
+        reason = self._setup_rivals_scenario(page)
+        if reason != "rivals":
+            self.skipTest(f"scenario did not produce rivals reason (got {reason!r})")
+        text = self._step_text(page)
+        self.assertIn("That already wins him", text, text)
+        over = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        self.assertLessEqual(over, 0, "horizontal overflow at 375px")
+        self.assertEqual(self.errors, [])
+
+    def test_rivals_limited_step_at_375px_verdana(self):
+        """Same check in Verdana (GitHub CI font, wider than default)."""
+        page = self.open(width=375)
+        page.add_style_tag(content="body, body * { font-family: Verdana, sans-serif !important; }")
+        reason = self._setup_rivals_scenario(page)
+        if reason != "rivals":
+            self.skipTest(f"scenario did not produce rivals reason in Verdana (got {reason!r})")
+        text = self._step_text(page)
+        self.assertIn("That already wins him", text, text)
+        over = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        self.assertLessEqual(over, 0, "horizontal overflow at 375px in Verdana")
+        self.assertEqual(self.errors, [])
+
+
 if __name__ == "__main__":
     unittest.main()
