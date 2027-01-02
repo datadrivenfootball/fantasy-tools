@@ -172,11 +172,19 @@
     if (!saved || typeof saved !== 'object') saved = null;
     const list = v => (Array.isArray(v) ? v : [v]).filter(x => typeof x === 'string').flatMap(x => x.split(',')).map(x => x.trim()).filter(Boolean);
     const fromQuery = ['partner', 'give', 'get', 'receive'].some(k => q.has(k));
+    // JEG-1327: an offer link carries partner/give/get but not yv/tv/constraints; merge from saved record when it
+    // describes the same trade (matched by the link's own query string), so non-default valuations carry over.
+    // Explicit URL params still win. An old or shared record is ignored when buildQS does not match.
+    const recMatches = fromQuery && saved && saved.buildQS !== undefined &&
+      new URLSearchParams(saved.buildQS).toString() === new URLSearchParams(location.search).toString();
     const src = fromQuery
-      ? {partner: q.get('partner'), give: q.getAll('give'), get: q.getAll('get').concat(q.getAll('receive')), constraints: q.get('constraints'), yv: q.get('yv'), tv: q.get('tv')}
+      ? {partner: q.get('partner'), give: q.getAll('give'), get: q.getAll('get').concat(q.getAll('receive')),
+         constraints: q.get('constraints') !== null ? q.get('constraints') : (recMatches ? (saved.constraints || null) : null),
+         yv: q.get('yv') !== null ? q.get('yv') : (recMatches ? (saved.yourValuation || null) : null),
+         tv: q.get('tv') !== null ? q.get('tv') : (recMatches ? (saved.theirValuation || null) : null)}
       : saved ? {partner: saved.partner, give: saved.give, get: saved.get || saved.receive, constraints: saved.constraints, yv: saved.yourValuation, tv: saved.theirValuation} : {};
     const mode = ['any', 'league'].includes(q.get('mode')) ? q.get('mode') : null;
-    return {q, mode, waivers: q.get('waivers') === '1' || q.get('tab') === 'waivers', drop: q.get('drop'), add: q.get('add'), fromQuery,
+    return {q, mode, waivers: q.get('waivers') === '1' || q.get('tab') === 'waivers', drop: q.get('drop'), add: q.get('add'), fromQuery, recMatches,
       partner: typeof src.partner === 'string' && src.partner.trim() ? src.partner.trim() : null,
       give: list(src.give || []), get: list(src.get || []),
       constraints: typeof src.constraints === 'string' ? src.constraints : '',
@@ -432,6 +440,11 @@
     otherNote = null;
     if (P.drop && S.kind === 'waivers' && !anyWaivers() && L.hasRoster && !myRosterKeys().includes(S.wv.drop)) { otherNote = note; note += ` ${nm(S.wv.drop)} is not on your roster on this page, so a different player is picked to drop.`; }
     $('prefill-note').hidden = !note; $('prefill-note').textContent = note.trim();
+    // JEG-1327: a trade opened from Trade & Waiver Recommendations goes back to the list the reader left (find-page.js restores it).
+    if (P.recMatches && $('find-back')) $('find-back').onclick = e => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;   // a new tab: this tab is not going back
+      try { sessionStorage.setItem('ddf-find-back', '1'); } catch (err) { /* opens with the page's defaults */ }
+    };
     /*<private>*/const relabel = s => s.replace(/(valuation: )Market\b/g, '$1Analyst charts').replace(/(valuation: )FantasyCalc\b/g, '$1Live market (FantasyCalc)');/*</private>*//*<public>const relabel = s => s.replace(/(valuation: )Market\b/g, '$1Market Consensus');</public>*/
     $('constraints').textContent = P.constraints ? relabel(P.constraints) : defaultConstraints;
     $('constraints-note').textContent = P.constraints ? 'Carried constraints: ' + relabel(P.constraints) : 'Default search constraints shown.';
