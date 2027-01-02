@@ -66,8 +66,9 @@ const dR = (s) => Math.sqrt(s.b / s.n) - Math.sqrt(s.a / s.n), dM = (s) => Math.
 export const GAIN = 0.15, MISS = 0.5, MARGIN = 0.1;
 const gain = (c, least) => (c.at <= -least && c.hi < 0 ? "met" : c.lo > -least ? "missed" : "unclear");
 const harm = (c) => (c.lo > 0 ? "missed" : c.at <= MARGIN ? "met" : "unclear");
+// A mark with no sales stays in as unclear, so a gap in the rooms can never pass.
 export function marks(rows, rooms, by, draws = 2000) {
-  const out = {}, main = rows.filter((r) => bothLists(rooms[r.room].season)), put = (name, x, f, v, key) => { if (!x.length) return; const c = draw(x, by, add, f, draws); out[name] = { c, v: v(c), key, n: new Set(x.map((r) => r.room)).size, today: f === dR ? V1.rmse(x, "today") : T.mean(x.map((r) => (r.today - r.price) * r.unit)), v2: f === dR ? V1.rmse(x, "v2") : T.mean(x.map((r) => (r.v2 - r.price) * r.unit)) }; };
+  const out = {}, main = rows.filter((r) => bothLists(rooms[r.room].season)), put = (name, x, f, v, key) => { if (!x.length) { out[name] = { v: "unclear", key, n: 0 }; return; } const c = draw(x, by, add, f, draws); out[name] = { c, v: v(c), key, n: new Set(x.map((r) => r.room)).size, today: f === dR ? V1.rmse(x, "today") : T.mean(x.map((r) => (r.today - r.price) * r.unit)), v2: f === dR ? V1.rmse(x, "v2") : T.mean(x.map((r) => (r.v2 - r.price) * r.unit)) }; };
   const at = (p, x = main) => x.filter((r) => r.pos === p), cut = (f) => main.filter((r) => f(rooms[r.room]));
   put("1 RB, WR and TE typical error $0.15 lower", main.filter((r) => r.pos !== "QB"), dR, (c) => gain(c, GAIN), "main");
   put("2 RB average miss $0.50 smaller", at("RB"), dM, (c) => gain(c, MISS), "main");
@@ -86,7 +87,7 @@ export function marks(rows, rooms, by, draws = 2000) {
 export const verdict = (m) => { const v = Object.values(m).map((x) => x.v); return v.includes("missed") ? "fail" : v.every((x) => x === "met") ? "pass" : "unclear"; };
 function show(title, rows, rooms, by) {
   const n = new Set(rows.map((r) => r.room)).size; if (!n) return; const m = marks(rows, rooms, by); console.log(`\n## ${title}: ${n} rooms, ${new Set(rows.map(by)).size} drawn units, ${rows.length} sales -> ${verdict(m)}`);
-  line("Mark", "Rooms", "Today", "New", "Change (95%)", "Result"); Object.entries(m).forEach(([k, x]) => (x.c ? line(k, x.n, f2(x.today), f2(x.v2), ci(x.c), x.v) : line(k, x.n, "", "", `${x.bad} moved`, x.v)));
+  line("Mark", "Rooms", "Today", "New", "Change (95%)", "Result"); Object.entries(m).forEach(([k, x]) => (x.c ? line(k, x.n, f2(x.today), f2(x.v2), ci(x.c), x.v) : line(k, x.n, "", "", x.key === "exact" ? `${x.bad} moved` : "no sales", x.v)));
 }
 function report(out) {
   const { rooms, rows } = out, group = (r) => rooms[r.room].group, cut = (f, x = rows) => x.filter((r) => f(rooms[r.room])), main = cut((i) => bothLists(i.season)), all = Object.values(rooms);

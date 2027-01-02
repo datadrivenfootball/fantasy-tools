@@ -47,6 +47,13 @@ class QuarterbacksKept(unittest.TestCase):
         self.assertEqual(self.out["flat"]["verdict"], "fail")
         self.assertEqual(self.out["power"], [{"pass": 10}, {"fail": 10}])
 
+    def test_a_mark_with_no_sales_is_unclear_and_never_a_pass(self):
+        gap = self.out["gap"]
+        self.assertEqual(gap["verdict"], "unclear")
+        self.assertEqual(gap["marks"].keys(), self.out["good"]["marks"].keys())
+        self.assertEqual(gap["marks"]["3 TE no worse"], "unclear")
+        self.assertEqual(gap["marks"]["7 2023, RB, WR and TE together no worse"], "unclear")
+
     def test_a_tie_at_the_last_spot_does_not_move_a_quarterback(self):
         today, new = self.out["tieOut"]
         self.assertEqual([today["raw"], today["priced"]], [2, 50])

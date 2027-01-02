@@ -81,6 +81,8 @@ Players priced at $5 and up move by $1.41 on average, and about half of them by 
 - ESPN's 2025 and 2026 lists were saved after their seasons began. Both versions see the same ones.
 - 76 sales of fringe players had no match ($131 in all).
 
+**Also after review, 2027-01-01:** a mark with no sales used to be left out of the verdict. It now counts as unclear. All 19 marks had sales here, so the verdict is the same: pass, full PPR only.
+
 ### What would come next
 
 1. Jeremy's yes or no on using it in full-PPR, one-QB auctions of 10 teams or more, behind a switch, as its own change.
