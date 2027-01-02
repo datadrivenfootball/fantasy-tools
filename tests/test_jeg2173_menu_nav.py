@@ -8,6 +8,8 @@ What we guard:
 - Without a league, build.html?mode=any marks itself aria-current in the nav.
 - JEG-2257: when ddf:league was written by a manual confirm (source 'manual') but localStorage has
   newer saved settings (savedAt > ddf:link.at), the engine uses the newer settings.
+- The same with two real tabs on League settings, including a second tab that picks the defaults (PPR), which the
+  engine does not save as a record.
 - A real chat link's settings (#s= with teams) are never overridden by this rule.
 """
 from __future__ import annotations
@@ -66,7 +68,7 @@ class MenuNavTest(unittest.TestCase):
                             "() => document.documentElement.hasAttribute('data-league') && window.DDF && DDF.link",
                             timeout=15000)
                         # Wait for the link decode to settle (error or success).
-                        page.wait_for_function("() => DDF.link.error() !== null || DDF.link.hasState() === false || !DDF.link.hasState()", timeout=15000)
+                        page.wait_for_function("() => DDF.link.error() !== null || !DDF.link.hasState()", timeout=15000)
                         page.wait_for_timeout(200)
                         attr = self._data_league(page)
                         self.assertEqual(attr, "none", f"broken link counts as league (clean={clean})")
@@ -181,6 +183,42 @@ class MenuNavTest(unittest.TestCase):
                         self.assertEqual(scoring, saved_scoring,
                                          f"manual {manual_scoring} should yield to newer {saved_scoring}")
                         page.context.close()
+            finally:
+                browser.close()
+
+    def _confirm_scoring(self, page, base, label):
+        """Pick a scoring on League settings and press "Looks right, continue", as a reader does."""
+        self._engine_page(page, f"{base}/settings.html")
+        page.wait_for_function("() => { const e = document.getElementById('editor'); return e && !e.inert; }", timeout=15000)
+        page.evaluate("""v => { const s = document.getElementById('scoring'); s.value = v;
+          s.dispatchEvent(new Event('input', {bubbles: true})); s.dispatchEvent(new Event('change', {bubbles: true})); }""", label)
+        page.wait_for_timeout(300)
+        page.evaluate("() => document.getElementById('finish-setup').click()")
+        page.wait_for_function("() => (JSON.parse(sessionStorage.getItem('ddf:link') || '{}')).source === 'manual'", timeout=10000)
+        page.wait_for_timeout(300)
+
+    def _engine_page(self, page, url):
+        page.goto(url, wait_until="domcontentloaded", timeout=60000)
+        page.wait_for_function("() => window.DDF && DDF.engine && DDF.engine.ready", timeout=30000)
+        page.evaluate("() => DDF.engine.ready.then(() => 1)")
+
+    def test_two_tabs_use_the_newest_confirmed_settings(self):
+        """Confirm in tab A, then in tab B: after a reload both tabs price with tab B's settings."""
+        with self.sync_playwright() as pw:
+            browser = _launch(pw)
+            try:
+                with serve(DIST, clean_urls=True) as base:
+                    for first, second, want in (("Half PPR", "Standard", "standard"), ("Standard", "PPR", "ppr")):
+                        context = browser.new_context(viewport={"width": 1280, "height": 900})
+                        context.route(lambda u: not u.startswith(base), lambda r: r.abort())
+                        tab_a, tab_b = context.new_page(), context.new_page()
+                        self._confirm_scoring(tab_a, base, first)
+                        self._confirm_scoring(tab_b, base, second)
+                        for name, tab in (("A", tab_a), ("B", tab_b)):
+                            self._engine_page(tab, f"{base}/values.html")
+                            self.assertEqual(tab.evaluate("() => DDF.engine.settings().scoring"), want,
+                                             f"tab {name} after A={first}, B={second}")
+                        context.close()
             finally:
                 browser.close()
 

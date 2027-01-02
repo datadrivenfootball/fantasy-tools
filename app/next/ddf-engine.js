@@ -41,6 +41,7 @@
   var SOURCES = ["cbs", "usatoday", "fantasypros", "fantasycalc", "espn", "cbsros", "razzball"];
   var POSITIONS = ["QB", "RB", "WR", "TE"];
   var LEAGUE_KEY = "ddf.v2.league-settings";
+  var DEFAULTS_AT_KEY = "ddf.v2.league-settings-default-at";   // JEG-2257: when the reader last went back to the defaults, which are not saved
   var OV_KEY = "ddf-v2-value-overrides";
   var LINK_KEY = "ddf-v2-link-state";
   var WS_KEY = "ddf.v2.workspaces";
@@ -236,7 +237,7 @@
     if (waiting) { waiting.settingsWait = settings(); writeJSON("sessionStorage", "ddf:pasted", waiting); return; }
     var text = JSON.stringify(snapshot());
     try {
-      if (text === defaults) localStorage.removeItem(LEAGUE_KEY);
+      if (text === defaults) { localStorage.removeItem(LEAGUE_KEY); localStorage.setItem(DEFAULTS_AT_KEY, String(Date.now())); }
       else localStorage.setItem(LEAGUE_KEY, JSON.stringify(Object.assign(JSON.parse(text), {savedAt: Date.now()})));
     } catch (e) { /* the settings still apply for this visit */ }
   }
@@ -339,7 +340,8 @@
     var linfo = readJSON("sessionStorage", "ddf:link");
     if (linfo && linfo.source === "manual") {
       var lsaved = readJSON("localStorage", LEAGUE_KEY);
-      if (lsaved && lsaved.savedAt && linfo.at && lsaved.savedAt > linfo.at) return null;
+      var changedAt = lsaved ? Number(lsaved.savedAt) : Number(readJSON("localStorage", DEFAULTS_AT_KEY));
+      if (linfo.at && changedAt > linfo.at) return null;
     }
     var keys = ["QB", "RB", "WR", "TE", "FLEX", "BENCH"], roster = {};
     keys.forEach(function (k, i) { if (Number.isInteger(s.slots[i])) roster[k] = s.slots[i]; });
