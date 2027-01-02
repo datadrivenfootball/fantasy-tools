@@ -26,7 +26,7 @@ Planner (bench 0.35) minus Bid to, points a week, +/- 1 standard error (SE):
 | 3 WR | +0.5 | +2.5 | -0.9 | -1.4 | +3.0 | +1.1 |
 | 2 WR | +0.3 | +1.1 | **-2.8** | -1.4 | +3.8 | +0.1 |
 
-- Both averages are well inside one SE of 0. With 2 WR, leaving out 2025 takes the average to -0.7. Following the planner would have cost
+- Both averages are within one SE of 0. With 2 WR, leaving out 2025 takes the average to -0.7. Following the planner would have cost
   almost 3 points a week in 2022.
 - They are the same five seasons round 2 used, so this is not new evidence. It only says today's prices didn't turn them into a clear loss.
 
