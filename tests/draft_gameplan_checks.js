@@ -227,6 +227,49 @@ const CHECKS = {
     assert(hot.prices[rb][0] > plain.prices[rb][0]); assert.equal(hot.prices[wr][0], plain.prices[wr][0]);
   },
 
+  // A player on our roster with no price from us is left out of roster value and
+  // the average miss; a real $0 or $1 price still counts; no NaN even when everyone
+  // is unpriced. JEG-2303.
+  unpricedPlayers() {
+    const { state, model } = setup(), first = G.first(state, model);
+    const targets = first.spots.filter(s => s.status === "target");
+    const bought = order.find(k => !targets.some(t => t.key === k));  // a player not in the plan
+    const rivalTarget = targets.find(s => model.pos[s.key] === "WR");  // a WR in the plan
+
+    // (1) No unpriced players: unpriced count is 0, value matches the priced total.
+    const s0 = sell(state, bought, 0, 20);  // we bought someone
+    const c0 = G.check(first, s0, model);
+    assert.deepEqual(c0.unpriced, { count: 0, keys: [] });
+    assert(c0.value.roster > 0);
+
+    // (2) One unpriced player on our roster: left out of value and miss.
+    // This fails on main because check counts the player as $0.
+    const m1 = { ...model, prices: { ...model.prices, ours: { ...model.prices.ours } } };
+    delete m1.prices.ours[bought];
+    const c1 = G.check(first, s0, m1);
+    assert.deepEqual(c1.unpriced, { count: 1, keys: [bought] });
+    assert.equal(c1.value.roster, 0);        // only player is unpriced, so 0 (not a $0 lie)
+    assert.equal(c1.miss.sales, 0);          // bought's sale excluded from known
+    assert.equal(c1.miss.average, null);     // no known sales left
+
+    // (3) An unpriced player among plan targets sold to a rival: excluded from miss, not our roster.
+    const s2 = sell(state, rivalTarget.key, 5, 30);
+    const m2 = { ...model, prices: { ...model.prices, ours: { ...model.prices.ours } } };
+    delete m2.prices.ours[rivalTarget.key];
+    const c2 = G.check(first, s2, m2);
+    assert.deepEqual(c2.unpriced, { count: 0, keys: [] });  // not on our roster
+    assert.equal(c2.miss.sales, 0);          // rivalTarget excluded from known
+    assert.equal(c2.miss.average, null);
+
+    // (4) Everyone on our roster is unpriced: no NaN, clear report.
+    const m3 = { ...model, prices: { ...model.prices, ours: {} } };
+    const c3 = G.check(first, s0, m3);
+    assert(c3.unpriced.count >= 1 && c3.unpriced.keys.includes(bought));
+    assert.equal(c3.value.roster, 0);
+    assert.equal(typeof c3.value.difference, "number");  // not NaN
+    assert.equal(c3.miss.average, null);
+  },
+
   // The browser loads the same files with no require.
   browser() {
     const box = vm.createContext({ console }), files = ["app/trade-value-chart/assets/value-model.js", ...["engine", "core", "mock", "plan", "gameplan"].map(f => `app/draft/draft-${f}.js`)];

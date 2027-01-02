@@ -112,9 +112,10 @@ export function createAgent({ model: base, league, arm, replan = REPLAN[arm] }, 
         if (!last || last.key !== key || last.bid < 1) note.unbid += 1;
         else if (last.rule) note[`rule${last.rule}`] += 1;
       }
-      // The miss against what the first plan expected, as DraftGamePlan.check has it.
+      // The miss against what the first plan expected, matching DraftGamePlan.check:
+      // players we have no current price for are left out (a missing value is never zero).
       const seen = first.prices[key], b = blocks[Math.min(BLOCKS - 1, Math.floor(sales.length / BLOCK))];
-      if (seen) { b.n += 1; b.off += Math.abs(price - seen[0]); b.over += price - seen[0]; }
+      if (seen && model.prices.ours[key] != null) { b.n += 1; b.off += Math.abs(price - seen[0]); b.over += price - seen[0]; }
       sales.push({ key, team, price }); sold.add(key);
       state.picks.push(C.makePick(key, team, price));
       last = now = null;

@@ -25,7 +25,7 @@ class GamePlan(unittest.TestCase):
 
 
 for _name in ("standard", "keepers", "narrow", "narrowKeepers", "noBench", "tenTeams", "undo", "nothingSold", "planner", "facts", "leanNeedsASpot",
-              "notAvailable", "lastDollars", "tooDearTogether", "keptKicker", "heat", "browser"):
+              "notAvailable", "lastDollars", "tooDearTogether", "keptKicker", "heat", "browser", "unpricedPlayers"):
     setattr(GamePlan, f"test_{_name}", lambda self, name=_name: self.check(name))
 
 if __name__ == "__main__":
