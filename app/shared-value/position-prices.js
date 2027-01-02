@@ -29,7 +29,24 @@
     return out;
   }
 
-  var PositionPrices = { pricesByPosition: pricesByPosition };
+  // Version 2 (JEG-2412, 2027-01-01). Also SWITCHED OFF. Plan: docs/draft-tool/learnings/2027-01-01-jeg-2412-rb-prices-v2-plan.md.
+  // Quarterbacks keep today's price to the cent. Everyone else lines up by what the site's list charges for his place at
+  // his own position, and takes the dollars today's list leaves after the quarterbacks, dearest first. The same dollars are
+  // handed out to different players, so the total, and every price that depends on the total, cannot move.
+  // today: {key: dollars}, the ranked list as the board prices it now. keep: positions left alone.
+  // A player past the end of the site's list at his position comes after everyone who is on it, in the ranked order.
+  function pricesKeeping(today, rank, dollars, pos, keep) {
+    var at = pricesByPosition(rank, dollars, pos), out = {}, left = [];
+    var kept = function (k) { return keep.indexOf(pos[k]) !== -1; };
+    Object.keys(today).forEach(function (k) { if (kept(k)) out[k] = today[k]; else left.push(today[k]); });
+    left.sort(function (a, b) { return b - a; });
+    Object.keys(rank).filter(function (k) { return pos[k] && finite(rank[k]) && !kept(k); }).sort(function (a, b) {
+      return (finite(at[b]) ? at[b] : -1) - (finite(at[a]) ? at[a] : -1) || rank[a] - rank[b] || (a < b ? -1 : 1);
+    }).slice(0, left.length).forEach(function (k, i) { out[k] = left[i]; });
+    return out;
+  }
+
+  var PositionPrices = { pricesByPosition: pricesByPosition, pricesKeeping: pricesKeeping };
   root.PositionPrices = PositionPrices;
   if (typeof module !== "undefined" && module.exports) module.exports = PositionPrices;
 })(typeof globalThis !== "undefined" ? globalThis : this);
