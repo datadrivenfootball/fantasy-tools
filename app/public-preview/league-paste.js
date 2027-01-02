@@ -58,11 +58,47 @@
         return {name: row.name || p.name, key: String(p.id), pos: row.pos || p.pos || "", team: row.team || "", slot: p.slot || "", line: String(p.sourceLine || "").trim().slice(0, 80),
           id: ids[String(p.id)] === undefined ? null : ids[String(p.id)]};
       }),
-      /* a bare slot label ("DEF", "K") is the row's position cell, not a kicker or defense of its own */
-      unmatched: (unmatched || []).filter(function (u) {
-        var line = String(u.line || "").trim(), lib = P();
-        return !((u.pos === "K" || u.pos === "DEF") && (!/[a-z]/.test(line) || (lib && lib.isSlotLabel && lib.isSlotLabel(line))));
-      }).map(function (u) {
+      /* a bare slot label ("DEF", "K") is the row's position cell, not a kicker or defense of its own.
+         Position-indicator lines like "ARI K", "Ari - K", "K - ARI" are also redundant when a real
+         kicker or defense name was found in the same block.  Each indicator is absorbed by one
+         real name: DEF by a same-team named defense; K by a same-team named kicker first, then
+         any leftover named kicker absorbs one leftover indicator (JEG-2405). */
+      unmatched: (function (list) {
+        var lib = P();
+        var K_IND = /^(?:[A-Za-z]{2,3}[\s-]+K|K[\s-]+[A-Za-z]{2,3})$/;
+        var D_IND = /^(?:[A-Za-z]{2,3}[\s-]+D(?:EF|\/ST)|D(?:EF|\/ST)[\s-]+[A-Za-z]{2,3})$/;
+        var isInd = function (u) {
+          var s = String(u.line || "").trim();
+          return (u.pos === "K" && K_IND.test(s)) || (u.pos === "DEF" && D_IND.test(s));
+        };
+        var isSlot = function (u) { var s = String(u.line || "").trim(); return !!(lib && lib.isSlotLabel && lib.isSlotLabel(s)); };
+        var realK = list.filter(function (o) { return o.pos === "K"   && !isSlot(o) && !isInd(o); });
+        var realD = list.filter(function (o) { return o.pos === "DEF" && !isSlot(o) && !isInd(o); });
+        var freeIndK = list.filter(function (o) { return o.pos === "K"   && isInd(o); });
+        var freeIndD = list.filter(function (o) { return o.pos === "DEF" && isInd(o); });
+        var absorbed = [];
+        realD.forEach(function (nk) {
+          for (var i = 0; i < freeIndD.length; i++) {
+            if (freeIndD[i].team === nk.team) { absorbed.push(freeIndD.splice(i, 1)[0]); break; }
+          }
+        });
+        var freeNamedK = [];
+        realK.forEach(function (nk) {
+          var found = false;
+          for (var i = 0; i < freeIndK.length; i++) {
+            if (freeIndK[i].team === nk.team) { absorbed.push(freeIndK.splice(i, 1)[0]); found = true; break; }
+          }
+          if (!found) freeNamedK.push(nk);
+        });
+        freeNamedK.forEach(function () { if (freeIndK.length) absorbed.push(freeIndK.shift()); });
+        return list.filter(function (u) {
+          var line = String(u.line || "").trim();
+          if (!(u.pos === "K" || u.pos === "DEF")) return true;
+          if (isSlot(u)) return false;
+          if (isInd(u)) return absorbed.indexOf(u) === -1;
+          return /[a-z]/.test(line);
+        });
+      })(unmatched || []).map(function (u) {
         var out = {line: String(u.line || "").trim().slice(0, 80), reason: reasonOf(u), pos: u.pos || ""};
         if (out.reason !== "kdef" && Array.isArray(u.candidates) && u.candidates.length) {
           out.options = u.candidates.slice(0, 5).map(function (c) { return {name: String(c.name || ""), pos: String(c.pos || ""), team: String(c.team || "")}; });

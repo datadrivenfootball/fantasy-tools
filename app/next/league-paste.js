@@ -68,16 +68,58 @@
       }),
       /* a bare slot label ("DEF", "K") is the row's position cell, not a kicker or defense of its own. An all-caps
          "NYJ D/ST" is ESPN's team-and-position cell under "Jets D/ST" and is dropped then; on its own it is the
-         defense (JEG-1718: "DET D/ST" pasted alone was lost). */
+         defense (JEG-1718: "DET D/ST" pasted alone was lost).
+         On the second read (readWithNames/byNames) extractPlayers may add both a kicker's name line and a separate
+         position-indicator line ("ARI K", "Ari - K", "K - ARI") for the same kicker slot.
+         Each indicator is absorbed by one real name: DEF by a same-team named defense; K by
+         a same-team named kicker first, then any leftover named kicker absorbs one leftover
+         indicator. One named kicker with one different-team indicator is treated as the same
+         kicker (e.g. ESPN "BUF K" with Boswell on PIT). Indicators beyond the number of named
+         kickers or defenses of the same team are kept (JEG-2405). */
       unmatched: (function (list) {
         var lib = P();
         var named = function (u) { return /[a-z]/.test(String(u.line || "")); };
+        // Recognise "ARI K", "Ari - K", "K - ARI", "CLE D/ST", "Cle - D/ST" as position-indicator
+        // lines (2-3-letter team code + pos, or pos + team code, separated by space or dash).
+        // {2,3}: all NFL abbreviations are 2-3 chars; 4-letter defence mascot names (Jets, Rams…) never match.
+        var K_IND = /^(?:[A-Za-z]{2,3}[\s-]+K|K[\s-]+[A-Za-z]{2,3})$/;
+        var D_IND = /^(?:[A-Za-z]{2,3}[\s-]+D(?:EF|\/ST)|D(?:EF|\/ST)[\s-]+[A-Za-z]{2,3})$/;
+        var isInd = function (u) {
+          var s = String(u.line || "").trim();
+          return (u.pos === "K" && K_IND.test(s)) || (u.pos === "DEF" && D_IND.test(s));
+        };
+        var isSlot = function (u) { var s = String(u.line || "").trim(); return !!(lib && lib.isSlotLabel && lib.isSlotLabel(s)); };
+        // Pre-compute which indicators are absorbed by real names.
+        var realK = list.filter(function (o) { return o.pos === "K"   && !isSlot(o) && !isInd(o); });
+        var realD = list.filter(function (o) { return o.pos === "DEF" && !isSlot(o) && !isInd(o); });
+        var freeIndK = list.filter(function (o) { return o.pos === "K"   && isInd(o); });
+        var freeIndD = list.filter(function (o) { return o.pos === "DEF" && isInd(o); });
+        var absorbed = [];
+        // DEF: each indicator absorbed by a same-team named defense only.
+        realD.forEach(function (nk) {
+          for (var i = 0; i < freeIndD.length; i++) {
+            if (freeIndD[i].team === nk.team) { absorbed.push(freeIndD.splice(i, 1)[0]); break; }
+          }
+        });
+        // K phase 1: each named kicker absorbs its same-team indicator.
+        var freeNamedK = [];
+        realK.forEach(function (nk) {
+          var found = false;
+          for (var i = 0; i < freeIndK.length; i++) {
+            if (freeIndK[i].team === nk.team) { absorbed.push(freeIndK.splice(i, 1)[0]); found = true; break; }
+          }
+          if (!found) freeNamedK.push(nk);
+        });
+        // K phase 2: leftover named kickers each absorb one leftover indicator (any team).
+        freeNamedK.forEach(function () { if (freeIndK.length) absorbed.push(freeIndK.shift()); });
         return list.filter(function (u) {
           var line = String(u.line || "").trim();
           if (u.pos !== "K" && u.pos !== "DEF") return true;
-          if (lib && lib.isSlotLabel && lib.isSlotLabel(line)) return false;
+          if (isSlot(u)) return false;
+          if (isInd(u)) return absorbed.indexOf(u) === -1;
           if (named(u)) return true;
-          return !!u.team && !list.some(function (o) { return o !== u && o.pos === u.pos && o.team === u.team && named(o); });
+          // All-caps non-indicator: keep when no same-team named kicker/defense exists.
+          return !!u.team && !list.some(function (o) { return o !== u && o.pos === u.pos && o.team === u.team && named(o) && !isInd(o); });
         });
       })(unmatched || []).map(function (u) {
         var out = {line: String(u.line || "").trim().slice(0, 80), reason: reasonOf(u), pos: u.pos || ""};
