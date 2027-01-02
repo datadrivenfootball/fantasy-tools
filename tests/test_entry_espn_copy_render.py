@@ -264,11 +264,12 @@ class EspnCopyPathTest(unittest.TestCase):
     def test_editing_then_keep_my_league_leaves_the_settings_as_they_were(self):
         page = self.page(PHONE)
         before = self.saved_league(page)
+        saved = page.evaluate("localStorage.getItem('ddf.v2.league-settings')")
         self.copy(page, DATA_VIEW)
         page.click("#paste-rosters")
         page.wait_for_selector("#recognized:not([hidden])", timeout=30000)
-        mid = page.evaluate("DDF.engine.settings()")
-        self.assertEqual((mid["scoring"], mid["teams"], mid["roster"]["WR"]), ("ppr", 10, 2), "reading ESPN's data changes nothing yet")
+        # JEG-1728: this tab shows the league just read on its own settings; nothing is saved until Next
+        self.assertEqual(page.evaluate("localStorage.getItem('ddf.v2.league-settings')"), saved, "reading ESPN's data changes nothing yet")
         page.click("#entry-keep")
         page.wait_for_url("**/team.html", timeout=30000)
         page.wait_for_function(ENGINE_LOADED, timeout=60000)

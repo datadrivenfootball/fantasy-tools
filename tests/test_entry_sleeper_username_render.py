@@ -278,11 +278,14 @@ class SleeperUsernameTest(unittest.TestCase):
             with self.subTest(how=how):
                 page = self.page(PHONE)
                 before = self.saved_league(page)
+                saved = page.evaluate("localStorage.getItem('ddf.v2.league-settings')")
                 page.fill("#league-ref", USER if how == "username" else ID)
                 page.click("#get-link")
                 page.wait_for_selector("#recognized:not([hidden])", timeout=20000)
-                mid = page.evaluate("DDF.engine.settings()")
-                self.assertEqual((mid["scoring"], mid["teams"], mid["roster"]["WR"]), ("ppr", 10, 2), "reading the Sleeper league changes nothing yet")
+                # JEG-1728: this tab shows the league just read on its own settings; nothing is saved until Next
+                self.assertEqual(page.evaluate("localStorage.getItem('ddf.v2.league-settings')"), saved, "reading the Sleeper league changes nothing yet")
+                tab = page.evaluate("DDF.engine.settings()")
+                self.assertEqual((tab["scoring"], tab["teams"], tab["roster"]["SUPERFLEX"]), ("half_ppr", 8, 1), "this tab: the Sleeper league's own settings")
                 page.click("#entry-keep")
                 page.wait_for_url("**/team.html", timeout=30000)
                 page.wait_for_function(ENGINE_LOADED, timeout=60000)
