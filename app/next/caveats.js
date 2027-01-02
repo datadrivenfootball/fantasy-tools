@@ -3,7 +3,7 @@
  * Usage: put <div data-ddf-caveats="assessment|recommendations|entry"></div> where the note belongs and load this script.
  *   assessment, recommendations: short note + a collapsed "What these numbers assume" list.
  *   entry: one line only (shown when a league first loads in the paste flow).
- * Optional data-ddf-charts="zero|estimate": how that page's Analyst charts and Live market figures count a chart that does
+ * Optional data-ddf-charts="zero|live-estimate": how that page's Analyst charts and Live market figures count a chart that does
  * not list a player (see chartsText). API: DDF.caveats.mount(el, variant, charts) renders into any element. Add siblings (for example the opportunity-size read) with
  * the .ddf-caveats__slot container each note carries; it is empty and hidden until something is put in it.
  * Client-side only; no storage, no network.
@@ -26,14 +26,16 @@
   /* R7-OP-01: what a chart that does not list a player counts as, per page. DDF Value fills in an estimate for a player the
      chart skips inside the league's rosterable depth (from the other charts or the chart's own curve) and counts 0 past it
      (value-model.js below_depth). Team and Trading Partners count the Analyst charts and Live market at 0 instead of that
-     estimate (ddf-league.js chartRows); Trade & Waiver Recommendations reads the engine rows as they are, so the estimate
-     counts there (find-page.js). Pick with data-ddf-charts="zero" (default) or "estimate". */
+     estimate (ddf-league.js chartRows). Trade & Waiver Recommendations counts the Analyst charts at 0 too, and Live market at
+     the estimate (ddf-league.js fitRows, JEG-2143). Pick with data-ddf-charts="zero" (default) or "live-estimate". */
   var CHARTS_BASE = "Analyst charts (the average of CBS Sports, USA Today and FantasyPros) and Live market (FantasyCalc) are published numbers we put on one common scale, not adjusted to your league. DDF Value adjusts each chart to your league settings. Where a chart does not list a player the league could roster, DDF Value uses an estimate for that chart (from the other charts or from the chart’s own curve); past that depth the chart counts 0.";
   var CHARTS_TAIL = {
     zero: " The Analyst charts and Live market figures here leave that estimate out and count that chart at 0.",
-    estimate: " The Analyst charts and Live market figures here use that estimate too."
+    "live-estimate": " The Analyst charts figures here leave that estimate out and count that chart at 0. The Live market figures here use that estimate."
   };
   function chartsText(mode) { return CHARTS_BASE + (CHARTS_TAIL[mode] || CHARTS_TAIL.zero); }
+  /* JEG-2102: shown only while DDF Value is on projections; site.js fills and unhides it from the engine's meta(). */
+  var BASIS_ITEM = '<li data-ddf-basis-wrap hidden><strong>Based on projections.</strong><span data-ddf-basis-notice="assumes" hidden></span></li>';
   var CSS = ".ddf-caveats{margin:14px 0 18px;padding:12px 16px;background:#f4f6f2;border:1px solid #dbe0dc;border-left:3px solid #176c4d;border-radius:8px;max-width:72ch;font-size:15px;line-height:1.5;color:#142b25}" +
     ".ddf-caveats__lead{margin:0}.ddf-caveats--entry{font-size:14px;margin:12px 0}" +
     ".ddf-caveats details{margin:6px 0 0}.ddf-caveats summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;color:#176c4d;font-weight:600;text-decoration:underline;text-underline-offset:4px}" +
@@ -50,13 +52,14 @@
     var html = '<p class="ddf-caveats__lead">' + esc(LEAD[variant]) + "</p>";
     if (variant !== "entry") {
       html += '<details class="ddf-caveats__more"><summary>What these numbers assume</summary><ul>' +
-        DETAILS.map(function (d) { return "<li><strong>" + esc(d[0]) + ".</strong> " + esc(d[1] === null ? chartsText(charts) : d[1]) + "</li>"; }).join("") + "</ul></details>";
+        BASIS_ITEM + DETAILS.map(function (d) { return "<li><strong>" + esc(d[0]) + ".</strong> " + esc(d[1] === null ? chartsText(charts) : d[1])/*<private>*/.replace("what the charts say", 'what the <span data-ddf-basis-alt="projections">charts</span> say')/*</private>*/ + "</li>"; }).join("") + "</ul></details>";
     }
     html += '<div class="ddf-caveats__slot"></div>';
     el.className = (el.className ? el.className + " " : "") + "ddf-caveats ddf-caveats--" + variant;
     el.setAttribute("role", "note");
     el.setAttribute("aria-label", "Before you act");
     el.innerHTML = html;
+    if (DDF.syncDdfBasisNotice) DDF.syncDdfBasisNotice(el);
   }
   DDF.caveats = {mount: mount, lead: LEAD, details: DETAILS, chartsText: chartsText};
   function run() { document.querySelectorAll("[data-ddf-caveats]").forEach(function (el) { mount(el, el.getAttribute("data-ddf-caveats")); }); }

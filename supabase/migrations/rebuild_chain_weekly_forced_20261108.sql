@@ -9,6 +9,9 @@
 --   Wed 06:00 CST = Wed 12:00 UTC -> '0 12 * * 3'
 -- (From 2027-03-14 under CDT these fire at 21:00 / 07:00 local; re-time before Week 1 of 2027.)
 --
+-- CHANGED 2027-01-01 (JEG-2179): both jobs now also send bake_players=true. See
+-- rebuild_chain_weekly_bake_players_20270101.sql, and do not re-run this file: it would undo that.
+--
 -- No new mechanism: the same dispatcher as rebuild-chain-bake-live. bake_players
 -- is left false (the chain still bakes when a projection input changed). The
 -- source input is provenance only (rebuild-chain.yml declares it).

@@ -5,9 +5,9 @@ For 3 scorings x 10/12 teams x superflex off/on (the league arriving the way a s
 from the two rosters, the test reads the page and compares it to the engine read directly from
 TradeValueCurveControls (not through ddf-engine.js or the page script):
 
-- every "Difference by source" row (DDF Value, CBS Sports, FantasyPros, USA Today, Analyst charts = mean of the three
-  analyst charts the engine lists, Live market (FantasyCalc)): give, receive and net; a source is shown exactly when
-  the engine lists every player in the trade for it;
+- every "Difference by source" row (DDF Value, CBS Sports, FantasyPros, USA Today, Analyst charts = mean of the
+  current analyst charts, at least two of three, a fill-in estimate counting 0, Live market (FantasyCalc)): give, receive
+  and net; a source is shown exactly when the engine has a value for every player in the trade on it;
 - the verdict number equals the DDF Value row's net (Muse finding 3: one number for the verdict and its row);
 - the roster pickers' DDF and ANALYST cells for both teams;
 - the reference chart picker's sums are each chart's published (native, not filled-in) values from getInspection();
@@ -46,25 +46,33 @@ READ_JS = r"""([give, get]) => {
   const finite = v => typeof v === 'number' && isFinite(v);
   const rows = new Map(C.getAllRows().map(r => [String(r.player_key), r]));
   const listed = (r, k) => { const v = r.values || {}, e = r.estimated || {}; return finite(v[k]) && !e[k] ? v[k] : null; };
-  const analyst = r => { const a = ['cbs', 'usatoday', 'fantasypros'].map(k => listed(r, k)); return a.every(x => x !== null) ? (a[0] + a[1] + a[2]) / 3 : null; };
+  // The current charts, at least two of three (JEG-2132); a chart's fill-in estimate counts 0 (JEG-1577), a real null does not.
+  const info = C.getSourceInfo(), current = ['cbs', 'usatoday', 'fantasypros'].filter(k => info.some(x => x.key === k && x.available));
+  const analyst = r => { const a = current.map(k => (r.estimated || {})[k] ? 0 : listed(r, k));
+    return a.length >= 2 && a.every(x => x !== null) ? a.reduce((t, x) => t + x, 0) / a.length : null; };
   const VAL = {'DDF Value': r => finite(r.values.ddf_value) ? r.values.ddf_value : null, 'CBS Sports': r => listed(r, 'cbs'),
     'FantasyPros': r => listed(r, 'fantasypros'), 'USA Today': r => listed(r, 'usatoday'), 'Analyst charts': analyst,
     'Live market (FantasyCalc)': r => listed(r, 'fantasycalc')};
   const sum = (keys, f) => { let t = 0; for (const k of keys) { const v = f(rows.get(String(k))); if (v === null) return null; t += v; } return t; };
+  // JEG-1815 (Jeremy, 2026-12-11: A): the result is worked out from the two totals as shown (two decimals), so it always
+  // matches the screen. The totals themselves are still checked against the engine's sums.
+  const shown = v => Number(v.toFixed(2));
   const expected = {};
-  Object.keys(VAL).forEach(name => { const g = sum(give, VAL[name]), r = sum(get, VAL[name]); if (g !== null && r !== null) expected[name] = {give: g, recv: r, net: r - g}; });
-  const num = t => Number(String(t).replace('−', '-').replace('+', '').trim());
+  Object.keys(VAL).forEach(name => { const g = sum(give, VAL[name]), r = sum(get, VAL[name]); if (g !== null && r !== null) expected[name] = {give: g, recv: r, net: shown(shown(r) - shown(g))}; });
+  // JEG-1912: a DDF row's numbers carry the DD unit and a trade chart's do not; either mistake reads as NaN.
+  const num = (t, ddf) => { const m = /^(.*?)(\u202FDD)?$/.exec(String(t).trim()); return Boolean(m[2]) === ddf ? Number(m[1].replace('−', '-').replace('+', '')) : NaN; };
   const page = {};
   document.querySelectorAll('#charts .tc-row').forEach(row => {
-    page[row.querySelector('.tc-src strong').textContent] = {give: num(row.querySelector('.tc-c-give').textContent),
-      recv: num(row.querySelector('.tc-c-recv').textContent), net: num(row.querySelector('.tc-net b').textContent)};
+    const name = row.querySelector('.tc-src strong').textContent, ddf = name.startsWith('DDF');
+    page[name] = {give: num(row.querySelector('.tc-c-give').textContent, ddf),
+      recv: num(row.querySelector('.tc-c-recv').textContent, ddf), net: num(row.querySelector('.tc-net b').textContent, ddf)};
   });
   const big = document.querySelector('.tc-big');
   const cells = [];
   document.querySelectorAll('#give-picker tr[data-key], #get-picker tr[data-key]').forEach(tr => {
     const r = rows.get(tr.dataset.key), td = tr.querySelectorAll('td');
     const f = v => v === null ? '—' : v.toFixed(2);
-    cells.push({key: tr.dataset.key, ddf: td[2].textContent, ddfEng: f(VAL['DDF Value'](r)), an: td[3].textContent, anEng: f(analyst(r))});
+    cells.push({key: tr.dataset.key, ddf: td[2].textContent.replace(/^(\d.*) DD$/, '$1'), ddfEng: f(VAL['DDF Value'](r)), an: td[3].textContent, anEng: f(analyst(r))});
   });
   const ins = C.getInspection();
   const pub = (k, keys) => { let t = 0; for (const key of keys) { const p = ins.players[k] && ins.players[k][String(key)]; if (!p || p.estimated || !finite(p.native)) return null; t += p.native; } return t; };

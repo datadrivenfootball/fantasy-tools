@@ -2,11 +2,27 @@
 import sqlite3
 from dataclasses import asdict
 from pathlib import Path
+import sys
 import tempfile
 import unittest
+from unittest import mock
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipelines"))
 from pipelines.lib.content_observations import Ledger, Scope, content_hash, verdict
 from pipelines.lib.dataset_status import build_dataset_status
+
+
+# Cases from the season. From the first Week 17 kickoff on these jobs keep what the site has (JEG-2109), so they must not
+# follow the real clock. Started and stopped by hand: pytest does not run unittest's module cleanups.
+IN_SEASON = mock.patch("lib.final_week.is_final", lambda now=None: False)
+
+
+def setUpModule():
+    IN_SEASON.start()
+
+
+def tearDownModule():
+    IN_SEASON.stop()
 
 
 class Observations(unittest.TestCase):
@@ -212,6 +228,7 @@ class ReviewRegressions(unittest.TestCase):
             with patch('sys.argv', ['pull', '--out-dir', str(Path(self.tmp.name) / 'cbs')]), \
                  patch.object(cbs, 'fetch', return_value='html'), \
                  patch.object(cbs, 'parse_position', side_effect=cbs_rows), \
+                 patch.object(cbs, 'ROW_FLOORS', dict.fromkeys(cbs.POSITIONS, 1)), \
                  patch.object(cbs, 'pull_weekly', return_value={'weeks': {}, 'not_offered_weeks': [], 'errors': []}):
                 self.assertEqual(0, cbs.main())
             self.assertEqual('success', self.ledger.latest(acquisition_scope('cbsros'))['result'])

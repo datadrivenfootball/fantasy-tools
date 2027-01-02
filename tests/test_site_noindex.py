@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipelines"))
 import site_noindex as sn  # noqa: E402
+from tests import _render_env  # noqa: E402
 
 DIST = ROOT / "dist"
 PAGE = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>T</title></head><body>x</body></html>'
@@ -75,12 +76,13 @@ class InjectorTest(unittest.TestCase):
         self.assertEqual([], hits)
 
 
-@unittest.skipUnless(DIST.joinpath("values.html").exists(), "dist/ not built (run make sync)")
+@unittest.skipUnless(DIST.joinpath("values.html").exists() or _render_env.required(), "dist/ not built (run make sync)")
 class BuiltSiteTest(unittest.TestCase):
     def test_every_published_html_is_noindex(self):
         self.assertTrue(sn.SITE_NOINDEX)
         pages = sorted(DIST.rglob("*.html"))
         self.assertGreater(len(pages), 10)
+        self.assertIn(DIST / "values.html", pages)
         missing = [str(p.relative_to(DIST)) for p in pages
                    if not re.search(r'<meta\s+name="robots"[^>]*noindex', p.read_text(encoding="utf-8"))]
         self.assertEqual([], missing)

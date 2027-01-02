@@ -102,6 +102,13 @@ def _python_indexed(res: dict) -> list:
     return out
 
 
+def _python_labels(res: dict, flag: str) -> tuple:
+    """(row labels, estimates in the sources' records) of a Python result, each as "player|source"."""
+    rows = sorted(f"{i}|{s}" for i, r in res["rows"].items() for s in r["estimated"])
+    held = sorted(f"{i}|{s}" for s, src in res["sources"].items() for i, p in (src.get("players") or {}).items() if p[flag])
+    return rows, held
+
+
 class FractionalSeatPie(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -129,6 +136,21 @@ class FractionalSeatPie(unittest.TestCase):
                 self.assertEqual(o["inversions"], 0)
                 self.assertLessEqual(o["gap"], TOL)
         self.assertEqual(got["bothLabels"], 0)
+
+    def test_every_blended_estimate_is_labelled(self):
+        """JEG-2143: a player estimated only in a lighter allocation has part of that estimate in his value, so his row
+        says so, in the engine and both references alike. Before, the row kept the heaviest allocation's labels only."""
+        got = _engine(None)
+        self.assertGreater(got["mix"], 1)
+        self.assertTrue(got["estimates"])
+        self.assertEqual(got["rowLabels"], got["estimates"])
+        self.assertEqual(got["bothLabels"], 0)
+        for name, res, flag in (("reference", gen.run(self.fx), "imputed"),
+                                ("spec reference", we.run_fixture(self.fx, setting_change=self.change), "imputed")):
+            with self.subTest(name):
+                rows, held = _python_labels(res, flag)
+                self.assertEqual(rows, held)
+                self.assertEqual(rows, got["rowLabels"])
 
     def test_engine_default_sigma(self):
         self._check_engine(None)

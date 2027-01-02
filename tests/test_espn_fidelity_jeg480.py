@@ -71,6 +71,9 @@ class _NoAudit:
 
 class StoredEqualsEspnTest(unittest.TestCase):
     def setUp(self):
+        # A save made in the season: from its cutoff on the saver writes nothing (JEG-2109).
+        self.addCleanup(setattr, saver, "utc_now", saver.utc_now)
+        saver.utc_now = lambda: "2026-10-01T12:00:00+00:00"
         self.saved = (saver.fetch_players, saver.upsert_rows, saver.count_rows, saver.WriterAudit,
                       saver.fetch_rows, saver.delete_rows)
         self.writes = []

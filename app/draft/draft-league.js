@@ -6,16 +6,20 @@
 // API:
 //   parseRef(text)             -> {platform, id, season?} or null
 //   settingsUrl(ref)           -> string URL for the platform settings page
-//   load(ref, {fetch, season}) -> Promise<{ok, league} | {ok:false, code, settingsUrl, message}>
+//   load(ref, {fetch, season}) -> Promise<{ok, league, season?} | {ok:false, code, settingsUrl, message}>
 //   fromSleeper(lg, users, drafts, rosters) -> league (pure converter)
 //   fromEspn(json)             -> league (pure converter)
 //   parsePaste(text)           -> {ok, platform, league, found, missing, unread}
 //
 // League shape:
-//   {platform, leagueId, name, teams:[{name, budget}], budget, minBid,
-//    slots:{QB,RB,WR,TE,FLEX,SUPERFLEX,K,DST,BN},
-//    scoring:{pass_yds,pass_tds,ints,rush_yds,rush_tds,rec,rec_yds,rec_tds,fum_lost},
-//    scoringLabel, notes:[]}
+//   {platform, leagueId, name, teams:[{name, budget, manager?}], budget, minBid,
+//    slots:{QB,RB,WR,TE,FLEX,SUPERFLEX,K,DST,BN, and RBWR,WRTE,IR when it has them},
+//    scoring:{pass_yds,pass_tds,ints,rush_yds,rush_tds,rec,rec_yds,rec_tds,fum_lost, and
+//      bonus_rec_te and the EXTRA_SCORING keys when set},
+//    scoringLabel, notes:[],
+//    draft (fromSleeper, fromEspn): {type: "snake"|"linear"|"auction"|"", order:
+//      [team index per round-1 pick] or null, reversal: third round reversed,
+//      note: why there is no order, or what to check}}
 //
 // Plain GETs only: no cookies, tokens, or custom auth headers are ever sent.
 (function (root) {
@@ -45,6 +49,24 @@
     return isFinite(v) && Math.abs(v) > 10;
   }
 
+  // Settings most leagues don't have (JEG-2305), under DraftCore's keys. Each is
+  // set only when the league scores it, so a league without them reads as before.
+  var EXTRA_SCORING = ["rush_att", "pass_fd", "rush_fd", "rec_fd", "pass_300", "rush_100", "rec_100", "two_pt"];
+  var EXTRA_SLOTS = ["RBWR", "WRTE", "IR"];
+  function _extraFits(key, v) { return typeof v === "number" && isFinite(v) && v !== 0 && Math.abs(v) <= (key === "rush_att" ? 10 : 100); }
+  function _noExtraSlots(slots) { EXTRA_SLOTS.forEach(function (k) { if (!slots[k]) delete slots[k]; }); return slots; }
+
+  // The tool has one field for a 2-point play; platforms score the passer, the
+  // runner and the receiver apart. All three the same fills it; anything else is
+  // listed as it was read. parts: {all} or {pass, rush, rec}; one left out is 0.
+  function _twoPoint(parts) {
+    if (parts.all) return parts.all;
+    return parts.pass && parts.pass === parts.rush && parts.pass === parts.rec ? parts.pass : null;
+  }
+
+  // Never an email, wherever a platform puts one.
+  function _noEmail(s) { return String(s == null ? "" : s).replace(/\S+@\S+\.\S+/g, "").replace(/\s+/g, " ").trim(); }
+
   // ---- parseRef -------------------------------------------------------
 
   // Accepts league URLs from each platform and bare IDs.
@@ -58,7 +80,7 @@
     if (m) return { platform: "sleeper", id: m[1] };
 
     // ESPN URL: fantasy.espn.com/football/...?leagueId=<id>[&seasonId=<year>]
-    m = /fantasy\.espn\.com\/football\/[^?#]*[?&]leagueId=(\d+)/i.exec(t);
+    m = /fantasy\.espn\.com\/football\/[^#]*?[?&]leagueId=(\d+)/i.exec(t);
     if (m) {
       var ref = { platform: "espn", id: m[1] };
       var sy = /[?&]seasonId=(\d{4})/i.exec(t);
@@ -86,7 +108,7 @@
     if (!ref) return null;
     var id = String(ref.id || "");
     switch (ref.platform) {
-      case "espn":    return "https://fantasy.espn.com/football/league/settings?leagueId=" + id;
+      case "espn":    return "https://fantasy.espn.com/football/league/settings?leagueId=" + id + (ref.season ? "&seasonId=" + ref.season : "");
       case "yahoo":   return "https://football.fantasysports.yahoo.com/f1/" + id + "/settings";
       case "sleeper": return "https://sleeper.com/leagues/" + id + "/settings";
     }
@@ -97,7 +119,8 @@
 
   // Fetches league settings from the platform's public read API.
   // opts.fetch: injectable fetch (required for Node; default globalThis.fetch)
-  // opts.season: year string for ESPN (default current year from Date)
+  // opts.season: year string for ESPN. Default: the link's season; with none, the
+  // calendar year, then the year before when ESPN has no such league yet (JEG-2250).
   // Plain GETs only; no credentials, cookies or custom headers are sent.
   function load(ref, opts) {
     opts = opts || {};
@@ -154,21 +177,29 @@
     });
   }
 
+  // ESPN answers 404 for a league its owner has not renewed for that season, and
+  // 401 for a private one (checked live 2026-12-27), so only a 404 tries the next.
   function _loadEspn(ref, fetch, su, opts) {
-    var season = opts.season || String(new Date().getFullYear());
-    var url = "https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/" +
-      season + "/segments/0/leagues/" + ref.id + "?view=mSettings&view=mTeam";
+    var year = new Date().getFullYear(), named = opts.season || ref.season;
+    var seasons = named ? [String(named)] : [String(year), String(year - 1)];
 
-    return _get(fetch, url).then(function (r) {
-      if (r.status === 401 || r.status === 403) return { ok: false, code: "private", settingsUrl: su, message: "ESPN league is private; paste your league settings instead." };
-      if (r.status === 404) return { ok: false, code: "notfound", settingsUrl: su, message: "ESPN league not found." };
-      if (r.status !== 200) return { ok: false, code: "network",  settingsUrl: su, message: "ESPN returned HTTP " + r.status };
+    function read(i) {
+      var season = seasons[i];
+      var url = "https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/" +
+        season + "/segments/0/leagues/" + ref.id + "?view=mSettings&view=mTeam";
+      return _get(fetch, url).then(function (r) {
+        if (r.status === 404 && i + 1 < seasons.length) return read(i + 1);
+        if (r.status === 401 || r.status === 403) return { ok: false, code: "private", settingsUrl: settingsUrl({ platform: "espn", id: ref.id, season: season }), message: "ESPN league is private; paste your league settings instead." };
+        if (r.status === 404) return { ok: false, code: "notfound", settingsUrl: su, message: "ESPN league not found for " + seasons.join(" or ") + "." };
+        if (r.status !== 200) return { ok: false, code: "network",  settingsUrl: su, message: "ESPN returned HTTP " + r.status };
 
-      return r.json().then(function (json) {
-        var league = fromEspn(json);
-        return { ok: true, league: league };
+        return r.json().then(function (json) {
+          return { ok: true, league: fromEspn(json), season: season };
+        });
       });
-    }).catch(function (e) {
+    }
+
+    return read(0).catch(function (e) {
       return { ok: false, code: "network", settingsUrl: su, message: "Network error: " + (e && e.message || e) };
     });
   }
@@ -188,29 +219,87 @@
     fum_lost: "fum_lost"  // stored as negative in Sleeper
   };
 
-  // Player-offense scoring keys with no engine key (bonus_rec_te, rec_fd,
-  // pass_2pt, bonus_rush_yd_100, ...). Defense, IDP and kicker keys are not
-  // player scoring here.
+  // Kept as settings (EXTRA_SCORING). All ten are in a real league's answer:
+  // tests/fixtures/sleeper-live/divisions.json.
+  var SLEEPER_EXTRA = { rush_att: "rush_att", pass_fd: "pass_fd", rush_fd: "rush_fd", rec_fd: "rec_fd",
+    bonus_pass_yd_300: "pass_300", bonus_rush_yd_100: "rush_100", bonus_rec_yd_100: "rec_100" };
+  var SLEEPER_TWO_POINT = { pass_2pt: "pass", rush_2pt: "rush", rec_2pt: "rec" };
+
+  // Other player-offense scoring keys (bonus_pass_yd_400, pass_cmp, ...) are
+  // listed. Defense, IDP and kicker keys are not player scoring here.
   var SLEEPER_OFFENSE_UNREAD = /^(pass|rush|rec|bonus_(pass|rush|rec))_|^rec_|^fum$/;
 
-  // Sleeper roster_positions tokens -> slot key.
-  // FLEX covers all RB/WR/TE flex types Sleeper uses.
+  // Sleeper roster_positions tokens -> slot key. WRRB_FLEX is RB/WR and REC_FLEX
+  // (also seen as WRTE_FLEX) is WR/TE. RBTE_FLEX has no slot here: it counts as
+  // FLEX, which takes both, and is listed.
+  var SLEEPER_FLEX = { FLEX: "FLEX", WRRB_FLEX: "RBWR", REC_FLEX: "WRTE", WRTE_FLEX: "WRTE", RBTE_FLEX: "FLEX" };
+  function _rbTeNote(tokens) {
+    return (tokens || []).indexOf("RBTE_FLEX") === -1 ? [] : ["RB/TE flex, counted as a flex that also takes WR"];
+  }
   function _sleeperSlots(positions) {
-    var slots = { QB: 0, RB: 0, WR: 0, TE: 0, FLEX: 0, SUPERFLEX: 0, K: 0, DST: 0, BN: 0 };
-    var FLEX_TOKENS = ["FLEX", "WRRB_FLEX", "REC_FLEX", "WRTE_FLEX", "RBTE_FLEX"];
+    var slots = { QB: 0, RB: 0, WR: 0, TE: 0, RBWR: 0, WRTE: 0, FLEX: 0, SUPERFLEX: 0, K: 0, DST: 0, BN: 0, IR: 0 };
     (positions || []).forEach(function (p) {
       if (p === "QB") slots.QB++;
       else if (p === "RB") slots.RB++;
       else if (p === "WR") slots.WR++;
       else if (p === "TE") slots.TE++;
-      else if (FLEX_TOKENS.indexOf(p) >= 0) slots.FLEX++;
+      else if (SLEEPER_FLEX[p]) slots[SLEEPER_FLEX[p]]++;
       else if (p === "SUPER_FLEX") slots.SUPERFLEX++;
       else if (p === "K") slots.K++;
       else if (p === "DEF") slots.DST++;
       else if (p === "BN") slots.BN++;
-      // IR ignored per spec
+      else if (p === "IR") slots.IR++;
     });
-    return slots;
+    return _noExtraSlots(slots);
+  }
+
+  // An order is used only when it names every team exactly once.
+  function _fullOrder(order, n) {
+    var seen = {};
+    return n > 0 && order.length === n && order.every(function (t) {
+      if (!(t >= 0 && t < n) || seen[t]) return false;
+      return (seen[t] = true);
+    }) ? order : null;
+  }
+
+  // Sleeper's draft: draft_order is {user id: slot}; slot_to_roster_id, when
+  // the answer has it, also covers rosters nobody has claimed. teams[i] is
+  // rosterList[i]. reversal_round 3 is third-round reversal.
+  function _sleeperDraft(draft, rosterList, n) {
+    var d = draft || {}, set = d.settings || {}, order = [], reversal = Number(set.reversal_round) || 0;
+    var out = { type: String(d.type || ""), order: null, reversal: reversal === 3, note: "" };
+    if (out.type !== "snake") {
+      if (out.type === "linear") out.note = "Sleeper has this as a linear draft (the same order every round), which this board does not do.";
+      return out;
+    }
+    var bySlot = {}, byUser = d.draft_order || {}, bySlotRoster = d.slot_to_roster_id || {};
+    rosterList.forEach(function (r, i) {
+      [r.owner_id].concat(Array.isArray(r.co_owners) ? r.co_owners : []).forEach(function (u) {
+        var slot = u == null ? 0 : Number(byUser[String(u)]);
+        if (slot > 0 && bySlot[slot] === undefined) bySlot[slot] = i;
+      });
+    });
+    Object.keys(bySlotRoster).forEach(function (slot) {
+      rosterList.forEach(function (r, i) { if (String(r.roster_id) === String(bySlotRoster[slot])) bySlot[slot] = i; });
+    });
+    for (var s = 1; s <= n; s++) order.push(bySlot[s] === undefined ? -1 : bySlot[s]);
+    out.order = _fullOrder(order, n);
+    if (!out.order) out.note = Object.keys(bySlot).length ? "Sleeper's draft order does not cover every team yet." : "The draft order is not set on Sleeper yet.";
+    else if (reversal && reversal !== 3) out.note = "Sleeper reverses round " + reversal + ", which this board does not do.";
+    return out;
+  }
+
+  // ESPN's draft: pickOrder lists team ids. With orderType DRAFT_START the
+  // order is drawn when the draft begins, so until then pickOrder is a
+  // placeholder and is not used.
+  function _espnDraft(draftS, jsonTeams) {
+    var type = String(draftS.type || "").toLowerCase(), out = { type: type, order: null, reversal: false, note: "" };
+    if (type !== "snake") return out;
+    if (draftS.orderType === "DRAFT_START") { out.note = "ESPN draws this league's order when the draft starts."; return out; }
+    var ids = jsonTeams.map(function (t) { return String(t && t.id); });
+    out.order = _fullOrder((Array.isArray(draftS.pickOrder) ? draftS.pickOrder : []).map(function (id) { return ids.indexOf(String(id)); }), ids.length);
+    if (!out.order) out.note = "The draft order is not set on ESPN yet.";
+    return out;
   }
 
   // Convert Sleeper API responses to the league shape.
@@ -237,6 +326,8 @@
 
     // Slots
     var slots = _sleeperSlots(lg.roster_positions);
+    if (Number(settings.reserve_slots) > 0) slots.IR = Number(settings.reserve_slots);
+    EXTRA_SLOTS.forEach(function (k) { if (slots[k]) provenance["slot." + k] = "imported"; });
 
     // Budget from drafts[0].settings.budget if present, else 200
     var budget = 200;
@@ -257,7 +348,7 @@
     userList.forEach(function (u) { if (u && u.user_id != null) byUser[String(u.user_id)] = u; });
     function userName(u) {
       var md = (u && u.metadata) || {};
-      return String((typeof md.team_name === "string" && md.team_name.trim()) || (u && u.display_name) || "").trim();
+      return _noEmail(typeof md.team_name === "string" ? md.team_name : "") || _noEmail(u && u.display_name);
     }
     var n = Number(lg.total_rosters || settings.num_teams) || rosterList.length || userList.length;
     var teams = [];
@@ -266,15 +357,21 @@
       var owner = roster && roster.owner_id != null ? byUser[String(roster.owner_id)] : null;
       // Without rosters, members name the teams only when they match the count one to one.
       if (!rosterList.length && userList.length === n) owner = userList[i];
-      teams.push({ name: userName(owner) || "Team " + (i + 1), budget: budget });
+      var team = { name: userName(owner) || "Team " + (i + 1), budget: budget };
+      if (_noEmail(owner && owner.display_name)) team.manager = _noEmail(owner.display_name);
+      teams.push(team);
     }
 
-    // Scoring the engine has no key for (bonuses, first downs, 2-point
-    // conversions) is read and listed, not applied. TE premium is applied.
-    var notes = [];
+    // Scoring the tool has no field for is read and listed.
+    var notes = _rbTeNote(lg.roster_positions), twoPt = {};
+    Object.keys(SLEEPER_TWO_POINT).forEach(function (k) { twoPt[SLEEPER_TWO_POINT[k]] = sc[k]; });
+    var twoPoint = _twoPoint(twoPt);
+    if (_extraFits("two_pt", twoPoint)) { scoring.two_pt = twoPoint; provenance["scoring.two_pt"] = "imported"; }
     Object.keys(sc).sort().forEach(function (k) {
       if (SLEEPER_SCORING[k] || k === TE_PREMIUM_KEY || !SLEEPER_OFFENSE_UNREAD.test(k)) return;
-      var v = sc[k];
+      var v = sc[k], extra = SLEEPER_EXTRA[k];
+      if (extra && _extraFits(extra, v)) { scoring[extra] = v; provenance["scoring." + extra] = "imported"; return; }
+      if (SLEEPER_TWO_POINT[k] && scoring.two_pt) return;
       if (typeof v === "number" && isFinite(v) && v !== 0) notes.push(k + " " + v + " (read, not applied)");
     });
     if (tePremiumNote) notes.push(tePremiumNote);
@@ -285,6 +382,7 @@
 
     return {
       platform: "sleeper",
+      draft: _sleeperDraft(draftArr[0], rosterList, n),
       leagueId: String(lg.league_id || ""),
       name: lg.name || "",
       teams: teams,
@@ -310,10 +408,11 @@
     "16": "DST",
     "17": "K",
     "20": "BN",
-    "3":  "FLEX",       // RB/WR (the engine has one FLEX key; the settings-page reader maps it the same way)
-    "5":  "FLEX",       // WR/TE
-    "23": "FLEX"        // RB/WR/TE
-    // Not counted: 21 IR, 8-15 and 24 defensive players (IDP, not valued), 25 Rookie.
+    "3":  "RBWR",
+    "5":  "WRTE",
+    "23": "FLEX",       // RB/WR/TE
+    "21": "IR"          // kept, never a spot to draft
+    // Not counted: 8-15 and 24 defensive players (IDP, not valued), 25 Rookie.
     // Same IDs as the live reader, app/next/espn-import.js SLOT.
   };
 
@@ -331,6 +430,12 @@
     72: "fum_lost"    // fumbles lost; isReversal flips sign
   };
 
+  // Kept as settings (EXTRA_SCORING). Ids from the espn-api project's constants;
+  // no real league answer in our fixtures scores any of them. 62 is every kind
+  // of 2-point play at once.
+  var ESPN_EXTRA = { 23: "rush_att", 211: "pass_fd", 212: "rush_fd", 213: "rec_fd", 17: "pass_300", 37: "rush_100", 56: "rec_100" };
+  var ESPN_TWO_POINT = { 19: "pass", 26: "rush", 44: "rec", 62: "all" };
+
   // Convert ESPN API mSettings+mTeam response to the league shape.
   function fromEspn(json) {
     if (!json) json = {};
@@ -344,24 +449,37 @@
     var budget = Number(draftS.auctionBudget) || 200;
 
     // Slots
-    var slots = { QB: 0, RB: 0, WR: 0, TE: 0, FLEX: 0, SUPERFLEX: 0, K: 0, DST: 0, BN: 0 };
+    var slots = { QB: 0, RB: 0, WR: 0, TE: 0, RBWR: 0, WRTE: 0, FLEX: 0, SUPERFLEX: 0, K: 0, DST: 0, BN: 0, IR: 0 };
     Object.keys(slotCounts).forEach(function (k) {
       var key = ESPN_SLOTS[k];
       if (key && slots[key] !== undefined) slots[key] += Number(slotCounts[k]) || 0;
     });
 
+    _noExtraSlots(slots);
+
     // Scoring
     var scoring = {};
-    var notes = [], provenance = {};
+    var notes = [], provenance = {}, twoPt = {}, twoPtNotes = [];
+    EXTRA_SLOTS.forEach(function (k) { if (slots[k]) provenance["slot." + k] = "imported"; });
     Object.keys(DEFAULT_SCORING).forEach(function (k) { scoring[k] = DEFAULT_SCORING[k]; });
     (scoringS.scoringItems || []).forEach(function (item) {
       if (!item) return;
       var engineKey = ESPN_STAT[item.statId];
       var pts = Number(item.points);
-      // Offense stats the engine has no key for (bonuses, 2-point, first
-      // downs; IDs below 74) are read and listed, not applied.
+      // Offense stats the tool has no field for (IDs below 74, and first downs)
+      // are read and listed.
       if (!engineKey) {
-        if (Number(item.statId) < 74 && isFinite(pts) && pts !== 0) notes.push("ESPN stat " + item.statId + " " + pts + " (read, not applied)");
+        var extra = ESPN_EXTRA[item.statId], two = ESPN_TWO_POINT[item.statId], signed = item.isReversal ? -pts : pts;
+        if (extra && _extraFits(extra, signed)) {
+          scoring[extra] = signed; provenance["scoring." + extra] = "imported";
+          var byPos = item.pointsOverrides || {};
+          Object.keys(byPos).sort().forEach(function (slotId) {
+            if (isFinite(Number(byPos[slotId])) && Number(byPos[slotId]) !== pts) notes.push(extra + " for " + (ESPN_SLOTS[slotId] || "slot " + slotId) + " " + byPos[slotId] + " (read, not applied)");
+          });
+          return;
+        }
+        if (two && isFinite(pts) && pts !== 0) { twoPt[two] = signed; twoPtNotes.push("ESPN stat " + item.statId + " " + pts + " (read, not applied)"); return; }
+        if ((Number(item.statId) < 74 || extra) && isFinite(pts) && pts !== 0) notes.push("ESPN stat " + item.statId + " " + pts + " (read, not applied)");
         return;
       }
       if (!isFinite(pts)) return;
@@ -383,10 +501,19 @@
       });
     });
 
-    // Teams
+    var twoPoint = _twoPoint(twoPt);
+    if (_extraFits("two_pt", twoPoint)) { scoring.two_pt = twoPoint; provenance["scoring.two_pt"] = "imported"; }
+    else notes = notes.concat(twoPtNotes);
+
+    // Teams, each with its first owner when the answer lists the members.
+    var members = {};
+    (Array.isArray(json.members) ? json.members : []).forEach(function (m) { if (m && m.id != null) members[String(m.id)] = m; });
     var teams = (Array.isArray(json.teams) ? json.teams : []).map(function (t) {
-      var name = ((t.location || "") + " " + (t.nickname || "")).trim() || t.abbrev || "Team";
-      return { name: name, budget: budget };
+      var name = _noEmail((t.location || "") + " " + (t.nickname || "")) || _noEmail(t.name) || t.abbrev || "Team";
+      var team = { name: name, budget: budget }, m = members[String((t.primaryOwner != null ? t.primaryOwner : (t.owners || [])[0]))];
+      var manager = m ? _noEmail((m.firstName || "") + " " + (m.lastName || "")) || _noEmail(m.displayName) : "";
+      if (manager) team.manager = manager;
+      return team;
     });
 
     var recVal = scoring.rec;
@@ -395,6 +522,7 @@
 
     return {
       platform: "espn",
+      draft: _espnDraft(draftS, Array.isArray(json.teams) ? json.teams : []),
       leagueId: json.id !== undefined ? String(json.id) : null,
       name: settings.name || "",
       teams: teams,
@@ -495,13 +623,40 @@
   // its value on the next; the roster table as "Quarterback (QB)", starters,
   // maximum; scoring as "Passing Yards (PY)0.04" under Passing / Rushing /
   // Receiving / Kicking / Team Defense / Miscellaneous headings.
-  var ESPN_PAGE_SLOT = { QB: "QB", RB: "RB", WR: "WR", TE: "TE", FLEX: "FLEX", "RB/WR": "FLEX", "WR/TE": "FLEX",
-    SFLEX: "SUPERFLEX", OP: "SUPERFLEX", "D/ST": "DST", K: "K", BE: "BN" };
-  var ESPN_PAGE_IGNORED_SLOT = { IR: 1 };
+  var ESPN_PAGE_SLOT = { QB: "QB", RB: "RB", WR: "WR", TE: "TE", FLEX: "FLEX", "RB/WR": "RBWR", "WR/TE": "WRTE",
+    SFLEX: "SUPERFLEX", OP: "SUPERFLEX", "D/ST": "DST", K: "K", BE: "BN", IR: "IR" };
   var ESPN_PAGE_STAT = { PY: "pass_yds", PTD: "pass_tds", RY: "rush_yds", RTD: "rush_tds", REC: "rec", REY: "rec_yds",
     RETD: "rec_tds", FUML: "fum_lost" };
+  // The 2-point codes are on a real page (the fixture). The others are the
+  // espn-api project's names for the ids above, not yet seen on a page.
+  var ESPN_PAGE_EXTRA = { RA: "rush_att", PFD: "pass_fd", RFD: "rush_fd", REFD: "rec_fd", P300: "pass_300", RY100: "rush_100", REY100: "rec_100" };
+  var ESPN_PAGE_TWO_POINT = { "2PC": "pass", "2PR": "rush", "2PRE": "rec" };
   var ESPN_PAGE_SECTIONS = ["passing", "rushing", "receiving", "kicking", "team defense / special teams", "miscellaneous",
     "head coach", "punting", "defensive players"];
+
+  // A narrow window hides the page's scoring headings (the real page, 2027-01-01),
+  // so a row's own code says where it belongs. Return TDs are on two lists: the
+  // defense's comes first, so one with defense rows still to come is the defense's.
+  var ESPN_DEFENSE = /^(SK|INT|FR|SF|BLKK|BLKKRTD|INTTD|FRTD|PA\d+|YA\d+)$/;
+  function _espnSectionOf(label, code, later) {
+    if (code === "INT" && /thrown/i.test(label)) return "passing";
+    if (/^(PAT|FG)/.test(code)) return "kicking";
+    if (ESPN_DEFENSE.test(code) || /^(KRTD|PRTD)$/.test(code) && later.some(function (c) { return ESPN_DEFENSE.test(c); })) return "team defense / special teams";
+    return "miscellaneous";
+  }
+
+  // The page's 2-point rows: one value for all fills the field, else each is listed.
+  function _twoPointRows() {
+    var parts = {}, rows = [];
+    return {
+      add: function (part, points, row) { parts[part] = points; if (points !== 0) rows.push(row); },
+      finish: function (scoring, found, notes, unread) {
+        var v = _twoPoint(parts);
+        if (_extraFits("two_pt", v)) { scoring.two_pt = v; found.push("scoring.two_pt"); }
+        else rows.forEach(function (row) { notes.push(row); unread.push(row); });
+      }
+    };
+  }
 
   function _isEspnSettingsPage(text) {
     return /^Position\s+Starters\s+Maximums\s*$/m.test(text) || /^.+\([A-Z0-9]{2,8}\)-?(?:\d+\.?\d*|\.\d+)\s*$/m.test(text);
@@ -512,8 +667,10 @@
     var found = [], missing = [], unread = [], notes = [];
     var slots = {}, scoring = {};
     var budget = null, teams = null, leagueName = null, section = null, sawScoring = false;
-    var opposing = [], teamLines = [];
+    var opposing = [], teamLines = [], twoPt = _twoPointRows();
     var next = function (i) { return i + 1 < lines.length ? lines[i + 1] : ""; };
+    var STAT = /^(.+) \(([A-Z0-9]{2,8})\)(-?(?:\d+\.?\d*|\.\d+))$/;
+    var codesAfter = function (i) { return lines.slice(i + 1).map(function (l) { var m = STAT.exec(l); return m ? m[2] : ""; }); };
 
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i];
@@ -536,7 +693,7 @@
       }
       if (/^\d{4} keepers per team$/.test(lower) && /^\d+$/.test(next(i)) && Number(next(i)) > 0) {
         if (!notes.some(function (n) { return n.indexOf("Keepers:") === 0; })) {
-          notes.push("Keepers: up to " + next(i) + " per team (" + line.slice(0, 4) + "); enter kept players as sales");
+          notes.push("Keepers: up to " + next(i) + " per team (" + line.slice(0, 4) + "); add them on the Keepers card");
         }
         i++; continue;
       }
@@ -544,8 +701,8 @@
       var slot = line.match(/^.+ \(([A-Z/]+)\)$/);
       if (slot && /^\d+$/.test(next(i)) && section === null) {
         var count = Number(next(i)), key = ESPN_PAGE_SLOT[slot[1]];
-        if (key) { slots[key] = (slots[key] || 0) + count; if (count > 0 || key === slot[1]) found.push(count + " " + slot[1]); }
-        else if (count > 0 && !ESPN_PAGE_IGNORED_SLOT[slot[1]]) { notes.push(line + ": " + count + " (slot not supported)"); unread.push(line + " " + count); }
+        if (key) { slots[key] = (slots[key] || 0) + count; if (count > 0 || (key === slot[1] && key !== "IR")) found.push(count + " " + slot[1]); }
+        else if (count > 0) { notes.push(line + ": " + count + " (slot not supported)"); unread.push(line + " " + count); }
         i += 2; // starters, then the maximum
         continue;
       }
@@ -557,17 +714,21 @@
         for (var t = i + 1; t < lines.length && !/^player rules$/i.test(lines[t]); t++) if (lines[t]) teamLines.push(lines[t]);
         continue;
       }
-      var stat = line.match(/^(.+) \(([A-Z0-9]{2,8})\)(-?(?:\d+\.?\d*|\.\d+))$/);
-      if (stat && section && section !== "done") {
-        var code = stat[2], points = Number(stat[3]);
+      var stat = line.match(STAT);
+      if (stat && (section || sawScoring) && section !== "done") {
+        var code = stat[2], points = Number(stat[3]), under = section || _espnSectionOf(stat[1], code, codesAfter(i));
         // INT is the passer's interception under Passing and the defense's under Team Defense.
-        var statKey = code === "INT" ? (section === "passing" ? "ints" : null) : ESPN_PAGE_STAT[code];
+        var statKey = code === "INT" ? (under === "passing" ? "ints" : null) : ESPN_PAGE_STAT[code];
         if (statKey) { scoring[statKey] = points; found.push("scoring." + statKey); }
-        else if (["passing", "rushing", "receiving", "miscellaneous"].indexOf(section) !== -1) {
+        else if (_extraFits(ESPN_PAGE_EXTRA[code], points) && ESPN_PAGE_EXTRA[code]) { scoring[ESPN_PAGE_EXTRA[code]] = points; found.push("scoring." + ESPN_PAGE_EXTRA[code]); }
+        else if (ESPN_PAGE_TWO_POINT[code]) twoPt.add(ESPN_PAGE_TWO_POINT[code], points, stat[1] + " " + stat[3]);
+        else if (["passing", "rushing", "receiving", "miscellaneous"].indexOf(under) !== -1) {
           notes.push(stat[1] + " " + stat[3]); unread.push(stat[1] + " " + stat[3]);
         }
       }
     }
+
+    twoPt.finish(scoring, found, notes, unread);
 
     var inferredZero = [];
     // The page lists only stats that score: one left out is worth 0 here
@@ -600,10 +761,12 @@
     var slots = {};
     var scoring = {};
     var budget = null, teams = null, leagueName = null;
-    var minBid = 1;
+    var minBid = 1, twoPt = _twoPointRows();
 
-    // Normalize: trim and collapse multiple spaces/tabs
-    function norm(s) { return String(s).replace(/\t/g, "  ").replace(/  +/g, " ").trim(); }
+    // Normalize: trim and collapse multiple spaces/tabs; also normalize
+    // Unicode non-breaking and narrow spaces (U+00A0, U+2007, U+202F) to ASCII
+    // space so label checks like _is2PointConvLabel see plain spaces.
+    function norm(s) { return String(s).replace(/\t/g, "  ").replace(/[   ]/g, " ").replace(/  +/g, " ").trim(); }
 
     // Extract value from "Label\tValue" or "Label  Value" pairs
     function tabPair(line) {
@@ -624,7 +787,10 @@
           continue;
         }
       }
-      var kv = tabPair(line);
+      // JEG-2293: tabPair must use the raw line because norm() converts tabs to
+      // spaces and tabPair splits on \t. The raw line keeps the original tab
+      // separators for "Label\tValue" pairs (teams, budget, league name).
+      var kv = tabPair(lines[i]);
       if (kv && /^league name$/i.test(kv.label)) {
         leagueName = kv.val; found.push("name"); continue;
       }
@@ -642,15 +808,25 @@
       }
 
       // Roster positions (sequential "Position (CODE)\tCount" pairs)
-      var rosterM = /^(Quarterback|Running Back|Wide Receiver|Tight End|Flex \(W\/R\/T\)|Bench|Kicker|Defense\/Special Teams)\s*(?:\([A-Z/]+\))?\s*([\t ]+(\d+))?$/i.exec(line);
+      // JEG-2293: add Offensive Player (OP) and Superflex to all three slot
+      // matchers so "Offensive Player (OP)\t1" and "Superflex\t1" are
+      // recognised as SUPERFLEX rather than dropped or mapped to FLEX.
+      var narrow = /\((RB\/WR|WR\/TE|IR)\)\s*(\d+)$/.exec(line);
+      if (narrow) {
+        var narrowKey = ESPN_PAGE_SLOT[narrow[1]];
+        slots[narrowKey] = (slots[narrowKey] || 0) + Number(narrow[2]);
+        if (Number(narrow[2])) found.push("slot." + narrowKey);
+        continue;
+      }
+      var rosterM = /^(Quarterback|Running Back|Wide Receiver|Tight End|Offensive Player|Superflex|Flex \(W\/R\/T\)|Bench|Kicker|Defense\/Special Teams)\s*(?:\([A-Z/]+\))?\s*([\t ]+(\d+))?$/i.exec(line);
       if (!rosterM) {
-        rosterM = line.match(/^(Quarterback|Running Back|Wide Receiver|Tight End|Flex|Kicker|Defense\/Special Teams)[^\t]*\t(\d+)/i);
+        rosterM = line.match(/^(Quarterback|Running Back|Wide Receiver|Tight End|Offensive Player|Superflex|Flex|Kicker|Defense\/Special Teams)[^\t]*\t(\d+)/i);
       }
       if (!rosterM) {
         // Handle "Position (CODE)  N" after tab
-        var kv2 = tabPair(line);
+        var kv2 = tabPair(lines[i]);
         if (kv2) {
-          var slotM = kv2.label.match(/^(Quarterback|Running Back|Wide Receiver|Tight End|Flex \(W\/R\/T\)|Bench|Kicker|Defense\/Special Teams)/i);
+          var slotM = kv2.label.match(/^(Quarterback|Running Back|Wide Receiver|Tight End|Offensive Player|Superflex|Flex \(W\/R\/T\)|Bench|Kicker|Defense\/Special Teams)/i);
           if (slotM && /^\d+$/.test(kv2.val)) {
             rosterM = { 1: kv2.label, 2: kv2.val };
           }
@@ -666,33 +842,71 @@
       }
 
       // Scoring lines: "Passing Yards (PY)\t0.04 pts" or "Passing Yards (PY)  0.04 pts"
-      var scoreM = line.match(/^(.+?)\s+(-?\d+\.?\d*)\s+pts?$/i);
+      // Also handles leading-dot values ("-.25 pts") and the "points" suffix.
+      var scoreM = line.match(/^(.+?)\s+(-?(?:\d+\.?\d*|\.\d+))\s+(?:pts?|points?)$/i);
       if (!scoreM && kv) {
-        var ptVal = kv.val.replace(/\s*pts?$/i, "").trim();
-        if (/^-?\d+\.?\d*$/.test(ptVal)) {
+        var ptVal = kv.val.replace(/\s*(?:pts?|points?)$/i, "").trim();
+        if (/^-?(?:\d+\.?\d*|\.\d+)$/.test(ptVal)) {
           scoreM = { 1: kv.label, 2: ptVal };
         }
       }
       if (scoreM) {
-        var statLabel = scoreM[1].replace(/\s*\([^)]+\)$/, "").trim();
+        var rawLabel  = scoreM[1];
+        var statLabel = rawLabel.replace(/\s*\([^)]+\)$/, "").trim();
         var statVal   = Number(scoreM[2]);
         var engineKey = _espnStatLabel(statLabel);
         if (engineKey) {
           scoring[engineKey] = statVal; found.push("scoring." + engineKey);
+        } else if (_codedExtra(rawLabel) && _extraFits(_codedExtra(rawLabel), statVal)) {
+          scoring[_codedExtra(rawLabel)] = statVal; found.push("scoring." + _codedExtra(rawLabel));
+        } else if (_twoPointPart(rawLabel)) {
+          twoPt.add(_twoPointPart(rawLabel), statVal, line);
+        } else if (_is2PointConvLabel(rawLabel)) {
+          // Check rawLabel (before parenthetical strip) so "2pt Passing Conversion (2PC)"
+          // is caught even though statLabel becomes "2pt Passing Conversion".
+          notes.push(line); unread.push(line);
         } else if (!_isKnownIgnoredStat(statLabel)) {
           unread.push(line);
         }
         continue;
       }
 
+      // Wrapped value: recognized stat label on this line, bare number on the
+      // next line (e.g. "Passing Yards (PY)\n0.04 pts" across two clipboard lines).
+      var wrapLabel = line.replace(/\s*\([^)]+\)$/, "").trim();
+      var wrapKey = _espnStatLabel(wrapLabel);
+      if (wrapKey && i + 1 < lines.length) {
+        var wrapVal = _wrappedPastePoints(norm(lines[i + 1]));
+        if (wrapVal !== null) {
+          scoring[wrapKey] = wrapVal; found.push("scoring." + wrapKey);
+          i++; continue;
+        }
+      }
+
       // Known unread patterns: TE premium, bonuses, 2pt conversions, etc.
-      if (/te premium|bonus|2-?point|touchback|sack|safety|block/i.test(line)) {
+      if (/te premium|bonus/i.test(line) || _is2PointConvLabel(line) || /touchback|sack|safety|block/i.test(line)) {
         notes.push(line);
         unread.push(line);
+        continue;
+      }
+
+      // Bare number with no pairable preceding label: send to notes so it is
+      // visible rather than silently dropped.
+      if (_wrappedPastePoints(line) !== null) {
+        notes.push(line); unread.push(line);
       }
     }
 
+    twoPt.finish(scoring, found, notes, unread);
     return _buildPasteResult("espn", slots, scoring, budget, minBid, teams, leagueName, found, missing, unread, notes);
+  }
+
+  // "Rushing Attempts (RA)" -> rush_att, by the code alone.
+  function _codedExtra(label) { var m = /\(([A-Z0-9]+)\)$/.exec(label); return m && ESPN_PAGE_EXTRA[m[1]] || null; }
+  // Which 2-point play a label names: its ESPN code, else every kind.
+  function _twoPointPart(label) {
+    var m = /\((2PC|2PR|2PRE)\)$/.exec(label);
+    return m ? ESPN_PAGE_TWO_POINT[m[1]] : /^(?:2|two)[ \-\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]?(?:pt|point)s? conversions?$/i.test(label) ? "all" : null;
   }
 
   function _espnSlotName(label) {
@@ -701,6 +915,9 @@
     if (/running back/i.test(l))   return "RB";
     if (/wide receiver/i.test(l))  return "WR";
     if (/tight end/i.test(l))      return "TE";
+    // JEG-2293: check superflex/OP before the generic flex check so that
+    // "Superflex" and "Offensive Player" are not silently mapped to FLEX.
+    if (/super\s*flex|offensive\s+player/i.test(l)) return "SUPERFLEX";
     if (/flex/i.test(l))           return "FLEX";
     if (/bench/i.test(l))          return "BN";
     if (/kicker/i.test(l))         return "K";
@@ -724,7 +941,7 @@
 
   function _isKnownIgnoredStat(label) {
     // Stats we know exist on ESPN but are not engine keys; skip silently.
-    return /2-?point|extra point|field goal|punt|kickoff|return|tackle|sack|interception return|safety|blocked/i.test(label);
+    return /extra point|field goal|punt|kickoff|return|tackle|sack|interception return|safety|blocked/i.test(label);
   }
 
   // ---- Yahoo paste parser ----------------------------------------------
@@ -734,9 +951,9 @@
     var found = [], missing = [], unread = [], notes = [];
     var slots = {}, scoring = {};
     var budget = null, teams = null, leagueName = null;
-    var minBid = 1;
+    var minBid = 1, twoPt = _twoPointRows();
 
-    function norm(s) { return String(s).replace(/\t/g, "  ").replace(/  +/g, " ").trim(); }
+    function norm(s) { return String(s).replace(/\t/g, "  ").replace(/[   ]/g, " ").replace(/  +/g, " ").trim(); }
     var leagueId = null;
     // The real page's scoring tables: "Offense  League Value  Yahoo Default
     // Value", then Kickers and Defense/Special Teams. Only Offense rows are
@@ -808,15 +1025,23 @@
       var teRow = _tePremiumRow(line, i + 1 < lines.length ? norm(lines[i + 1]) : "");
       if (teRow && _tePremiumOutOfRange(teRow.value)) { notes.push(line + " (outside -10 to 10)"); unread.push(line); if (teRow.wrapped) i++; continue; }
       if (teRow) { scoring[TE_PREMIUM_KEY] = teRow.value; if (teRow.wrapped) i++; continue; }
+      if (_extraRow(line, scoring, found, twoPt)) continue;
       if (_unappliedPasteSetting(line)) {
         notes.push(line); unread.push(line); continue;
       }
 
-      // "Passing Yards  25 yards per point" = 1/25 of a point per yard.
-      var perPoint = line.match(/^(.+?)\s+(\d+(?:\.\d+)?) yards per point$/i);
+      // "Passing Yards  25 yards per point" = 1/25 of a point per yard. The row
+      // can go on with bonuses ("; 5 points at 300 yards; 7 points at 400
+      // yards") and then Yahoo's own default, which is not this league's.
+      var perPoint = line.match(/^(.+?)\s+(\d+(?:\.\d+)?) yards per point\b(.*)$/i);
       if (perPoint && _yahooStatLine(perPoint[1]) && Number(perPoint[2]) > 0) {
         var ypp = _yahooStatLine(perPoint[1]);
         scoring[ypp] = 1 / Number(perPoint[2]); found.push("scoring." + ypp);
+        perPoint[3].split(/\d+(?:\.\d+)? yards per point/i)[0].replace(/(-?(?:\d+\.?\d*|\.\d+)) points? at (\d+) yards/gi, function (text, points, yards) {
+          var bonus = { "pass_yds 300": "pass_300", "rush_yds 100": "rush_100", "rec_yds 100": "rec_100" }[ypp + " " + yards];
+          if (bonus && _extraFits(bonus, Number(points))) { scoring[bonus] = Number(points); found.push("scoring." + bonus); }
+          else if (Number(points)) { notes.push(perPoint[1] + ": " + text); unread.push(perPoint[1] + ": " + text); }
+        });
         continue;
       }
       // An Offense row the engine has no stat for is read and listed, not applied.
@@ -840,26 +1065,47 @@
       }
     }
 
+    twoPt.finish(scoring, found, notes, unread);
     var out = _buildPasteResult("yahoo", slots, scoring, budget, minBid, teams, leagueName, found, missing, unread, notes);
     if (leagueId) out.league.leagueId = leagueId;
     return out;
   }
 
+  // Rows Yahoo's page has when a league scores them, value first and then
+  // Yahoo's default: "Rushing Attempts .5 0", "Receiving 1st Downs 1 0",
+  // "2-Point Conversions 2". A value on the next line is left to the caller.
+  // -> true when the row was one of these.
+  var EXTRA_ROWS = [["rush_att", /^rushing attempts?$/i], ["pass_fd", /^passing (?:1st|first) downs?$/i],
+    ["rush_fd", /^rushing (?:1st|first) downs?$/i], ["rec_fd", /^receiving (?:1st|first) downs?$/i]];
+  function _extraRow(line, scoring, found, twoPt) {
+    var m = line.match(/^(.*[a-z])\s+([+-]?(?:\d+\.?\d*|\.\d+))(?:\s*(?:pt|point)s?)?(?:\s+[+-]?(?:\d+\.?\d*|\.\d+))?$/i);
+    if (!m) return false;
+    if (_twoPointPart(m[1])) { twoPt.add(_twoPointPart(m[1]), Number(m[2]), line); return true; }
+    var row = EXTRA_ROWS.filter(function (x) { return x[1].test(m[1]); })[0];
+    if (!row || (Number(m[2]) && !_extraFits(row[0], Number(m[2])))) return false;
+    if (Number(m[2])) { scoring[row[0]] = Number(m[2]); found.push("scoring." + row[0]); }
+    return true;
+  }
+
+  // W/R is Yahoo's RB/WR slot and W/T its WR/TE slot.
   function _parseYahooRosterLine(rp, slots, found) {
     var tokens = rp.toUpperCase().split(/[\s,]+/).filter(Boolean);
-    var slotMap = { QB: 0, RB: 0, WR: 0, TE: 0, FLEX: 0, SUPERFLEX: 0, K: 0, DST: 0, BN: 0 };
+    var slotMap = { QB: 0, RB: 0, WR: 0, TE: 0, RBWR: 0, WRTE: 0, FLEX: 0, SUPERFLEX: 0, K: 0, DST: 0, BN: 0, IR: 0 };
     tokens.forEach(function (tok) {
       if (tok === "QB")           slotMap.QB++;
       else if (tok === "RB")      slotMap.RB++;
       else if (tok === "WR")      slotMap.WR++;
       else if (tok === "TE")      slotMap.TE++;
-      else if (tok === "W/R/T" || tok === "W/R" || tok === "W/T" || tok === "FLEX") slotMap.FLEX++;
+      else if (tok === "W/R/T" || tok === "FLEX") slotMap.FLEX++;
+      else if (tok === "W/R")     slotMap.RBWR++;
+      else if (tok === "W/T")     slotMap.WRTE++;
+      else if (tok === "IR")      slotMap.IR++;
       else if (tok === "Q/W/R/T") slotMap.SUPERFLEX++;
       else if (tok === "K")       slotMap.K++;
       else if (tok === "DEF" || tok === "D/ST" || tok === "DST") slotMap.DST++;
       else if (tok === "BN")      slotMap.BN++;
     });
-    Object.keys(slotMap).forEach(function (k) { slots[k] = slotMap[k]; });
+    Object.keys(_noExtraSlots(slotMap)).forEach(function (k) { slots[k] = slotMap[k]; });
     found.push("slots");
   }
 
@@ -877,13 +1123,23 @@
     return null;
   }
 
+  // Shared predicate: does `s` describe a 2-point conversion?
+  // Covers ASCII/non-ASCII hyphens (U+2010–U+2015, U+2212, U+FE58, U+FE63, U+FF0D),
+  // the "2pt" abbreviation (no separator), "Two-Point", and codes 2PC/2PR/2PRE/2XP.
+  function _is2PointConvLabel(s) {
+    if (/\b(?:2|two)(?:[ \t-]|[‐-―−﹘﹣－])?(?:pt|point)s?\b/i.test(s)) return true;
+    if (/\b2\s*(?:pc|pr[e]?|xp)\b/i.test(s)) return true;
+    return false;
+  }
+
   // Explicit modifiers can contain the same phrase as a supported base stat.
   // Flag them before the substring matcher or a wrapped base value reads them.
   function _unappliedPasteSetting(line) {
     // A trailing score such as -2 points is a value, even on a wrapped line.
     var label = line.replace(/(?:^|\s)[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*(?:pt|point)s?$/i, "");
-    if (/\b(?:2|two)[ -]?(?:pt|point)s?\b/i.test(label)) return true;
-    return /(?:\bte|\btight[ -]+end)[ -]+premium|bonus|touchback|return|\b\d+\s*\+\s*(?:passing|rushing|receiving)\s+yards/i.test(line);
+    if (_is2PointConvLabel(label)) return true;
+    // "Bonuses" (plural) and "Returned" must also be caught here.
+    return /(?:\bte|\btight[ -]+end)[ -]+premium|\bbonus(?:es)?\b|\btouchbacks?\b|\breturn(?:s|ed)?\b|\b\d+\s*\+\s*(?:passing|rushing|receiving)\s+yards/i.test(line);
   }
 
   function _wrappedPastePoints(line) {
@@ -923,9 +1179,9 @@
     var found = [], missing = [], unread = [], notes = [];
     var slots = {}, scoring = {};
     var budget = null, teams = null, leagueName = null;
-    var minBid = 1;
+    var minBid = 1, twoPt = _twoPointRows(), rbTe = [];
 
-    function norm(s) { return String(s).replace(/\t/g, "  ").replace(/  +/g, " ").trim(); }
+    function norm(s) { return String(s).replace(/\t/g, "  ").replace(/[   ]/g, " ").replace(/  +/g, " ").trim(); }
 
     for (var i = 0; i < lines.length; i++) {
       var line = norm(lines[i]);
@@ -961,17 +1217,18 @@
 
       // Roster positions line
       var rpM = line.match(/^roster positions[:\s]+([QRWTKDEFBNa-z,/ ]+)$/i);
-      if (rpM) { _parseSleeperRosterLine(rpM[1], slots, found); continue; }
+      if (rpM) { rbTe = _parseSleeperRosterLine(rpM[1], slots, found); continue; }
       if (/^roster positions$/i.test(line) && i + 1 < lines.length) {
         var rp = norm(lines[i + 1]);
         if (/QB/i.test(rp) && /,/.test(rp)) {
-          _parseSleeperRosterLine(rp, slots, found); i++; continue;
+          rbTe = _parseSleeperRosterLine(rp, slots, found); i++; continue;
         }
       }
 
       var teRowS = _tePremiumRow(line, i + 1 < lines.length ? norm(lines[i + 1]) : "");
       if (teRowS && _tePremiumOutOfRange(teRowS.value)) { notes.push(line + " (outside -10 to 10)"); unread.push(line); if (teRowS.wrapped) i++; continue; }
       if (teRowS) { scoring[TE_PREMIUM_KEY] = teRowS.value; if (teRowS.wrapped) i++; continue; }
+      if (_extraRow(line, scoring, found, twoPt)) continue;
       if (_unappliedPasteSetting(line)) {
         notes.push(line); unread.push(line); continue;
       }
@@ -990,27 +1247,29 @@
       }
     }
 
+    twoPt.finish(scoring, found, notes, unread);
+    notes = notes.concat(rbTe);
     return _buildPasteResult("sleeper", slots, scoring, budget, minBid, teams, leagueName, found, missing, unread, notes);
   }
 
   function _parseSleeperRosterLine(rp, slots, found) {
-    // Sleeper positions may include SUPER_FLEX, BN tokens
-    var FLEX_TOKENS = ["FLEX", "WRRB_FLEX", "REC_FLEX", "WRTE_FLEX", "RBTE_FLEX"];
     var tokens = rp.toUpperCase().split(/[\s,]+/).filter(Boolean);
-    var slotMap = { QB: 0, RB: 0, WR: 0, TE: 0, FLEX: 0, SUPERFLEX: 0, K: 0, DST: 0, BN: 0 };
+    var slotMap = { QB: 0, RB: 0, WR: 0, TE: 0, RBWR: 0, WRTE: 0, FLEX: 0, SUPERFLEX: 0, K: 0, DST: 0, BN: 0, IR: 0 };
     tokens.forEach(function (tok) {
       if (tok === "QB")           slotMap.QB++;
       else if (tok === "RB")      slotMap.RB++;
       else if (tok === "WR")      slotMap.WR++;
       else if (tok === "TE")      slotMap.TE++;
-      else if (FLEX_TOKENS.indexOf(tok) >= 0) slotMap.FLEX++;
+      else if (SLEEPER_FLEX[tok]) slotMap[SLEEPER_FLEX[tok]]++;
+      else if (tok === "IR")         slotMap.IR++;
       else if (tok === "SUPER_FLEX") slotMap.SUPERFLEX++;
       else if (tok === "K")          slotMap.K++;
       else if (tok === "DEF" || tok === "D/ST" || tok === "DST") slotMap.DST++;
       else if (tok === "BN")         slotMap.BN++;
     });
-    Object.keys(slotMap).forEach(function (k) { slots[k] = slotMap[k]; });
+    Object.keys(_noExtraSlots(slotMap)).forEach(function (k) { slots[k] = slotMap[k]; });
     found.push("slots");
+    return _rbTeNote(tokens);
   }
 
   // ---- shared paste helpers -------------------------------------------
@@ -1033,6 +1292,8 @@
 
     var tePremium = _tePremiumValue(scoring[TE_PREMIUM_KEY]);
     if (tePremium !== null) { finalScoring[TE_PREMIUM_KEY] = tePremium; found.push("scoring." + TE_PREMIUM_KEY); }
+
+    EXTRA_SCORING.forEach(function (k) { if (_extraFits(k, scoring[k])) finalScoring[k] = scoring[k]; });
 
     var finalBudget = budget !== null ? budget : 200;
     if (budget === null) missing.push("budget");
@@ -1071,10 +1332,22 @@
       p["slot." + k] = !slotsMissing && Number.isFinite(slots[k]) && slots[k] >= 0 && slots[k] <= 30
         ? "imported" : "default";
     });
+    // JEG-2293: when some slots were read but specific slot rows were absent,
+    // _mergeSlots silently applies DEFAULT_SLOTS. Name them in `missing` so the
+    // user can verify the assumption. Skip SUPERFLEX (default is 0, nothing assumed).
+    if (!slotsMissing) {
+      Object.keys(DEFAULT_SLOTS).forEach(function (k) {
+        if (p["slot." + k] === "default" && DEFAULT_SLOTS[k] > 0) {
+          missing.push(k + " (assumed " + DEFAULT_SLOTS[k] + ")");
+        }
+      });
+    }
     Object.keys(DEFAULT_SCORING).forEach(function (k) {
       p["scoring." + k] = Number.isFinite(scoring[k]) ? "imported" : "default";
     });
     if (tePremium !== null) p["scoring." + TE_PREMIUM_KEY] = "imported";
+    EXTRA_SCORING.forEach(function (k) { if (finalScoring[k]) p["scoring." + k] = "imported"; });
+    EXTRA_SLOTS.forEach(function (k) { if (finalSlots[k]) p["slot." + k] = "imported"; });
     var ok = !slotsMissing || Object.keys(scoring).length > 0 || budget !== null;
 
     return { ok: ok, platform: platform, league: league, found: found, missing: missing, unread: unread };
@@ -1084,6 +1357,7 @@
     var out = {};
     var KEYS = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "K", "DST", "BN"];
     KEYS.forEach(function (k) { out[k] = (partial[k] !== undefined ? partial[k] : DEFAULT_SLOTS[k]) || 0; });
+    EXTRA_SLOTS.forEach(function (k) { if (partial[k]) out[k] = partial[k]; });
     return out;
   }
 

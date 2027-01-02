@@ -43,7 +43,8 @@ sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
 import identity_queue  # noqa: E402 -- unresolved names, counted per source (JEG-438)
 import projection_capture as pc  # noqa: E402 -- JEG-944 append-only forward-projection history
 import canonical_players  # noqa: E402 -- the one name -> player_key rule (JEG-438)
-from nfl_week import current_nfl_week  # noqa: E402
+from nfl_week import current_nfl_week, today_ny  # noqa: E402
+from lib import final_week  # noqa: E402 -- the season's cutoff (JEG-2109)
 
 TABLE = "razzball_projections"  # bare name: PostgREST path is /rest/v1/<table>
 CONFLICT = "player_key,razzball_snapshot_date"
@@ -182,6 +183,10 @@ def build_razzball_rows(
     pulled_at = utc_now()
 
     for row in rows:
+        # JEG-2174: an imported snapshot also holds players Razzball no longer lists, on
+        # their last number. Saving one would make him look listed again, for good.
+        if row.get("carried_from"):
+            continue
         name = str(row.get("player_name") or row.get("player") or "").strip()
         pos = str(row.get("pos") or "").strip().upper() or None
         if not name:
@@ -234,14 +239,24 @@ def build_razzball_rows(
     return clean, review, vintage
 
 
-def save_captures(clean: list[dict[str, Any]], vintage: str) -> None:
-    """JEG-944: append Razzball's ROS rows to source_projection_captures. Never raises."""
+def capture_calendar(now: datetime) -> tuple[int, int]:
+    """(season, source_week) a capture made at `now` is filed under: the New
+    York day, the content week's own calendar (JEG-2044). The UTC day filed a
+    Monday-night capture under the next week."""
+    today = today_ny(now)
+    return season_for_vintage(today), current_nfl_week(today)
+
+
+def save_captures(clean: list[dict[str, Any]], vintage: str, *, sunday_copy: bool = False) -> None:
+    """JEG-944: append Razzball's ROS rows to source_projection_captures. Never raises.
+    Saves nothing on a Sunday unless sunday_copy (see pc.skips_sunday)."""
     if upsert_rows is not _default_upsert:
         return  # the writer is stubbed (tests): never open a live client from here
     try:
         now = datetime.now(timezone.utc)
-        today = now.date()
-        season, source_week, phase = season_for_vintage(today), current_nfl_week(today), pc.capture_phase(now)
+        (season, source_week), phase = capture_calendar(now), pc.capture_phase(now)
+        if pc.skips_sunday(phase, sunday_copy, "razzball"):
+            return
         rows = pc.razzball_capture_rows(clean, season=season, source_week=source_week,
                                         capture_at=utc_now(), phase=phase,
                                         batch_id=pc.new_batch(), vintage=vintage)
@@ -294,6 +309,10 @@ def main() -> None:
         print(f"  deduplicated {len(clean)} -> {len(deduped)} rows "
               f"({len(dupes)} collisions: {'; '.join(dupes[:5])})")
         clean = deduped
+
+    if final_week.save_closed("razzball", clean[0]["pulled_at"]):
+        save_captures(clean, vintage)  # the history of projections goes on
+        return
 
     upsert_rows(TABLE, clean, CONFLICT)
 

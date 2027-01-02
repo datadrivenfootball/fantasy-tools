@@ -19,7 +19,11 @@ Rules (additive only: an existing row is never updated, re-keyed or removed):
     already ties, through gsis with status matched, to an existing row: the
     name differs (Sleeper "Nyheim Miller-Hines", "Jody Fortson", "Mitch
     Tinsley") but it is the same person, so a new row would be a duplicate.
-    All are listed in the output for review.
+    All are listed in the output for review. Names are compared without
+    accents (JEG-2217: "Trebor Peña" got a second row beside 3224 "Trebor
+    Pena"). A player who reaches a row that way takes it only under
+    nfl_universe.refused_accent_ties(), the bake's rule too; otherwise he is
+    listed, never inserted.
   - player_key is the table's identity column (GENERATED ALWAYS): the
     database assigns it; rows go in Sleeper-id order. full_name is Sleeper's
     spelling; metadata carries sleeper_id, team and the source.
@@ -40,7 +44,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipelines" / "lib"))
 from canonical_players import (  # noqa: E402
-    load_registry, norm_player_name, resolve, resolve_skill, SKILL_POSITIONS,
+    accent_free_form, load_registry, sleeper_key, SKILL_POSITIONS,
 )
 import nfl_universe  # noqa: E402
 
@@ -48,16 +52,6 @@ BASE = ROOT / "data" / "inputs" / "sleeper_identity_base.json"
 IDMAP = ROOT / "data" / "inputs" / "sleeper_projection_idmap.csv"
 SOURCE = "sleeper-identity-refresh (JEG-502)"
 _STALE_ABBR = {"LAR": "LA", "JAC": "JAX", "STL": "LA", "OAK": "LV", "SD": "LAC"}
-
-
-def resolve_key(name, pos, registry):
-    """The bake's rule (bake_players.nfl_universe_keys)."""
-    key = resolve(name, position=pos, registry=registry)
-    if key is None:
-        key = resolve_skill(name, registry=registry)
-    if key is None:
-        return None
-    return key if (registry.by_key.get(key) or {}).get("position") in SKILL_POSITIONS else None
 
 
 def load_idmap_keys(path: Path = IDMAP) -> dict[str, int]:
@@ -78,22 +72,25 @@ def plan(base: dict, registry, known_sleeper_ids: set[str], team_ids: dict[str, 
     """{"insert": [row, ...], "skipped": [{sleeper_id, name, pos, reason}, ...]}."""
     idmap_keys = idmap_keys or {}
     universe = nfl_universe.active_universe(base)
-    missing = {sid: rec for sid, rec in universe.items()
-               if sid not in known_sleeper_ids and resolve_key(rec["name"], rec["pos"], registry) is None}
+    refused = nfl_universe.refused_accent_ties(base, registry, idmap_keys)
+    missing = {sid: rec for sid, rec in universe.items() if sid in refused or (
+        sid not in known_sleeper_ids and sleeper_key(rec["name"], rec["pos"], registry) is None)}
     names: dict[str, list[str]] = {}
     for sid, rec in missing.items():
-        names.setdefault(norm_player_name(rec["name"]), []).append(sid)
-    skill_names = {norm_player_name(e["full_name"]) for e in registry.by_key.values()
+        names.setdefault(accent_free_form(rec["name"]), []).append(sid)
+    skill_names = {accent_free_form(e["full_name"]) for e in registry.by_key.values()
                    if e["position"] in SKILL_POSITIONS}
     insert, skipped = [], []
     for sid in sorted(missing, key=lambda s: (len(s), s)):
         rec = missing[sid]
-        norm = norm_player_name(rec["name"])
+        norm = accent_free_form(rec["name"])
         reason = None
         linked = idmap_keys.get(sid)
         if linked is not None and linked in registry.by_key:
             reason = (f"the Sleeper id is tied by gsis to player_key {linked} "
                       f"({registry.by_key[linked]['full_name']}) in sleeper_projection_idmap.csv")
+        elif sid in refused:
+            reason = refused[sid]
         elif norm in skill_names:
             reason = "the players table already has a skill-position player with this name"
         elif len(names[norm]) > 1:

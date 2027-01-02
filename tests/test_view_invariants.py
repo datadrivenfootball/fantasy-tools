@@ -10,7 +10,7 @@ Jeremy, 2026-10-08:
 
 JEG-508 (docs/methodology.md "Value Pipeline", VP-5 / VP-6.4) makes all three
 exact for every source, with no anchor: the fixed league pie is
-28 x teams x starting slots (OC-1), and
+200 x teams (OC-1, JEG-1745 since 2026-12-09), and
   * VORP vs waivers: every source's values (charts and the projections'
     *_vorp series) total the pie;
   * Adjusted values: every source's values total the pie (less any budget a
@@ -32,7 +32,10 @@ starter slice at the bench rate must fail.
 from __future__ import annotations
 
 import json
+import os
+import sys
 import unittest
+from unittest import mock
 
 from tests.test_published_league_settings_render import APP, _server
 from tests import _render_env  # noqa: E402
@@ -96,65 +99,93 @@ def _label(scoring, teams, roster, share):
     return f"{scoring}/{teams}" + ("/custom" if roster else "") + (f"/bench{share}pct" if share is not None else "")
 
 
-def _sweep(settings, overrides=None, views=("indexed", "vorp", "adj")):
-    """{label: {view: READ result}} for each setting."""
+def _read_setting(browser, url, setting, overrides, views, errors):
+    """{label: {view: READ result}} for one setting, plus its lagging charts under "_lagging"."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+    scoring, teams, roster, share = setting
+    label, out = _label(*setting), {}
+    page = browser.new_page()
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    for pattern, body in (overrides or {}).items():
+        page.route(pattern, _serve(body))
+    page.goto(url, wait_until="networkidle")
     try:
-        from playwright.sync_api import Error as PlaywrightError
+        page.wait_for_function("() => window.TradeValueCurveHarness && window.TradeValueCurveDiagnostics", timeout=30000)
+    except PlaywrightTimeout as exc:
+        status = page.locator("#curve-status").text_content(timeout=2000) or ""
+        if "unavailable" not in status:
+            raise PlaywrightTimeout(f"chart never finished ({status[:160]})") from exc
+        errors.append(f"{label}: chart never finished ({status[:160]})")  # the page answered: it refused to draw
+        page.close()
+        return {"_lagging": {}}
+    page.evaluate("([s, t]) => { const c = window.TradeValueCurveControls; c.setScoring(s); c.setTeams(t); }",
+                  [scoring, teams])
+    for key, value in (roster or {}).items():
+        page.evaluate("""([k, v]) => { const i = document.querySelector(`[data-roster-key="${k}"]`);
+                          i.value = v; i.dispatchEvent(new Event('change')); }""", [key, value])
+    if share is not None:
+        page.evaluate("(s) => window.TradeValueCurveControls.setBenchShare(s)", share)
+
+    def read_views(keys=None):
+        got = {}
+        for view in views:
+            page.locator(f'#viewModeTabs [data-view-mode="{view}"]').click()
+            res = page.evaluate(READ)
+            if keys is not None:
+                res["maps"] = {k: m for k, m in res["maps"].items() if k.replace("_vorp", "") in keys}
+            got[view] = res
+        return got
+
+    out[label] = read_views()
+    # JEG-1176 / JEG-1614: a chart serving an older week is left out
+    # of the default week view. Read it in its own week's view
+    # (tests/_week_view.py); with no view for its week it is lagging.
+    vorp_maps = out[label].get("vorp", next(iter(out[label].values())))["maps"]
+    absent = [k for k in PUBLISHED + PROJECTIONS
+              if not vorp_maps.get(k) and not vorp_maps.get(f"{k}_vorp")]
+    own = own_week_reads(page, absent, read_views, label, "view invariants not checked in the browser")
+    for week, got in own["reads"].items():
+        out[f"{label}/week{week}"] = got
+    out["_lagging"] = {label: set(own["lagging"])}
+    page.close()
+    return out
+
+
+def _sweep(settings, overrides=None, views=("indexed", "vorp", "adj")):
+    """{label: {view: READ result}} for each setting.
+
+    JEG-2310: on a busy Mac the browser can stop drawing, and a click then never returns although a view change takes
+    0.2 s. A setting that times out is read once more in a new browser. Only a timeout is: what a page draws is judged
+    in verify(), on the read that finished. Once a setting times out twice the page itself is broken, so the settings
+    after it get one try."""
+    try:
+        from playwright.sync_api import TimeoutError as PlaywrightTimeout
         from playwright.sync_api import sync_playwright
     except Exception as exc:
         raise _render_env.unavailable(f"Playwright is not available: {exc}") from exc
-    out, errors = {}, []
+    out, errors = {"_lagging": {}}, []
     with _server() as url, sync_playwright() as playwright:
+        browser, retry = _render_env.launch_chromium(playwright, _chromium(playwright)), True
         try:
-            browser = playwright.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=_chromium(playwright))
-        except PlaywrightError as exc:
-            raise _render_env.unavailable(f"Chromium is not available: {exc}") from exc
-        try:
-            for scoring, teams, roster, share in settings:
-                page = browser.new_page()
-                page.on("pageerror", lambda e: errors.append(str(e)))
-                for pattern, body in (overrides or {}).items():
-                    page.route(pattern, _serve(body))
-                page.goto(url, wait_until="networkidle")
-                try:
-                    page.wait_for_function("() => window.TradeValueCurveHarness && window.TradeValueCurveDiagnostics",
-                                           timeout=30000)
-                except PlaywrightError:
-                    status = page.evaluate("() => document.querySelector('#curve-status')?.textContent || ''")
-                    errors.append(f"{_label(scoring, teams, roster, share)}: chart never finished ({status[:160]})")
-                    page.close()
-                    continue
-                page.evaluate("([s, t]) => { const c = window.TradeValueCurveControls; c.setScoring(s); c.setTeams(t); }",
-                              [scoring, teams])
-                for key, value in (roster or {}).items():
-                    page.evaluate("""([k, v]) => { const i = document.querySelector(`[data-roster-key="${k}"]`);
-                                      i.value = v; i.dispatchEvent(new Event('change')); }""", [key, value])
-                if share is not None:
-                    page.evaluate("(s) => window.TradeValueCurveControls.setBenchShare(s)", share)
-                label = _label(scoring, teams, roster, share)
-
-                def read_views(keys=None):
-                    got = {}
-                    for view in views:
-                        page.locator(f'#viewModeTabs [data-view-mode="{view}"]').click()
-                        res = page.evaluate(READ)
-                        if keys is not None:
-                            res["maps"] = {k: m for k, m in res["maps"].items() if k.replace("_vorp", "") in keys}
-                        got[view] = res
-                    return got
-
-                out[label] = read_views()
-                # JEG-1176 / JEG-1614: a chart serving an older week is left out
-                # of the default week view. Read it in its own week's view
-                # (tests/_week_view.py); with no view for its week it is lagging.
-                vorp_maps = out[label].get("vorp", next(iter(out[label].values())))["maps"]
-                absent = [k for k in PUBLISHED + PROJECTIONS
-                          if not vorp_maps.get(k) and not vorp_maps.get(f"{k}_vorp")]
-                own = own_week_reads(page, absent, read_views, label, "view invariants not checked in the browser")
-                for week, got in own["reads"].items():
-                    out[f"{label}/week{week}"] = got
-                out.setdefault("_lagging", {})[label] = set(own["lagging"])
-                page.close()
+            for setting in settings:
+                for last in ((False, True) if retry else (True,)):
+                    try:
+                        got = _read_setting(browser, url, setting, overrides, views, errors)
+                        break
+                    except PlaywrightTimeout as exc:
+                        why = str(exc).splitlines()[0]
+                        browser.close()
+                        # It started once, so a failure here fails the check: never a skip.
+                        browser = playwright.chromium.launch(args=_render_env.HERMETIC_ARGS,
+                                                             executable_path=_chromium(playwright))
+                        if last:
+                            retry, got = False, {"_lagging": {}}
+                            errors.append(f"{_label(*setting)}: timed out: {why}")
+                        else:
+                            print(f"{_label(*setting)}: {why}; reading it again in a new browser", file=sys.stderr)
+                out["_lagging"].update(got.pop("_lagging"))
+                out.update(got)
         finally:
             browser.close()
     out["_errors"] = errors
@@ -162,11 +193,6 @@ def _sweep(settings, overrides=None, views=("indexed", "vorp", "adj")):
 
 
 PROJECTIONS = ("espn", "cbsros", "razzball")
-
-
-def starting_slots(roster):
-    shape = {"QB": 1, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1, **(roster or {})}
-    return shape["QB"] + shape["RB"] + shape["WR"] + shape["TE"] + shape["FLEX"]
 
 
 def verify(swept):
@@ -180,7 +206,7 @@ def verify(swept):
         parts = label.split("/")
         teams = int(parts[1])
         roster = CUSTOM_ROSTER if "custom" in parts else None
-        pie = 28 * teams * starting_slots(roster)
+        pie = 200 * teams   # JEG-1745: $200 per team, any roster shape
         for view, res in views.items():
             maps = {k: {int(pk): v for pk, v in m.items()} for k, m in res["maps"].items()}
             vi = res["viewInvariants"]
@@ -266,6 +292,71 @@ class ViewInvariants(unittest.TestCase):
             expected += live(PUBLISHED) * 3 + live(RAW_VORP) + live(PROJECTIONS)
         self.assertGreaterEqual(len(self.measured), expected)
 
+    def test_a_stalled_browser_gets_one_more_try(self):
+        from playwright.sync_api import Locator
+        from playwright.sync_api import TimeoutError as PlaywrightTimeout
+        stall, click, setting = PlaywrightTimeout("Locator.click: Timeout 30000ms exceeded."), Locator.click, SETTINGS[0]
+        clicks = []
+
+        def stalls_once(locator, *args, **kwargs):
+            clicks.append(locator)
+            if len(clicks) == 2:  # part way through the setting
+                raise stall
+            return click(locator, *args, **kwargs)
+
+        with mock.patch.object(Locator, "click", stalls_once):
+            swept = _sweep([setting])
+        self.assertEqual(swept["_errors"], [])
+        self.assertEqual(swept[_label(*setting)], self.swept[_label(*setting)])
+        # Two stalls fail the setting, and the settings after it get one try each. Every retry has its own browser, and
+        # a page error from the read that stalled still counts.
+        a, b, c = (_label(*s) for s in SETTINGS[:3])
+        browsers = []
+
+        def read(browser, _url, setting, _overrides, _views, errors):
+            browsers.append(browser)
+            if setting == SETTINGS[2]:
+                return {c: {}, "_lagging": {}}
+            errors.append(f"script error {len(browsers)}")
+            raise stall
+
+        with mock.patch(f"{__name__}._read_setting", read):
+            swept = _sweep(SETTINGS[:3])
+        self.assertEqual(swept["_errors"], ["script error 1", "script error 2", f"{a}: timed out: {stall}",
+                                            "script error 3", f"{b}: timed out: {stall}"])
+        self.assertEqual((len(browsers), len({id(x) for x in browsers}), c in swept), (4, 4, True))
+
+    def test_only_a_timeout_is_read_again(self):
+        from playwright.sync_api import Error as PlaywrightError
+        with mock.patch(f"{__name__}._read_setting", side_effect=PlaywrightError("page crashed")) as reads:
+            with self.assertRaisesRegex(PlaywrightError, "page crashed"):
+                _sweep(SETTINGS[:1])
+        self.assertEqual(reads.call_count, 1)
+
+    def test_a_browser_that_does_not_come_back_fails_and_never_skips(self):
+        from playwright.sync_api import BrowserType
+        from playwright.sync_api import Error as PlaywrightError
+        from playwright.sync_api import TimeoutError as PlaywrightTimeout
+        launch, launches = BrowserType.launch, []
+
+        def once(browser_type, *args, **kwargs):
+            launches.append(1)
+            if len(launches) > 1:
+                raise PlaywrightError("BrowserType.launch: failed")
+            return launch(browser_type, *args, **kwargs)
+
+        with mock.patch.dict(os.environ), mock.patch.object(BrowserType, "launch", once), \
+                mock.patch(f"{__name__}._read_setting", side_effect=PlaywrightTimeout("stalled")):
+            os.environ.pop("RENDER_TESTS_REQUIRED", None)
+            try:
+                _sweep(SETTINGS[:1])
+            except PlaywrightError as exc:
+                self.assertIn("BrowserType.launch: failed", str(exc))
+            except unittest.SkipTest:
+                self.fail("the publish gate would pass with nothing checked")
+            else:
+                self.fail("a browser that did not come back went unnoticed")
+
     def test_guard_fails_on_broken_engines(self):
         from tests.test_published_league_settings_render import APP as _APP
         model = (_APP / "assets" / "value-model.js").read_text(encoding="utf-8")
@@ -280,7 +371,9 @@ class ViewInvariants(unittest.TestCase):
         settings = [("ppr", 12, None, None), ("standard", 10, None, None)]
         for name, body in broken.items():
             self.assertNotEqual(body, model, f"mutation anchor for {name} moved")
-            problems, _ = verify(_sweep(settings, {"**/assets/value-model.js*": body}))
+            with mock.patch(f"{__name__}._read_setting", wraps=_read_setting) as reads:
+                problems, _ = verify(_sweep(settings, {"**/assets/value-model.js*": body}))
+            self.assertEqual(reads.call_count, len(settings), "a page that refuses to draw is not read again")
             print(f"\n[views-audit negative test] {name}: {len(problems)} problems, e.g. {problems[:1]}")
             self.assertGreater(len(problems), 0, f"broken engine {name} was NOT caught")
 

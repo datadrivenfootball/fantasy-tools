@@ -219,6 +219,10 @@ are written once per scoring (standard/half_ppr/ppr) from the single published
 
 ## Gate semantics (normative)
 
+- **Season (JEG-2259).** The four trade charts are compared with the table's rows
+  of `nfl_week.SEASON` only. While that season has no row for a chart, the newest
+  week of any season counts, as in the import. The entry is then `ok` with last
+  season's week, because the check has no season for the week it was given.
 - The verifier exits **0 only if no entry is `blocking`** (build-lag-001).
   The check is fail-closed: only `ok`, `warning`, and Razzball's advisory
   `warn`/`bad`/`unk` are non-blocking. Every other status blocks, including

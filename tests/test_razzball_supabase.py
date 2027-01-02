@@ -199,6 +199,9 @@ class IdentityResolutionTest(unittest.TestCase):
 
 class SaverTest(unittest.TestCase):
     def setUp(self):
+        # A save made in the season: from its cutoff on the saver writes nothing (JEG-2109).
+        self.addCleanup(setattr, saver, "utc_now", saver.utc_now)
+        saver.utc_now = lambda: "2026-10-01T12:00:00+00:00"
         self._fetch = saver.fetch_players
         saver.fetch_players = lambda: PLAYERS
         self.tmp = tempfile.TemporaryDirectory()

@@ -4,7 +4,8 @@ On the 2026-10-10 snapshot Razzball published 7.1 ppg for Lamar Jackson (health
 "O", snaps/game 15 vs 61 a day earlier) and 10.5 for Mahomes (snaps/game 45)
 against ESPN 21.39/20.05 and CBS ROS 23.03/20.75. That is Razzball's own
 expected-missed-games discount, not a parse or match error, and it priced both
-QB1s at about 0 on the Razzball line. The bake now holds such a rate.
+QB1s at about 0 on the Razzball line. The bake then held such a rate. That is
+off since JEG-2190; these tests run it with the ratio it had.
 """
 import inspect
 import sys
@@ -13,8 +14,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pipelines"))
+sys.path.insert(0, str(ROOT / "tests"))
 
 import bake_players  # noqa: E402
+from _razzball_hold import hold_on  # noqa: E402
+
+
+def setUpModule():
+    unittest.enterModuleContext(hold_on())   # the hold is off as shipped (JEG-2190)
 
 
 def flat(v):

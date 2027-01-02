@@ -145,10 +145,11 @@ class Invariants(unittest.TestCase):
 
 class NoChartFallback(unittest.TestCase):
     """JEG-1073 (Jeremy, 2026-10-25): DDF Value is the Adjusted trade charts,
-    with no fallback to projections (the mirror of JEG-863's option B). When
-    no chart is in I, DDF blended must be null for every player (not the
-    projection average); the projections version is the alternate and still
-    works."""
+    with no fallback to projections (the mirror of JEG-863's option B).
+    JEG-2063 (Jeremy, 2026-12-22, "Under 2 charts") narrows that to weeks with
+    MIN_CURRENT_CHARTS current charts: with no chart in I (and projections
+    current) DDF blended is the projections version for every player, and
+    ddf_basis says "projections". With the charts in I it is the charts."""
 
     def _run_projections_only(self):
         fx = _fx()
@@ -159,43 +160,32 @@ class NoChartFallback(unittest.TestCase):
         setting = vp.Setting.from_fixture(s)
         return vp.run_week(setting, inp["pos_of"], inp["sources"], inp["included"], names=inp["names"])
 
-    def test_projections_only_gives_null_blended(self):
+    def test_projections_only_gives_the_projections_version(self):
         out = self._run_projections_only()
+        self.assertEqual(out["ddf_basis"], "projections")
         for k, row in out["rows"].items():
-            self.assertIsNone(row["ddf_blended"]["value"],
-                              f"DDF blended must be null with no charts (player {k})")
-        # The projections version (the alternate) still works.
+            self.assertEqual(row["ddf_blended"]["value"], row["ddf_projections"]["value"],
+                             f"DDF blended must be the projections version with no charts (player {k})")
         proj_ok = any(row["ddf_projections"]["value"] is not None for row in out["rows"].values())
         self.assertTrue(proj_ok, "projections version should be populated even with no charts")
 
     def test_charts_are_the_blend(self):
         """DDF blended equals the charts version and differs from the projections version."""
         out = we.run_fixture(_fx())
+        self.assertEqual(out["ddf_basis"], "charts")
         rows = out["rows"].values()
         self.assertTrue(all(r["ddf_blended"]["value"] == r["ddf_charts"]["value"] for r in rows))
         self.assertTrue(any(r["ddf_blended"]["value"] != r["ddf_projections"]["value"] for r in rows))
 
-    def test_guard_catches_fallback_restored(self):
-        """If a fallback is restored (blended = projections when no chart), this detects it."""
+    def test_guard_catches_the_old_null_rule(self):
+        """If the JEG-1073 null rule came back (blended null with no chart), the check above would see it."""
         out = self._run_projections_only()
-        all_null = all(row["ddf_blended"]["value"] is None for row in out["rows"].values())
-        self.assertTrue(all_null, "the no-fallback guard should see null DDF blended with projections only")
-        # Negative test: simulate a fallback by running with the patched pipeline.
-        real_run_week = vp.run_week
-        def with_fallback(setting, pos_of, sources, included, selection=None, names=None, lineup=None, hidden=None):
-            result = real_run_week(setting, pos_of, sources, included, selection, names, lineup, hidden=hidden)
-            if all(result["rows"][k]["ddf_blended"]["value"] is None for k in result["rows"]):
-                for k in result["rows"]:
-                    result["rows"][k]["ddf_blended"] = copy.deepcopy(result["rows"][k]["ddf_projections"])
-            return result
-        fx = _fx()
-        fx["inputs"] = {k: v for k, v in fx["inputs"].items() if v["family"] == "projection"}
-        inp = we.fixture_inputs(fx)
-        s = copy.deepcopy(fx["setting"])
-        setting = vp.Setting.from_fixture(s)
-        broken = with_fallback(setting, inp["pos_of"], inp["sources"], inp["included"], names=inp["names"])
-        broken_has_values = any(row["ddf_blended"]["value"] is not None for row in broken["rows"].values())
-        self.assertTrue(broken_has_values, "the simulated fallback should produce non-null blended")
+        self.assertTrue(any(row["ddf_blended"]["value"] is not None for row in out["rows"].values()))
+        broken = copy.deepcopy(out)
+        for row in broken["rows"].values():
+            row["ddf_blended"]["value"] = None
+        caught = any(row["ddf_blended"]["value"] != row["ddf_projections"]["value"] for row in broken["rows"].values())
+        self.assertTrue(caught, "the old null rule must differ from the projections version")
 
 
 class Rulings(unittest.TestCase):
@@ -238,6 +228,40 @@ class LiveDump(unittest.TestCase):
     def test_ppr12_and_superflex(self):
         from spec_reference import pipeline_live as pl
         self._check_live(pl.build(only=["ppr/12/sf0", "ppr/12/sf1"]))
+
+    def test_ppr12_and_superflex_per_team_basis(self):
+        # JEG-1745 (Jeremy, 2026-12-09, the default): pie = 200 x 12 = 2400 on
+        # both the 7-slot and the 8-slot (superflex) roster, every included
+        # source's Adjusted values total it, and each value is the per_slot_28
+        # option's times one factor (2400/2352 and 2400/2688).
+        from spec_reference import pipeline_live as pl
+        only = ["ppr/12/sf0", "ppr/12/sf1"]
+        base = pl.build(only=only, setting_extra={"pie_basis": "per_slot_28"})
+        on = pl.build(only=only)
+        for sid, default_pie in (("ppr/12/sf0", 2352.0), ("ppr/12/sf1", 2688.0)):
+            s, b = on["settings"][sid], base["settings"][sid]
+            self.assertEqual(b["pie"], default_pie)
+            self.assertEqual(s["pie"], 2400.0)
+            self.assertEqual(s["included"], b["included"])
+            self.assertEqual(s["ddf_weights"], b["ddf_weights"])
+            ratio = 2400.0 / default_pie
+            for src in s["included"]:
+                tot = sum(v for v in s["values"]["adjusted"][src].values() if v)
+                self.assertAlmostEqual(tot, 2400.0, 6, f"{sid} {src}")
+                for k, v in s["values"]["adjusted"][src].items():
+                    bv = b["values"]["adjusted"][src][k]
+                    self.assertEqual(v is None, bv is None)
+                    if v is not None:
+                        self.assertAlmostEqual(v, bv * ratio, 9, f"{sid} {src} {k}")
+            # On the projections basis (JEG-2063) a projection held for a player is skipped, not counted 0
+            # (JEG-2081); putting it back as 0 gives the pie exactly. Every DDF Value scales by the factor.
+            used = {k: r["ddf"]["blended"] for k, r in s["rows"].items() if r["ddf"]["blended"]["value"] is not None}
+            projections = any(set(d["sources"]) & set(pl.PROJECTIONS) for d in used.values())
+            full = max(d["count"] for d in used.values())
+            ddf = sum(d["value"] * (d["count"] / full if projections else 1.0) for d in used.values())
+            self.assertAlmostEqual(ddf, 2400.0, 6, sid)
+            for k, d in used.items():
+                self.assertAlmostEqual(d["value"], b["rows"][k]["ddf"]["blended"]["value"] * ratio, 9, f"{sid} {k}")
 
     def test_every_projection_held_is_a_degenerate_week(self):
         # Chain run 573 (2026-10-17, JEG-chain573): the fidelity pulse held
@@ -304,6 +328,8 @@ class LiveDump(unittest.TestCase):
                               "reason": "fidelity: stored_vs_chart",
                               "hold_level": "amber"}
                        for root in pl.PROJECTIONS}
+        for root in pl.PROJECTIONS:  # a red chain hold in this week's data would stay red (JEG-2182)
+            fixture["sources"][root].pop("validationHold", None)
         held, _ = fh.apply_fidelity_holds(fixture, amber_holds, 6)
         with tempfile.TemporaryDirectory() as tmp:
             fx_path = Path(tmp) / "comparison-sources-data.json"
@@ -367,11 +393,11 @@ class LiveDump(unittest.TestCase):
                     break
 
     def _check_live(self, rep):
-        # JEG-563: pie = 12 teams x 28 x skill starting slots; the default roster is now
-        # QB1 RB2 WR2 TE1 FLEX1 = 7 slots (was 8), so 2352 (sf1: 8 slots, 2688).
+        # JEG-1745 (Jeremy, 2026-12-09): pie = 200 x 12 teams = 2400 on either
+        # roster (was 28 x 12 x starting slots: 2352 on 7 slots, 2688 on 8).
         from spec_reference import pipeline_live as pl
         self.assertEqual(rep["schema"], "spec-reference-pipeline/1")
-        for sid, pie in (("ppr/12/sf0", 2352.0), ("ppr/12/sf1", 2688.0)):
+        for sid, pie in (("ppr/12/sf0", 2400.0), ("ppr/12/sf1", 2400.0)):
             s = rep["settings"][sid]
             self.assertEqual(s["pie"], pie)
             self.assertTrue(s["included"])

@@ -84,16 +84,16 @@ def validity(source, values, players_data=PLAYERS_DATA):
 
 
 class DerivesBandFromOtherSources(unittest.TestCase):
-    """The derived band uses the mean of OTHER projection sources' values."""
+    """The derived band uses OTHER projection sources: their mean for the floor, the highest for the ceiling."""
 
     def test_derive_mahomes_band_for_razzball(self):
         """When checking razzball, Mahomes band is derived from ESPN + CBS."""
         band = fp._derive_sentinel_band("Patrick Mahomes", "razzball", PLAYERS_DATA)
         self.assertIsNotNone(band)
         lo, hi = band
-        # mean(ESPN 19.22, CBS 22.65) = 20.935; lo = 20.935 * 0.55 = 11.51; hi = 20.935 * 1.50 = 31.40
+        # lo = mean(ESPN 19.22, CBS 22.65) = 20.935 * 0.55 = 11.51; hi = the highest, 22.65 * 1.50 = 33.97
         self.assertAlmostEqual(lo, 20.935 * fp.SENTINEL_LOW_RATIO, places=2)
-        self.assertAlmostEqual(hi, 20.935 * fp.SENTINEL_HIGH_RATIO, places=2)
+        self.assertAlmostEqual(hi, 22.65 * fp.SENTINEL_HIGH_RATIO, delta=0.01)
 
     def test_derive_mahomes_band_for_espn(self):
         """When checking espn, Mahomes band is derived from CBS + Razzball."""
@@ -155,6 +155,21 @@ class RazzballSystematicDiscount(unittest.TestCase):
         self.assertEqual([], s["signals"]["sentinel_failures"])
 
 
+class HighButRealValues(unittest.TestCase):
+    """One low source must not hold another source's real number (2026-12-28: CBS's Allen)."""
+    ALLEN = [{"name": "Josh Allen", "player_key": 869, "pos": "QB", "espn_ppg": {"half_ppr": 24.78},
+              "cbsros_ppg": {"half_ppr": 31.75}, "rz_ppg": {"half_ppr": 17.5}}, *PLAYERS_DATA[1:]]
+
+    def test_cbs_allen_on_2026_12_28_passes(self):
+        s = validity("cbsros", {**GOOD, 869: 31.75}, self.ALLEN)
+        self.assertEqual([], s["signals"]["sentinel_failures"])
+
+    def test_a_total_over_two_games_read_as_one_is_still_red(self):
+        s = validity("cbsros", {**GOOD, 869: 63.5}, self.ALLEN)
+        self.assertEqual("red", s["status"])
+        self.assertEqual([11.63, 37.17], s["signals"]["sentinel_failures"][0]["expected"])
+
+
 class GarbageValuesDetected(unittest.TestCase):
     """(b) A shifted/garbage value = fail."""
 
@@ -173,11 +188,14 @@ class GarbageValuesDetected(unittest.TestCase):
         self.assertIn("Patrick Mahomes", names)
 
     def test_column_shift_low_value_is_red(self):
-        """A sentinel at 3.0 (rushing yards per game in a PPG field) is caught."""
-        s = validity("razzball", {**GOOD, 3594: 3.0})
+        """Every sentinel at 3.0 (another column read into the PPG field) is caught. A shifted column hits them all; one
+        low star alone is Razzball's own number and only labels it (JEG-2381), on ESPN it is still red."""
+        s = validity("razzball", dict.fromkeys(GOOD, 3.0))
         self.assertEqual("red", s["status"])
-        names = {b["name"] for b in s["signals"]["sentinel_failures"]}
-        self.assertIn("Patrick Mahomes", names)
+        self.assertEqual({p["full_name"] for p in PLAYERS}, {b["name"] for b in s["signals"]["sentinel_failures"]})
+        for source, status in (("razzball", "amber"), ("espn", "red")):
+            s = validity(source, {**GOOD, 3594: 3.0})
+            self.assertEqual((status, ["Patrick Mahomes"]), (s["status"], [b["name"] for b in s["signals"]["sentinel_failures"]]))
 
     def test_espn_garbage_value_is_red(self):
         """A sentinel at 0 on ESPN is caught, not just Razzball."""
@@ -198,9 +216,10 @@ class FallbackWhenSourcesMissing(unittest.TestCase):
     """(c) Other sources missing = fall back safely."""
 
     def test_fallback_band_used_when_no_players_data(self):
-        """When players_data is None, the fixed fallback band is used."""
+        """When players_data is None, the fixed fallback band is used (one low Razzball star: a label, JEG-2381)."""
         s = validity("razzball", {**GOOD, 3594: 10.5}, players_data=None)
-        self.assertEqual("red", s["status"])
+        self.assertEqual("amber", s["status"])
+        self.assertEqual("red", validity("razzball", {**GOOD, 3594: 10.5, 506: 7.1}, players_data=None)["status"])
         bad = [b for b in s["signals"]["sentinel_failures"] if b["name"] == "Patrick Mahomes"]
         self.assertEqual(1, len(bad))
         self.assertEqual("fallback", bad[0]["band_source"])
@@ -210,7 +229,8 @@ class FallbackWhenSourcesMissing(unittest.TestCase):
         sparse = [{"name": "Someone Else", "player_key": 999, "pos": "QB",
                     "espn_ppg": {"half_ppr": 20.0}}]
         s = validity("razzball", {**GOOD, 3594: 10.5}, players_data=sparse)
-        self.assertEqual("red", s["status"])
+        self.assertEqual("amber", s["status"])
+        self.assertEqual("red", validity("razzball", {**GOOD, 3594: 10.5, 506: 7.1}, players_data=sparse)["status"])
         bad = [b for b in s["signals"]["sentinel_failures"] if b["name"] == "Patrick Mahomes"]
         self.assertEqual(1, len(bad))
         self.assertEqual("fallback", bad[0]["band_source"])
@@ -224,7 +244,8 @@ class FallbackWhenSourcesMissing(unittest.TestCase):
         self.assertNotEqual("red", s["status"])
         # But a value below the fallback floor is caught.
         s2 = validity("razzball", {**GOOD, 3594: 10.0}, players_data=sparse)
-        self.assertEqual("red", s2["status"])
+        self.assertEqual("amber", s2["status"])
+        self.assertEqual("red", validity("razzball", {**GOOD, 3594: 10.0, 506: 7.1}, players_data=sparse)["status"])
         bad = [b for b in s2["signals"]["sentinel_failures"] if b["name"] == "Patrick Mahomes"]
         self.assertEqual("fallback", bad[0]["band_source"])
 
