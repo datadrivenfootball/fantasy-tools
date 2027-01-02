@@ -278,5 +278,27 @@ class FrontDoorDataIslandTest(unittest.TestCase):
         self.assertGreater(len(doc["players"]), 100)
 
 
+class LearnAuditPieWaitsForTheEngine(unittest.TestCase):
+    """JEG-2432: learn.html's head doesn't ask for audit-pie.js; the engine template does."""
+
+    TAG_HTML = '<script src="v2/audit-pie.js" defer></script>'
+
+    def build(self, head):
+        page = (f'<html><head><meta charset="utf-8">{head}</head><body>'
+                f'<template id="learn-engine">{brp.ENGINE_MARKER}</template></body></html>')
+        return brp.root_page_html(page, "learn.html", MINIMAL_ENGINE, TAG)
+
+    def test_the_tag_moves_into_the_template(self):
+        html = self.build(self.TAG_HTML)
+        head, rest = html.split("</head>")
+        self.assertNotIn("audit-pie.js", head)
+        self.assertEqual(1, rest[:rest.index("</template>")].count(f"v2/audit-pie.js?v={TAG}"))
+
+    def test_a_missing_or_repeated_tag_stops_the_build(self):
+        for head in ("", self.TAG_HTML * 2):
+            with self.subTest(head), self.assertRaisesRegex(ValueError, "audit-pie.js"):
+                self.build(head)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -78,7 +78,8 @@ The Writing tab uses none of the engine, so `learn.html` keeps it in
 `<template id="learn-engine">` (`ddf-engine.js` plus what `build_root_pages.py`
 injects at `<!-- ddf-engine -->`: the hidden engine page, its scripts, the 1.13 MB
 players-data island, and, for this page only, the engine data preloads,
-`LAZY_ENGINE_PAGES`). `learn-engine.js` `boot()` puts it into the page once: in the
+`LAZY_ENGINE_PAGES`). `v2/audit-pie.js` runs from that template too: only the value pie and
+health check read it, and only once the engine is in (`WITH_ENGINE_SCRIPT`, JEG-2432). `learn-engine.js` `boot()` puts it into the page once: in the
 background after the first Writing render (Jeremy, 2026-11-30, option B: once the page
 has loaded, `requestIdleCallback` with a 1.5 s timeout calls `DDFNumbers.prefetch()`,
 which loads the engine and the reader's numbers), when a Numbers view needs a number

@@ -108,6 +108,9 @@ PLAYERS_ISLAND = re.compile(r'<script id="players-data" type="application/json">
 # Shared scripts copied as they are: legacy-routes.js names the redesigned pages on purpose (it is the redirect map).
 NO_REWRITE = frozenset({"legacy-routes.js"})
 ENGINE_MARKER = "<!-- ddf-engine -->"
+# JEG-2432: only the value pie reads audit-pie.js (51 KB), and only once the engine is in. learn.html's head asked for it
+# before the writing showed, so the builder moves the tag to the end of the engine template: learn-engine.js boot() runs it.
+WITH_ENGINE_SCRIPT = {"learn.html": re.compile(r'<script src="v2/audit-pie\.js[^"]*" defer></script>')}
 ICON_BLANK = '<link rel="icon" href="data:,">'
 ICON_SITE = '<link rel="icon" href="icon.jpg">'
 BUILD_META = '<meta name="trade-chart-build" content="{tag}">'
@@ -232,7 +235,14 @@ def root_page_html(html: str, name: str, engine_html: str | None, tag: str | Non
             raise ValueError(f"{name}: needs the engine page, which is not built")
         if html.count(ENGINE_MARKER) != 1:
             raise ValueError(f"{name}: needs exactly one {ENGINE_MARKER} marker before its own scripts")
-        html = html.replace(ENGINE_MARKER, (engine_links if name in LAZY_ENGINE_PAGES else "") + engine_block(engine_html), 1)
+        late = ""
+        if name in WITH_ENGINE_SCRIPT:
+            tags = WITH_ENGINE_SCRIPT[name].findall(html)
+            if len(tags) != 1 or html.index(tags[0]) > html.index(ENGINE_MARKER):
+                raise ValueError(f"{name}: needs exactly one audit-pie.js tag before {ENGINE_MARKER} (found {len(tags)})")
+            late = tags[0]
+            html = html.replace(late, "", 1)
+        html = html.replace(ENGINE_MARKER, (engine_links if name in LAZY_ENGINE_PAGES else "") + engine_block(engine_html) + late, 1)
     return html
 
 

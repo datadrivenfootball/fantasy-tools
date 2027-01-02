@@ -31,7 +31,8 @@ from tests._dist_server import DIST, serve
 PAGE = DIST / "learn.html"
 TEMPLATE = '<template id="learn-engine">'
 ENGINE_SCRIPTS = ("ddf-engine.js", "assets/value-model.js", "assets/consolidation-index.js", "assets/product-data.js",
-                  "assets/curve-widget.js", "assets/comparison-dashboard.js")
+                  "assets/curve-widget.js", "assets/comparison-dashboard.js",
+                  "v2/audit-pie.js")  # the value pie's model, run with the engine (JEG-2432)
 # Same-origin bytes (decoded) the Writing tab may request besides learn.html itself, by the time its text is shown.
 # 2026-11-30 after the fix: about 330 KB (site.js 119 KB, numbers.js 78 KB, audit-pie.js 51 KB, ...). Before: 1.9 MB.
 WRITING_BYTES_BUDGET = 450_000
