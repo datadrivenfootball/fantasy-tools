@@ -96,7 +96,7 @@ assert.equal(r.structuredContent.lineup, undefined, "no roster, no lineup line")
 // side_a/side_b still work, the same answer
 assert.equal((await call("compare_trade", { side_a: "Rico Runner", side_b: "Noah Gray" })).structuredContent.summary, r.structuredContent.summary);
 r = await call("compare_trade", { give: "Rico Runner", get: "Trey McBride", mine: MINE });
-assert.equal(opensWithSummary(r, "compare+mine"), "Roughly even by DDF Value: you gain 1.0 (give 20.0, get 21.0).");
+assert.equal(opensWithSummary(r, "compare+mine"), "You win 1.0 by DDF Value (give 20.0, get 21.0).");   // JEG-1412: at the 1-point band, so a win, as on the site
 // Rico Runner left the flex; George Pickens (same value) takes it.
 assert.match(text(r), /^Your starting lineup: \+20\.0 \(TE Hunter Henry 1 -> Trey McBride 21, FLEX Rico Runner 20 -> George Pickens 20\)\.$/m);
 assert.deepEqual(r.structuredContent.lineup.changes[0], { pos: "TE", out: "Hunter Henry", out_value: 1, in: "Trey McBride", in_value: 21 });

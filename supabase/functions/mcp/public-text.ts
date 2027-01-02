@@ -1,7 +1,8 @@
-// JEG-1906: the public AI tool's own words (docs/public-build-spec.md section 6, docs/public-endpoint.md). No imports,
-// so tools.ts and public.ts can both read it without an import cycle. Every string here names no input: no source,
-// publisher, platform, count of inputs or input family. tests/test_public_endpoint_privacy.py scans the recorded
-// replies that carry them with pipelines/public_privacy.py.
+// JEG-1906: the public AI tool's own words (docs/public-build-spec.md section 6, docs/public-endpoint.md). It imports
+// only even-band.ts, which imports nothing, so tools.ts and public.ts can both read it without an import cycle. Every
+// string here names no input: no source, publisher, platform, count of inputs or input family.
+// tests/test_public_endpoint_privacy.py scans the recorded replies that carry them with pipelines/public_privacy.py.
+import { EVEN_BAND_TEXT } from "./even-band.ts";
 
 /** The tools the public server lists and runs. The rest (the trade finders, risers_fallers, audit_values) read
  * per-input numbers and stay private until a public version exists (docs/public-endpoint.md, "Not yet public"). */
@@ -35,7 +36,7 @@ export const PUBLIC_EXPLANATIONS: Record<string, string> = {
     "Market Consensus averages projection-based values for the user's league; it is empty when too few are available " +
     "this week. Several weekly trade value lists have stopped publishing, so they no longer count.",
   how_to_trade:
-    "1) Use compare_trade on both sides. 2) As a rough guide, a gap under about 2 points is roughly even and 5 or more is meaningful; this is a rule of thumb, not a measured threshold. 3) Use trade_targets to find similar-value partners. 4) Your own roster needs can outweigh the DDF Value sum. Values update weekly.",
+    `1) Use compare_trade on both sides. 2) A gap under ${EVEN_BAND_TEXT}, is roughly even; this is a rule of thumb, not a measured threshold. 3) Use trade_targets to find similar-value partners. 4) Your own roster needs can outweigh the DDF Value sum. Values update weekly.`,
 };
 
 export const PUBLIC_EXPLAIN_TOPICS = Object.keys(PUBLIC_EXPLANATIONS);
