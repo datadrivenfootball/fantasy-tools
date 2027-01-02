@@ -46,7 +46,9 @@
     "nom-discovery":   ["Price discovery", "A mid-priced player you don\u2019t need, at a position two or more rivals must fill. His price shows how freely the room is spending before your targets come up."],
     "nom-tierCliff":   ["Tier cliff", "More rivals need this position than there are players left in its best tier, and you are already set there. Nominate one and let them overpay."],
     "nom-uncontested": ["Uncontested buy", "He is worth at least $2 more to you than it should take to win him, and at most one rival has the need and the money. Nominate him and buy."],
-    "nom-endgame":     ["Endgame", "Every rival who could take him is down to a bid of $2 or less. Open $1 above the best of them and he is yours."]
+    "nom-endgame":     ["Endgame", "Every rival who could take him is down to a bid of $2 or less. Open $1 above the best of them and he is yours."],
+    // JEG-2400
+    "no-rival-left":   ["No rival left", "Shows when no other team has both an open roster slot and the money to top this price. Any slot counts, including kicker and defense slots, even if the slot does not fit the nominated player. Depends on every sale and budget being entered correctly."]
   };
 
   // ---- Pure verdict function (JEG-2291) ----
