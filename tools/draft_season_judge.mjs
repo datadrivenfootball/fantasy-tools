@@ -14,7 +14,9 @@
 // The worst bench player is dropped. score = mean of the last 3 projections,
 // the preseason number standing in for the ones not seen yet; OUT_WEEKS weeks
 // out in a row halves it. A free agent must have a projection that week.
-export const START = { QB: 1, RB: 2, WR: 3, TE: 1 };
+import { SHAPE } from "./draft_season_shape.mjs";
+
+export const START = Object.fromEntries(["QB", "RB", "WR", "TE"].map(p => [p, SHAPE.slots[p]]));
 export const FLEX = ["RB", "WR", "TE"];
 export const ROSTER = 13;
 export const CLAIM_EDGE = 1;

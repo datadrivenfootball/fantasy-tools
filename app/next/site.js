@@ -1199,8 +1199,8 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
 (function(){
   var DDF = window.DDF = window.DDF || {};
   var KEYS = {
-    session: ['ddf:pasted', 'ddf:league', 'ddf:link', 'ddf:ctxlink', 'ddf:waivers', 'ddf:available', 'ddf:anyroster', 'ddf:moves', 'ddf:hold',
-      'ddf:skip', 'ddf:trade', 'ddf:settingsok', 'ddf:bridgedWs', 'ddf:bridgeKeep', 'ddf:editprev', 'ddf:bookmarked',
+    session: ['ddf:pasted', 'ddf:league', 'ddf:link', 'ddf:ctxlink', 'ddf:waivers', 'ddf:available', 'ddf:anyroster', 'ddf:heldroster', 'ddf:moves', 'ddf:hold',
+      'ddf:skip', 'ddf:trade', 'ddf:settingsok', 'ddf:bridgedWs', 'ddf:bridgeKeep', 'ddf:editprev', 'ddf:editwas', 'ddf:bookmarked',
       'ddf:bmhint', 'ddf:bmwant', 'ddf:bmdone', 'ddf:bmovbase', 'ddf-recommendation'],
     sessionPrefixes: ['ddf:freshdismiss:'],
     local: ['ddf.v2.workspaces', 'ddf.v2.league-settings', 'ddf.v2.waiverCandidates', 'ddf.v2.find-min-charts', 'ddf.v2.entry-last'],
@@ -1230,6 +1230,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     DDF.leagueKnown = false;
     try{ if(DDF.refreshNav) DDF.refreshNav(); }catch(e){}
     document.title = 'Add your league rosters · Data Driven Football';
+    try{ document.dispatchEvent(new CustomEvent('ddf-wiped')); }catch(e){}   /* JEG-2225: a page drops what it would save as it closes */
   }
   var dlg, opener;
   function build(){
@@ -1536,7 +1537,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
       else if(r.source === 'pasted'){
         var p = DDF.pastedLeague(); p.me = i; p.own = own; DDF.state.set('pasted', p);
         var s = saved();
-        if(s && s.ws.id === DDF.state.get('bridgedWs', null) && s.ws.teams[i]){
+        if(s && !p.settingsWait /* JEG-1728: the saved league is still the old one */ && s.ws.id === DDF.state.get('bridgedWs', null) && s.ws.teams[i]){
           s.ws.myTeamId = s.ws.teams[i].id; if(s.ws.teams[own]) s.ws.ownTeamId = s.ws.teams[own].id; writeSaved(s);
         }
       }

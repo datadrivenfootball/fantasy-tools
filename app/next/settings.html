@@ -210,6 +210,7 @@ document.addEventListener('click',function(e){document.querySelectorAll('details
 <script src="ddf-engine.js" defer></script>
 <script src="ddf-league.js" defer></script>
 <script src="league-paste.js" defer></script>
+<script src="setup-entry.js" defer></script>
 <script type="module">
 /* League settings on the live engine (JEG-1539): the form shows the league's settings (a link's own settings, else the
    engine's saved settings, ddf.v2.league-settings) and confirming writes them through DDF.league.setSettings, which calls
@@ -250,7 +251,7 @@ document.addEventListener('click',function(e){document.querySelectorAll('details
     const sfn = Number($('lineup-sf').value);
     if (!Number.isInteger(sfn) || sfn < 0 || sfn > 2) return false;
     if (![$('lineup-k').value, $('lineup-def').value].map(Number).every(n => Number.isInteger(n) && n >= 0 && n <= 3)) return false;
-    try { DDF.league.setSettings(f); if (pasteOn) confirmPaste(); return true; } catch (e) { console.error(e); return false; }
+    try { DDF.league.setSettings(f); if (pasteOn) { confirmPaste(); endWait(); } return true; } catch (e) { console.error(e); return false; }
   }
   /* JEG-1689: values read from a pasted league. Each one the reader has not confirmed carries a "From your paste" marker.
      Changing a value clears its marker; confirming the page (Looks right / save) saves the settings and records every
@@ -297,6 +298,15 @@ document.addEventListener('click',function(e){document.querySelectorAll('details
     rec.confirmed = confirmed;
     DDF.state.set('pasted', rec);
     showPaste();
+  }
+  /* JEG-1728: a league still waiting, reached without Next on Add your league (the menu, the team page): saving its
+     settings here makes it the reader's league, as Next does. Its name is the one Next would give it. */
+  function endWait() {
+    const rec = DDF.pastedLeague(), prev = DDF.state.get('editprev', null);
+    if (!rec || !rec.settingsWait) return;
+    if (!rec.name && prev) { const name = prev.name || rec.suggestedName; if (name) rec.name = name; }
+    DDF.setupEntry.useWaiting(rec);
+    if (DDF.leagueMeta) DDF.leagueMeta.refresh();
   }
   /* Settings read from the league itself (Sleeper today): one line marked "From Sleeper" with Edit, instead of the full
      form and the "we use a standard roster" intro. Shown only when scoring, team count and the lineup all came from
@@ -372,8 +382,8 @@ document.addEventListener('click',function(e){document.querySelectorAll('details
   (window.DDF && DDF.league ? DDF.league./*<private>*/ready/*</private>*//*<public>settingsReady</public>*/ : Promise.reject(new Error('the league script did not run'))).then(c => {
     const s = c ? c.settings : (function () { const e = DDF.engine.settings(), r = e.roster; return {scoring: e.scoring, teams: e.teams, superflex: r.SUPERFLEX > 0, superflexSlots: r.SUPERFLEX, slots: [r.QB, r.RB, r.WR, r.TE, r.FLEX, r.BENCH], kdef: [r.K, r.DST]}; })();
     $('editor').inert = false; $('editor').removeAttribute('inert');   // an older browser keeps the attribute, and its dimming
-    filling = true; try { fill(s); } finally { filling = false; }
     pasteOn = !!(c && c.source === 'pasted');
+    filling = true; try { fill(s); } finally { filling = false; }
     showPaste();
     showImport(c);
     const std = DDF.engine.defaultRoster && DDF.engine.defaultRoster();

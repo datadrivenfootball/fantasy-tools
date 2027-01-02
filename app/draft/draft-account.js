@@ -1,21 +1,25 @@
-// DDF draft tool accounts and saved leagues (JEG-2283). Signing in is
+// DDF draft tool accounts and saved leagues (JEG-2283), by emailed link or
+// with Google or Apple (JEG-2393). Signing in is
 // optional: nothing here runs until the page asks, and links and localStorage
 // work without it. No DOM. fetch, storage and the clock are passed in, so it
 // runs under Node. The page's side is draft-leagues.js (docs/draft-tool/saved-leagues.md).
 //
 //   takeAuthHash(hash) -> {found, clean, tokens?, error?}   (pure)
+//   takeAuthQuery(search) -> {found, clean, code?, cancelled?, error?}   (pure)
 //   duplicateState(state, name) -> state                    (pure)
 //   rowToLeague(row) -> league | null                       (pure)
-//   create({url, key, redirectTo, fetch, storage, now, locks}) -> account
+//   create({url, key, redirectTo, fetch, storage, tabStorage, crypto, now, locks}) -> account
 //   createSaver(account, league) -> saver (one save at a time, newest wins)
 //
 // Every account call resolves to {ok: true, ...} or {ok: false, error, message};
 // none rejects. error: signed_out | switched | expired | offline | busy | confirm |
-// link_expired | link_bad | bad_email | conflict | gone | limit | too_big |
+// link_expired | link_bad | cancelled | not_started | provider_failed |
+// provider_off | no_keep | bad_email | conflict | gone | limit | too_big |
 // unreadable | refused | server.
 //
 // Tokens stay in this closure, in the session storage key and in request
 // headers. They are never returned, logged, put in a URL or in a draft state.
+// Google's and Apple's own tokens are dropped as soon as they arrive.
 (function (root) {
   "use strict";
 
@@ -23,8 +27,13 @@
   if (!C && typeof require === "function") C = require("./draft-core.js");
 
   var SESSION_KEY = "ddf:draft:session", PENDING_KEY = "ddf:draft:signin";
+  var ATTEMPT_KEY = "ddf:draft:provider";
+  var PROVIDERS = ["google", "apple"];
   var REDIRECT = "https://ddf.galleryparkholdings.com/draft/";
   var REFRESH_EARLY_MS = 60 * 1000, PENDING_MS = 60 * 60 * 1000;
+  // Supabase ends an attempt 5 minutes after it starts; this only has to be no shorter.
+  var ATTEMPT_MS = 10 * 60 * 1000;
+  var CODE = /^[A-Za-z0-9._~-]{8,512}$/, VERIFIER = /^[A-Za-z0-9_-]{43}$/, DRAFT_HASH = /^#s=[A-Za-z0-9._~+\/=-]+$/;
   var TOKEN = /^[A-Za-z0-9._~+\/=-]{8,8192}$/;
   var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   var TABLE = "/rest/v1/draft_leagues";
@@ -40,6 +49,11 @@
     confirm: "This sign-in link was not requested in this browser.",
     link_expired: "That sign-in link has expired or was already used. Ask for a new one.",
     link_bad: "That sign-in link did not work. Ask for a new one.",
+    cancelled: "Sign-in was cancelled. Nothing was changed.",
+    not_started: "That sign-in was not started in this tab, or it took too long. Try again.",
+    provider_failed: "That sign-in did not work. Try again, or use an emailed link.",
+    provider_off: "That way to sign in is not available now. Use an emailed link.",
+    no_keep: "This browser can't keep a sign-in going while you are on another page. Use an emailed link.",
     bad_email: "Enter a valid email address.",
     conflict: "This league was changed on another device, so this save was not made.",
     gone: "That saved league no longer exists.",
@@ -152,6 +166,33 @@
     return out;
   }
 
+  // Google and Apple return in the query: a one-time code, or an error. Every
+  // other parameter (?beta=) stays as it was.
+  var QUERY_PARAMS = ["code", "error", "error_code", "error_description", "sb"];
+  function takeAuthQuery(search) {
+    var text = String(search || "").replace(/^\?/, ""), got = {}, kept = [];
+    text.split("&").forEach(function (part) {
+      var at = part.indexOf("="), name = at < 0 ? part : part.slice(0, at);
+      if (QUERY_PARAMS.indexOf(name) < 0) { if (part) kept.push(part); return; }
+      try { got[name] = decodeURIComponent(at < 0 ? "" : part.slice(at + 1)); } catch (e) { got[name] = ""; }
+    });
+    if (got.code === undefined && got.error === undefined && got.error_code === undefined) return { found: false, clean: text ? "?" + text : "" };
+    var out = { found: true, clean: kept.length ? "?" + kept.join("&") : "" };
+    if (got.error === undefined && got.error_code === undefined) {
+      if (CODE.test(got.code)) out.code = got.code; else out.error = "provider_failed";
+      return out;
+    }
+    // Google says access_denied, Apple user_cancelled_authorize. With an
+    // error_code it is Supabase refusing, not the person.
+    out.cancelled = !got.error_code && (got.error === "access_denied" || got.error === "user_cancelled_authorize");
+    out.error = got.error_code === "otp_expired" ? "link_expired" : out.cancelled ? "cancelled" : "provider_failed";
+    return out;
+  }
+
+  function base64url(bytes) {
+    return root.btoa(String.fromCharCode.apply(null, bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
   // Lifetime only: the caller adds its own clock, so a wrong device clock
   // does not matter.
   function readTokens(src, now) {
@@ -172,7 +213,7 @@
     // What storage refused to keep, for this page only: {over, text}. It counts
     // while storage still holds `over`; a later change by another tab wins.
     var memory = {};
-    var held = null; // tokens from a sign-in link, not accepted yet
+    var held = null; // tokens from a sign-in link, or a provider's code: not accepted yet
     var refreshing = null;
 
     function stored(k) {
@@ -243,12 +284,72 @@
         });
     }
 
-    // Call before anything else reads the fragment. Keeps the tokens here and
-    // returns only what the address bar should show.
-    function takeRedirect(hash) {
-      var got = takeAuthHash(hash);
-      if (got.found) held = got.tokens ? { tokens: got.tokens, at: now() } : { error: got.error };
-      return { found: got.found, clean: got.clean };
+    // Which of Google and Apple this project has switched on. Public, no session.
+    function providers() {
+      return send("GET", "/auth/v1/settings").then(function (r) {
+        if (r.status !== 200) return r.status > 199 && r.status < 300 ? fail("server") : problem(r);
+        var on = r.body && r.body.external;
+        if (!on || typeof on !== "object") return fail("server");
+        return { ok: true, on: PROVIDERS.filter(function (p) { return on[p] === true; }) };
+      });
+    }
+
+    // PKCE: a random verifier stays in this tab and only its hash goes out. The
+    // code that comes back is worth nothing without the verifier, so a code from
+    // anyone else's sign-in, or taken from the address, can not be used here.
+    // Kept in the tab's own storage: it lasts the trip, and no other tab sees it.
+    // more.back: the draft's own fragment (#s=...), to come back to.
+    function startProvider(provider, more) {
+      var m = more || {}, crypto = o.crypto || root.crypto;
+      if (PROVIDERS.indexOf(provider) < 0) return Promise.resolve(fail("provider_off"));
+      return Promise.resolve().then(function () {
+        var verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
+        return crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)).then(function (hash) {
+          var text = JSON.stringify({ verifier: verifier, at: now(), extra: m.extra === undefined ? null : m.extra, back: DRAFT_HASH.test(m.back || "") ? m.back : "" });
+          o.tabStorage.setItem(ATTEMPT_KEY, text);
+          if (o.tabStorage.getItem(ATTEMPT_KEY) !== text) return fail("no_keep");
+          return { ok: true, url: url + "/auth/v1/authorize?provider=" + provider + "&redirect_to=" + encodeURIComponent(redirectTo) +
+            "&code_challenge=" + base64url(new Uint8Array(hash)) + "&code_challenge_method=s256" +
+            (provider === "google" ? "&prompt=select_account" : "") }; // otherwise Google signs the last account in again unasked
+        });
+      }).catch(function () { return fail("no_keep"); });
+    }
+    function dropAttempt() { try { o.tabStorage.removeItem(ATTEMPT_KEY); } catch (e) { /* nothing kept */ } }
+    // Read once: whatever comes back, the verifier is gone from storage first.
+    function takeAttempt() {
+      var a = null;
+      try { a = JSON.parse(o.tabStorage.getItem(ATTEMPT_KEY)); } catch (e) { a = null; }
+      dropAttempt();
+      if (!a || !VERIFIER.test(a.verifier) || typeof a.at !== "number") return null;
+      var age = now() - a.at;
+      return { verifier: a.verifier, fresh: age >= 0 && age <= ATTEMPT_MS, extra: a.extra === undefined ? null : a.extra,
+        back: DRAFT_HASH.test(a.back || "") ? a.back : "" };
+    }
+
+    // Call before anything else reads the address. Keeps the tokens or the code
+    // here and returns only what the address bar should show. back: the draft
+    // this tab left with, when it comes back from Google or Apple.
+    function takeRedirect(hash, search) {
+      var got = takeAuthHash(hash), q = takeAuthQuery(search), a = q.found ? takeAttempt() : null;
+      if (q.code) held = a && a.fresh ? { code: q.code, verifier: a.verifier, extra: a.extra } : { error: "not_started" };
+      else if (q.found) held = { error: a || q.error === "link_expired" ? q.error : "link_bad" }; // no attempt: an emailed link's error
+      else if (got.found) held = got.tokens ? { tokens: got.tokens, at: now() } : { error: got.error };
+      return { found: q.found || got.found, clean: got.clean, search: q.clean, back: a ? a.back : "" };
+    }
+
+    // The code is from the attempt this tab started, or Supabase refuses it, so
+    // there is nobody to confirm.
+    function finishCode(h) {
+      return send("POST", "/auth/v1/token?grant_type=pkce", null, { auth_code: h.code, code_verifier: h.verifier }).then(function (r) {
+        if (held !== h) return fail("signed_out");
+        if (r.status === 0 || r.status === 429 || r.status >= 500) return problem(r); // still held: try again
+        held = null;
+        var t = r.status === 200 ? readTokens(r.body, now()) : null, u = t && r.body.user;
+        if (!u || !UUID.test(String(u.id)) || typeof u.email !== "string" || !u.email) return fail("provider_failed");
+        write(PENDING_KEY, null);
+        write(SESSION_KEY, { access: t.access, refresh: t.refresh, expiresAt: t.expiresAt, userId: u.id, email: u.email });
+        return { ok: true, email: u.email, extra: h.extra };
+      });
     }
 
     // A link can carry anyone's session. One this browser did not ask for (or
@@ -259,6 +360,7 @@
       var h = held;
       if (!h) return Promise.resolve(fail("signed_out"));
       if (h.error) { held = null; return Promise.resolve(fail(h.error)); }
+      if (h.code) return finishCode(h);
       return send("GET", "/auth/v1/user", h.tokens.access).then(function (r) {
         if (held !== h) return fail("signed_out");
         if (r.status === 0 || r.status === 429 || r.status >= 500) return problem(r); // still held: try again
@@ -277,7 +379,7 @@
 
     function signOut() {
       var s = session();
-      held = null;
+      held = null; dropAttempt();
       write(SESSION_KEY, null); write(PENDING_KEY, null);
       if (!s) return Promise.resolve({ ok: true });
       return send("POST", "/auth/v1/logout?scope=local", s.access).then(function () { return { ok: true }; });
@@ -408,7 +510,7 @@
       });
     }
 
-    return { user: user, requestLink: requestLink, takeRedirect: takeRedirect, finishSignIn: finishSignIn, dropSignIn: dropSignIn,
+    return { user: user, requestLink: requestLink, providers: providers, startProvider: startProvider, takeRedirect: takeRedirect, finishSignIn: finishSignIn, dropSignIn: dropSignIn,
       signOut: signOut, list: list, get: function (id) { return get(id); }, add: function (state) { return add(state); }, save: save, duplicate: duplicate, remove: remove };
   }
 
@@ -455,9 +557,9 @@
   }
 
   var DraftAccount = {
-    SESSION_KEY: SESSION_KEY, PENDING_KEY: PENDING_KEY, REDIRECT: REDIRECT,
+    SESSION_KEY: SESSION_KEY, PENDING_KEY: PENDING_KEY, ATTEMPT_KEY: ATTEMPT_KEY, REDIRECT: REDIRECT,
     DUPLICATE_STATE: DUPLICATE_STATE, DUPLICATE_LEAGUE: DUPLICATE_LEAGUE,
-    duplicateState: duplicateState, rowToLeague: rowToLeague, stateForServer: stateForServer, takeAuthHash: takeAuthHash,
+    duplicateState: duplicateState, rowToLeague: rowToLeague, stateForServer: stateForServer, takeAuthHash: takeAuthHash, takeAuthQuery: takeAuthQuery,
     create: create, createSaver: createSaver
   };
   root.DraftAccount = DraftAccount;

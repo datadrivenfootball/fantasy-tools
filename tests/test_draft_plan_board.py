@@ -53,7 +53,7 @@ const { s, model } = setup({}, []), at = k => P.forBoard(s, model, C.derive(s, m
 const fresh = at(star[5]); s.picks.push([star[0], 1, 90], [star[1], 2, 88], [star[2], 3, 85]); const hot = at(star[5]);
 s.picks = []; const undone = at(star[5]);
 const no = {}; const q = model.order.find(k => model.pos[k] === 'K');
-no.k = at(q); no.sf = P.covers({ ...model.league, slots: { ...model.league.slots, SUPERFLEX: 1 } }, 'RB'); no.min = P.covers({ ...model.league, minBid: 2 }, 'RB');
+no.k = at(q); no.sf = P.covers({ ...model.league, slots: { ...model.league.slots, SUPERFLEX: 1 } }, 'RB'); no.qb2 = P.covers({ ...model.league, slots: { ...model.league.slots, QB: 2 } }, 'RB'); no.qb1 = P.covers({ ...model.league, slots: { ...model.league.slots, QB: 1 } }, 'RB'); no.min = P.covers({ ...model.league, minBid: 2 }, 'RB');
 // A full roster, and a team with no money for the spots it has left.
 const full = setup({}, []), fs2 = full.s; star.slice(10, 26).forEach(k => fs2.picks.push([k, 0, 1]));
 no.full = P.forBoard(fs2, full.model, C.derive(fs2, full.model), star[5]);
@@ -91,7 +91,7 @@ class PlannerOnTheBoard(unittest.TestCase):
         self.assertEqual(self.d["fresh"], self.d["undone"])
 
     def test_no_number_where_it_has_no_answer(self):
-        self.assertEqual(self.d["no"], {"k": None, "sf": False, "min": False, "full": 0, "poor": 0})
+        self.assertEqual(self.d["no"], {"k": None, "sf": False, "qb2": False, "qb1": True, "min": False, "full": 0, "poor": 0})
 
 
 class PlannerLine(_Page):

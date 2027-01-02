@@ -17,6 +17,10 @@ Rules (fail-closed):
   - Normalization is the single shared rule: lowercase, strip punctuation and
     generational suffixes, collapse whitespace, expand first-token nicknames
     via the shared NICKNAMES table.
+  - Accents count here: a name that differs from a row only by an accent is
+    unmatched, so it is reviewed. Only a Sleeper record, which carries an id,
+    may match without them ("Trebor Peña" -> 3224 "Trebor Pena"): sleeper_key()
+    under nfl_universe.refused_accent_ties() (JEG-2217).
   - The verified alias list (data/inputs/player_aliases.json, via
     lib/player_aliases.py) is applied as an override layer before lookup.
   - Active players beat inactive ones with the same normalized name.
@@ -34,6 +38,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 
 _LIB = os.path.dirname(os.path.abspath(__file__))
 if _LIB not in sys.path:
@@ -100,6 +105,23 @@ def norm_player_name(s):
     return s
 
 
+def strip_accents(s):
+    """`s` with its accents removed ("Peña" -> "Pena"), the way the site's search does
+    it (app/v2/namesearch.js, supabase/functions/mcp/names.ts)."""
+    return "".join(c for c in unicodedata.normalize("NFD", str(s)) if not unicodedata.combining(c))
+
+
+def accent_free_form(name):
+    """norm_player_name of the spelling without its accents (JEG-2217).
+
+    norm_player_name keeps accents on purpose. Its output is the saved key of
+    the alias table, and every resolver reads two rows that share one form as
+    ambiguous: with accents dropped there, the season's sealed players.json,
+    which still holds 3224 "Trebor Pena" and 4704 "Trebor Peña", would match
+    neither. name_rows() uses this form only after the exact one."""
+    return norm_player_name(strip_accents(name))
+
+
 def _load_alias_overrides():
     """Verified aliases (data/inputs/player_aliases.json, the one shared list),
     as norm_player_name(alias) -> norm_player_name(public.players full_name).
@@ -126,6 +148,7 @@ class Registry:
         # (+ optional id, carried as uuid for transitional consumers)
         self.by_key = {}
         self.by_norm = {}
+        self.by_accent_free = {}
         self.dst_by_token = {}
         for r in rows:
             key = int(r["player_key"])
@@ -137,9 +160,11 @@ class Registry:
                 "position": (r.get("position") or "").upper(),
                 "active": bool(r.get("active")),
                 "team_id": r.get("team_id"),
+                "sleeper_id": r.get("sleeper_id"),
             }
             self.by_key[key] = entry
             self.by_norm.setdefault(norm, []).append(entry)
+            self.by_accent_free.setdefault(accent_free_form(r["full_name"]), []).append(entry)
             if entry["position"] == "DST":
                 # "Seattle Seahawks" -> city/nickname/full-name tokens
                 toks = norm.split(" ")
@@ -180,7 +205,8 @@ def load_registry(rows=None):
             return _REGISTRY
         sbclient = _sbclient()
         rows = sbclient.get_all(
-            "players", "?select=player_key,id,full_name,position,active,team_id")
+            "players", "?select=player_key,id,full_name,position,active,team_id,"
+                       "sleeper_id:metadata->>sleeper_id")
         _REGISTRY = Registry(rows)
         # Team-defense abbreviations ("HOU", "LA", ...) -> DST keys, via the
         # teams table. The teams table carries stale duplicate rows
@@ -217,6 +243,18 @@ def load_registry(rows=None):
 # holds it, never the projection or ranker source's (same date, no per-source
 # exception).
 SILENT_REASONS = frozenset({"inactive"})
+
+
+def name_rows(name, registry):
+    """(rows, by_accent): every row a name reaches, at any position, active or not.
+    by_accent is True when it reaches them only once accents are removed."""
+    norm = norm_player_name(name)
+    rows = registry.by_norm.get(registry.alias_overrides.get(norm, norm), [])
+    if rows:
+        return rows, False
+    form = accent_free_form(name)
+    rows = registry.by_accent_free.get(strip_accents(registry.alias_overrides.get(form, form)), [])
+    return rows, bool(rows)
 
 
 def resolve_with_reason(name, position=None, registry=None, allow_inactive=True):
@@ -283,6 +321,24 @@ def resolve_skill(name, registry=None):
         if key is not None:
             hits.add(key)
     return hits.pop() if len(hits) == 1 else None
+
+
+def sleeper_key(name, pos, registry):
+    """The skill player's player_key for a Sleeper record's name, or None: his
+    position first, then a unique skill-position name, then the one active row at
+    his position that matches without accents. That last match also needs
+    nfl_universe.refused_accent_ties(), which sees who else claims the row. Never
+    for a feed that gives only a name."""
+    key = resolve(name, position=pos, registry=registry)
+    if key is None:
+        key = resolve_skill(name, registry=registry)
+    if key is None:
+        rows, by_accent = name_rows(name, registry)
+        fit = [r["player_key"] for r in rows if by_accent and r["active"] and r["position"] == pos]
+        key = fit[0] if len(fit) == 1 else None
+    if key is None:
+        return None
+    return key if registry.by_key[key]["position"] in SKILL_POSITIONS else None
 
 
 def display_name(player_key, registry=None):

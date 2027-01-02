@@ -634,6 +634,17 @@
   var ESPN_PAGE_SECTIONS = ["passing", "rushing", "receiving", "kicking", "team defense / special teams", "miscellaneous",
     "head coach", "punting", "defensive players"];
 
+  // A narrow window hides the page's scoring headings (the real page, 2027-01-01),
+  // so a row's own code says where it belongs. Return TDs are on two lists: the
+  // defense's comes first, so one with defense rows still to come is the defense's.
+  var ESPN_DEFENSE = /^(SK|INT|FR|SF|BLKK|BLKKRTD|INTTD|FRTD|PA\d+|YA\d+)$/;
+  function _espnSectionOf(label, code, later) {
+    if (code === "INT" && /thrown/i.test(label)) return "passing";
+    if (/^(PAT|FG)/.test(code)) return "kicking";
+    if (ESPN_DEFENSE.test(code) || /^(KRTD|PRTD)$/.test(code) && later.some(function (c) { return ESPN_DEFENSE.test(c); })) return "team defense / special teams";
+    return "miscellaneous";
+  }
+
   // The page's 2-point rows: one value for all fills the field, else each is listed.
   function _twoPointRows() {
     var parts = {}, rows = [];
@@ -658,6 +669,8 @@
     var budget = null, teams = null, leagueName = null, section = null, sawScoring = false;
     var opposing = [], teamLines = [], twoPt = _twoPointRows();
     var next = function (i) { return i + 1 < lines.length ? lines[i + 1] : ""; };
+    var STAT = /^(.+) \(([A-Z0-9]{2,8})\)(-?(?:\d+\.?\d*|\.\d+))$/;
+    var codesAfter = function (i) { return lines.slice(i + 1).map(function (l) { var m = STAT.exec(l); return m ? m[2] : ""; }); };
 
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i];
@@ -701,15 +714,15 @@
         for (var t = i + 1; t < lines.length && !/^player rules$/i.test(lines[t]); t++) if (lines[t]) teamLines.push(lines[t]);
         continue;
       }
-      var stat = line.match(/^(.+) \(([A-Z0-9]{2,8})\)(-?(?:\d+\.?\d*|\.\d+))$/);
-      if (stat && section && section !== "done") {
-        var code = stat[2], points = Number(stat[3]);
+      var stat = line.match(STAT);
+      if (stat && (section || sawScoring) && section !== "done") {
+        var code = stat[2], points = Number(stat[3]), under = section || _espnSectionOf(stat[1], code, codesAfter(i));
         // INT is the passer's interception under Passing and the defense's under Team Defense.
-        var statKey = code === "INT" ? (section === "passing" ? "ints" : null) : ESPN_PAGE_STAT[code];
+        var statKey = code === "INT" ? (under === "passing" ? "ints" : null) : ESPN_PAGE_STAT[code];
         if (statKey) { scoring[statKey] = points; found.push("scoring." + statKey); }
         else if (_extraFits(ESPN_PAGE_EXTRA[code], points) && ESPN_PAGE_EXTRA[code]) { scoring[ESPN_PAGE_EXTRA[code]] = points; found.push("scoring." + ESPN_PAGE_EXTRA[code]); }
         else if (ESPN_PAGE_TWO_POINT[code]) twoPt.add(ESPN_PAGE_TWO_POINT[code], points, stat[1] + " " + stat[3]);
-        else if (["passing", "rushing", "receiving", "miscellaneous"].indexOf(section) !== -1) {
+        else if (["passing", "rushing", "receiving", "miscellaneous"].indexOf(under) !== -1) {
           notes.push(stat[1] + " " + stat[3]); unread.push(stat[1] + " " + stat[3]);
         }
       }

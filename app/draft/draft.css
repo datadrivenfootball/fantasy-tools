@@ -502,6 +502,16 @@ footer.credits{max-width:1320px;margin:auto;padding-block:0 24px;padding-left:ma
 #leagues-card :is(p,span){overflow-wrap:anywhere;min-width:0}
 #lg-title:focus{outline:none}
 .lg-line>input{flex:1 1 200px;min-width:0;max-width:420px;min-height:44px;border:1px solid var(--border);border-radius:5px;padding:8px 12px;background:var(--canvas)}
+/* Google's and Apple's buttons: their own colors, equal in size, the marks in one line. Apple's title is 43% of the height. */
+.lg-ways{display:grid;gap:8px;grid-template-columns:minmax(0,1fr);max-width:340px}
+#leagues-card .lg-way{display:flex;align-items:center;width:100%;height:44px;padding:0 44px 0 0;font:500 19px/1 "Google Sans",Roboto,Arial,sans-serif;background:#fff;border-color:#747775;color:#1f1f1f}
+#leagues-card .lg-way.apple{font-family:-apple-system,system-ui,sans-serif;background:#000;border-color:#000;color:#fff}
+.lg-way svg{flex:none;width:22px;height:22px;margin:0 10px}
+.lg-way.apple svg{width:42px;height:42px;margin:0}
+.lg-way span{flex:1;text-align:center;white-space:nowrap}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #leagues-card .lg-way{background:#131314;border-color:#8e918f;color:#e3e3e3}:root:not([data-theme="light"]) #leagues-card .lg-way.apple{background:#fff;border-color:#fff;color:#000}}
+:root[data-theme="dark"] #leagues-card .lg-way{background:#131314;border-color:#8e918f;color:#e3e3e3}
+:root[data-theme="dark"] #leagues-card .lg-way.apple{background:#fff;border-color:#fff;color:#000}
 .lg-form>label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:4px}
 .lg-note,.lg-who{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
 .lg-note>span{flex:1 1 200px}
@@ -550,3 +560,43 @@ body:has(main[data-view=setup]) #league-bar{display:none} /* the card says it th
 .pn-note{min-height:90px;margin:0}
 .pnews ul:not(.open):last-child{min-height:90px}
 #pn-more{min-height:32px;padding:0;border:0;background:none;color:var(--primary-hover);font-size:14px}
+/* Game plan tab (JEG-2303) */
+.gp-wrap{max-width:1320px;margin:auto;padding:14px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px));display:grid;gap:14px}
+.gp-unavail{font-size:15px;color:var(--muted);margin:0;padding:4px 0}
+.gp-pt{font:600 11px var(--mono);color:var(--muted);margin-left:4px}
+.gp-mut{color:var(--muted)}
+.gp-bu{font-size:13px;color:var(--muted)}
+/* Changed spot: orange left border, "Was..." line */
+tr.gp-changed td:first-child{border-left:3px solid #e07a00}
+.gp-was{display:block;font:400 12px var(--sans);color:var(--muted);margin-top:2px;white-space:normal;overflow-wrap:anywhere}
+/* Owned spot: slightly different background */
+tr.gp-own td{background:var(--selected)}
+/* Open spot: muted, italic */
+tr.gp-open td{color:var(--muted);font-style:italic}
+/* $1 targets card */
+.gp-ones{margin-top:0}.gp-ones p{margin:0;font-size:14px;line-height:1.6}
+/* Position shift table */
+.gp-pos{font-size:14px}
+.gp-pos-hdr,.gp-pos-row{display:grid;grid-template-columns:5rem 3rem 3rem 7rem 3.5rem 1fr;gap:4px 12px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--border)}
+.gp-pos-hdr{font:600 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding-bottom:6px}
+.gp-pos-row:last-of-type{border-bottom:0}
+.gp-pos-note{font-size:12px;color:var(--muted);margin:6px 0 0}
+/* Groups (go after / back off) */
+.gp-grp{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:start;padding:7px 0;border-bottom:1px solid var(--border);font-size:14px}
+.gp-grp:last-child{border-bottom:0}
+.gp-grp b{grid-column:1}
+.gp-grp span.r{grid-column:2;grid-row:1}
+.gp-grp small{grid-column:1/-1;color:var(--muted);font-size:12px}
+.gp-new{font-style:normal;font:600 10px var(--mono);border-radius:4px;padding:1px 5px;background:var(--selected);color:var(--primary-hover);margin-right:4px}
+/* Phone layout */
+@media(max-width:700px){
+  /* Why takes its own line: beside five numbers it had room for one word. */
+  .gp-pos-hdr,.gp-pos-row{grid-template-columns:3.9rem 2.6rem 2.6rem minmax(0,1fr) 2.8rem;gap:2px 6px}
+  .gp-pos-hdr{font-size:10px;letter-spacing:0}
+  .gp-pos-hdr span:last-child{display:none}
+  .gp-pos-row small{grid-column:1/-1}
+  .gp-bu{display:none}
+  /* Names and headings wrap, so Bid to stays on screen. */
+  .gp-wrap th{white-space:normal}
+  .gp-wrap td:nth-child(2){white-space:normal;overflow-wrap:anywhere}
+}
