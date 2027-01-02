@@ -68,7 +68,7 @@ export function loadSeen(stateFile) { // versions 1 and 2's rooms, every one alr
 
 // ---- the three arms. Two lists each: FantasyPros' order, and the site's own prices (2023 and 2024: real drafts stand in).
 const SPELLING = { "Chigoziem Okonkwo": "Chig Okonkwo", "Hollywood Brown": "Marquise Brown", "Cameron Ward": "Cam Ward", "Kenny Gainwell": "Kenneth Gainwell" }, POS = { 1: "QB", 2: "RB", 3: "WR", 4: "TE" };
-function siteRank(dir, y, S, isHalf) { // the site's own order, which places the players it lists at $0
+export function siteRank(dir, y, S, isHalf) { // the site's own order, which places the players it lists at $0
   if (!S.espn) return Object.fromEntries([...new Set(S.ffc[isHalf ? "half-ppr" : "ppr"])].map((k, i) => [k, i + 1]));
   const out = {}; read(y === "2026" ? `${dir}/jeg2394/lists/espn.json` : `${dir}/jeg2394v2/lists/espn_${y}.json`).players.forEach(({ player: p }) => { const pos = POS[p.defaultPositionId], r = (p.draftRanksByRankType || {}).PPR; if (pos && r) out[D.normName(SPELLING[p.fullName] || p.fullName) + "|" + pos] = r.rank; });
   return out;
