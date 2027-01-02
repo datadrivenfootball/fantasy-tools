@@ -502,6 +502,11 @@
       sel.innerHTML = '<option value="all">All partners</option>' + list.map(function (t) { return '<option value="' + t.index + '">' + esc(t.name) + "</option>"; }).join("");
       sel.value = list.some(function (t) { return String(t.index) === was; }) ? was : "all";
     }
+    var back = S.backPartner;
+    if (back && list.length) {   // JEG-1327: the same team only; a changed league falls back to All partners
+      S.backPartner = null;
+      if (list.some(function (t) { return String(t.index) === back.index && t.name === back.name; })) sel.value = back.index;
+    }
   }
   function fillBench(me, ctx) {
     var line = $("bench-line");
@@ -511,12 +516,65 @@
     var bench = ctx.shape ? window.TradeValueFinder.pickStarters(rows, ctx.shape, key).bench : [];
     line.textContent = bench.length ? "Bench: " + bench.map(function (r) { return r.name + " (" + r.pos + ")"; }).join(", ") + "." : "Bench: nobody on your bench has a value in this view.";
   }
+  // JEG-1327: snapshot every find-page control so Build a Trade can carry them and "Back to results" restores them.
+  function captureState() {
+    try {
+      return {
+        yv: $("your-valuation").value, tv: $("their-valuation").value,
+        theirPick: /*<private>*/S.theirPick/*</private>*//*<public>null</public>*/,
+        partner: $("partner").value === "all" ? null : {index: $("partner").value, name: optText("partner")}, pick: S.pick, fit: $("fit").value, sort: $("sort").value,
+        /*<private>*/minCharts: $("min-charts").value,/*</private>*/
+        sizes: [].slice.call(document.querySelectorAll(".size:checked")).map(function (x) { return x.value; }),
+        showNatural: $("show-natural").checked, showNeutral: $("show-neutral").checked, seeWaivers: $("see-waivers").checked,
+        pageSize: S.pageSize,
+        bench: benchInputs().map(function (x) { return x.value; }),
+        repeat: $("repeat").value,
+        minGain: $("minimum-gain") ? $("minimum-gain").value : null,
+        pickupBasis: $("pickup-basis") ? $("pickup-basis").value : null,
+        pickupKdef: $("pickup-kdef") ? $("pickup-kdef").checked : null
+      };
+    } catch (e) { return null; }
+  }
+  // JEG-1327: restore every control from a previously captured state (Back to results).
+  function restoreState(st) {
+    if (!st || typeof st !== "object") return;
+    var opt = function (id, v) { var el = $(id); if (el && v !== undefined && [].some.call(el.options, function (o) { return o.value === v; })) el.value = v; };
+    opt("your-valuation", st.yv);
+    opt("their-valuation", st.tv);
+    /*<private>*/S.theirPick = DDF.league.theirPick(st.theirPick || null);/*</private>*/
+    S.backPartner = st.partner;   // the partner list is empty until the first run fills it (fillPartners)
+    if (st.pick && typeof st.pick === "object") S.pick = st.pick;
+    opt("fit", st.fit);
+    opt("sort", st.sort);
+    /*<private>*/opt("min-charts", st.minCharts);/*</private>*/
+    if (Array.isArray(st.sizes)) {
+      document.querySelectorAll(".size").forEach(function (x) { x.checked = st.sizes.indexOf(x.value) >= 0; });
+      if ($("sizes-text")) $("sizes-text").textContent = st.sizes.join(", ");
+    }
+    if ($("show-natural") && typeof st.showNatural === "boolean") $("show-natural").checked = st.showNatural;
+    if ($("show-neutral") && typeof st.showNeutral === "boolean") $("show-neutral").checked = st.showNeutral;
+    if ($("see-waivers") && typeof st.seeWaivers === "boolean") $("see-waivers").checked = st.seeWaivers;
+    if (st.pageSize) {
+      S.pageSize = +st.pageSize;
+      document.querySelectorAll("[data-page-size]").forEach(function (b) { b.setAttribute("aria-pressed", String(+b.dataset.pageSize === S.pageSize)); });
+    }
+    if (Array.isArray(st.bench)) benchInputs().forEach(function (x, i) { if (st.bench[i] !== undefined) x.value = st.bench[i]; });
+    if ($("repeat") && st.repeat !== undefined) $("repeat").value = st.repeat;
+    if ($("minimum-gain") && st.minGain !== null && st.minGain !== undefined) $("minimum-gain").value = st.minGain;
+    if ($("pickup-basis") && st.pickupBasis !== null && st.pickupBasis !== undefined) $("pickup-basis").value = st.pickupBasis;
+    if ($("pickup-kdef") && typeof st.pickupKdef === "boolean") $("pickup-kdef").checked = st.pickupKdef;
+    applyShow();
+  }
   function remember(a) {
     var card = a.closest("[data-offer]"); if (!card) return;
     var B = basis();
+    // JEG-1327: store link's search string (without hash) to match the same trade in Build a Trade.
+    var href = a.getAttribute("href") || "";
+    var buildQS = (href.split("#")[0].split("?")[1] || "");
     try {
       sessionStorage.setItem("ddf-recommendation", JSON.stringify({partner: card.dataset.partner, give: card.dataset.give.split(","), receive: card.dataset.receive.split(","),
-        type: card.dataset.cls, constraints: constraintsText(), yourValuation: B.yv, theirValuation: /*<private>*/S.theirPick || null/*</private>*//*<public>B.tv</public>*/}));
+        type: card.dataset.cls, constraints: constraintsText(), yourValuation: B.yv, theirValuation: /*<private>*/S.theirPick || null/*</private>*//*<public>B.tv</public>*/,
+        buildQS: buildQS, findState: captureState()}));
     } catch (e) { /* the link still carries the players */ }
   }
   // JEG-1680: the chart-agreement filter is the one finder setting kept on this device (fit, sort and the gain basis stay per visit).
@@ -533,6 +591,14 @@
     /*<private>*/var kept = DDF.league.theirPick();
     if (kept && [].some.call($("their-valuation").options, function (o) { return o.value === kept; })) { S.theirPick = kept; $("their-valuation").value = kept; }/*</private>*/
     S.defaultSizes = [].slice.call(document.querySelectorAll(".size:checked")).map(function (x) { return x.value; }).join(",");
+    // JEG-1327: restore controls when returning via "Back to results" from Build a Trade (after the defaults are read, so Reset still means the defaults).
+    try {
+      if (sessionStorage.getItem("ddf-find-back") === "1") {
+        sessionStorage.removeItem("ddf-find-back");
+        var backRec = JSON.parse(sessionStorage.getItem("ddf-recommendation"));
+        if (backRec && backRec.findState) restoreState(backRec.findState);
+      }
+    } catch (e) {}
     var rerun = function () { run(false); };
     $("your-valuation").addEventListener("change", rerun);
     $("their-valuation").addEventListener("change", /*<private>*/function () { S.theirPick = DDF.league.theirPick($("their-valuation").value); rerun(); }/*</private>*//*<public>rerun</public>*/);
@@ -581,7 +647,8 @@
       var again = document.querySelector('select[data-group="' + (window.CSS && CSS.escape ? CSS.escape(sel.dataset.group) : sel.dataset.group) + '"]');
       if (again) again.focus();
     });
-    document.querySelector(".find-page").addEventListener("click", function (e) { var a = e.target.closest("a[data-build]"); if (a) remember(a); });
+    // JEG-1327: capture state for both the "Build a Trade" link and the "#trade-charts" link on offer cards.
+    document.querySelector(".find-page").addEventListener("click", function (e) { var a = e.target.closest("a[data-build]"/*<private>*/ + ",a[data-charts]"/*</private>*/); if (a) remember(a); });
     document.querySelector(".find-page").addEventListener("toggle", function (e) { if (e.target.matches && e.target.matches("details[data-why]") && e.target.open) whyFill(e.target); }, true);
     var t = $("filters-toggle"), f = $("find-filters");
     var tog = function () { f.hidden = !f.hidden; t.setAttribute("aria-expanded", String(!f.hidden)); };
