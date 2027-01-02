@@ -86,15 +86,15 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
    (Team, Trade & Waiver Recommendations, Build a Trade, Values menu) + a quiet "Your league" chip.
    League = a #s= link in the URL or ddf:league in sessionStorage. Pages without the main nav (entry flow) are untouched. */
 (function(){
+  /* JEG-2173: a broken or used link does not count; before DDF.link is ready it does, and ddf:link applies this again. */
+  function linkCounts(){
+    return /^#s=/.test(location.hash) && (!window.DDF || !DDF.link || typeof DDF.link.error !== 'function' || (DDF.link.hasState() && !DDF.link.error()));
+  }
   function leagueLoaded(){
     /* JEG-1539: DDF.league (ddf-league.js) sets DDF.leagueKnown after it reads the league, so a pasted or saved league counts too. */
     if(window.DDF && DDF.leagueKnown === true) return true;
     try{
-      /* JEG-2173: only count the address while DDF.link reports no error and is still active (hasState).
-         Before DDF.link is ready, optimistically count it; the nav re-renders on the ddf:link event. */
-      if(/^#s=/.test(location.hash)){
-        if(!window.DDF || !DDF.link || typeof DDF.link.error !== 'function' || (DDF.link.hasState() && !DDF.link.error())) return true;
-      }
+      if(linkCounts()) return true;
       if(sessionStorage.getItem('ddf:league') && !DDF.settingsOnly()) return true;
       return ownTeams();
     }
@@ -113,8 +113,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     if(window.DDF && DDF.leagueKnown === true) return true;
     try{
       var raw = sessionStorage.getItem('ddf:league'), st = JSON.parse(raw || 'null');
-      /* JEG-2173: only count while DDF.link is still active with no error (same guard as leagueLoaded). */
-      if(!raw && /^#s=/.test(location.hash) && (!window.DDF || !DDF.link || typeof DDF.link.error !== 'function' || (DDF.link.hasState() && !DDF.link.error()))) return true;
+      if(!raw && linkCounts()) return true;
       if(st && Array.isArray(st.teams) && st.teams.length && !DDF.settingsOnly()) return true;
       return ownTeams();
     }
@@ -140,7 +139,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   var MENU_PRE = [['index.html','Home'],['build.html?mode=any','Quick trade check'],['waivers.html','Waivers'],['values.html','Values'],['values.html#buy-sell','Buy / Sell'],['values.html#overrides','Overrides'],['learn.html','Learn'],['learn.html#numbers/pie','How we get our numbers'],['ai.html','Use DDF with AI'],['freshness.html','Source freshness'],['connect.html','Get started']];
   var MENU_POST = [['index.html','Home'],['values.html','Values'],['values.html#buy-sell','Buy / Sell'],['values.html#overrides','Overrides'],['waivers.html','Waivers'],['learn.html','Learn'],['learn.html#numbers/pie','How we get our numbers'],['ai.html','Use DDF with AI'],['freshness.html','Source freshness'],['connect.html','Paste my league'],['setup.html','Your team'],['settings.html','League settings'],['teams.html','Edit teams']];
   var PAGE_ALIAS = {'waivers.html':'find.html','check.html':'build.html','trade.html':'build.html','compare.html':'build.html'};
-  /* JEG-2173: waivers.html aliases to find.html only with a league loaded; without one, the no-league menu marks it directly. */
+  /* JEG-2173: without a league, the menu has its own Waivers link to mark. */
   function file(){ var f = DDF.pageFile(); if(f === 'waivers.html') return leagueLoaded() ? 'find.html' : f; return PAGE_ALIAS[f] || f; }
   /* Values opens a small menu so Buy / Sell and Overrides have a visible way in (Jeremy, 2026-11-06). */
   var VALUE_VIEWS = [['values.html','Chart','Every player ranked by trade value'],['values.html#buy-sell','Buy / Sell','Who to buy and sell on your roster'],['values.html#overrides','Overrides','Set your own value for a player']];
@@ -155,7 +154,6 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   function links(list, current, withValueMenu){
     return list.map(function(it){
       if(withValueMenu && it[0] === 'values.html') return valueMenu(current);
-      /* JEG-2173: compare without the query so build.html?mode=any marks itself current when on build.html. */
       var cur = it[0].split('?')[0] === current ? ' aria-current="page"' : '';
       return '<a href="' + it[0] + '"' + cur + '>' + it[1] + '</a>';
     }).join('');
