@@ -691,7 +691,8 @@ to, the verdict, the steps and nominations are as before (Jeremy, 2027-01-01:
   one-QB rooms, so the planner expected good QBs to go cheap: at the start of a
   12-team two-QB draft it read $11 on Joe Burrow when Bid to was $45, and was
   under Bid to on all of the top 24 QBs, by $32 on average ($3 with one QB).
-- It was tested in a 12-team, one-QB league only.
+- It was tested in 12-team, one-QB leagues only. It passed again on the JEG-2353 prices, with 3 WR / 5 bench and 2 WR / 6 bench
+  ([JEG-2398](learnings/2027-01-02-jeg-2398-planner-retest.md)). Changing prices again means testing it again.
 
 `tests/test_draft_plan_board.py` mirrors whole drafts and requires the board and
 the simulator's planner to give the same bid.
@@ -699,14 +700,16 @@ the simulator's planner to give the same bid.
 ## The Game plan (JEG-2303, 2027-01-01)
 
 `app/draft/draft-gameplan.js` (`window.DraftGamePlan`) holds the logic of the
-Game plan tab. **No page loads it yet.** It returns facts and dollars as plain
-data and remembers nothing, so an undo is just the earlier state.
+Game plan tab. It returns facts and dollars as plain data and remembers
+nothing, so an undo is just the earlier state. The tab
+(`draft-gameplan-screen.js`) holds the first plan, one for each draft:
+[which draft it belongs to](saved-leagues.md#the-game-plans-first-plan).
 
 | Function | What it returns |
 | --- | --- |
 | `first(state, model, opts)` | The plan before the draft, keepers in. The same at any point of the draft |
-| `update(first, state, model, opts)` | The plan now with every spot, what each target became, money by position, lean into / ease off, groups, new and dropped targets |
-| `check(first, state, model)` | A mock against its plan: targets landed, miss on expected price, roster value. Plain data to save |
+| `update(first, state, model, opts)` | The plan now with every spot, what each target became, money by position, groups, new and dropped targets |
+| `check(first, state, model)` | A mock against its plan: targets landed, miss on expected price, roster value. Plain data to save. A player of ours with no price is never $0: he is named in `unpriced`, left out of `value.roster`, and `value.difference` is null |
 | `unavailable(state, model)` | `snake`, `two_qb`, `superflex`, `min_bid`, `not_covered`, or null. The others return `{available: false, reason}`; a team with under $1 a spot gives `no_money` |
 
 - **The picker is the roster planner's** (`DraftPlan.bestPlan`, `BENCH`), with two
@@ -729,10 +732,40 @@ data and remembers nothing, so an undo is just the earlier state.
   once those prices are fixed: numbers in the
   [learnings](learnings/2027-01-01-jeg-2303-game-plan-logic.md).
 
-Whether following it beats sticking with the first plan is untested:
-[test plan](learnings/2027-01-01-jeg-2303-game-plan-test-plan.md).
+Following it did not beat sticking with the first plan, so the tab is to
+show facts only, with no advice to move money between positions:
+[result](learnings/2027-01-01-jeg-2399-game-plan-result.md).
 `tests/test_draft_gameplan.py` replays whole mocks and checks the plan before
 every sale.
+
+## Playing a mock auction (JEG-2402, 2027-01-01)
+
+`app/draft/draft-mock-play.js` (`window.DraftMockPlay`) joins the rivals
+(`DraftMock`) to the Game plan (`DraftGamePlan`). **No page loads it yet.**
+
+| Function | What it does |
+| --- | --- |
+| `start(state, model, {seed})` | Makes the first plan, then the room. Returns `{available: false, reason}` where there is no plan (the reasons above) or when keepers leave a team unable to fill its roster (`keepers`) |
+| `next(mock)` | The sale that is up: nominator, the rival's player, our max bid, and whom we can put up on our turn |
+| `step(mock, {key, bid})` | One sale. `bid` is the most we will pay (0 or none: pass) |
+| `undo(mock)` | The mock before the last step |
+| `record(mock, model)` | Plain data: seed, setup, our choices, sales, the first plan and the result |
+| `load(record, model)` | The same mock again, or `bad_record`, `prices_changed`, `replay_differs` |
+| `compare(mock, model)` | `DraftGamePlan.check`, without counting an unpriced player as $0 |
+
+- **The real draft is left alone.** From its state the mock takes the league, our
+  team, the keepers, the value overrides and `ourFactor`. No sale and no past
+  auction goes in, and nothing is written.
+- **Our bid is a limit,** as in `DraftMock.auction`: one most-we-pay per player,
+  and the price is one minimum bid over the next limit.
+- **K and DST** are not auctioned. When the auction ends each open spot is filled
+  at the minimum bid, in seat order, best expert rank first. Nobody can nominate
+  one.
+- **The plan uses no past auctions** unless the caller passes `tendencyFor`.
+- **A saved mock replays from its seed and choices** only while prices, ranks and
+  rival rules are the same. The record itself stays readable when they move.
+- The rivals were tuned on a 12-team, one-QB league. Other shapes run by the
+  same rules but are not calibrated.
 
 ## Worked example (hand-checked; the test matches it to the dollar)
 

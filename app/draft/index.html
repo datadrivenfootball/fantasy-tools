@@ -17,6 +17,7 @@
     <button type="button" data-view="sold" aria-pressed="false">Drafted</button>
     <button type="button" data-view="rosters" aria-pressed="false" hidden>Rosters</button>
     <button type="button" data-view="roster" aria-pressed="false">My roster</button>
+    <button type="button" data-view="gameplan" aria-pressed="false" id="gp-tab">Game plan</button>
     <div class="tabs-setup" role="group" aria-label="Draft setup">
       <button type="button" data-view="setup" aria-pressed="false">Setup</button>
       <button type="button" data-view="values" aria-pressed="false">Values</button>
@@ -54,7 +55,7 @@
     <span><kbd>0</kbd>-<kbd>9</kbd>, <kbd>Backspace</kbd></span><span>Type the sale price (digits update the Sold for field)</span>
     <span><kbd>Enter</kbd> in Sold for</span><span>Move focus to Sold to; <kbd>Enter</kbd> in Sold to saves the sale</span>
     <span><kbd>U</kbd></span><span>Undo the last sale</span>
-    <span><kbd>B</kbd> <kbd>V</kbd> <kbd>R</kbd> <kbd>Z</kbd> <kbd>T</kbd> <kbd>L</kbd></span><span>Board, Values, My roster, Drafted, Rosters (all teams), Setup (league)</span>
+    <span><kbd>B</kbd> <kbd>V</kbd> <kbd>R</kbd> <kbd>Z</kbd> <kbd>T</kbd> <kbd>L</kbd> <kbd>G</kbd></span><span>Board, Values, My roster, Drafted, Rosters (all teams), Setup (league), Game plan</span>
     <span><kbd>?</kbd></span><span>This help</span>
   </div>
   <p class="small muted">Dollar values are on a $200 draft budget. Bid to is what this player is worth to your roster as it stands. Should sell is the price rivals are likely to push to. Use Nominate buttons on the board or type in "Who is nominated" to select a player.</p>
@@ -79,6 +80,8 @@
 <script src="draft-nominations.js"></script>
 <script src="draft-mock.js"></script>
 <script src="draft-plan.js"></script>
+<script src="draft-gameplan.js"></script>
+<script src="draft-gameplan-screen.js"></script>
 <script src="draft-card.js"></script>
 <script src="draft-teams.js"></script>
 <script src="draft-sold.js"></script>
