@@ -151,8 +151,11 @@
      use, with what the read gave) are on the same record as settingsWait (the engine uses them in this tab and saves
      nothing). The saved league and its settings stay the old league until Next here or Looks right on League settings
      (setup-entry.js useWaiting). editwas, while editing, is the old league as this tab had it, for Keep my league, also
-     after a reload or from a later page. */
-  function mustWait(record) { return !!editing || (record.teams.length > 1 && !!(DDF.leagueMeta && DDF.leagueMeta.savedLeague())); }
+     after a reload or from a later page. JEG-2406: a first Sleeper or ESPN league waits too, so a reload or leaving before
+     Next keeps the settings it came with. */
+  function mustWait(record) {
+    return !!editing || (record.teams.length > 1 && (!!record.importSettings || !!(DDF.leagueMeta && DDF.leagueMeta.savedLeague())));
+  }
   function waitForNext(record) {
     var eng = DDF.engine, now = kept(), base = null, read = againMode() ? null : record.importSettings || DDF.leaguePaste.enginePatch(record.pasteSettings, record.confirmed);
     record.settingsWait = {};
@@ -197,7 +200,7 @@
     }
     if (needsScoring(record) && !record.scoring) {
       var before = kept() || dropped, same = !!(before && before.scoring && DDF.leaguePaste.sameLeague(before, record));
-      if (same && !before.settingsWait && !againMode()) record.scoring = before.scoring;
+      if (same && !before.settingsWait && !before.settingsUsed && !againMode()) record.scoring = before.scoring;
       else if (same || againMode() || (editing && editing.source !== "link")) { try { record.scoring = baseSettings(record).scoring || null; } catch (e) { /* asked on the card */ } }
     }
     var waited = !!(kept() || {}).settingsWait, waits = mustWait(record);
@@ -378,7 +381,13 @@
      The answer is kept on ddf:pasted and reaches the league's settings on Next (applyPickedScoring), so "Keep my
      league" while editing leaves the league's scoring as it was. */
   function needsScoring(rec) { return !!rec && rec.source === "paste" && Array.isArray(rec.teams) && rec.teams.length > 1; }
-  function applyScoring(tok) { try { if (DDF.engine && DDF.engine.apply) DDF.engine.apply({scoring: tok}); } catch (e) { /* settings.html asks */ } }
+  function applyScoring(tok) {
+    try {
+      if (!DDF.engine || !DDF.engine.apply) return;
+      if (DDF.settingsOnly && DDF.settingsOnly()) DDF.link.clear();   /* this tab's copy of what League settings saved: it would win over the new scoring */
+      DDF.engine.apply({scoring: tok});
+    } catch (e) { /* settings.html asks */ }
+  }
   function drawScoring(rec) {
     var box = $("scoring-pick"); if (!box) return;
     box.hidden = !needsScoring(rec);
@@ -391,6 +400,7 @@
     if (!needsScoring(rec)) return;
     rec.scoring = tok;
     if (rec.settingsWait) rec.settingsWait.scoring = tok;
+    delete rec.settingsUsed;   /* picked again after Back: Next uses it */
     DDF.state.set("pasted", rec);
     if (rec.settingsWait && DDF.engine && DDF.engine.applyVisit) { try { DDF.engine.applyVisit({scoring: tok}); } catch (e) { /* the next page uses it */ } }
     drawScoring(rec);
@@ -398,23 +408,30 @@
   }
   function applyPickedScoring() {
     var rec = kept();
-    if (needsScoring(rec) && rec.scoring && scoringChoice() !== "n/a") applyScoring(rec.scoring);
+    if (!needsScoring(rec) || !rec.scoring || rec.settingsUsed || scoringChoice() === "n/a") return;
+    applyScoring(rec.scoring);
+    rec.settingsUsed = true;
+    DDF.state.set("pasted", rec);
   }
-  /* Settings read from the league (Sleeper, ESPN: ddf:pasted importSettings) reach the league's settings on Next, as the
-     picked scoring does (#1536): while editing, reading a league changes nothing until Next, so "Keep my league" leaves
-     the settings as they were. Only a league read on this page counts (the read card is showing). */
-  function applyImported() {
-    var rec = kept(), card = $("recognized");
-    if (!rec || !rec.importSettings || !card || card.hidden || !DDF.engine || !DDF.engine.apply) return;
-    if (rec.source !== "sleeper" && rec.source !== "espn") return;
-    if (rec.settingsUsed) return;   /* JEG-1728: Next already used them, and the reader may have changed them since */
-    try { DDF.engine.apply(rec.importSettings); } catch (e) { /* settings.html asks */ }
-  }
-  /* Next. A league that waits brings all its settings with it, also after a reload, when the read card is gone. */
+  /* Next. A league that waits brings all its settings with it, also after a reload, when the read card is gone. Once used
+     they are not applied again (JEG-2416: the reader may have changed them since); only a scoring picked again is. */
   function applyOnNext() {
     var rec = kept();
     if (rec && rec.settingsWait) DDF.setupEntry.useWaiting(rec);
-    else { applyPickedScoring(); applyImported(); }
+    else applyPickedScoring();
+  }
+  /* JEG-2416: Back to this page as the browser kept it: its engine and card are from before Next, and League settings may have
+     changed the league since. Both take the settings in use now, so Next, or a scoring picked again, changes nothing else. */
+  function settingsInUse() {
+    var rec = kept();
+    if (!DDF.engine || !DDF.engine.reload) return;
+    try {
+      DDF.engine.reload();
+      if (!needsScoring(rec) || !rec.settingsUsed) return;
+      rec.scoring = DDF.engine.settings().scoring || rec.scoring;
+      DDF.state.set("pasted", rec);
+      drawScoring(rec);
+    } catch (e) { /* not loaded: it starts on them */ }
   }
   /* "n/a" when the card does not ask (no read on this page, or not a paste); null until answered; else the token */
   function scoringChoice() {
@@ -792,7 +809,7 @@
         if (!out || !out.ok) { sleeperLast = null; linkMsg(DDF.sleeper.MESSAGES[(out && out.code) || "network"](out), "error"); return out; }
         sleeperLast = id;
         var res = out.result;
-        /* the settings reach the league on Next (applyImported): editing, Keep my league leaves them as they were */
+        /* the settings reach the league on Next (applyOnNext): editing, Keep my league leaves them as they were */
         hideEditNames();
         showResult(res, "sleeper");
         /* the settings Sleeper gave (sleeper-import.js settingsOf), so settings.html can show them as read from the league */
@@ -966,7 +983,11 @@
     if (scoringBox) scoringBox.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-scoring]"); if (b) pickScoring(b.getAttribute("data-scoring")); });
     /* JEG-1728: Back to this page as the browser kept it: a Next pressed since then ended that edit, so Keep my league is
        the league in use now, never the old rosters with the new settings */
-    window.addEventListener("pageshow", function (e) { if (e.persisted && editing) { editing = startEditing(true); showEditing(); } });
+    window.addEventListener("pageshow", function (e) {
+      if (!e.persisted) return;
+      settingsInUse();
+      if (editing) { editing = startEditing(true); showEditing(); }
+    });
     $("edit-team-names").addEventListener("click", editNamesFromCard);
     $("manual-names").addEventListener("input", manualNames);
     $("manual-team").addEventListener("change", manualRender);

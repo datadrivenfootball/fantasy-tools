@@ -52,7 +52,7 @@
     catch (e) { return null; }
   }
   /* the pasted league into the live store: 'written', 'ask' (another saved league is there), 'waiting' (JEG-1728: its
-     settings are not saved yet, so the saved league stays the old one, whole, until useWaiting) or 'failed' */
+     settings are not saved yet, so a saved league stays the old one, whole, until useWaiting) or 'failed' */
   function bridge(rec, opts) {
     try {
       var now = Date.now(), old = readStore();
@@ -120,7 +120,7 @@
     } catch (e) { /* not kept: still waiting */ }
     if (!done) return "failed";
     delete rec.settingsWait; delete rec.settingsBase;
-    rec.settingsUsed = true;   /* Back, then Next again: what was read is not applied over them (connect-entry.js applyImported) */
+    rec.settingsUsed = true;   /* Back, then Next again: what was read is not applied over them (connect-entry.js applyOnNext) */
     DDF.state.set("pasted", rec);
     DDF.state.remove("editwas");
     return "written";
