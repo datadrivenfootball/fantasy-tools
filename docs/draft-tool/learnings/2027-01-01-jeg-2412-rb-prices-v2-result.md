@@ -58,7 +58,7 @@ Players priced at $5 and up move by $1.41 on average, and about half of them by 
 ### What is weaker than the verdict sounds
 
 - **Half PPR TEs: 4.19 to 4.49, +0.30 (0.18 to 0.45), 11 rooms in 7 groups.** The old rooms showed the same (+0.23). Most of it is the second TE on the list, who moves up. RBs (-0.25) and WRs (-0.20) got better there.
-- **Most of the error gain is WRs.** RB prices are right on average far more often, but the RB error gain alone isn't proven (-0.10, -0.25 to 0.05), and in 2025 it is +0.09 (-0.12 to 0.29).
+- **Most of the error gain is WRs.** RB prices are much closer on average, but the RB error gain alone isn't proven (-0.10, -0.25 to 0.05), and in 2025 it is +0.09 (-0.12 to 0.29).
 - **The top 12 RBs' error doesn't improve** (9.66 to 9.69), though their average miss goes from $2.08 low to $0.49 high.
 - **RBs 13 to 24 are still $1.27 low** (today $3.04), and the top 12 WRs $3.06 high (today $4.93).
 - **The gain is small beside how much rooms disagree:** $0.18 of a $5.20 error. The interval on the main mark allows $0.14.
