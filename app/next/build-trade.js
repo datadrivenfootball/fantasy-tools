@@ -372,8 +372,9 @@
   /*<private>*/const chartListed = (p, k) => k === 'cbs' ? p.cbs : k === 'usatoday' ? p.usat : k === 'fantasypros' ? p.fp : k === 'fantasycalc' ? p.fc : null;/*</private>*/
 
   /* ---------- init ---------- */
-  /* JEG-2224: what the reader did before the values came. init() starts the page from it: their own choice wins over a link's. */
-  const EARLY = {kind: '', typed: new Set(), chosen: new Set()};
+  /* JEG-2224: what the reader did before the values came. init() starts the page from it: their own choice wins over a link's.
+     roster (JEG-2225): "Add to my roster" was clicked. */
+  const EARLY = {kind: '', typed: new Set(), chosen: new Set(), roster: false};
   function init() {
     reindex();
     L = readLeague();
@@ -1035,6 +1036,45 @@
     if (!L) return press();   // JEG-2222: the values are not in yet. init() reads the choice, from the address, EARLY or S.wv.
     $('copy-status').textContent = ''; render();
   }
+  /* Any players + Add from waivers: adds the players named in the text to my roster, and says what it did. */
+  function addToRoster(text) {
+    const status = $('wv-roster-status');
+    const {keys, skipped, unmatched} = parseAvailable(text), fresh = keys.filter(k => !AR.includes(k));
+    const tail = (unmatched ? `, ${unmatched} name${unmatched === 1 ? '' : 's'} not found in this week's values` : '') + (skipped ? `, ${skipped} line${skipped === 1 ? '' : 's'} skipped` : '');
+    if (!fresh.length) { status.textContent = 'No new players found' + tail + '. Check the text and try again.'; return false; }
+    AR = AR.concat(fresh); saveAnyRoster(); gainCache.clear();
+    $('wv-roster-paste').value = '';
+    status.textContent = `${fresh.length} player${fresh.length === 1 ? '' : 's'} added to your roster` + tail + '.';
+    changed(); return true;
+  }
+  /* JEG-2225: "Add to my roster" before the values are in, when no name can be looked up. The click is kept, and the page
+     opens where the roster is unless the reader goes elsewhere first. The box is read when the values come, so the newest
+     text counts, once. */
+  function holdRoster() {
+    document.querySelector('[data-pick-kind="waivers"]').click();
+    if (new URLSearchParams(location.search).get('mode') === 'league') document.querySelector('[data-mode="any"]').click();
+    $('wv-roster-status').textContent = '';
+    if (gone) sayFailed();
+  }
+  function addHeldRoster() {
+    DDF.state.remove('heldroster');
+    if (!EARLY.roster) return;
+    EARLY.roster = false; $('wv-roster-status').textContent = '';
+    const text = $('wv-roster-paste').value, there = $('wv-roster-entry').contains(document.activeElement);
+    // Not when a league came or the reader left: the text stays in the box. The focus moves only from inside the panel.
+    if (text.trim() && anyWaivers() && !hasLeague() && addToRoster(text) && there) $('wv-drop-title').focus();
+  }
+  /* The message after a failed load says to reload the page: a reload keeps the text and the click. */
+  function keepOverReload() {
+    if (!(window.DDF && DDF.state)) return;
+    document.addEventListener('ddf-wiped', () => { EARLY.roster = false; $('wv-roster-paste').value = ''; });   // Start fresh: nothing is kept
+    addEventListener('pagehide', () => { if (!L && EARLY.roster && S.kind === 'waivers' && S.mode !== 'league' && !hasLeague()) DDF.state.set('heldroster', $('wv-roster-paste').value); });
+    const text = DDF.state.get('heldroster', ''), visit = performance.getEntriesByType('navigation')[0];
+    DDF.state.remove('heldroster');
+    if (!text || !visit || visit.type !== 'reload') return;
+    $('wv-roster-paste').value = text; $('wv-roster-entry').open = true;
+    EARLY.roster = true; holdRoster();
+  }
   function wire() {
     const onType = (id, draw) => { $(id).oninput = () => { if (L) draw(); else EARLY.typed.add(id); }; };
     $('copy').onclick = () => {
@@ -1094,15 +1134,11 @@
       changed();
     });
     $('wv-roster-add').onclick = () => {
-      const text = $('wv-roster-paste').value, status = $('wv-roster-status');
-      if (!text.trim()) { status.textContent = 'Paste or type at least one player.'; return; }
-      const {keys, skipped, unmatched} = parseAvailable(text), fresh = keys.filter(k => !AR.includes(k));
-      const tail = (unmatched ? `, ${unmatched} name${unmatched === 1 ? '' : 's'} not found in this week's values` : '') + (skipped ? `, ${skipped} line${skipped === 1 ? '' : 's'} skipped` : '');
-      if (!fresh.length) { status.textContent = 'No new players found' + tail + '. Check the text and try again.'; return; }
-      AR = AR.concat(fresh); saveAnyRoster(); gainCache.clear();
-      $('wv-roster-paste').value = '';
-      status.textContent = `${fresh.length} player${fresh.length === 1 ? '' : 's'} added to your roster` + tail + '.';
-      changed(); $('wv-drop-title').focus();
+      const text = $('wv-roster-paste').value, blank = !text.trim();
+      if (!L) EARLY.roster = !blank;
+      if (blank) { $('wv-roster-status').textContent = 'Paste or type at least one player.'; return; }
+      if (!L) { holdRoster(); return; }
+      if (addToRoster(text)) $('wv-drop-title').focus();
     };
     $('wv-roster-clear').onclick = () => {
       AR = []; saveAnyRoster(); gainCache.clear(); S.wv.drop = null; S.wv.add = null;
@@ -1191,9 +1227,13 @@
     document.querySelectorAll('[data-only="league-off"],[data-only="any-noleague"],[data-only="roster-off"],#wv-roster-entry').forEach(el => { el.hidden = has; });
     if (gone) sayFailed();
   };
-  const sayFailed = () => { $('build-status').textContent = (hasLeague() ? 'The values' : 'The value engine') + ' did not load. Reload the page to try again.'; };
+  const sayFailed = () => {
+    const text = (hasLeague() ? 'The values' : 'The value engine') + ' did not load. Reload the page to try again.';
+    $('build-status').textContent = text;
+    if (EARLY.roster) $('wv-roster-status').textContent = text;
+  };
   const failed = err => { if (err) console.error(err); gone = true; sayFailed(); };
-  wire();
+  wire(); keepOverReload();
   const linkRead = Promise.resolve(window.DDF && DDF.link && DDF.link.ready).catch(() => {});   // a chat link's league is known once it is read
   linkRead.then(waiting);
   addEventListener('storage', () => { linkRead.then(waiting); });
@@ -1208,7 +1248,7 @@
     reindex();
     const league = linkLeague(linkParams());
     if (league) { E().applyVisit(league); linkNote = `Opened with the link's league settings: ${settingsText()} (this visit only).`; }
-    init();
+    init(); addHeldRoster();
     document.body.classList.add('build-live');
     requestAnimationFrame(scrollToChartsIfLinked);
     let busy = false;

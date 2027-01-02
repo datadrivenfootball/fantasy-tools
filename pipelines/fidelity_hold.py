@@ -60,6 +60,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "pipelines"))
 
 import value_check as vc  # noqa: E402
+import value_reference as ref  # noqa: E402
 
 PULSE = REPO / "dist" / "modules" / "fidelity-pulse.json"
 HOLD_PREFIX = "fidelity: "
@@ -82,6 +83,13 @@ def outranks(standing, hold: dict) -> bool:
     """True when another owner's hold on a section stays against this fidelity hold (JEG-2182).
     An equal one stays too: its owner may not run next time, the pulse's is asked for again."""
     return bool(standing) and not is_fidelity_hold(standing) and (is_red(standing) or not is_red(hold))
+
+
+def low_star(hold: dict) -> dict:
+    """{"low_star": {name, band_source}} on an amber that labels one low star (JEG-2381), else {}. The pages word their
+    label from it: the other ambers are about a source that is behind."""
+    star = hold.get("low_star")
+    return {"low_star": star} if star and not is_red(hold) else {}
 
 
 def pulse_holds(pulse: dict | None) -> dict:
@@ -281,7 +289,7 @@ def apply_fidelity_holds(fixture: dict, holds: dict, week: int | None, judge=Non
                     "reason": hold.get("reason") or HOLD_PREFIX + hold["stage"], "week": week, "root": root,
                     "stage": hold["stage"], "identity": hold.get("identity"),
                     "since": hold.get("since"),
-                    "hold_level": hold_level}
+                    "hold_level": hold_level, **low_star(hold)}
                 applied_sections.append(sec)
         if measured is not None and not applied_sections and not standing:
             # Nothing on this build carries the hold: it is not held.
@@ -290,7 +298,7 @@ def apply_fidelity_holds(fixture: dict, holds: dict, week: int | None, judge=Non
                         "skipped": skipped_sections,
                         "standing": standing,
                         "hold_level": hold_level,
-                        "reason": hold.get("reason"), "summary": hold.get("summary")}
+                        "reason": hold.get("reason"), "summary": hold.get("summary"), **low_star(hold)}
     return out, report
 
 
@@ -329,7 +337,11 @@ def update_chain_status(status: dict, report: dict, week: int | None) -> dict:
         # hold_level "red" (hidden from DDF Value), so the status page said
         # "labelled only" about sources the engine had dropped.
         detail[root] = {"reason": r["reason"], "held_series": vc.derived_series(root), "sections": r["sections"],
-                        "detail": r["summary"], "hold_severity": r.get("hold_level") or "red", "week": week}
+                        "detail": r["summary"], "hold_severity": r.get("hold_level") or "red", "week": week,
+                        **low_star(r)}
+        # JEG-2381: the label says the source still counts, which a divergence review can make untrue.
+        if low_star(r) and root in ref.load_divergence_exclusions(week=week):
+            detail[root]["excluded"] = True
     status["held"] = sorted(held)
     status["held_detail"] = detail
     status["fidelity_holds"] = {root: r["reason"] for root, r in report.items() if not r["standing"]}

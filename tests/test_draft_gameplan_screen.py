@@ -312,6 +312,8 @@ class GameplanScreenTest(unittest.TestCase):
             self.assertFalse(any(n and n.split(" ")[-1] and text.startswith(n + " ") for n in names), text)
         gaps = [int(re.search(r"\$(\d+) over", t).group(1)) for t in self.section(page, "Back off")]
         self.assertEqual(gaps, sorted(gaps, reverse=True), "widest first")
+        # facts only: following the shifts did not beat the first plan (JEG-2399)
+        self.assertNotRegex(page.content().split("<main")[-1].lower(), r"\blean|\bease\b|ease off")
         # every name is escaped once
         text = page.inner_text(".gp-wrap")
         self.assertNotIn("&#39;", text)
