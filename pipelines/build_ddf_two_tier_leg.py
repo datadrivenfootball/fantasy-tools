@@ -4,11 +4,12 @@
 Stage 2 of the repo pipeline: ESPN projections -> DDF two-tier leg ->
 versioned legs (the adjustment inputs they once fed were retired, JEG-539).
 
-This is a pure-Python port of the browser's TwoTier calibration in
+This began as a pure-Python port of the browser's TwoTier calibration in
 app/trade-value-chart/assets/curve-widget.js (itself a port of
-lottery/bin/starter_model.py, the reference implementation). The port is
-verified bit-exact against the JS harness in tests/test_ddf_two_tier_leg.py
-(pinned vectors + the real ESPN inputs, 1e-9 tolerance).
+lottery/bin/starter_model.py). That browser copy is retired (JEG-508, see
+docs/methodology.md VP-10); this module is now the implementation, and
+pipelines/twotier_reference.py is its Python reference twin
+(tests/test_calibrate_feasible_floor.py checks they agree).
 
 Locked decisions (Jeremy, 2026-09-21/22):
   - ESPN-purity: every number labeled ESPN comes from ESPN projections only.
@@ -412,8 +413,9 @@ def calibrate_position(tier: dict[str, Any] | None, pie: float,
 # (8-team CBS ROS QB, 8fbddc7 pool: Josh Allen 30.6% of the QB pie at the
 # edge, 28.1% at 0.18). One percentage point = the step the upward scan
 # already uses; if the window is narrower, the step halves until it fits
-# (8 tries), then falls back to the edge. Mirrors
-# curve-widget.js TwoTier.calibratePositionFeasible exactly.
+# (8 tries), then falls back to the edge. Mirrored by
+# twotier_reference.calibrate_position_feasible (the browser copy in
+# curve-widget.js is retired, JEG-508).
 STEP_INSIDE_WINDOW = 0.01
 
 # JEG-1780 (Jeremy 2026-12-02, "Search down to ~0"): the downward search for
@@ -423,10 +425,47 @@ STEP_INSIDE_WINDOW = 0.01
 # bench TEs within 0.1 ppg of the waiver line), below 0.01, so the leg
 # raised. The first pass still bisects [0.01, requested] so every window
 # that pass finds lands on the same share as before; only when it finds
-# nothing does a second pass bisect [FEASIBLE_SEARCH_FLOOR, 0.01]. Mirrors
+# nothing does a second pass search [FEASIBLE_SEARCH_FLOOR, 0.01]. Mirrors
 # twotier_reference.calibrate_position_feasible.
+#
+# JEG-1790: both passes are steered by feasible_window, the window computed
+# in closed form (as spec_reference/twotier.py feasible_window does). The old
+# bisection read every failure as "too high" and searched down, so a window
+# that starts above a pass's first low midpoint (e.g. (0.006, 0.009) in the
+# second pass) was missed and the leg raised. A midpoint at or below the
+# window's lower edge now searches up. Every search the old bisection won
+# never met such a midpoint, so it takes the same steps to the same share.
 FEASIBLE_SEARCH_START = 0.01
 FEASIBLE_SEARCH_FLOOR = 1e-4
+
+
+def feasible_window(tier: dict[str, Any] | None) -> tuple[float, float] | None:
+    """The open interval of bench shares where solve_tier_prices succeeds
+    (bench rate > 0 and starter rate > bench rate), in closed form.
+
+    Both rates are linear in the share s:
+      pb(s) = pie * (s * b_start - (1 - s) * b_bench) / det
+      ps(s) - pb(s) = pie * ((1 - s) * (a_bench + b_bench) - s * (a_start + b_start)) / det
+    with det = a_bench * b_start - a_start * b_bench. So pb = 0 at
+    b_bench / (b_bench + b_start) and ps = pb at the bench group's share of
+    all exposure, (a_bench + b_bench) / total. Returns None when the tier is
+    missing or degenerate or the window is empty.
+    """
+    try:
+        ab, bb = float(tier["a_bench"]), float(tier["b_bench"])
+        as_, bs = float(tier["a_start"]), float(tier["b_start"])
+    except (TypeError, KeyError, ValueError):
+        return None
+    det = ab * bs - as_ * bb
+    total = ab + bb + as_ + bs
+    if det == 0 or not (bb + bs > 0) or not (total > 0):
+        return None
+    pb_zero = bb / (bb + bs)
+    rates_equal = (ab + bb) / total
+    lo, hi = (pb_zero, rates_equal) if det > 0 else (rates_equal, pb_zero)
+    if not (lo < hi) or not all(map(math.isfinite, (lo, hi))):
+        return None
+    return lo, hi
 
 
 def calibrate_feasible(tier: dict[str, Any] | None, pie: float,
@@ -435,15 +474,17 @@ def calibrate_feasible(tier: dict[str, Any] | None, pie: float,
 
     Returns (share_used, calibration, note); note is None when the requested
     share calibrated directly. The one rule every two-tier leg builder uses
-    (ESPN, CBS ROS, Razzball) and the browser mirrors:
+    (ESPN, CBS ROS, Razzball), mirrored by twotier_reference:
       - bench rate not positive (request BELOW the window, JEG-74): scan up
         0.01 at a time to the first feasible share, bisect 15 times toward
         the window's lower edge, then step STEP_INSIDE_WINDOW inside it.
       - economics break (request ABOVE the window): 20 bisections on
         [0.01, requested] for the highest feasible share; if none, 20 more
         on [FEASIBLE_SEARCH_FLOOR, 0.01] (JEG-1780: windows topping out
-        below 1%).
-    Anything else (degenerate exposures, non-positive pie) raises.
+        below 1%). feasible_window steers both: a midpoint at or below the
+        window's lower edge searches up (JEG-1790).
+    Anything else (degenerate exposures, non-positive pie) raises. When
+    nothing is feasible down to FEASIBLE_SEARCH_FLOOR, the error names it.
     """
     try:
         return bench_share, calibrate_position(tier, pie, bench_share), None
@@ -485,6 +526,8 @@ def calibrate_feasible(tier: dict[str, Any] | None, pie: float,
         return share, cal, (f"bench share {bench_share} below the feasible window; "
                             f"using {share:.3f} ({share - hi:.4f} inside its lower edge {hi:.4f})")
     if "economics break" in msg or "does not exceed" in msg:
+        window = feasible_window(tier)
+        window_lo = window[0] if window else None
         best = None
         for lo, hi in ((FEASIBLE_SEARCH_START, bench_share),
                        (FEASIBLE_SEARCH_FLOOR, FEASIBLE_SEARCH_START)):
@@ -494,11 +537,19 @@ def calibrate_feasible(tier: dict[str, Any] | None, pie: float,
                     best = (mid, calibrate_position(tier, pie, mid))
                     lo = mid  # try higher
                 except ValueError:
-                    hi = mid  # try lower
+                    if window_lo is not None and mid <= window_lo:
+                        lo = mid  # below the window: search up (JEG-1790)
+                    else:
+                        hi = mid  # above the window: try lower
             if best is not None:
                 break
         if best is None:
-            raise ValueError(msg)
+            where = (f"computed window ({window[0]:.6g}, {window[1]:.6g})"
+                     if window else "computed window empty")
+            raise ValueError(
+                f"{msg}; no feasible bench share found searching down from "
+                f"{bench_share} to the search floor FEASIBLE_SEARCH_FLOOR="
+                f"{FEASIBLE_SEARCH_FLOOR:g} ({where})")
         share, cal = best
         return share, cal, f"bench share {bench_share} infeasible, using {share:.3f}"
     raise ValueError(msg)
