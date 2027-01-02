@@ -129,14 +129,10 @@ class FourFlags(unittest.TestCase):
 class VisibleNumbersPinned(unittest.TestCase):
     """The Bid rule change (option C, 2026-12-17) touches only opponentFlags.
     Walk-away, buy limit, push floor rule B and every engine board number
-    are pinned at their values from 486633cca (before the change).
+    are pinned at their values from 486633cca (before the change). The pin
+    leaves out limitReason, the words-only field JEG-2415 added later."""
 
-    Hash updated by JEG-2415 (2027-01-02): boardRow now returns limitReason
-    (a string field).  Every numeric field is unchanged; only the serialized
-    blob changes because the new key is included.  The test_walk_away_buy_limit_rule_b
-    test still verifies the numbers themselves."""
-
-    BOARD_SHA256 = "2d8888010d19b0a32376b03b55fbf29a4e1588a4c4aacd58c82e27bbc4718153"
+    BOARD_SHA256 = "99c8fa50ea527cf58041d30d72f8a8a22bc067d8d13c4b8ae21bf5a31cffc49a"
 
     def test_walk_away_buy_limit_rule_b(self):
         got = _cjs("Object.keys(W.players).map(k=>{const p=E.pushFloors(st(),k);return [k,p.walkAway,p.buyLimit,p.pushFloor.B]})")
@@ -146,6 +142,8 @@ class VisibleNumbersPinned(unittest.TestCase):
 
     def test_board_rows_byte_identical(self):
         rows = _cjs("E.board(st()).rows")
+        for row in rows:
+            self.assertIn(row.pop("limitReason"), ("rivals", "money", "value"))
         blob = json.dumps(rows, sort_keys=True, separators=(",", ":")).encode()
         self.assertEqual(hashlib.sha256(blob).hexdigest(), self.BOARD_SHA256)
 

@@ -160,7 +160,7 @@ class TestStepsHtmlLimitReason(unittest.TestCase):
             "const bar = priceBar(7, null);\n"
             "const t = text(bar, 'rivals');\n"
             "assert(t.includes('That already wins him'), 'rivals: wrong msg: ' + t);\n"
-            "assert(!t.includes(\"isn't worth more\"), 'rivals: old wrong msg still there: ' + t);\n"
+            "assert(!t.includes('worth more to you'), 'rivals: old wrong msg still there: ' + t);\n"
         ))
 
     def test_money_reason_says_most_you_can_bid(self):
@@ -194,17 +194,6 @@ class TestStepsHtmlLimitReason(unittest.TestCase):
             "  const t = text(bar, r);\n"
             "  assert(t.includes('Let a rival have him'), 'reason=' + r + ': expected rival override, got: ' + t);\n"
             "}\n"
-        ))
-
-    def test_ties_rivals_beats_money_beats_value(self):
-        """Tie-break: rivals > money > value. When rivals and money both cap equally, show rivals."""
-        # (tie between rivals and money means both cap the bid; rivals is the more
-        # informative message because the user will win him without going higher)
-        self.assertIn("OK", self._run(
-            # rivals and value tie: rivals wins (same ceiling)
-            "assert(text(priceBar(7,null),'rivals').includes('already wins him'), 'rivals tie');\n"
-            # money: money beats value
-            "assert(text(priceBar(10,null),'money').includes('most you can bid'), 'money tie');\n"
         ))
 
 

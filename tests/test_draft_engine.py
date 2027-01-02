@@ -824,14 +824,23 @@ class LimitReasonField(unittest.TestCase):
         self.assertLess(row["oursInflated"], 20, "our price for p should be small")
         self.assertEqual(row["limitReason"], "value")
 
-    def test_no_numeric_fields_changed(self):
-        """limitReason is a new string field; every other field is numeric or string."""
-        row = self._row(my_left=180, rival_left=6)
-        self.assertIsInstance(row["limitReason"], str)
-        for k, v in row.items():
-            if k == "limitReason":
-                continue
-            if v is None:
-                continue
-            self.assertIsInstance(v, (int, float, str, bool),
-                                  f"field {k!r} has unexpected type {type(v).__name__}")
+    def test_ties_name_rivals_then_money(self):
+        """Our max bid and the best rival's + $1 are both $8: he is already won."""
+        row = self._row(my_left=8, rival_left=7)
+        self.assertEqual((row["myMaxBid"], row["rivalCeiling"], row["buyLimit"]), (8, 7, 8))
+        self.assertEqual(row["limitReason"], "rivals")
+
+    def test_bench_half_price_is_a_value_reason(self):
+        """Only the bench fits him, so his half price is the limit, not the rival's money."""
+        js = (self._SETUP +
+              "const league = { teams: 2, budget: 200, minBid: 1, slots: { RB: 1, BN: 1 } };\n"
+              "const prices = E.boardPrices({ values: { p: 50, q: 50 }, source: { p: 'vegas', q: 'vegas' } }, league);\n"
+              "const r = E.board({ league, me: 'a', teams: [{ id: 'a', budgetLeft: 180, open: { BN: 1 } },"
+              " { id: 'b', budgetLeft: 180, open: { RB: 1, BN: 1 } }], available: ['p', 'q'],"
+              " pos: { p: 'RB', q: 'RB' }, prices }).rows.find(x => x.key === 'p');\n"
+              "process.stdout.write(JSON.stringify(r));\n")
+        r = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=15, cwd=ROOT)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        row = json.loads(r.stdout)
+        self.assertLess(row["buyLimit"], row["walkAway"])
+        self.assertEqual(row["limitReason"], "value")

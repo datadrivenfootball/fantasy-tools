@@ -1,7 +1,7 @@
 # JEG-2415: Card step sentence gives the true reason to stop bidding
 
 **Date:** 2027-01-02  
-**PR:** draft against main, after PR 2961
+**Ticket:** JEG-2415
 
 ## What was wrong
 
@@ -24,7 +24,7 @@ Added one string field `limitReason` to the `boardRow` return value in
   Sentence: "He isn't worth more to you." (unchanged from before)
 
 Ties break toward the more informative message (rivals > money > value).
-No number changes; the engine test proves numeric fields are identical.
+No number changes; the pinned board hash in `test_draft_opponent_model.py` is unchanged once the new field is left out.
 
 `stepsHtml` now accepts a second argument `limitReason`. The existing
 "Let a rival have him." sentence (when clearing > limit) is unaffected.
@@ -36,12 +36,3 @@ No number changes; the engine test proves numeric fields are identical.
 - Snake mode is unaffected (snake passes no limitReason).
 - The "No rival left" line and the rivals picture are independent; they do
   not contradict the new step sentence.
-
-## Files changed
-
-- `app/draft/draft-engine.js`: `limitReason` field in `boardRow`
-- `app/draft/draft-card.js`: `stepsHtml(bar, limitReason)` updated
-- `app/draft/draft-app.js`: passes `r.limitReason` to `stepsHtml`
-- `tests/test_draft_card.py`: `TestStepsHtmlLimitReason` class, 6 cases
-- `tests/test_draft_engine.py`: `LimitReasonField` class, 4 cases
-- `tests/test_draft_app_render.py`: `StepReasonChromium` class, 3 Chromium cases
