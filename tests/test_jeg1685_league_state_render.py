@@ -5,6 +5,9 @@ Pinned on the real connect.html -> setup.html -> settings.html flow:
   * Sleeper import: ddf:pasted carries a valid league-state/1 and the weeks it filled; the engine runs those weeks and the
     saved league settings keep them (survive a reload); confirming a team writes both to the live workspace store.
   * League settings says where the weeks came from and as of when (Source / as of line), only while they still match.
+  * Reading a league changes no weeks until Next (main's rule for every imported setting, applyImported): "Keep my league"
+    after reading another league, or a paste, leaves the kept league's weeks and marker as they were. "Paste rosters
+    again" keeps them on Next too.
   * A reader-set week wins: an import over weeks the reader changed leaves them and records nothing as filled.
   * A pasted league has no season state: null with a reason in the pasted record and the workspace, no weeks line.
 Pure rules (fill, round trips, bad input) are in tests/test_league_state_wiring.js.
@@ -23,6 +26,8 @@ sys.path.insert(0, str(ROOT))
 from tests import _render_env  # noqa: E402
 
 FIX = ROOT / "tests" / "fixtures"
+STD = {"regularEnd": 14, "playoffLo": 15, "playoffHi": 17}
+A_WEEKS = {"regularEnd": 13, "playoffLo": 14, "playoffHi": 17}
 START = 14   # playoffs start in week 14 (the site standard is 15): last regular week 13
 
 
@@ -106,12 +111,47 @@ class LeagueStateRender(unittest.TestCase):
         if path.startswith("settings"):
             page.evaluate("() => DDF.league.ready")
 
-    def sleeper_import(self, page):
-        self.go(page, "connect.html")
+    def sleeper_read(self, page, path="connect.html"):
+        """Load the league on connect.html, before Next."""
+        self.go(page, path)
         page.click("button[data-provider=sleeper]")
         page.fill("#league-ref", page.fx["league"]["league_id"])
         page.click("#get-link")
         page.wait_for_function("(id) => { const p = DDF.state.get('pasted', null); return p && p.source === 'sleeper' && p.leagueId === id; }", arg=page.fx["league"]["league_id"], timeout=30000)
+        page.wait_for_selector("#recognized:not([hidden])", timeout=30000)   # this read's card: the league may have been kept already
+
+    def next(self, page, team=False):
+        """Next on connect.html, where the weeks are settled; team=True also picks the first team on setup.html when it asks.
+        Ends on settings.html: setup.html has no engine to read the weeks from."""
+        page.wait_for_selector("#connect-next[href]", state="attached", timeout=20000)   # hidden: the action bar shows it
+        page.click(".ddf-actionbar__next")
+        page.wait_for_url(lambda u: "setup.html" in u or "settings.html" in u, timeout=20000)
+        if team and "setup.html" in page.url:
+            page.click("label.setup-option >> nth=0")
+        self.go(page, "settings.html")
+
+    def sleeper_import(self, page):
+        self.sleeper_read(page)
+        self.next(page)
+
+    def paste_read(self, page):
+        # the last-platform restore (ddf.v2.entry-last) may switch to Sleeper mode, hiding #entry;
+        # clicking "Paste the rosters page instead" shows it, matching the real user flow
+        if page.locator("#sleeper-paste-instead").is_visible():
+            page.click("#sleeper-paste-instead")
+        page.fill("#rosters", (FIX / "paste_defaults" / "espn-10team.txt").read_text(encoding="utf-8"))
+        page.evaluate("() => DDF.connectEntry.check(false, false)")
+        page.wait_for_function("() => { const p = DDF.state.get('pasted', null); return p && p.source === 'paste'; }", timeout=20000)
+        page.click("#scoring-pick [data-scoring=ppr]")
+
+    def saved_a(self, page):
+        """League A (playoffs start 14) connected, team picked and saved."""
+        self.sleeper_read(page)
+        self.next(page, team=True)
+        self.assertEqual((self.weeks(page), self.marker(page)), (A_WEEKS, A_WEEKS))
+
+    def marker(self, page):
+        return page.evaluate("() => DDF.engine.weeksFilled()")
 
     def weeks(self, page):
         return page.evaluate("() => DDF.engine.weeks()")
@@ -120,10 +160,14 @@ class LeagueStateRender(unittest.TestCase):
         page = self.page()
         self.go(page, "connect.html")
         self.assertEqual(self.weeks(page), {"regularEnd": 14, "playoffLo": 15, "playoffHi": 17}, "the site standard before the import")
-        self.sleeper_import(page)
+        self.sleeper_read(page)
         rec = page.evaluate("() => DDF.state.get('pasted')")
         self.assertEqual(rec["leagueState"]["version"], "league-state/1")
         self.assertIsNone(rec["leagueStateReason"])
+        self.assertEqual((self.weeks(page), self.marker(page), rec["weeksFilled"]), (STD, None, None), "reading changes no weeks")
+        self.next(page, team=True)
+        rec = page.evaluate("() => DDF.state.get('pasted')")
+        self.assertNotIn("weeksDue", rec)
         self.assertTrue(page.evaluate("(s) => DDF.leagueState.validate(s).ok", rec["leagueState"]))
         self.assertEqual(rec["weeksFilled"], {"regularEnd": START - 1, "playoffLo": START, "playoffHi": 17})
         self.assertEqual(self.weeks(page), rec["weeksFilled"])
@@ -131,10 +175,6 @@ class LeagueStateRender(unittest.TestCase):
         self.assertEqual((saved["regularEnd"], saved["playoffLo"], saved["playoffHi"]), (START - 1, START, 17))
 
         # confirming a team writes the league-state and the weeks to the live workspace store
-        page.wait_for_selector("#recognized:not([hidden])", timeout=20000)
-        page.click(".ddf-actionbar__next")
-        page.wait_for_url("**/setup.html", timeout=20000)
-        page.click("label.setup-option >> nth=0")
         ws = page.evaluate("() => JSON.parse(localStorage.getItem('ddf.v2.workspaces')).workspaces[0]")
         self.assertEqual(ws["leagueState"], rec["leagueState"])
         self.assertIsNone(ws["leagueStateReason"])
@@ -186,13 +226,8 @@ class LeagueStateRender(unittest.TestCase):
         b = self.page(ctx)
         self.go(b, "connect.html")
         self.assertEqual(self.weeks(b), {"regularEnd": 13, "playoffLo": 14, "playoffHi": 17})
-        # the last-platform restore (ddf.v2.entry-last) may switch to Sleeper mode, hiding #entry;
-        # clicking "Paste the rosters page instead" shows it, matching the real user flow
-        if b.locator("#sleeper-paste-instead").is_visible():
-            b.click("#sleeper-paste-instead")
-        b.fill("#rosters", (FIX / "paste_defaults" / "espn-10team.txt").read_text(encoding="utf-8"))
-        b.evaluate("() => DDF.connectEntry.check(false, false)")
-        b.wait_for_function("() => { const p = DDF.state.get('pasted', null); return p && p.source === 'paste'; }", timeout=20000)
+        self.paste_read(b)
+        self.next(b)
         self.assertEqual(self.weeks(b), std)
         self.assertIsNone(b.evaluate("() => DDF.engine.weeksFilled()"))
         self.assertIsNone(b.evaluate("() => DDF.state.get('pasted').leagueState"))
@@ -202,8 +237,12 @@ class LeagueStateRender(unittest.TestCase):
         self.assertEqual(self.weeks(c), {"regularEnd": 13, "playoffLo": 14, "playoffHi": 17})
         d = self.page(ctx)
         self.go(d, "connect.html")
-        d.evaluate("() => { const t = document.getElementById('manual-names'); t.value = 'A\\nB'; t.dispatchEvent(new Event('input', {bubbles: true})); }")
-        d.wait_for_function("() => { const p = DDF.state.get('pasted', null); return p && p.source === 'manual'; }", timeout=20000)
+        d.evaluate("() => { const t = document.getElementById('manual-names'); t.value = 'A\\nB'; t.dispatchEvent(new Event('input', {bubbles: true}));"
+                   " const add = (i, name) => { const s = document.getElementById('manual-team'); s.value = String(i); s.dispatchEvent(new Event('change', {bubbles: true}));"
+                   " document.getElementById('find-player').value = name; document.getElementById('manual-add').click(); };"
+                   " add(0, 'Josh Allen'); add(1, 'Lamar Jackson'); }")
+        d.wait_for_function("() => { const p = DDF.state.get('pasted', null); return p && p.source === 'manual' && p.teams.every(t => t.players.length); }", timeout=20000)
+        self.next(d)
         self.assertEqual(self.weeks(d), std)
         self.assertIsNone(d.evaluate("() => DDF.engine.weeksFilled()"))
         self.assertIsNone(d.evaluate("() => DDF.state.get('pasted').leagueState"))
@@ -216,13 +255,60 @@ class LeagueStateRender(unittest.TestCase):
         a.evaluate("() => DDF.engine.apply({weeks: {regularEnd: 12, playoffLo: 13, playoffHi: 16}})")
         b = self.page(ctx)
         self.go(b, "connect.html")
-        # the last-platform restore may switch to Sleeper mode, hiding #entry
-        if b.locator("#sleeper-paste-instead").is_visible():
-            b.click("#sleeper-paste-instead")
-        b.fill("#rosters", (FIX / "paste_defaults" / "espn-10team.txt").read_text(encoding="utf-8"))
-        b.evaluate("() => DDF.connectEntry.check(false, false)")
-        b.wait_for_function("() => { const p = DDF.state.get('pasted', null); return p && p.source === 'paste'; }", timeout=20000)
+        self.paste_read(b)
+        self.next(b)
         self.assertEqual(self.weeks(b), {"regularEnd": 12, "playoffLo": 13, "playoffHi": 16})
+
+    def test_keep_my_league_after_reading_another_league_keeps_its_weeks(self):
+        """Review of 92c3e4730: the weeks were written when the other league was read, and Keep my league left them."""
+        for how in ("another Sleeper league", "a paste"):
+            with self.subTest(how=how):
+                page = self.page()
+                self.saved_a(page)
+                before = page.evaluate("() => localStorage.getItem('ddf.v2.league-settings')")
+                if how == "a paste":
+                    self.go(page, "connect.html?edit=1")
+                    self.paste_read(page)
+                else:
+                    page.fx = self.fx_b
+                    self.sleeper_read(page, "connect.html?edit=1")
+                self.assertEqual((self.weeks(page), self.marker(page)), (A_WEEKS, A_WEEKS), "reading changes no weeks")
+                page.click("#entry-keep")
+                page.wait_for_url(lambda u: "connect.html" not in u, timeout=20000)
+                self.go(page, "settings.html")
+                self.assertEqual((self.weeks(page), self.marker(page)), (A_WEEKS, A_WEEKS))
+                self.assertEqual(page.evaluate("() => DDF.league.current().weeksFilled"), A_WEEKS)
+                self.assertTrue(page.locator("#weeks-note").is_visible(), "the League settings line stays")
+                if how != "a paste":
+                    self.assertEqual(page.evaluate("() => localStorage.getItem('ddf.v2.league-settings')"), before)
+                self.assertEqual(page.errors, [])
+
+    def test_next_while_editing_uses_the_new_leagues_weeks(self):
+        page = self.page()
+        self.saved_a(page)
+        page.fx = self.fx_b
+        self.sleeper_read(page, "connect.html?edit=1")
+        self.next(page, team=True)
+        want = {"regularEnd": 15, "playoffLo": 16, "playoffHi": 17}
+        self.assertEqual((self.weeks(page), self.marker(page)), (want, want))
+        ws = page.evaluate("() => JSON.parse(localStorage.getItem('ddf.v2.workspaces'))")
+        active = [w for w in ws["workspaces"] if w["id"] == ws["activeId"]][0]
+        self.assertEqual(active["weeksFilled"], want, "the saved league gets the weeks Next applied")
+        self.assertEqual(page.errors, [])
+
+    def test_paste_rosters_again_keeps_the_weeks(self):
+        """?again=1 keeps the league's settings (JEG-1740), weeks included, on Next too."""
+        # the same league, its playoff start moved since: the weeks in use stay, and no longer claim to be the league's
+        for fx, filled in ((self.fx, A_WEEKS), (sleeper_fixture(16), None)):
+            with self.subTest(filled=filled):
+                page = self.page()
+                self.saved_a(page)
+                page.fx = fx
+                self.sleeper_read(page, "connect.html?edit=1&again=1")
+                self.next(page)
+                self.assertEqual((self.weeks(page), self.marker(page)), (A_WEEKS, A_WEEKS))
+                self.assertEqual(page.evaluate("() => DDF.state.get('pasted').weeksFilled"), filled)
+                self.assertEqual(page.errors, [])
 
     def test_standard_weeks_after_a_nonstandard_import_are_the_readers_choice(self):
         ctx = self.context()

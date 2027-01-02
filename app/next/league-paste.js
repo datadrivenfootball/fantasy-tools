@@ -449,9 +449,11 @@
       teams: result.teams.map(function (t) { return {name: t.name, players: t.players, unmatched: t.unmatched}; }),
       pasteSettings: result.pasteSettings || null,
       /* JEG-1685: the league-state/1 object (docs/contract/league-state-v1.md) when the import path supplies one (Sleeper);
-         a paste or manual league has none: null with the reason, never zeros. weeksFilled = the ES-12 weeks it filled. */
+         a paste, ESPN or manual league has none: null with the reason, never zeros. weeksFilled = the ES-12 weeks it filled
+         (set on connect.html's Next). */
       leagueState: result.leagueState || null,
-      leagueStateReason: result.leagueState ? null : (source === "sleeper" ? "Sleeper did not return the season state for this league." : "A pasted league has no season state (records, schedule, playoff rules): the paste drops them."),
+      leagueStateReason: result.leagueState ? null : (source === "sleeper" ? "Sleeper did not return the season state for this league."
+        : source === "espn" ? "The ESPN import does not read the season state (records, schedule, playoff rules)." : "A pasted league has no season state (records, schedule, playoff rules): the paste drops them."),
       weeksFilled: null};
     /* what an imported league has that the values cannot reflect (sleeper-import.js fitOf), for settings.html to say */
     if (result.fit) rec.fit = result.fit;

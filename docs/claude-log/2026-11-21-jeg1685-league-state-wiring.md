@@ -64,3 +64,18 @@ a subsequent Sleeper import was refused ("set by the reader").
 - The two new tests moved from the Makefile to `tests/registry/` (JEG-1755), same shards.
 - On the public site the week fill does nothing: `ddf-engine-public.js` has no `weeks()` or
   `weeksFilled()`, so `fillWeeks` and `showWeeks` return early. The season state is still saved.
+
+## 2027-01-01 - review fix: weeks are applied on Next
+
+- The high-risk review of `92c3e4730` found that reading a league wrote its weeks (or, for a paste, released them) at
+  once. While editing, "Keep my league" did not put the kept league's weeks back. `main` has applied imported settings on
+  Next since 2026-11-27 (`applyImported`); this PR's week fill was older than that rule.
+- `save()` now marks the record `weeksDue`. `applyWeeks()` settles it on Next, before `confirmTeam` copies `weeksFilled`
+  into the saved league. Nothing is written before Next, so "Keep my league" has nothing to undo.
+- "Paste rosters again" (`again=1`) keeps the weeks, as it keeps every other setting. They are still recorded as the
+  league's only while the league just read agrees with them.
+- An ESPN import stores its own reason for having no season state, not the pasted-league one.
+- The page tests now press Next before they check the weeks. Those assertions changed because `main`'s rule changed when
+  settings apply, and the first test also checks that reading alone changes nothing. New tests: Keep my league after a second
+  Sleeper league and after a paste, Next while editing, and Paste rosters again.
+- Left for JEG-2418: `clearLeague` keeps the saved state, and `my_team_id` stays null after a username import.

@@ -11,7 +11,8 @@ Status: wired (JEG-1685). No value math reads it yet. Tests: `node tests/test_le
   `weeksFilled` (`{regularEnd, playoffLo, playoffHi}` the import filled). `app/v2/workspace.js` normalizeWorkspace keeps them; a
   workspace saved before the field reads as null with a reason. `ddf:pasted` carries the same three fields until the reader confirms a
   team (setup-entry.js bridge copies them). A Sleeper import (`load(id, {leagueState: true})`, connect-entry.js) supplies the object;
-  a paste or manual league has none: null with a reason, never zeros.
+  a paste, ESPN or manual league has none: null with a reason, never zeros. The weeks are filled on connect.html's Next, not when
+  the league is read; until then the record carries `weeksDue: true` and `weeksFilled: null`.
 - `ddf-state` (`app/v2/ddf-state.js`): optional top-level `leagueState`, in the block and JSON only (never the URL query; too long).
   The codec checks the envelope and a 60000-character cap and drops a bad one with a warning; states without it are unchanged.
   `DDFAssist.buildState` adds it from the workspace. The MCP edge function rebuilds its state from league and work, so it does not pass

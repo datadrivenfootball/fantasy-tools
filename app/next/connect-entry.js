@@ -149,7 +149,9 @@
   /* JEG-1685: the league's last regular-season week and playoff start (league-state/1) fill the ES-12 weeks, unless the reader
      set them. What an import filled is saved with the weeks (DDF.engine.weeksFilled, in ddf.v2.league-settings), so every tab
      tells import-filled weeks from the reader's own; weeks that differ from that marker, standard ones included, are the
-     reader's. Returns the weeks now in use that came from this league's state, or null. */
+     reader's. Returns the weeks now in use that came from this league's state, or null.
+     Like the other imported settings (applyImported), the weeks change on Next, never when a league is read: save() marks
+     the record weeksDue and applyWeeks settles it, so "Keep my league" has nothing to undo. */
   function sameWeeks(a, b) { return !!a && !!b && a.regularEnd === b.regularEnd && a.playoffLo === b.playoffLo && a.playoffHi === b.playoffHi; }
   /* a league with no weeks of its own (paste, manual, a state without them) must not inherit the last import's weeks: back to
      the standard, but only while they are still exactly what that import filled */
@@ -172,8 +174,24 @@
     if (sameWeeks(cur, prior)) { releaseWeeks(); return null; }   // the last import's weeks, and this league cannot set its own
     return null;   // weekFill always sets why when it refuses (patch null): nothing to record as filled
   }
+  /* "Paste rosters again" (JEG-1740) keeps the league's settings, weeks included: nothing is filled or released. The weeks in
+     use are still recorded as this league's while an import filled them and the league just read agrees with them. */
+  function keptWeeks(ls) {
+    var LS = DDF.leagueState, E = DDF.engine;
+    if (!ls || !LS || !E || !E.weeks || !E.weeksFilled) return null;
+    var mark = E.weeksFilled(), plan = LS.weekPlan(ls);
+    return sameWeeks(E.weeks(), mark) && !plan.why && plan.regularEnd === mark.regularEnd && plan.playoffLo === mark.playoffLo ? mark : null;
+  }
+  function applyWeeks() {
+    var rec = kept();
+    if (!rec || !rec.weeksDue) return;
+    delete rec.weeksDue;
+    /* fillWeeks(null) releases: a paste, ESPN or manual league has no weeks of its own */
+    rec.weeksFilled = againMode() ? keptWeeks(rec.leagueState) : fillWeeks(rec.leagueState);
+    DDF.state.set("pasted", rec);
+  }
   function save(record) {
-    if (record && !record.leagueState) releaseWeeks();   /* JEG-1685: a paste or manual league has no weeks of its own */
+    if (record) record.weeksDue = true;   /* JEG-1685: settled on Next (applyWeeks) */
     if (pickable(record) && !Number.isInteger(record.me)) {
       var known = knownTeam(record, kept() || dropped);
       if (known !== null) { record.me = known; record.own = known; }
@@ -774,7 +792,6 @@
         res.leagueState = out.leagueState || null;
         /* the settings Sleeper gave (sleeper-import.js settingsOf), so settings.html can show them as read from the league */
         var srec = DDF.leaguePaste.record(res, "sleeper");
-        srec.weeksFilled = fillWeeks(out.leagueState);
         if (out.settings) srec.importSettings = out.settings;
         var mine = byUser && Number.isInteger(out.mine) && res.teams[out.mine] ? out.mine : null;
         if (byUser) user.loaded = id;
@@ -932,6 +949,7 @@
     /* Next from here confirms the team, as Next on setup.html does: the edit is done */
     var nextLink = $("connect-next");
     if (nextLink) nextLink.addEventListener("click", function () {
+      if (nextLink.getAttribute("href")) applyWeeks();   /* JEG-1685: before confirmTeam, which saves weeksFilled with the league */
       if (!/settings\.html$/.test(nextLink.getAttribute("href") || "")) return;
       confirmTeam();
     });
