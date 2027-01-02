@@ -1,5 +1,5 @@
 """JEG-1327: Opening a Trade & Waiver Recommendations offer in Build a Trade keeps the reader's setup,
-and a "Back to results" link returns them to the same list.
+and the button back to Recommendations returns them to the same list.
 
 Verified (check named):
 - Non-default yourValuation / constraints from a matching recommendation are carried into Build a Trade
@@ -10,8 +10,8 @@ Verified (check named):
 - Explicit URL yv/tv beat the saved recommendation (test_explicit_url_yv_tv_win_over_recommendation).
 - theirValuation=null (not picked) does not make ASKED non-null; build page loads without error
   (test_null_their_valuation_stays_default).
-- "Back to results" shown when URL matches rec (test_back_to_results_shown_when_opened_from_recommendations).
-- No back link when no rec or rec mismatches URL (test_back_to_results_not_shown_*).
+- Only the offer that was opened goes back to the list as it was left
+  (test_button_back_restores_only_for_the_offer_that_was_opened).
 - Clicking Back sets ddf-find-back=1; find.html restores your-valuation, fit, min-charts, page-size
   from findState (test_back_to_results_click_sets_flag_and_restores_controls_on_find).
 - Fresh visit to find.html (no flag) stays at defaults (test_fresh_visit_to_find_uses_defaults).
@@ -68,9 +68,9 @@ _FIND_STATE = {
 }
 
 VALUATIONS = "['your-valuation', 'their-valuation'].map(i => document.getElementById(i).value)"
-BACK_HIDDEN = "document.getElementById('find-back-row').hidden"
-BACK_HREF = "document.getElementById('find-back').getAttribute('href')"
-BACK_TEXT = "document.getElementById('find-back').textContent"
+# Presses the page's own button back without leaving, and reads whether the list will be restored.
+GOES_BACK = """() => { const a = document.getElementById('find-back'); a.addEventListener('click', e => e.preventDefault(), {once: true});
+  a.click(); const on = sessionStorage.getItem('ddf-find-back') === '1'; sessionStorage.removeItem('ddf-find-back'); return on; }"""
 
 YOUR_VAL_FIND = "document.getElementById('your-valuation').value"
 FIT_VAL_FIND = "document.getElementById('fit').value"
@@ -88,7 +88,7 @@ FIND_READY = "!!DDF.engine.controls() && !/did not load/.test(document.getElemen
 
 
 class OpenTradeRenderTest(unittest.TestCase):
-    """JEG-1327 render tests: valuations carried from Recommendations; Back to results link."""
+    """JEG-1327 render tests: valuations carried from Recommendations; the button back."""
 
     @classmethod
     def setUpClass(cls):
@@ -219,7 +219,7 @@ class OpenTradeRenderTest(unittest.TestCase):
                     self._until(page, BUILD_LIVE, f"build-live never set ({step})")
                     self.assertEqual(page.evaluate(VALUATIONS), ["DDF (Projection based)", "ESPN projections"], step)
                     self.assertEqual(page.evaluate("document.getElementById('partner').selectedOptions[0].text"), left["partnerName"], step)
-                    self.assertFalse(page.evaluate(BACK_HIDDEN), step)
+                    self.assertTrue(page.locator("#find-back").is_visible(), step)
                     if step == "opened":
                         page.reload(wait_until="domcontentloaded")
                 page.click("#find-back")
@@ -243,46 +243,28 @@ class OpenTradeRenderTest(unittest.TestCase):
             self.assertEqual(page.evaluate(FIT_VAL_FIND), "natural", "the other controls still come back")
             self.assertEqual(errors, [])
 
-    # ---- back link visibility ---------------------------------------------------
+    # ---- only a trade opened from the list goes back to it -----------------------
 
-    def test_back_to_results_shown_when_opened_from_recommendations(self):
-        """Build a Trade shows 'Back to results' when the URL matches the saved recommendation."""
-        rec = _rec()
-        with serve(DIST) as base:
-            page, errors = self._open_build(base, OFFER_QS, rec)
-            self.assertFalse(page.evaluate(BACK_HIDDEN), "Back to results must be visible")
-            self.assertEqual(page.evaluate(BACK_TEXT), "Back to results")
-            self.assertGreaterEqual(page.evaluate("document.getElementById('find-back').getBoundingClientRect().height"), 44, "tap target")
-            self.assertIn("find.html", page.evaluate(BACK_HREF))
-            self.assertEqual(errors, [])
-
-    def test_back_to_results_not_shown_when_no_recommendation(self):
-        """Build a Trade opened directly (no rec) shows no back link."""
-        with serve(DIST) as base:
-            page, errors = self._open_build(base, OFFER_QS)
-            self.assertTrue(page.evaluate(BACK_HIDDEN), "Back to results must be hidden when no rec")
-            self.assertEqual(errors, [])
-
-    def test_back_to_results_not_shown_for_non_matching_rec(self):
-        """Build a Trade with a rec for a different trade shows no back link."""
+    def test_button_back_restores_only_for_the_offer_that_was_opened(self):
         other_qs = urlencode({"give": "Patrick Mahomes", "get": GET, "partner": PARTNER})
-        rec = _rec()   # rec has OFFER_QS, page opens with other_qs
-        with serve(DIST) as base:
-            page, errors = self._open_build(base, other_qs, rec)
-            self.assertTrue(page.evaluate(BACK_HIDDEN), "Back to results must not show for mismatched rec")
-            self.assertEqual(errors, [])
+        for name, qs, rec, want in (("opened offer", OFFER_QS, _rec(), True), ("no record", OFFER_QS, None, False),
+                                    ("another trade", other_qs, _rec(), False)):
+            with self.subTest(name), serve(DIST) as base:
+                page, errors = self._open_build(base, qs, rec)
+                self.assertEqual(page.evaluate(GOES_BACK), want)
+                self.assertEqual(page.locator("#find-back").count(), 1)
+                self.assertEqual(errors, [])
 
     # ---- back to results navigation --------------------------------------------
 
     def test_back_to_results_click_restores_controls_on_find(self):
-        """Clicking 'Back to results' → find.html restores your-valuation, fit, min-charts, page-size."""
+        """The button back: find.html restores your-valuation, fit, min-charts, page-size."""
         rec = _rec(find_state=_FIND_STATE)
         with serve(DIST) as base:
             page, errors = self._page(base, [self._seed(rec)])
             page.goto(f"{base}/{BUILD_PAGE}?{OFFER_QS}", wait_until="commit")
             self._until(page, BUILD_LIVE, "build-live never set")
-            self.assertFalse(page.evaluate(BACK_HIDDEN), "Back to results must be visible")
-            page.click("#find-back")
+            page.evaluate("document.getElementById('find-back').click()")   # no league here, so the button is hidden
             page.wait_for_url(f"**/{FIND_PAGE}", wait_until="commit")
             self._until(page, FIND_READY, "find.html never became ready")
             self.assertEqual(page.evaluate(YOUR_VAL_FIND), "Market", "your-valuation restored")

@@ -440,16 +440,11 @@
     otherNote = null;
     if (P.drop && S.kind === 'waivers' && !anyWaivers() && L.hasRoster && !myRosterKeys().includes(S.wv.drop)) { otherNote = note; note += ` ${nm(S.wv.drop)} is not on your roster on this page, so a different player is picked to drop.`; }
     $('prefill-note').hidden = !note; $('prefill-note').textContent = note.trim();
-    // JEG-1327: show "Back to results" only when this trade was opened from Trade & Waiver Recommendations this visit.
-    if (P.recMatches) {
-      const backRow = document.getElementById('find-back-row');
-      if (backRow) {
-        backRow.hidden = false;
-        document.getElementById('find-back').addEventListener('click', function () {
-          try { sessionStorage.setItem('ddf-find-back', '1'); } catch (e) {}
-        }, {once: true});
-      }
-    }
+    // JEG-1327: a trade opened from Trade & Waiver Recommendations goes back to the list the reader left (find-page.js restores it).
+    if (P.recMatches && $('find-back')) $('find-back').onclick = e => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;   // a new tab: this tab is not going back
+      try { sessionStorage.setItem('ddf-find-back', '1'); } catch (err) { /* opens with the page's defaults */ }
+    };
     /*<private>*/const relabel = s => s.replace(/(valuation: )Market\b/g, '$1Analyst charts').replace(/(valuation: )FantasyCalc\b/g, '$1Live market (FantasyCalc)');/*</private>*//*<public>const relabel = s => s.replace(/(valuation: )Market\b/g, '$1Market Consensus');</public>*/
     $('constraints').textContent = P.constraints ? relabel(P.constraints) : defaultConstraints;
     $('constraints-note').textContent = P.constraints ? 'Carried constraints: ' + relabel(P.constraints) : 'Default search constraints shown.';

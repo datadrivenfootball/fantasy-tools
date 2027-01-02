@@ -516,7 +516,7 @@
     var bench = ctx.shape ? window.TradeValueFinder.pickStarters(rows, ctx.shape, key).bench : [];
     line.textContent = bench.length ? "Bench: " + bench.map(function (r) { return r.name + " (" + r.pos + ")"; }).join(", ") + "." : "Bench: nobody on your bench has a value in this view.";
   }
-  // JEG-1327: snapshot every find-page control so Build a Trade can carry them and "Back to results" restores them.
+  // JEG-1327: snapshot every find-page control so Build a Trade can carry them and the button back restores them.
   function captureState() {
     try {
       return {
@@ -535,7 +535,7 @@
       };
     } catch (e) { return null; }
   }
-  // JEG-1327: restore every control from a previously captured state (Back to results).
+  // JEG-1327: restore every control from a previously captured state (the button back).
   function restoreState(st) {
     if (!st || typeof st !== "object") return;
     var opt = function (id, v) { var el = $(id); if (el && v !== undefined && [].some.call(el.options, function (o) { return o.value === v; })) el.value = v; };
@@ -591,7 +591,7 @@
     /*<private>*/var kept = DDF.league.theirPick();
     if (kept && [].some.call($("their-valuation").options, function (o) { return o.value === kept; })) { S.theirPick = kept; $("their-valuation").value = kept; }/*</private>*/
     S.defaultSizes = [].slice.call(document.querySelectorAll(".size:checked")).map(function (x) { return x.value; }).join(",");
-    // JEG-1327: restore controls when returning via "Back to results" from Build a Trade (after the defaults are read, so Reset still means the defaults).
+    // JEG-1327: restore controls when coming back with the button in Build a Trade (after the defaults are read, so Reset still means the defaults).
     try {
       if (sessionStorage.getItem("ddf-find-back") === "1") {
         sessionStorage.removeItem("ddf-find-back");
