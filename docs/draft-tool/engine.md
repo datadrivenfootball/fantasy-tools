@@ -687,10 +687,52 @@ to, the verdict, the steps and nominations are as before (Jeremy, 2027-01-01:
   [learnings](learnings/2027-01-01-jeg-2288-planner-on-the-board.md).
 - **Hidden** in superflex leagues and when the minimum bid isn't $1, because the
   planner can't handle either. Also hidden for K and DST and with `?beta=none`.
+- **Hidden with two or more QB spots** (2027-01-01). Rivals' prices come from
+  one-QB rooms, so the planner expected good QBs to go cheap: at the start of a
+  12-team two-QB draft it read $11 on Joe Burrow when Bid to was $45, and was
+  under Bid to on all of the top 24 QBs, by $32 on average ($3 with one QB).
 - It was tested in a 12-team, one-QB league only.
 
 `tests/test_draft_plan_board.py` mirrors whole drafts and requires the board and
 the simulator's planner to give the same bid.
+
+## The Game plan (JEG-2303, 2027-01-01)
+
+`app/draft/draft-gameplan.js` (`window.DraftGamePlan`) holds the logic of the
+Game plan tab. **No page loads it yet.** It returns facts and dollars as plain
+data and remembers nothing, so an undo is just the earlier state.
+
+| Function | What it returns |
+| --- | --- |
+| `first(state, model, opts)` | The plan before the draft, keepers in. The same at any point of the draft |
+| `update(first, state, model, opts)` | The plan now with every spot, what each target became, money by position, lean into / ease off, groups, new and dropped targets |
+| `check(first, state, model)` | A mock against its plan: targets landed, miss on expected price, roster value. Plain data to save |
+| `unavailable(state, model)` | `snake`, `two_qb`, `superflex`, `min_bid`, `not_covered`, or null. The others return `{available: false, reason}`; a team with under $1 a spot gives `no_money` |
+
+- **The picker is the roster planner's** (`DraftPlan.bestPlan`, `BENCH`), with two
+  inputs of its own. A player costs his Should sell, not the planner's cost to
+  beat the best rival. Only players who should sell at or under Bid to are in
+  the pool. So every dollar on the tab is one the board shows, but this is not
+  exactly the plan JEG-2288 tested.
+- **Bid to is never under $1** for a spot in the plan: it has to be filled.
+- **A backup** fits the spot, should sell at or under Bid to, and keeps the plan
+  inside the budget if he replaces the target. One player can back up two spots.
+- **K and DST** are the best left by expert rank, at $1. They count in the spend
+  but not in landed, miss or value.
+- **Expected price** of a sale is his Should sell in the first plan.
+- **"New" group:** its average before the draft, over everyone then in it, was
+  not on that side.
+- **`opts.tendencyFor`** is the room heat the page gives Should sell when past
+  auctions are loaded. `first` needs the heat before the first sale.
+- **Off for leagues that start two or more QBs** (`two_qb`). Should sell comes from
+  one-QB drafts, so a 12-team plan took five QBs and left $92 unspent. Revisit
+  once those prices are fixed: numbers in the
+  [learnings](learnings/2027-01-01-jeg-2303-game-plan-logic.md).
+
+Whether following it beats sticking with the first plan is untested:
+[test plan](learnings/2027-01-01-jeg-2303-game-plan-test-plan.md).
+`tests/test_draft_gameplan.py` replays whole mocks and checks the plan before
+every sale.
 
 ## Worked example (hand-checked; the test matches it to the dollar)
 

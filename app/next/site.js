@@ -1199,7 +1199,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
 (function(){
   var DDF = window.DDF = window.DDF || {};
   var KEYS = {
-    session: ['ddf:pasted', 'ddf:league', 'ddf:link', 'ddf:ctxlink', 'ddf:waivers', 'ddf:available', 'ddf:anyroster', 'ddf:moves', 'ddf:hold',
+    session: ['ddf:pasted', 'ddf:league', 'ddf:link', 'ddf:ctxlink', 'ddf:waivers', 'ddf:available', 'ddf:anyroster', 'ddf:heldroster', 'ddf:moves', 'ddf:hold',
       'ddf:skip', 'ddf:trade', 'ddf:settingsok', 'ddf:bridgedWs', 'ddf:bridgeKeep', 'ddf:editprev', 'ddf:editwas', 'ddf:bookmarked',
       'ddf:bmhint', 'ddf:bmwant', 'ddf:bmdone', 'ddf:bmovbase', 'ddf-recommendation'],
     sessionPrefixes: ['ddf:freshdismiss:'],
@@ -1230,6 +1230,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     DDF.leagueKnown = false;
     try{ if(DDF.refreshNav) DDF.refreshNav(); }catch(e){}
     document.title = 'Add your league rosters · Data Driven Football';
+    try{ document.dispatchEvent(new CustomEvent('ddf-wiped')); }catch(e){}   /* JEG-2225: a page drops what it would save as it closes */
   }
   var dlg, opener;
   function build(){

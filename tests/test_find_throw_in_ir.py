@@ -176,7 +176,7 @@ class FindThrowInIrPagesTest(unittest.TestCase):
                         self._search(page, 11)
                         page.evaluate("() => document.querySelector('[data-page-size=\"200\"]').click()")
                         cards = page.evaluate("""() => [...document.querySelectorAll('[data-offer]')].map(c => [c.dataset.give.split(','), c.dataset.receive.split(','),
-                          /Uneven player counts: the team getting more players has no bench player left to add\\./.test(c.textContent), /\\(you add\\)/.test(c.textContent)])""")
+                          /Uneven player counts: the team getting more players has not enough bench players left to add\\./.test(c.textContent), /\\(you add\\)/.test(c.textContent)])""")
                         more = [c for c in cards if len(c[1]) > len(c[0])]
                         self.assertTrue(more, "no card brings me more players than I send")
                         self.assertTrue(all(c[2] for c in more))
