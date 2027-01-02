@@ -108,6 +108,19 @@ PLAYERS_ISLAND = re.compile(r'<script id="players-data" type="application/json">
 # Shared scripts copied as they are: legacy-routes.js names the redesigned pages on purpose (it is the redirect map).
 NO_REWRITE = frozenset({"legacy-routes.js"})
 ENGINE_MARKER = "<!-- ddf-engine -->"
+# JEG-2432: numbers scripts (audit-pie.js, audit-source.js, numbers.js) are loaded on demand by learn-engine.js
+# (not at page start), so strip their static <script> tags from the generated learn.html head.  learn-engine.js
+# provides a DDFNumbers stub that triggers the load via warmNumbers() in learn.html.  Two patterns: one for the
+# private block carrying the audit scripts, one for numbers.js (learn-engine.js between them is kept).
+LEARN_AUDIT_SCRIPTS_RE = re.compile(
+    r'<!--<private>-->'
+    r'<script src="v2/audit-pie\.js[^"]*"\s+defer></script>'
+    r'<script src="v2/audit-source\.js[^"]*"\s+defer></script>'
+    r'<!--</private>-->'
+)
+LEARN_NUMBERS_JS_RE = re.compile(
+    r'<script src="learn/numbers/numbers\.js[^"]*"\s+defer></script>'
+)
 ICON_BLANK = '<link rel="icon" href="data:,">'
 ICON_SITE = '<link rel="icon" href="icon.jpg">'
 BUILD_META = '<meta name="trade-chart-build" content="{tag}">'
@@ -233,6 +246,10 @@ def root_page_html(html: str, name: str, engine_html: str | None, tag: str | Non
         if html.count(ENGINE_MARKER) != 1:
             raise ValueError(f"{name}: needs exactly one {ENGINE_MARKER} marker before its own scripts")
         html = html.replace(ENGINE_MARKER, (engine_links if name in LAZY_ENGINE_PAGES else "") + engine_block(engine_html), 1)
+    # JEG-2432: strip numbers scripts from learn.html head; learn-engine.js loads them on demand via DDFNumbers.prefetch().
+    if name == "learn.html":
+        html = LEARN_AUDIT_SCRIPTS_RE.sub("", html)
+        html = LEARN_NUMBERS_JS_RE.sub("", html)
     return html
 
 

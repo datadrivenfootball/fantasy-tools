@@ -626,4 +626,60 @@
       if (E && E.on) E.on(settled); else pendingRebuild.push(settled);
     }</public>*/
   };
+
+  /* JEG-2432: numbers scripts (numbers.js, audit-pie.js, audit-source.js) are stripped from the <head> by
+     build_root_pages.py and load on demand when the Numbers tab is needed.  This stub lets learn.html call
+     DDFNumbers.prefetch() before those scripts land.  When numbers.js finishes loading it replaces this object
+     with its full implementation and the real prefetch() fires. */
+  /*<private>*/(function () {
+    var isNumbersHash = function () { return /^#numbers(\/|\?|$)/.test(location.hash); };
+    var numbersLoading = null;
+    function loadScript(src) {
+      return new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = function () { reject(new Error('could not load ' + src)); };
+        document.head.appendChild(s);
+      });
+    }
+    function versionSuffix() {
+      var m = document.querySelector('script[src*="learn-engine.js"]');
+      var v = m && /[?&]v=([^&]+)/.exec(m.getAttribute('src') || '');
+      return v ? '?v=' + v[1] : '';
+    }
+    function loadAll() {
+      if (numbersLoading) return numbersLoading;
+      var tag = versionSuffix();
+      /* Load audit-pie and audit-source first; numbers.js init() reads DDFAuditSource for the Source build-up tab. */
+      numbersLoading = loadScript('v2/audit-pie.js' + tag)
+        .then(function () { return loadScript('v2/audit-source.js' + tag); })
+        .then(function () { return loadScript('learn/numbers/numbers.js' + tag); });
+      return numbersLoading;
+    }
+    if (!window.DDFNumbers) {
+      var stub = {
+        isNumbersHash: isNumbersHash,
+        snapshot: function () { return null; },
+        prefetch: function () {
+          return loadAll().then(function () {
+            /* numbers.js has replaced window.DDFNumbers with its full object; call the real prefetch(). */
+            if (window.DDFNumbers !== stub) {
+              var pf = window.DDFNumbers.prefetch;
+              if (typeof pf === 'function') return pf();
+            }
+          });
+        }
+      };
+      window.DDFNumbers = stub;
+      /* For a direct #numbers deep link, start loading immediately rather than waiting for idle warmNumbers(). */
+      if (isNumbersHash()) {
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', function () { loadAll(); }, { once: true });
+        } else {
+          loadAll();
+        }
+      }
+    }
+  })();/*</private>*/
 })();
