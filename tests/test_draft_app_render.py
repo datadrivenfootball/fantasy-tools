@@ -682,6 +682,43 @@ class DraftPage(unittest.TestCase):
         self.assertEqual(state_after["leagueName"], league_name, "league name must match paste")
         self.assertEqual(self.errors, [])
 
+    # --------------------------------------------------------------- JEG-2415
+    def test_card_says_why_to_stop(self):
+        """Rivals nearly out of money: the limit already wins him, and his value
+        to us is not the reason. At the start, his value is the reason. Desktop,
+        phone, and phone in Verdana (the wider font on GitHub)."""
+        stop = "() => document.querySelector('.stp li:last-child span').textContent.trim()"
+        for width, font in ((1280, None), (375, None), (375, "Verdana")):
+            with self.subTest(width=width, font=font):
+                page = self.open(width=width)
+                page.keyboard.press("b")
+                if font:
+                    page.add_style_tag(content="body, body * { font-family: %s, sans-serif !important; }" % font)
+                # A player who is ours to win on value, before any sale.
+                key = page.evaluate("""() => { const c = DraftApp.app.calc;
+                    return c.derived.available.find(k => c.rows[k].limitReason === 'value' &&
+                      (DraftApp.select(k), /worth more to you/.test((document.querySelector('.stp li:last-child') || {}).textContent))) || null; }""")
+                self.assertIsNotNone(key, "no player is limited by his value at the start")
+                # Every rival spends down to a $7 max bid or less.
+                page.evaluate("""() => { const app = DraftApp.app;
+                    for (let t = 1; t < app.calc.derived.teams.length; t++)
+                      for (const k of [...app.calc.derived.available]) {
+                        const mb = Math.round(app.calc.board.maxBids[t]);
+                        if (mb <= 7) break;
+                        DraftApp.select(k); DraftApp.setBid(String(mb)); DraftApp.sell(t);
+                        if (app.refusal && app.refusal.teamIndex === t) DraftApp.sell(t);
+                      } }""")
+                got = page.evaluate("""() => { const app = DraftApp.app;
+                    const k = app.calc.derived.available.find(k => app.model.pos[k] === 'RB'); DraftApp.select(k);
+                    return { reason: app.calc.rows[k].limitReason, limit: app.calc.rows[k].buyLimit,
+                      ceiling: app.calc.rows[k].rivalCeiling, rivals: Math.max(...app.calc.derived.teams.slice(1).map((_, i) => app.calc.board.maxBids[i + 1])) }; }""")
+                self.assertLessEqual(got["rivals"], 7, got)
+                self.assertEqual(got["reason"], "rivals", got)
+                self.assertEqual(got["limit"], got["ceiling"] + 1, got)
+                self.assertEqual(page.evaluate(stop), "Stop here. That already wins him.")
+                self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 0)
+                self.assertEqual(self.errors, [])
+
 
 class DstKeyMigrationRender(unittest.TestCase):
     """JEG-2131: a link saved before the DST join fix (defense under fp:8030) is correctly

@@ -908,6 +908,23 @@
       var pb = Math.min(buyLimit, rivalCeiling - minBid);
       pushFloor = pb >= minBid ? pb : null;
     }
+    // Why is buyLimit where it is? Used by the card step sentence (JEG-2415).
+    // "rivals": the best rival can't go higher, so this already wins him.
+    // "money":  our max bid is the ceiling, not our value.
+    // "value":  our roster value (or walk-away from our price) is the ceiling.
+    // Ties: rivals beats money beats value, so the most useful fact shows first.
+    var limitReason;
+    if (buyLimit < minBid) {
+      limitReason = "value"; // step not shown
+    } else if (Math.floor(rosterVal + EPS) < walkAway) {
+      limitReason = "value"; // rosterValue caps buyLimit below walkAway
+    } else if (rivalCeiling + minBid <= myMax && rivalCeiling + minBid <= own) {
+      limitReason = "rivals"; // rival ceiling is tightest (or tied for tightest)
+    } else if (myMax <= own) {
+      limitReason = "money"; // our max bid is tighter than value
+    } else {
+      limitReason = "value"; // own (value) is tightest
+    }
     // Every priced row names its price source (fourth review: rows built
     // without boardPrices carried null). Build prices with boardPrices.
     var src = (state.priceSource && state.priceSource[key]) || (p.source && p.source[key]) || null;
@@ -917,7 +934,7 @@
       oursInflated: oursInfl, oursInflatedRoom: oursInflRoom, ourFactor: usePersonal ? "personal" : "room",
       marketInflated: marketInfl, platformInflated: platformInfl,
       walkAway: walkAway, rosterValue: rosterVal, buyLimit: buyLimit, pushFloor: pushFloor,
-      myMaxBid: myMax, rivalCeiling: rivalCeiling };
+      myMaxBid: myMax, rivalCeiling: rivalCeiling, limitReason: limitReason };
   }
 
   // Push floor rule A (first draft, kept for comparison only): the lowest of

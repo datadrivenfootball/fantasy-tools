@@ -593,7 +593,7 @@
 
     var bar = DC.priceBar(buyLimit, clrRnd);
     var teams = app.calc.derived.teams;
-    h += DC.priceBarHtml(bar) + planLineHtml() + DC.stepsHtml(bar) +
+    h += DC.priceBarHtml(bar) + planLineHtml() + DC.stepsHtml(bar, r.limitReason) +
       (!oppData ? "" : DC.rivalsHtml(bar, oppData.rivals.map(function (rv) {
         return { name: teams.filter(function (t) { return t.id === rv.id; })[0].name, max: rv.maxBid, starts: rv.need >= 1 };
       }))) + noRivalLeftHtml(buyLimit, myMaxBid);

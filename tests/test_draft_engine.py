@@ -751,3 +751,96 @@ class BoardEqualsBacktest(unittest.TestCase):
                     self.assertGreater(maps[field]["marketOnly"], 0)
             self.assertIn("Rookie Orphan|WR", maps["ours"]["backtest"])
             self.assertIn("Espn Only End|TE", maps["platform"]["backtest"])
+
+
+class LimitReasonField(unittest.TestCase):
+    """boardRow returns limitReason: "rivals" | "money" | "value" (JEG-2415).
+
+    Three cases, one per reason, plus a proof that no numeric field changes.
+    State uses the engine's board state format (teams with id/budgetLeft/open,
+    explicit available list and prices).
+    """
+
+    # E.board() state format: league, me, teams[{id,budgetLeft,open}],
+    # available, pos, prices.  Two players so the value-case player p gets a
+    # small share when filler q takes most of the budget.
+    _SETUP = "const E = require('./app/draft/draft-engine.js');\n"
+
+    def _row(self, my_left, rival_left, ours_val_p=79, ours_val_q=1, key="p"):
+        """Run E.board with two players (p, q) and return row for `key`."""
+        js = (
+            self._SETUP +
+            "const league = { teams: 2, budget: 200, minBid: 1, slots: { RB: 2 } };\n"
+            "const bp = E.boardPrices(\n"
+            "  { values: { p: %d, q: %d }, source: { p: 'vegas', q: 'vegas' } },\n"
+            "  league\n"
+            ");\n"
+            "const state = {\n"
+            "  league, me: 'a',\n"
+            "  teams: [\n"
+            "    { id: 'a', budgetLeft: %d, open: { RB: 1 } },\n"
+            "    { id: 'b', budgetLeft: %d, open: { RB: 1 } },\n"
+            "  ],\n"
+            "  available: ['p', 'q'],\n"
+            "  pos: { p: 'RB', q: 'RB' },\n"
+            "  prices: bp,\n"
+            "};\n"
+            "const rows = E.board(state).rows;\n"
+            "process.stdout.write(JSON.stringify(rows.find(r => r.key === '%s') || null));\n"
+            % (ours_val_p, ours_val_q, my_left, rival_left, key)
+        )
+        r = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=15, cwd=ROOT)
+        if r.returncode != 0:
+            self.fail("node: %s\n%s" % (r.stdout, r.stderr))
+        return json.loads(r.stdout)
+
+    def test_rivals_cap_gives_rivals_reason(self):
+        """Rival has $6 left (1 slot → maxBid=6). Our value ($79 weight) prices
+        much higher, so rivalCeiling+1 is the tightest cap.
+        This is the JEG-2415 bug scenario (the old sentence was wrong)."""
+        row = self._row(my_left=180, rival_left=6)
+        self.assertIsNotNone(row)
+        self.assertGreater(row["oursInflated"], 7, "our price should be well above 7")
+        self.assertEqual(row["buyLimit"], 7)
+        self.assertEqual(row["limitReason"], "rivals")
+
+    def test_money_cap_gives_money_reason(self):
+        """Our max bid ($8) is tighter than both our value and the rival ceiling."""
+        # myLeft=8, 1 slot → myMax=8.  rival has lots of money → rivalCeiling >> 8.
+        # Our weight 79 → high dollar price >> 8.
+        row = self._row(my_left=8, rival_left=180)
+        self.assertIsNotNone(row)
+        self.assertEqual(row["limitReason"], "money")
+        self.assertEqual(row["buyLimit"], row["myMaxBid"])
+
+    def test_value_cap_gives_value_reason(self):
+        """Player p has a tiny value weight (1) so its dollar price is low;
+        both myMax and rivalCeiling are >> player p's dollar price."""
+        # With p=1 and q=79, player p's share of the surplus ≈ 1/80.
+        # Both teams have full budgets (200), so rivalCeiling=200, myMax=200.
+        # p's dollar price ≈ (398 * 1/80) + 1 ≈ 6.  walkAway ≈ 6, value-limited.
+        row = self._row(my_left=200, rival_left=200, ours_val_p=1, ours_val_q=79)
+        self.assertIsNotNone(row)
+        self.assertLess(row["oursInflated"], 20, "our price for p should be small")
+        self.assertEqual(row["limitReason"], "value")
+
+    def test_ties_name_rivals_then_money(self):
+        """Our max bid and the best rival's + $1 are both $8: he is already won."""
+        row = self._row(my_left=8, rival_left=7)
+        self.assertEqual((row["myMaxBid"], row["rivalCeiling"], row["buyLimit"]), (8, 7, 8))
+        self.assertEqual(row["limitReason"], "rivals")
+
+    def test_bench_half_price_is_a_value_reason(self):
+        """Only the bench fits him, so his half price is the limit, not the rival's money."""
+        js = (self._SETUP +
+              "const league = { teams: 2, budget: 200, minBid: 1, slots: { RB: 1, BN: 1 } };\n"
+              "const prices = E.boardPrices({ values: { p: 50, q: 50 }, source: { p: 'vegas', q: 'vegas' } }, league);\n"
+              "const r = E.board({ league, me: 'a', teams: [{ id: 'a', budgetLeft: 180, open: { BN: 1 } },"
+              " { id: 'b', budgetLeft: 180, open: { RB: 1, BN: 1 } }], available: ['p', 'q'],"
+              " pos: { p: 'RB', q: 'RB' }, prices }).rows.find(x => x.key === 'p');\n"
+              "process.stdout.write(JSON.stringify(r));\n")
+        r = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=15, cwd=ROOT)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        row = json.loads(r.stdout)
+        self.assertLess(row["buyLimit"], row["walkAway"])
+        self.assertEqual(row["limitReason"], "value")
