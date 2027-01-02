@@ -41,7 +41,7 @@ FIXTURE = ROOT / "data" / "fixtures" / "current" / "comparison-sources-data.json
 INDEX = ROOT / "app" / "trade-value-chart" / "index.html"
 
 sys.path.insert(0, str(ROOT / "pipelines"))
-from nfl_week import REGULAR_SEASON_WEEKS, current_nfl_week  # noqa: E402
+from nfl_week import REGULAR_SEASON_WEEKS, SEASON_LAST_DAY, current_nfl_week, season_supported  # noqa: E402
 
 WEEKLY_CHART_KEYS = ["usatoday", "fantasycalc", "fantasypros", "cbs",
                      "fantasycalc_adjusted", "usatoday_adjusted",
@@ -106,8 +106,13 @@ def mixed_sources():
 # ---------------------------------------------------------------- R5 checks
 
 def calendar_mismatches(mutations=()):
+    # Preseason through the last day nfl_week.py defines (SEASON_LAST_DAY).
+    # Past it Python raises UnsupportedSeasonError (JEG-2000), so there is no
+    # Python week to compare the page's clamped display week against.
     start = datetime.date(2026, 8, 25)
-    days = [(start + datetime.timedelta(days=i)).isoformat() for i in range(200)]
+    days = [(start + datetime.timedelta(days=i)).isoformat() for i in range(200)
+            if season_supported(start + datetime.timedelta(days=i))]
+    assert days[-1] == SEASON_LAST_DAY.isoformat(), days[-1]
     weeks = run({"cmd": "weeks", "days": days, "mutations": list(mutations)})["weeks"]
     return [d for d in days if weeks[d] != current_nfl_week(datetime.date.fromisoformat(d))]
 
