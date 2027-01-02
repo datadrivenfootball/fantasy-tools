@@ -24,6 +24,7 @@
   var Ro = null; // Rosters, and the auction's My roster (draft-rosters.js), made in init()
   var Po = null; // News posts on the player card (draft-posts.js), made in init()
   var Le = null; // Your leagues: sign-in and saved leagues (draft-leagues.js), made in init()
+  var Gp = null; // Game plan tab (draft-gameplan-screen.js), made in init()
   var doc = root.document;
   var ROW_LIMIT = 150;
   var POSITIONS = ["ALL", "QB", "RB", "WR", "TE", "K", "DST"];
@@ -237,6 +238,7 @@
     // Snake marks the next player on the list. In an auction nobody is up until someone is nominated.
     if (!app.sel || app.calc.derived.sold[app.sel] || app.model.pos[app.sel] == null) setUp(snake ? visibleKeys()[0] || avail[0] || null : null);
     app.analystSignals = computeAnalystSignals();
+    if (Gp) Gp.keep();
   }
 
   // After any change to the draft state: recompute, redraw, time it, save.
@@ -281,6 +283,7 @@
       try { root.history.replaceState(null, "", linkUrl()); } catch (e) { /* sandboxed frame */ }
       store(function (s) { s.setItem(STORE_KEY, token); });
       Le.saved();
+      if (Gp) Gp.stored(token);
       return token;
     }, function () { if (seq === saveSeq) { app.token = null; Le.saved(); } return null; });
     return latestSave();
@@ -411,6 +414,12 @@
     root.DraftCard.closeInfo();
     app.view = view; app.snakeMsg = null; app.snakeAsk = null;
     render();
+  }
+
+  // Show or hide the Game plan tab depending on whether this is an auction.
+  function updateGpTab() {
+    var btn = doc.getElementById("gp-tab");
+    if (btn) btn.hidden = isSnakeDraft();
   }
 
   function setOverride(key, value) {
@@ -1932,15 +1941,17 @@
     if (!main) return;
     if (!app.state) return; // still loading; loading message stays in DOM (JEG-2039)
     var focusId = doc.activeElement && doc.activeElement.id;
+    if (app.view === "gameplan" && isSnakeDraft()) app.view = "board"; // a snake draft has no Game plan
     var tabs = doc.querySelectorAll("nav.tabs button");
     for (var i = 0; i < tabs.length; i += 1) tabs[i].setAttribute("aria-pressed", String(tabs[i].getAttribute("data-view") === app.view));
     main.setAttribute("data-view", app.view);
+    updateGpTab();
     drawHeader();
     var linkError = app.linkError ? '<p class="warn" id="link-error" style="margin-bottom:12px">That link could not be read (' +
       (app.linkError === "checksum" ? "it is cut off or mistyped" : esc(app.linkError)) + "). Showing " +
       (app.state.picks.length ? "the last draft in this tab" : "a new draft") + " instead.</p>" : "";
     app.drawing = true; // a cell taken off the page may still report its typed text: not an edit
-    main.innerHTML = linkError + (app.view === "values" ? valuesHtml() : app.view === "rosters" ? Ro.html() : app.view === "roster" ? (isSnakeDraft() ? rosterHtml() : Ro.mineHtml()) : app.view === "setup" ? setupHtml() : app.view === "sold" ? (!isSnakeDraft() ? Dr.html() : So ? So.soldHtml(app.state, app.model, { pos: app.soldPos, team: app.soldTeam, newest: app.soldNewest }, snakeAdp()) : "") : boardHtml());
+    main.innerHTML = linkError + (app.view === "values" ? valuesHtml() : app.view === "rosters" ? Ro.html() : app.view === "roster" ? (isSnakeDraft() ? rosterHtml() : Ro.mineHtml()) : app.view === "setup" ? setupHtml() : app.view === "sold" ? (!isSnakeDraft() ? Dr.html() : So ? So.soldHtml(app.state, app.model, { pos: app.soldPos, team: app.soldTeam, newest: app.soldNewest }, snakeAdp()) : "") : app.view === "gameplan" ? (Gp ? Gp.html() : "") : boardHtml());
     app.drawing = false;
     if (focusId && /^snake-/.test(focusId) && $(focusId)) $(focusId).focus();
     drawSnakeFrame();
@@ -2005,7 +2016,7 @@
         app.setup.linkMsg = !st ? "No saved draft found in that text." : st.error === "checksum" ? "That link is cut off or mistyped (its check does not match). Copy it again." : "That link could not be read.";
         app.setup.linkOk = false; render(); return null;
       }
-      var stays = Le.linkOpened(st);
+      var stays = Le.linkOpened(st, text);
       if (stays) {
         app.setup.linkMsg = stays; app.setup.linkOk = false;
         if (app.token) root.history.replaceState(null, "", linkUrl()); // the address may already hold the other link
@@ -2280,6 +2291,7 @@
     if (lower === "z") return setView("sold");
     if (lower === "t") return setView("rosters");
     if (lower === "l") return setView("setup");
+    if (lower === "g" && !isSnakeDraft()) return setView("gameplan");
     if (app.view !== "board") return;
     if (k === "ArrowDown") { e.preventDefault(); return move(1); }
     if (k === "ArrowUp") { e.preventDefault(); return move(-1); }
@@ -2324,8 +2336,9 @@
     if (!Dr) Dr = root.DraftDrafted.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems });
     if (!Ke) Ke = root.DraftKeepers.create({ app: app, esc: esc, player: player, commit: function () { return commit(); }, render: render, playerItems: nomItems, shared: Dr.shared, pickLabel: pickLabel });
     if (!Ro) Ro = root.DraftRosters.create({ app: app, esc: esc, player: player, render: render, pickLabel: pickLabel, clash: function () { return snakeClash(app.seats) !== -1; } });
+    if (!Gp && root.DraftGameplanScreen) Gp = root.DraftGameplanScreen.create({ app: app, draft: function () { return Le && Le.current(); } });
     if (!Po && root.DraftPosts) Po = root.DraftPosts.create({ app: app, esc: esc, player: player, on: newsOn });
-    if (!Le) Le = root.DraftLeagues.create({ app: app, esc: esc, player: player, plural: plural, latest: latestSave, replace: replaceDraft, setView: setView, beta: currentBeta,
+    if (!Le) Le = root.DraftLeagues.create({ app: app, esc: esc, player: player, plural: plural, latest: latestSave, replace: replaceDraft, setView: setView, beta: currentBeta, moved: function () { if (Gp) Gp.stored(); },
       setBeta: function (text) { app.flags = F.fromQuery(text); recompute(); render(); saveLink(); } });
     Le.redirect(); // first: a sign-in link's tokens leave the address before anything reads it
     // Flags in the fragment (a preview link) win over ?beta=.

@@ -699,13 +699,15 @@ the simulator's planner to give the same bid.
 ## The Game plan (JEG-2303, 2027-01-01)
 
 `app/draft/draft-gameplan.js` (`window.DraftGamePlan`) holds the logic of the
-Game plan tab. **No page loads it yet.** It returns facts and dollars as plain
-data and remembers nothing, so an undo is just the earlier state.
+Game plan tab. It returns facts and dollars as plain data and remembers
+nothing, so an undo is just the earlier state. The tab
+(`draft-gameplan-screen.js`) holds the first plan, one for each draft:
+[which draft it belongs to](saved-leagues.md#the-game-plans-first-plan).
 
 | Function | What it returns |
 | --- | --- |
 | `first(state, model, opts)` | The plan before the draft, keepers in. The same at any point of the draft |
-| `update(first, state, model, opts)` | The plan now with every spot, what each target became, money by position, lean into / ease off, groups, new and dropped targets |
+| `update(first, state, model, opts)` | The plan now with every spot, what each target became, money by position, groups, new and dropped targets |
 | `check(first, state, model)` | A mock against its plan: targets landed, miss on expected price, roster value. Plain data to save. A player of ours with no price is never $0: he is named in `unpriced`, left out of `value.roster`, and `value.difference` is null |
 | `unavailable(state, model)` | `snake`, `two_qb`, `superflex`, `min_bid`, `not_covered`, or null. The others return `{available: false, reason}`; a team with under $1 a spot gives `no_money` |
 
@@ -730,7 +732,7 @@ data and remembers nothing, so an undo is just the earlier state.
   [learnings](learnings/2027-01-01-jeg-2303-game-plan-logic.md).
 
 Following it did not beat sticking with the first plan, so the tab is to
-show facts only, with no lean or ease advice:
+show facts only, with no advice to move money between positions:
 [result](learnings/2027-01-01-jeg-2399-game-plan-result.md).
 `tests/test_draft_gameplan.py` replays whole mocks and checks the plan before
 every sale.
