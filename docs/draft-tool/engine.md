@@ -691,7 +691,8 @@ to, the verdict, the steps and nominations are as before (Jeremy, 2027-01-01:
   one-QB rooms, so the planner expected good QBs to go cheap: at the start of a
   12-team two-QB draft it read $11 on Joe Burrow when Bid to was $45, and was
   under Bid to on all of the top 24 QBs, by $32 on average ($3 with one QB).
-- It was tested in a 12-team, one-QB league only.
+- It was tested in 12-team, one-QB leagues only. It passed again on the JEG-2353 prices, with 3 WR / 5 bench and 2 WR / 6 bench
+  ([JEG-2398](learnings/2027-01-02-jeg-2398-planner-retest.md)). Changing prices again means testing it again.
 
 `tests/test_draft_plan_board.py` mirrors whole drafts and requires the board and
 the simulator's planner to give the same bid.
