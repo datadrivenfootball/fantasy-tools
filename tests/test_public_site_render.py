@@ -76,7 +76,8 @@ READY_TEXT = "The player values are ready."   # heard, not seen
 NOTE = "[data-ddf-values-state]"
 # The address build_public_site.py writes from manifest addresses.values_url, as the built engine file carries it.
 VALUES_URL = "https://values.example.test/functions/v1/get-values-public"
-BUILT_VALUES_URL = f'var VALUES_URL="{MANIFEST["addresses"]["values_url"] or ""}"'
+SITE_VALUES_URL = MANIFEST["addresses"]["values_url"]   # the built site's own (JEG-2401)
+BUILT_VALUES_URL = f'var VALUES_URL="{SITE_VALUES_URL or ""}"'
 BUILT_LIMIT = "SERVER_LIMIT_MS=15e3"
 
 # External hosts the public site is allowed to contact.  Taken verbatim from
@@ -418,6 +419,8 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
             page.asked.append(route.request.url)
             if endpoint and route.request.url.startswith(VALUES_URL + "?"):
                 return endpoint(route)
+            if SITE_VALUES_URL and route.request.url.startswith(SITE_VALUES_URL + "?"):   # no endpoint given: it prices no league
+                return self._reply(400, {"error": "x", "code": "invalid_request"})(route)
             route.fulfill(status=204, body=b"")
         page.route(lambda url: not url.startswith(self.base), _outside)
         if endpoint:

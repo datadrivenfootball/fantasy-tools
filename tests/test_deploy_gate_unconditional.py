@@ -380,7 +380,7 @@ class PublicBuildGateStepTest(unittest.TestCase):
 
     STEP_MARKER = "public_privacy.py dist-public"
     SYNC_MARKER = "make sync-public"
-    COMMANDS = ["make sync-public", "python3 pipelines/public_privacy.py dist-public",
+    COMMANDS = ["make sync-public", "python3 pipelines/public_privacy.py dist-public --launch",
                 "PUBLIC_BUILD_REQUIRED=1 python3 -m unittest tests.test_public_site_render"
                 " tests.test_public_build_why tests.test_jeg1728_public_render"]
 

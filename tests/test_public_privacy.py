@@ -430,7 +430,10 @@ class PublicPrivacySourceRegistry(unittest.TestCase):
         for path in list(pipes.glob("*.py")) + list((ROOT / "config").rglob("*.json")):
             for host in re.findall(r"https?://([A-Za-z0-9.\-]+\.[A-Za-z]{2,})", path.read_text(errors="ignore")):
                 names[host.lower()] = f"URL host in {path.name}"
-        return {k: v for k, v in names.items() if k not in self.NOT_SOURCES}
+        # The public site's own host (manifest addresses) is an address, not a source.
+        own = {re.match(r"https://([^/]+)", a).group(1) for a in
+               json.loads((ROOT / "config/public_build/manifest.json").read_text(encoding="utf-8"))["addresses"].values() if a}
+        return {k: v for k, v in names.items() if k not in self.NOT_SOURCES and k not in own}
 
     def test_registry_is_found(self):
         registry = self._registry()

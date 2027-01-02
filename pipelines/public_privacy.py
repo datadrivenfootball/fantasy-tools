@@ -542,6 +542,8 @@ ALLOWED_HOSTS: frozenset[str] = frozenset({
     "www.google-analytics.com",
     "www.googletagmanager.com",
     "abc.goatcounter.com",
+    # The public site itself (JEG-2401, Jeremy 2027-01-01). Change it with the manifest's addresses at the move to its own domain.
+    "public.galleryparkholdings.com",
     # Platform import/league hosts (used in entry/import files)
     "api.sleeper.app",
     "fantasy.espn.com",

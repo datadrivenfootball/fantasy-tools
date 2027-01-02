@@ -41,6 +41,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -393,7 +394,7 @@ ALLOWED_HOSTS = frozenset({"fonts.googleapis.com", "fonts.gstatic.com"})
 
 def structure_findings(out: Path, m: dict) -> list[str]:
     findings = []
-    expected = set(shipped_files(m)) | {"_headers"}
+    expected = set(shipped_files(m)) | {"_headers", *SKILL_FILES}
     for p in sorted(out.rglob("*")):
         if p.is_dir():
             continue
@@ -429,7 +430,7 @@ def denylist_findings(out: Path, m: dict) -> list[str]:
     skip = set(pending_files(m))
     with tempfile.TemporaryDirectory(prefix="public-scan-") as tmp:
         n = 0
-        for rel in shipped_files(m):
+        for rel in [*shipped_files(m), "skill.txt"]:
             if rel in skip or rel.endswith(".md") or not rel.endswith(TEXT_EXT):
                 continue
             src = out / rel
@@ -456,6 +457,22 @@ def denylist_findings(out: Path, m: dict) -> list[str]:
         elif re.match(r"[^\s:][^:]*: ", line) and not line.startswith(("TOTAL", "public_privacy:")):
             findings.append(f"denylist: {line[:200]}")     # JEG-1907: "file: finding"
     return findings or [f"denylist: TOTAL {total.group(1)}"]
+
+
+# ---------- AI skill ----------
+SKILL = CONFIG / "skill" / "SKILL.md"
+SKILL_FILES = ("skill.txt", "skill.zip")   # the same text twice: .txt is what the source-name scans read
+
+
+def write_skill(out: Path, m: dict) -> None:
+    """The public "Data Driven Football" AI skill the prompt links to (addresses.skill_url)."""
+    text = render_placeholders(SKILL.read_text(encoding="utf-8"), "skill", m, None)
+    (out / "skill.txt").write_text(text, encoding="utf-8")
+    # A skill zip holds one folder with SKILL.md. Fixed timestamp, so the file changes only when the text does.
+    info = zipfile.ZipInfo("data-driven-football/SKILL.md", date_time=(2026, 1, 1, 0, 0, 0))
+    info.compress_type, info.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
+    with zipfile.ZipFile(out / "skill.zip", "w") as zf:
+        zf.writestr(info, text)
 
 
 def tree_hashes(out: Path) -> dict[str, str]:
@@ -540,6 +557,7 @@ def build(dist: Path = DIST, out: Path = OUT, tag: str | None = None, cells: lis
                 shutil.copytree(src, tmp / rel, ignore=shutil.ignore_patterns("README.md", ".DS_Store"))
             else:
                 shutil.copy2(src, tmp / rel)
+        write_skill(tmp, m)
         if m["noindex"]:
             (tmp / "_headers").write_text("/*\n  X-Robots-Tag: noindex\n", encoding="utf-8")
         else:

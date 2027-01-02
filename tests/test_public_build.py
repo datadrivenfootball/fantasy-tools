@@ -575,11 +575,11 @@ class BuildTest(unittest.TestCase):
             self.assertNotIn(gone, js)
 
     def test_values_address_in_the_build(self):
-        """JEG-2161: with no address the engine carries an empty one; with one, every build check still passes and only the
-        engine file changes."""
+        """JEG-2161, JEG-2401: the engine carries the manifest's address, or an empty one. Another address passes every build
+        check and changes only the engine file."""
         engine = "ddf-engine-public.js"
-        self.assertIsNone(self.manifest["addresses"]["values_url"], "set the address with Jeremy's yes, then update this test")
-        self.assertIn('var VALUES_URL="";', (self.out / engine).read_text(encoding="utf-8"))
+        shipped = self.manifest["addresses"]["values_url"]
+        self.assertIn(f'var VALUES_URL="{shipped or ""}";', (self.out / engine).read_text(encoding="utf-8"))
         path = self.tmp / "manifest.json"
         path.write_text(json.dumps({**self.manifest, "addresses": {**self.manifest["addresses"], "values_url": VALUES_URL}}),
                         encoding="utf-8")
