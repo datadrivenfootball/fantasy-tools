@@ -1,4 +1,4 @@
-"""JEG-2149: CBS prints fullbacks Connor Heyward and Max Bredeson in its TE table (RB here, at ESPN and at Sleeper).
+"""JEG-2149: CBS prints fullbacks Connor Heyward, Max Bredeson and Riley Nowakowski in its TE table (RB here, at ESPN and at Sleeper).
 
 That conflict is reviewed: the pulse lists it, not amber, and the row is still never stored.
 Config errors must never silence a hold: a missing/malformed file or a bad entry leaves the row amber.
@@ -22,6 +22,7 @@ import fidelity_pulse as fp  # noqa: E402
 
 HEYWARD = {"player_key": 914, "full_name": "Connor Heyward", "position": "RB", "active": True}
 BREDESON = {"player_key": 2271, "full_name": "Max Bredeson", "position": "RB", "active": True}
+NOWAKOWSKI = {"player_key": 3963, "full_name": "Riley Nowakowski", "position": "RB", "active": True}
 ISMAIL = {"player_key": 1721, "full_name": "Qadir Ismail", "position": "WR", "active": True}
 KELCE = {"player_key": 7, "full_name": "Travis Kelce", "position": "TE", "active": True}
 NOW = datetime(2026, 12, 24, 12, tzinfo=timezone.utc)
@@ -58,6 +59,16 @@ class ReviewedPositionConflicts(unittest.TestCase):
         self.assertEqual(2, st["counts"]["reviewed_positions"])
         self.assertIn("Connor Heyward, Max Bredeson", st["summary"])
         self.assertIsNone(fp.hold_decision({"stages": {"publisher_vs_stored": st}}, "x", None, NOW))
+
+    def test_nowakowski_in_cbs_te_table_is_listed_and_not_amber(self):
+        players = (NOWAKOWSKI, KELCE)
+        st = pulse_stage(CBS, [("Riley Nowakowski", "TE", "0")], players=players, gp="2")
+        self.assertEqual("green", st["status"], st["summary"])
+        self.assertEqual(["Riley Nowakowski"], [u["name"] for u in st["reviewed_positions"]])
+        for label, source, value in (("another source", "razzball", "0"), ("over 1 point a game", CBS, "2.1")):
+            with self.subTest(label):
+                self.assertEqual(["Riley Nowakowski"], self.unresolved(
+                    source, [("Riley Nowakowski", "TE", value)], players=players, gp="2"))
 
     def test_any_other_conflict_is_still_amber(self):
         for label, source, rows in (
@@ -119,13 +130,14 @@ class CommittedFileIsValid(unittest.TestCase):
             with self.subTest(entry.get("name", entry)):
                 self.assertEqual(set(), required - set(entry), f"missing keys in {entry}")
 
-    def test_no_riley_nowakowski(self):
-        """Jeremy's yes covers only Heyward and Bredeson (2026-12-29)."""
+    def test_only_the_players_jeremy_approved(self):
+        """Heyward and Bredeson (2026-12-29) and Nowakowski (2027-01-02), at CBS only."""
         data = json.loads(
             (ROOT / "config" / "reviewed_position_exceptions.json").read_text(encoding="utf-8")
         )
-        names = [e.get("name") for e in data["exceptions"]]
-        self.assertNotIn("Riley Nowakowski", names)
+        self.assertEqual(
+            [(CBS, "Connor Heyward"), (CBS, "Max Bredeson"), (CBS, "Riley Nowakowski")],
+            sorted((e["source"], e["name"]) for e in data["exceptions"]))
 
 
 class ConfigErrorsNeverSilenceAHold(unittest.TestCase):
