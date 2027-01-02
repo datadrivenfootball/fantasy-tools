@@ -2,7 +2,7 @@
 
 A name the resolver refuses with position_conflict puts an amber hold on its
 source until someone looks. Some conflicts are looked at and stay: CBS prints
-fullbacks Connor Heyward and Max Bredeson in its TE table, while ESPN and
+fullbacks (Connor Heyward, Max Bredeson, Riley Nowakowski) in its TE table, while ESPN and
 Sleeper have them at RB, and the position is ESPN's or Sleeper's (Jeremy,
 2026-10-12, JEG-539). config/reviewed_position_exceptions.json records those.
 
