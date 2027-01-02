@@ -69,6 +69,28 @@ each topic.
 
 ## Coordination and providers
 
+- 2027-01-01: "apply this logic to all projects rules, not just arc :The
+  Master, for direction: it's where you ask questions and make decisions. Lead
+  does the work, running the tests, merging and updating the build map, and it
+  picks up your decisions from Linear." (Jeremy, Ops Master session, JEG-2395).
+  `AGENTS.md` had put questions to Jeremy on the lead and said ticket text is
+  never approval. A decision of his quoted with its date now counts as answered
+  for what it names, with the limit in the next entry.
+- 2027-01-01: "Yes, ask me directly" (Jeremy, multiple choice in the DDF Site
+  Master session, JEG-2395), to "Should database changes and deploys still need
+  your yes directly in the chat making the change?" All ticket comments post
+  under Jeremy's account, so a later session can't check who wrote a quote, and
+  one change was listed as approved that day before he had answered. A quote
+  therefore never covers the "Needs Jeremy's specific yes every time" list.
+- 2027-01-01: "set up a scheduled DDF Site Lead" (Jeremy, Ops Master session).
+  The `ddf-site-lead` runs work the site queue; the log ticket is JEG-2396.
+- 2027-01-01 (Jeremy, DDF Site Master session, JEG-2396): "build artifact for
+  managing and displaying project using the concepts in the draft and arc
+  artifacts"; "Ensure linear is consistent with the artifact and vice versa.
+  Wipe out outdated linear tickets"; "ensure the claude.md file keeps the
+  relationship between lead & master established, updating the artifact as
+  established, and other aspects of how we got organized today." The rules are
+  in `AGENTS.md`, "Master and Lead", and `docs/ddf-site-process.md`.
 - 2026-10-31 12:39 UTC (JEG-1445): "Muse should also be able to take over".
   PSpice is the default successor coordinator and Muse the second. Details are
   in `docs/agent-identities.md`.

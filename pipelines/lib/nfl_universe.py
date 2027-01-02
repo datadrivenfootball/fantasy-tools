@@ -42,8 +42,10 @@ from __future__ import annotations
 from datetime import date
 
 try:
-    from .timestamps import parse_iso_timestamp  # any package path: lib.x or pipelines.lib.x
+    from .canonical_players import name_rows, sleeper_key  # any package path: lib.x or pipelines.lib.x
+    from .timestamps import parse_iso_timestamp
 except ImportError:  # pipelines/lib itself on sys.path (flat import)
+    from canonical_players import name_rows, sleeper_key
     from timestamps import parse_iso_timestamp
 
 UNIVERSE_POSITIONS = ("QB", "RB", "WR", "TE")
@@ -206,13 +208,14 @@ def without_free_agents(universe: dict, table_team) -> dict:
         for key, rec in universe.items()}
 
 
-def listed_clubs(base: dict, status: dict | None, resolve_key, min_players: int) -> dict[int, str]:
+def listed_clubs(base: dict, status: dict | None, resolve_key, min_players: int, refused=()) -> dict[int, str]:
     """{player_key: Sleeper's club, "" when Sleeper lists him with none}, for
     every QB/RB/WR/TE in the base, also those outside the universe (JEG-2169:
     Tyler Lockett, LV on the players table, no club at Sleeper, last news in July).
 
     A player Sleeper does not list is left out: that is no proof either way. So
-    is a key whose Sleeper records disagree. The club in player_status.json wins
+    is a key whose Sleeper records disagree, and a record in refused
+    (refused_accent_ties), which may be another person's. The club in player_status.json wins
     when that file is newer. {} when the base is too small or lost its clubs.
     """
     entries = base.get("by_sleeper_id") or {}
@@ -222,7 +225,7 @@ def listed_clubs(base: dict, status: dict | None, resolve_key, min_players: int)
         status["as_of"]) > parse_iso_timestamp(base["meta"]["pulled_at"]) else {}
     clubs: dict[int, set[str]] = {}
     for sid, entry in entries.items():
-        if entry.get("pos") not in UNIVERSE_POSITIONS:
+        if entry.get("pos") not in UNIVERSE_POSITIONS or sid in refused:
             continue
         key = resolve_key(entry["name"], entry["pos"])
         if key is not None:
@@ -238,18 +241,80 @@ def played_recently(last_season: dict[int, int]) -> set[int]:
     return {key for key, season in last_season.items() if season > newest - PLAYED_SEASONS}
 
 
-def assign_keys(universe: dict[str, dict], resolve_key) -> dict[str, int]:
+def refused_accent_ties(base: dict, registry, id_keys: dict[str, int] | None = None) -> dict[str, str]:
+    """{sleeper_id: reason} for each Sleeper player who reaches a players-table row
+    only once accents are removed, and may not take it (JEG-2217).
+
+    The one rule for the insert step, the bake and the id index. Such a tie holds
+    only when the row is active, has his position, carries no other Sleeper id, no
+    other row carries his, and no other Sleeper player claims it. Claims are counted over the whole base: the
+    row's own player may have left the active universe. Every other tie is a case
+    for review. An exact spelling is never refused here.
+
+    id_keys: {sleeper_id: player_key} known from ids, beside the rows' own sleeper_id.
+    """
+    row_ids: dict[int, set[str]] = {}
+    for sid, key in (id_keys or {}).items():
+        row_ids.setdefault(int(key), set()).add(str(sid))
+    for key, row in registry.by_key.items():
+        if row["sleeper_id"]:
+            row_ids.setdefault(key, set()).add(str(row["sleeper_id"]))
+
+    claims: dict[int, set[str]] = {}
+    ties: dict[str, tuple[list[dict], list[dict]]] = {}
+    for sid, entry in (base.get("by_sleeper_id") or {}).items():
+        pos = entry.get("pos")
+        if pos not in UNIVERSE_POSITIONS:
+            continue
+        name = entry["name"]
+        rows, by_accent = name_rows(name, registry)
+        rows = [r for r in rows if r["position"] in UNIVERSE_POSITIONS]
+        if by_accent and rows:
+            fit = [r for r in rows if r["active"] and r["position"] == pos]
+            ties[sid] = rows, fit
+            claimed = [r["player_key"] for r in fit or rows]
+        else:
+            key = sleeper_key(name, pos, registry)
+            claimed = [r["player_key"] for r in rows] if key is None else [key]
+        for key in claimed:
+            claims.setdefault(key, set()).add(sid)
+
+    refused = {}
+    for sid, (rows, fit) in ties.items():
+        why = None
+        if not fit:
+            why = "no such row is active at his position"
+        elif len(fit) > 1:
+            why = "more than one row fits"
+        else:
+            key = fit[0]["player_key"]
+            ids, rivals = row_ids.get(key, set()) - {sid}, claims[key] - {sid}
+            own = sorted(k for k, held in row_ids.items() if sid in held and k != key)
+            if own:
+                why = f"his Sleeper id is on player_key {own[0]}"
+            elif ids:
+                why = f"the row belongs to Sleeper id {', '.join(sorted(ids))}"
+            elif rivals:
+                why = f"Sleeper id {', '.join(sorted(rivals))} also claims the row"
+        if why:
+            named = ", ".join(f"{r['player_key']} {r['full_name']} ({r['position']})" for r in fit or rows)
+            refused[sid] = f"the name matches {named} only without accents, and {why}"
+    return refused
+
+
+def assign_keys(universe: dict[str, dict], resolve_key, refused=()) -> dict[str, int]:
     """{sleeper_id: player_key}.
 
     resolve_key(name, pos) -> canonical player_key or None (fail-closed, the
     bake's own resolver). A canonical key two universe players both resolve to
-    stays with the one on a team when exactly one is. A player with no key is
-    left out (every row ties back to the players table, JEG-438): the Sleeper
-    identity refresh inserts the missing ones (sync_sleeper_players.py).
+    stays with the one on a team when exactly one is. A player with no key, or
+    in refused (refused_accent_ties), is left out (every row ties back to the
+    players table, JEG-438): the Sleeper identity refresh inserts the missing
+    ones or lists them for review (sync_sleeper_players.py).
     """
     claims: dict[int, list[str]] = {}
     for sid, rec in universe.items():
-        key = resolve_key(rec["name"], rec["pos"])
+        key = None if sid in refused else resolve_key(rec["name"], rec["pos"])
         if key is not None:
             claims.setdefault(int(key), []).append(sid)
     keys: dict[str, int] = {}

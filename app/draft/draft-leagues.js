@@ -4,7 +4,7 @@
 // Design and rules: docs/draft-tool/saved-leagues.md.
 //
 // Nothing here runs a request, writes storage or shows a line until someone
-// signs in. Results that come back later redraw this card and that line only,
+// presses Sign in. Results that come back later redraw this card and that line only,
 // never the board, so a save can not disturb what is being typed.
 //
 // What keeps a draft from being lost or written over another:
@@ -18,9 +18,19 @@
   "use strict";
 
   var OPEN_KEY = "ddf:draft:open", KEPT_KEY = "ddf:draft:unsaved:";
-  var RETRY_MS = 20000, RECHECK_MS = 30000, TIMEOUT_MS = 20000;
+  var RETRY_MS = 20000, RECHECK_MS = 30000, TIMEOUT_MS = 20000, WAYS_MS = 5000, LEAVE_MS = 15000;
   var NEW_NAME = "New league";
   var STAYS = "This draft is not saved to your account and this browser could not keep a copy, so it stays open. Use Copy link to keep it, then try again.";
+
+  // The official marks, unchanged (JEG-2393): Google's from its button pack
+  // (developers.google.com/identity/branding-guidelines, the neutral square
+  // button without its background), Apple's from its web button, with the
+  // padding Apple requires (6 6 44 44 is the whole logo file).
+  var MARKS = {
+    google: '<svg viewBox="10 10 20 20" fill="none" aria-hidden="true" focusable="false"><mask id="lg-g-mask0" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="10" y="10" width="20" height="20"><path d="M29.3987 18.1814H19.9849V22.0445H25.3598C25.1286 23.294 24.4294 24.3596 23.3676 25.0712C22.4746 25.6716 21.3266 26.0211 19.9849 26.0211C17.3864 26.0211 15.1823 24.2666 14.3947 21.9004C14.1952 21.2989 14.0853 20.6599 14.0853 19.9983C14.0853 19.3367 14.1952 18.6966 14.3947 18.0962C15.1823 15.7311 17.3864 13.9755 19.9849 13.9755C21.4524 13.9755 22.767 14.4816 23.8039 15.4713L26.6653 12.6057C24.936 10.9908 22.6786 10 19.9849 10C16.0832 10 12.705 12.2414 11.0618 15.5076C10.383 16.8592 10 18.3834 10 19.9994C10 21.6155 10.383 23.1396 11.0618 24.4913C12.705 27.7597 16.0832 30 19.9849 30C22.6797 30 24.9485 29.1137 26.6018 27.5861C28.4887 25.8452 29.5732 23.2702 29.5732 20.2275C29.5732 19.5182 29.5131 18.835 29.3987 18.1825V18.1814Z" fill="#E94FFF"/></mask><g mask="url(#lg-g-mask0)"><g filter="url(#lg-g-f0)"><g clip-path="url(#lg-g-clip)"><g transform="matrix(0.00804129 -0.00805186 0.00804128 0.00805186 19.6819 19.7927)"><foreignObject x="-2105.64" y="-2105.64" width="4211.29" height="4211.29"><div xmlns="http://www.w3.org/1999/xhtml" style="background:conic-gradient(from 90deg,rgba(255, 70, 65, 1) 0deg,rgba(255, 70, 65, 1) 4.14555deg,rgba(49, 134, 255, 1) 39.154deg,rgba(49, 134, 255, 1) 72.0044deg,rgba(0, 165, 183, 1) 96.7463deg,rgba(14, 188, 95, 1) 120.897deg,rgba(14, 188, 95, 1) 154.722deg,rgba(108, 196, 0, 1) 179.136deg,rgba(255, 204, 0, 1) 203.588deg,rgba(255, 211, 20, 1) 226.915deg,rgba(255, 204, 0, 1) 251.688deg,rgba(255, 106, 43, 1) 273.129deg,rgba(253, 70, 65, 1) 289.305deg,rgba(255, 70, 65, 1) 359.593deg,rgba(255, 70, 65, 1) 360deg);height:100%;width:100%;opacity:1"></div></foreignObject></g></g><path d="M7.25922 19.7927C7.25922 12.6759 13.0209 6.90668 20.1283 6.90668C27.2357 6.90668 32.9973 12.6759 32.9973 19.7927C32.9973 26.9094 27.2357 32.6786 20.1283 32.6786C13.0209 32.6786 7.25921 26.9094 7.25922 19.7927Z"/></g><g filter="url(#lg-g-f1)"><ellipse cx="20.0496" cy="20.2413" rx="5.39634" ry="2.83537" transform="rotate(24.4473 20.0496 20.2413)" fill="#3186FF"/></g><g filter="url(#lg-g-f2)"><ellipse cx="33.3538" cy="18.2155" rx="7.43918" ry="3.09357" fill="#3186FF"/></g><g filter="url(#lg-g-f3)"><ellipse cx="25.2744" cy="16.2195" rx="7.40854" ry="2.37805" fill="#FF4641"/></g><g filter="url(#lg-g-f4)"><ellipse cx="29.5427" cy="12.9268" rx="7.40854" ry="2.37805" fill="#FF5B8B"/></g><g filter="url(#lg-g-f5)"><ellipse cx="24.4817" cy="19.878" rx="8.5061" ry="3.10976" fill="#3186FF"/></g><g filter="url(#lg-g-f6)"><ellipse cx="25.1842" cy="14.0197" rx="4.53882" ry="2.37805" transform="rotate(-28.6599 25.1842 14.0197)" fill="#FF4641"/></g></g><defs><filter id="lg-g-f0" x="5.25922" y="4.90668" width="29.7381" height="29.772" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feGaussianBlur stdDeviation="1" result="effect1_foregroundBlur"/></filter><clipPath id="lg-g-clip"><path d="M7.25922 19.7927C7.25922 12.6759 13.0209 6.90668 20.1283 6.90668C27.2357 6.90668 32.9973 12.6759 32.9973 19.7927C32.9973 26.9094 27.2357 32.6786 20.1283 32.6786C13.0209 32.6786 7.25921 26.9094 7.25922 19.7927Z"/></clipPath><filter id="lg-g-f1" x="12.9977" y="14.828" width="14.1038" height="10.8265" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feGaussianBlur stdDeviation="1" result="effect1_foregroundBlur"/></filter><filter id="lg-g-f2" x="23.9146" y="13.1219" width="18.8784" height="10.1871" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feGaussianBlur stdDeviation="1" result="effect1_foregroundBlur"/></filter><filter id="lg-g-f3" x="15.8659" y="11.8415" width="18.8171" height="8.7561" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feGaussianBlur stdDeviation="1" result="effect1_foregroundBlur"/></filter><filter id="lg-g-f4" x="20.1341" y="8.54878" width="18.8171" height="8.7561" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feGaussianBlur stdDeviation="1" result="effect1_foregroundBlur"/></filter><filter id="lg-g-f5" x="13.9756" y="14.7683" width="21.0122" height="10.2195" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feGaussianBlur stdDeviation="1" result="effect1_foregroundBlur"/></filter><filter id="lg-g-f6" x="19.0404" y="9.0042" width="12.2878" height="10.0309" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feGaussianBlur stdDeviation="1" result="effect1_foregroundBlur"/></filter></defs></svg>',
+    apple: '<svg viewBox="6 6 44 44" aria-hidden="true" focusable="false"><path fill="currentColor" d="M28.2226562,20.3846154 C29.0546875,20.3846154 30.0976562,19.8048315 30.71875,19.0317864 C31.28125,18.3312142 31.6914062,17.352829 31.6914062,16.3744437 C31.6914062,16.2415766 31.6796875,16.1087095 31.65625,16 C30.7304687,16.0362365 29.6171875,16.640178 28.9492187,17.4494596 C28.421875,18.06548 27.9414062,19.0317864 27.9414062,20.0222505 C27.9414062,20.1671964 27.9648438,20.3121424 27.9765625,20.3604577 C28.0351562,20.3725366 28.1289062,20.3846154 28.2226562,20.3846154 Z M25.2929688,35 C26.4296875,35 26.9335938,34.214876 28.3515625,34.214876 C29.7929688,34.214876 30.109375,34.9758423 31.375,34.9758423 C32.6171875,34.9758423 33.4492188,33.792117 34.234375,32.6325493 C35.1132812,31.3038779 35.4765625,29.9993643 35.5,29.9389701 C35.4179688,29.9148125 33.0390625,28.9122695 33.0390625,26.0979021 C33.0390625,23.6579784 34.9140625,22.5588048 35.0195312,22.474253 C33.7773438,20.6382708 31.890625,20.5899555 31.375,20.5899555 C29.9804688,20.5899555 28.84375,21.4596313 28.1289062,21.4596313 C27.3554688,21.4596313 26.3359375,20.6382708 25.1289062,20.6382708 C22.8320312,20.6382708 20.5,22.5950413 20.5,26.2911634 C20.5,28.5861411 21.3671875,31.013986 22.4335938,32.5842339 C23.3476562,33.9129053 24.1445312,35 25.2929688,35 Z"/></svg>'
+  };
+  var WAY_NAMES = { google: "Google", apple: "Apple" };
 
   // host: {app, esc, player, plural, preview(), latest(): the newest link save,
   //   replace(state): put another draft on the page, render, setView, beta(), setBeta(text), address()}
@@ -28,14 +38,16 @@
     var A = root.DraftAccount, C = root.DraftCore, doc = root.document;
     var app = host.app, esc = host.esc;
     var local = storageOf("localStorage"), session = storageOf("sessionStorage");
-    var account = A.create({ url: root.DraftData.CONFIG.url, key: root.DraftData.CONFIG.key, storage: local, fetch: limitedFetch });
+    var account = A.create({ url: root.DraftData.CONFIG.url, key: root.DraftData.CONFIG.key, storage: local, tabStorage: session, fetch: limitedFetch });
 
     var cur = null;         // the draft on this page, once there is one
     var seen = null;        // the person this page last drew
     var list = null, unreadable = 0, listError = null, listing = 0;
-    var busy = false, note = null, gone = null, asking = null, timer = null, blankDraft = null;
+    var busy = false, note = null, gone = null, goneKey = null, asking = null, timer = null, blankDraft = null;
     var form = null;        // {kind: "new" | "duplicate", name}
-    var sign = { email: "", sent: null, error: null, confirm: null, retry: false };
+    // open: the person pressed Sign in. ways: the providers that are on, or null until known.
+    var sign = { email: "", sent: null, error: null, confirm: null, retry: false, open: false, ways: null, working: false };
+    var back = null;        // ends the wait for Google's or Apple's page to open
     var leaving = false;    // signing out with changes that are not saved: asked first
     var redirected = false, signingOut = false;
 
@@ -66,9 +78,11 @@
 
     // base: the draft as it is known to be somewhere else (the account, or the
     // link it was opened from). null: nowhere else.
+    // token: the link it was loaded from. copyOf: the key of the draft on this
+    // page it is a copy of. The Game plan finds its first plan by these and id.
     function draft(more) {
       return Object.assign({ id: null, userId: null, version: null, key: Date.now().toString(36) + Math.random().toString(36).slice(2, 10), base: null, saver: null,
-        checked: false, checkedAt: 0, checking: null, saves: 0, choice: null, error: null, out: false, last: null, kept: true, old: [], lost: null }, more || {});
+        checked: false, checkedAt: 0, checking: null, saves: 0, choice: null, error: null, out: false, last: null, kept: true, old: [], lost: null, token: null, copyOf: null }, more || {});
     }
     function savedDraft(league, who) {
       return draft({ id: league.id, userId: who, version: league.version, base: canon(league.state), saver: A.createSaver(account, league), checked: true, checkedAt: Date.now() });
@@ -97,6 +111,7 @@
     }
     // Written together with the draft's own link, by the same token.
     function persist() {
+      if (host.moved) host.moved();
       var who = cur && (cur.userId || userId());
       if (!who) return;
       var d = dirty();
@@ -121,7 +136,7 @@
     // Which league the draft just loaded belongs to: the one stored with the
     // same token, this tab's first. Before anything changes or saves it.
     function begin(token) {
-      cur = draft();
+      cur = draft({ token: token });
       if (!on() || !token) return;
       var from = [readJson(session, OPEN_KEY), readJson(local, OPEN_KEY)].filter(function (p) { return p && p.token === token && typeof p.userId === "string"; })[0];
       var copies = kept().filter(function (e) { return e.token === token; });
@@ -244,11 +259,11 @@
         if (was && !signingOut) note = { bad: true, text: "You are signed out. Sign in again to save to your account." };
         return paint();
       }
-      sign.sent = sign.error = null; sign.email = "";
+      sign.sent = sign.error = null; sign.email = ""; sign.open = false;
       if (cur.userId && cur.userId !== seen) {
         persist(); // the other person's unsaved changes stay theirs
         keepLatest(cur);
-        cur = draft({ userId: seen, base: canon(app.state) });
+        cur = draft({ userId: seen, base: canon(app.state), copyOf: cur.key });
       } else { cur.userId = seen; cur.checked = false; cur.error = cur.choice = null; }
       persist();
       loadList();
@@ -270,14 +285,15 @@
       if (at === -1) list.unshift(row); else list[at] = row;
     }
 
-    // Before anything else reads the fragment: a sign-in link's part is taken
-    // out of the address and out of the browser's history.
+    // Before anything else reads the address: a sign-in link's part, or what
+    // Google or Apple sent back, is taken out of it and out of the browser's
+    // history. The draft this tab left with goes back in.
     function redirect() {
       if (!on()) return false;
-      var got = account.takeRedirect(root.location.hash);
+      var got = account.takeRedirect(root.location.hash, root.location.search);
       if (!got.found) return false;
-      var clean = String(root.location.href).split("#")[0] + got.clean;
-      try { root.history.replaceState(null, "", clean); } catch (e) { root.location.hash = got.clean; }
+      var hash = got.clean || got.back;
+      try { root.history.replaceState(null, "", root.location.origin + root.location.pathname + got.search + hash); } catch (e) { root.location.hash = hash; }
       redirected = true; sign.yes = false;
       return true;
     }
@@ -289,16 +305,46 @@
     function finish(yes) {
       redirected = false;
       return act(function () {
+        sign.working = true; paint();
         return account.finishSignIn(yes).then(function (r) {
+          sign.working = false;
           sign.confirm = r.error === "confirm" ? r.email : null;
           sign.retry = !r.ok && ["offline", "busy", "server"].indexOf(r.error) !== -1;
           sign.error = r.ok || r.error === "confirm" ? null : r.message;
-          if (!r.ok) return;
+          if (!r.ok) {
+            if (sign.error && !account.user()) openSignIn();
+            return;
+          }
           if (r.extra && typeof r.extra.beta === "string" && r.extra.beta) host.setBeta(r.extra.beta);
           session_changed();
           note = "Signed in as " + r.email + ".";
         });
       }, yes ? "lg-title" : null);
+    }
+    // The ways to sign in are read only now. Without an answer in a few seconds
+    // the email form is there by itself, and a later answer does not move it.
+    function openSignIn() {
+      sign.open = true; sign.ways = null;
+      paint();
+      var late = new Promise(function (r) { root.setTimeout(function () { r({ ok: false }); }, WAYS_MS); });
+      return Promise.race([account.providers(), late]).then(function (r) { sign.ways = r.ok ? r.on : []; paint(); });
+    }
+    function firstWay() { focus(sign.ways && sign.ways.length ? "lg-" + sign.ways[0] : "lg-email"); }
+    // Leaves the page, so the draft is saved first and its link goes along: by
+    // the time this tab is back, another one may have stored a different draft.
+    function leaveFor(provider) {
+      return act(function () {
+        sign.error = null; sign.retry = false;
+        return host.latest().then(function (token) {
+          if (!token && !blank(app.state)) { sign.error = "This browser can't keep this draft while you sign in there. Use an emailed link."; return undefined; }
+          persist();
+          return account.startProvider(provider, { extra: { beta: host.beta() }, back: token ? "#s=" + token : "" }).then(function (r) {
+            if (!r.ok) { sign.error = r.message; return undefined; }
+            root.location.assign(r.url);
+            return new Promise(function (done) { back = done; root.setTimeout(done, LEAVE_MS); });
+          });
+        });
+      }, "lg-" + provider);
     }
     function sendLink() {
       var el = $("lg-email");
@@ -320,7 +366,7 @@
           signingOut = true;
           return account.signOut().then(session_changed).then(function () { signingOut = false; });
         });
-      }, null).then(function () { focus(leaving ? "lg-stay" : "lg-email"); });
+      }, null).then(function () { focus(leaving ? "lg-stay" : "lg-sign-in"); });
     }
 
     // -------------------------------------------------------------- actions
@@ -355,14 +401,14 @@
     }
     // get() -> an account result with a league. Then this draft is saved, and
     // the page moves to that one.
-    function moveTo(get, said) {
+    function moveTo(get, said, copyOf) {
       var from = cur, who = userId();
       return get().then(function (r) {
         if (!r.ok) return bad(r);
         listed(r.league, who);
         return settle().then(function () {
           if (cur !== from || seen !== userId()) return paint(); // another draft was opened meanwhile
-          return become(savedDraft(r.league, who), r.league.state, said(r.league.name));
+          return become(Object.assign(savedDraft(r.league, who), { copyOf: copyOf || null }), r.league.state, said(r.league.name));
         });
       });
     }
@@ -436,7 +482,7 @@
           if (!st || st.error) { note = { bad: true, text: "That copy could not be read. It was left as it is." }; return undefined; }
           return settle().then(function () {
             if (cur !== from) return;
-            become(draft({ id: e.id || null, userId: e.userId, version: e.version, out: !!e.out, old: sameDraft(key) }), st, "Opened " + e.name + ".");
+            become(draft({ id: e.id || null, userId: e.userId, version: e.version, out: !!e.out, old: sameDraft(key), token: e.token }), st, "Opened " + e.name + ".");
           });
         });
       }, "lg-title");
@@ -489,7 +535,7 @@
             drop(KEPT_KEY + d.key);
             d.base = canon(app.state);
             become(draft({ userId: userId() }), newState(), "Deleted " + state.league.name + ".");
-            gone = state;
+            gone = state; goneKey = d.key;
             return undefined;
           });
         });
@@ -497,19 +543,20 @@
     }
     function undoDelete() {
       var state = gone;
-      return act(function () { return moveTo(function () { return account.add(state); }, function (n) { return "Put " + n + " back."; }); })
+      return act(function () { return moveTo(function () { return account.add(state); }, function (n) { return "Put " + n + " back."; }, goneKey); })
         .then(function () { focus(cur.id ? "lg-open-" + cur.id : "lg-undo"); });
     }
 
     // ----------------------------------------------- what the page tells us
     // A link is opened over the draft on this page.
     // -> why it can not be: the draft on the page would be lost. Otherwise "".
-    function linkOpened(state) {
-      if (!on() || !cur) return "";
+    function linkOpened(state, token) {
+      if (!cur) return "";
+      if (!on()) { cur = draft({ token: token }); return ""; } // the review preview: no accounts, still another draft
       persist();
       if (dirty() && !cur.kept) return STAYS;
       cur.left = canon(app.state);
-      cur = draft({ userId: userId(), base: canon(state) });
+      cur = draft({ userId: userId(), base: canon(state), token: token });
       gone = null; note = null;
       return "";
     }
@@ -563,6 +610,15 @@
       if (u) return out;
       if (sign.sent) {
         return out + '<p class="note" id="lg-sent" role="status">We sent a sign-in link to <b>' + esc(sign.sent) + '</b>. It works once. Opening it on this device keeps this draft with you.</p><div class="row">' + button("other-email", "Use another email") + "</div>";
+      }
+      if (sign.working) return out + '<p class="small muted" id="lg-working" role="status">Signing you in\u2026</p>';
+      if (!sign.open) return out + '<div class="row">' + button("sign-in", "Sign in") + "</div>";
+      if (!sign.ways) return out + '<p class="small muted" id="lg-ways-wait" role="status">Loading the ways to sign in\u2026</p>';
+      if (sign.ways.length) {
+        out += '<div class="lg-ways">' + sign.ways.map(function (p) {
+          return button("with-" + p, MARKS[p] + "<span>Continue with " + WAY_NAMES[p] + "</span>", ' id="lg-' + p + '" class="lg-way ' + p + '"' + (p === "apple" ? ' aria-describedby="lg-apple-note"' : "")) +
+            (p === "apple" ? '<p class="small muted" id="lg-apple-note">Choose Share My Email. A hidden address opens a separate account, without your saved leagues.</p>' : "");
+        }).join("") + '<p class="small muted lg-or">or</p></div>';
       }
       return out + '<div class="row lg-line"><input type="email" id="lg-email" aria-label="Email" placeholder="Email" autocomplete="email" maxlength="254" value="' + esc(sign.email) + '">' +
         button("send", busy ? "Sending\u2026" : "Email me a sign-in link") + "</div>";
@@ -656,6 +712,7 @@
 
     // --------------------------------------------------------------- events
     var ACTS = {
+      "sign-in": function () { openSignIn().then(firstWay); focus("lg-title"); }, "with-google": function () { leaveFor("google"); }, "with-apple": function () { leaveFor("apple"); },
       send: sendLink, submit: submitForm, save: saveAsLeague, undo: undoDelete, reload: function () { loadList(); paint(); }, retry: function () { sync(); },
       finish: function () { finish(!!sign.yes); }, "confirm-yes": function () { sign.yes = true; finish(true); },
       "confirm-no": function () { account.dropSignIn(); sign.confirm = null; paint(); focus("lg-title"); },
@@ -691,6 +748,8 @@
         if (t.id === "lg-name" && e.key === "Escape") { e.preventDefault(); if (!busy) cancelForm(); }
       });
       root.addEventListener("online", again);
+      // Back from Google or Apple to this same page, kept by the browser as it was left.
+      root.addEventListener("pageshow", function (e) { if (e.persisted && back) back(); });
       doc.addEventListener("visibilitychange", function () {
         if (doc.visibilityState !== "visible" || !cur || !userId()) return;
         if (cur.error) return again();
@@ -718,7 +777,7 @@
     }
 
     return { redirect: redirect, begin: begin, start: start, finish: function () { finish(false); }, saved: saved, html: html, bind: bind,
-      linkOpened: linkOpened, importWarning: importWarning, signedIn: function () { return on() && !!userId(); }, focus: focus };
+      linkOpened: linkOpened, importWarning: importWarning, signedIn: function () { return on() && !!userId(); }, focus: focus, current: function () { return cur; } };
   }
 
   root.DraftLeagues = { create: create, OPEN_KEY: OPEN_KEY, KEPT_KEY: KEPT_KEY };

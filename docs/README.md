@@ -32,6 +32,7 @@ The durable docs live here as Markdown in GitHub (JEG-596 decision, Jeremy, 2026
 | [feature-contract.md](feature-contract.md) | Maintained | unknown | unknown | Front-end feature contract with numbered IDs (GL-xx etc.); mirror of the Google Doc. |
 | [contract/feature-contract-id-map.md](contract/feature-contract-id-map.md) | Maintained | JEG-602 | 2026-10-22 | Maps every contract ID to its check or ticket, lists the Doc edits that need Jeremy's Drive (JEG-602), and the lines the Doc needs for the 2026-10-22 merges with the tests that pin them (JEG-874). |
 | [contract/league-state-v1.md](contract/league-state-v1.md) | Maintained | JEG-1655 | 2026-11-16 | Versioned league-state contract (records, PF/PA, schedule, playoff rules, deadline; null with a reason when missing). Validator `app/next/league-state.js`; not wired in yet. |
+| [weekly-team-projection.md](weekly-team-projection.md) | Maintained | JEG-1658 | 2026-11-16 | Best-lineup points per team per week from Sleeper weekly projections (ESPN cross-check), byes, out and returning players; the browser data-path finding. Module `app/next/weekly-team-projection.js`; not wired in yet. |
 | [kdst-group-contract.md](kdst-group-contract.md) | Record | - | - | K/DST group definitions, units and source availability (JEG-211). |
 | [kdst-source-audit.md](kdst-source-audit.md) | Record | - | - | K/DST source diagnosis, evidence from 2026-10-01 (JEG-19). |
 | [math-review-questions-2026-10-12.md](math-review-questions-2026-10-12.md) | Record | - | - | Judgment calls left for Jeremy after the 2026-10-15 verification of the math review agenda (JEG-450). |
@@ -108,6 +109,7 @@ The durable docs live here as Markdown in GitHub (JEG-596 decision, Jeremy, 2026
 | [qa-report.md](qa-report.md) | Record | - | - | Generated contract QA report (2026-10-19, `scripts/contract_qa_report.py`); do not edit, rerun the script. |
 | [watchdog.md](watchdog.md) | Maintained | unknown | unknown | Every source-pulling job, who schedules it, and what watches it. |
 | [guard-harness.md](guard-harness.md) | Maintained | unknown | unknown | Node harness for the browser curve-widget guard math. |
+| [ddf-site-process.md](ddf-site-process.md) | Maintained | JEG-2395 | 2027-01-01 | DDF Site section: Master, Lead, the plan page, and how it stays matched with Linear. |
 | [wiring-through-process.md](wiring-through-process.md) | Maintained | unknown | unknown | Standing rule: a fix is not done until wired to the live path. |
 | [exemption-decision-policy.md](exemption-decision-policy.md) | Maintained | JEG-1518 | unknown | Scope ladder, decision owners, evidence and standing gates for validation-bound exemptions; decision registry/template in the week-transition runbook (placement JEG-1530). |
 | [week-transition-runbook.md](week-transition-runbook.md) | Maintained | JEG-1180 | 2026-10-28 | Week N to N+1 flip: what normal looks like Tuesday to Thursday, lagging vs stale (still on N after Thursday 12:00 CT; a warning, never a chain failure), where each check reports it, and when a person steps in. |

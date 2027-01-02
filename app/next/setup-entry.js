@@ -15,7 +15,7 @@
 (function () {
   "use strict";
   var DDF = window.DDF = window.DDF || {};
-  var WS_KEY = "ddf.v2.workspaces";
+  var WS_KEY = "ddf.v2.workspaces", SETTINGS_KEY = "ddf.v2.league-settings";   /* the engine's saveSettings record */
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]; }); };
 
   function source() {
@@ -51,14 +51,16 @@
     try { var d = JSON.parse(localStorage.getItem(WS_KEY) || "null"); return d && d.v === 1 && Array.isArray(d.workspaces) ? d : null; }
     catch (e) { return null; }
   }
-  /* the pasted league into the live store: 'written', 'ask' (another saved league is there) or 'failed' */
+  /* the pasted league into the live store: 'written', 'ask' (another saved league is there), 'waiting' (JEG-1728: its
+     settings are not saved yet, so the saved league stays the old one, whole, until useWaiting) or 'failed' */
   function bridge(rec, opts) {
     try {
       var now = Date.now(), old = readStore();
       var prev = old ? (old.workspaces.filter(function (w) { return w && w.id === old.activeId; })[0] || old.workspaces[0]) : null;
       var ours = !!(prev && prev.id && prev.id === DDF.state.get("bridgedWs", null));
       var occupied = !!(prev && ((Array.isArray(prev.teams) && prev.teams.length) || prev.settings));
-      if (occupied && !ours && !(opts && opts.replace)) return "ask";
+      if (occupied && !ours && !(opts && opts.replace) && !DDF.state.get("editwas", null)) return "ask";   /* editwas: an edit still open, which replaces it */
+      if (rec.settingsWait) return "waiting";
       if (opts && opts.dryRun) return "write";   /* connect.html asks before it writes (the write waits for Next) */
       var oldTeams = ours && Array.isArray(prev.teams) ? prev.teams : [];
       var teams = rec.teams.slice(0, 20).map(function (t, i) {
@@ -103,12 +105,32 @@
       return "written";
     } catch (e) { return "failed"; }
   }
+  /* JEG-1728: Next on Add your league, Looks right on League settings, or "Replace it": the league that was waiting is the
+     reader's league now. The one place that ends the wait: the saved copy gets its settings and its rosters together, or
+     neither (another saved league the reader has not said to replace, or a browser that cannot keep them), and the league
+     stays this tab's own. Needs no engine: Next can come before it loads. */
+  function useWaiting(rec, opts) {
+    var prev = DDF.state.get("editprev", null), name = rec.name || (prev && (prev.name || rec.suggestedName)) || null, was = null, done = false;
+    if (!rec.settingsWait || bridge(rec, opts) === "ask") return;
+    try {
+      was = localStorage.getItem(SETTINGS_KEY);
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(Object.assign({}, JSON.parse(was || "null"), {v: 1}, rec.settingsWait, {savedAt: Date.now()})));
+      done = bridge(Object.assign({}, rec, {name: name, settingsWait: null}), {replace: true}) === "written";
+      if (!done && was === null) localStorage.removeItem(SETTINGS_KEY); else if (!done) localStorage.setItem(SETTINGS_KEY, was);
+    } catch (e) { /* not kept: still waiting */ }
+    if (!done) return "failed";
+    delete rec.settingsWait; delete rec.settingsBase;
+    rec.settingsUsed = true;   /* Back, then Next again: what was read is not applied over them (connect-entry.js applyImported) */
+    DDF.state.set("pasted", rec);
+    DDF.state.remove("editwas");
+    return "written";
+  }
   function offerReplace(rec) {
     var box = document.getElementById("bridge-ask");
     if (!box) return;
     box.hidden = false;
     document.getElementById("bridge-replace").onclick = function () {
-      var r = bridge(rec, {replace: true});
+      var r = rec.settingsWait ? useWaiting(rec, {replace: true}) : bridge(rec, {replace: true});
       document.getElementById("bridge-status").textContent = r === "written" ? "Done. Find a trade now uses these rosters." : "That did not save. Try again.";
       if (r === "written") { document.getElementById("bridge-replace").hidden = true; document.getElementById("bridge-keep").hidden = true; }
     };
@@ -194,5 +216,5 @@
     });
   }
   if (document.getElementById("team-form")) init(); else document.addEventListener("DOMContentLoaded", init);
-  DDF.setupEntry = {bridge: bridge, source: source};
+  DDF.setupEntry = {bridge: bridge, source: source, useWaiting: useWaiting};
 })();

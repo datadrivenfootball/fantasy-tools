@@ -30,10 +30,11 @@ SWITCH = """async (hide) => {
   const view = v => document.querySelector(`#viewModeTabs [data-view-mode=${v}]`).click();
   const out = {steps: []};
   // JEG-1777: the widget never hides the last drawn curve. On a mixed-week Tuesday the first load can draw
-  // `hide` alone (FantasyCalc alone on the newest week), so switch on another default chart first.
+  // `hide` alone (FantasyCalc alone on the newest week), so switch on another curve first: a default chart, or a
+  // projection once the other charts have finished for the season and their toggles are off for good.
   const box = k => document.querySelector(`#sourceToggles input[data-source="${k}"]`);
   if (hide && c.getActiveSources().length === 1 && c.getActiveSources()[0] === hide) {
-    out.helper = ["usatoday", "fantasypros", "cbs", "fantasycalc"].find(k => k !== hide && box(k)
+    out.helper = ["usatoday", "fantasypros", "cbs", "fantasycalc", "espn", "cbsros", "razzball"].find(k => k !== hide && box(k)
       && !box(k).checked && !box(k).disabled) || null;
     if (out.helper) box(out.helper).click();
   }
