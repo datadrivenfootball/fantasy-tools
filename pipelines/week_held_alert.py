@@ -28,7 +28,7 @@ fidelity alerts' job, the ops-alert issues). When any source is week-held:
 
 The alert is one GitHub issue labelled `week-held` (GitHub emails the owner)
 and one Linear sub-issue of JEG-1512 per season-week (LINEAR_API_KEY, the
-secret divergence-issues.yml already uses), Urgent, labelled owner:claude,
+secret divergence-issues.yml already uses), Urgent, labelled claude,
 naming the failing step and tests. When the chain publishes with nothing
 week-held, the GitHub issue closes and the Linear issue gets a comment (a
 person verifies and closes it). Runbook: docs/week-held-runbook.md.
@@ -57,7 +57,7 @@ TITLE_MARK = "is held: the site still shows week"
 TRIPWIRE_HOURS = 2
 COMMENT_HOURS = 6
 LINEAR_PARENT = "JEG-1512"
-LINEAR_LABEL = "owner:claude"
+LINEAR_LABEL = "claude"
 GH_API = "https://api.github.com"
 LINEAR_API = "https://api.linear.app/graphql"
 

@@ -48,8 +48,8 @@ OpenRouter / MiniMax models are not allowed in T1.
 - Two In Progress tickets may not share a hot file (list in `AGENTS.md`).
   Merge one engine PR at a time, following the merge protocol there.
 - The retired `owner:minimax`, `owner:chatgpt`, `owner:muse` and `owner:claude`
-  labels and their lanes no longer exist. Ownership is the `Session` label
-  (`AGENTS.md`, "Session ownership and takeover").
+  labels and their lanes no longer exist. Ownership is the provider label
+  (`claude` or `codex`), per AGENTS.md "Labels" and "Claim".
 
 ## When To Delegate
 
