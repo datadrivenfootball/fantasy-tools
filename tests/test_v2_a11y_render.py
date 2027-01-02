@@ -7,6 +7,8 @@ headless in light and dark at 1440 and 390:
     background (4.5:1, or 3:1 for large text), and every publisher symbol
     (● ■ ▲ ◆ ▼ ▽ ✚) meets 3:1 (non-text contrast), so colour plus symbol stays
     readable in dark mode too;
+  * the two value tags ("◐ 1 source", "≈ estimated") on every tint a value cell can have, and the late-data "Stale"
+    badge, meet 4.5:1 whatever this week's data shows (they used to fail only in weeks when a tag met a dark tint);
   * "Skip to content" (first in the tab order) moves focus to the visible tab's
     main region without changing the hash route;
   * with player detail or a settings panel open, Tab and Shift+Tab stay inside
@@ -83,6 +85,37 @@ CONTRAST = r"""() => {
 }"""
 
 
+# Put both value tags on every tint of a Player values cell, and the "Stale" badge on its bar; the contrast check then
+# reads them like any other text.
+TAGS_ON_TINTS = """() => {
+  const tbody = document.querySelector('#v2Table tbody');
+  const tints = ['', 'is-rank', 'heat-up-1', 'heat-up-2', 'heat-up-3', 'heat-down-1', 'heat-down-2', 'heat-down-3'];
+  const seen = new Set();
+  tints.forEach(tint => {
+    const tr = document.createElement('tr');
+    tr.dataset.tagProbe = '';
+    ['v2-lowconf', 'v2-estimated'].forEach(tag => {
+      const td = document.createElement('td');
+      td.className = `num ${tint}`;
+      const span = document.createElement('span');
+      span.className = tag;
+      span.textContent = `${tag} ${tint || 'plain'}`;
+      td.appendChild(span);
+      tr.appendChild(td);
+    });
+    tbody.prepend(tr);
+    seen.add(getComputedStyle(tr.firstChild).backgroundColor);
+  });
+  // The late-data "Stale" badge too: it only shows when most sources are a week behind on a Thursday.
+  const bar = document.createElement('div');
+  bar.className = 'v2-weeknote';
+  bar.dataset.tagProbe = '';
+  bar.innerHTML = '<p class="v2-weeknote-text"><span class="v2-weeknote-stale">v2-weeknote-stale</span></p>';
+  document.querySelector('.v2-app').prepend(bar);
+  return {tints: tints.length, backgrounds: seen.size};
+}"""
+
+
 def _serve(body, content_type, route, *_):
     route.fulfill(status=200, content_type=content_type, body=body)
 
@@ -154,6 +187,12 @@ def run_checks(v2_js=None, v2_css=None, schemes=("light", "dark"), widths=(1440,
                         page.evaluate(f"() => {{ location.hash = '#{tab}'; }}")
                         page.wait_for_timeout(1500 if tab == "risers-fallers" else 400)
                         errors += [f"{tag}{tab}: low contrast {e}" for e in page.evaluate(CONTRAST)]
+                        if tab == "player-values":
+                            probe = page.evaluate(TAGS_ON_TINTS)
+                            if probe["backgrounds"] != probe["tints"]:
+                                errors.append(f"{tag}{tab}: the tag probe saw {probe}, not one background per tint")
+                            errors += [f"{tag}{tab}: tag low contrast {e}" for e in page.evaluate(CONTRAST) if e.startswith("v2-")]
+                            page.evaluate("() => document.querySelectorAll('[data-tag-probe]').forEach(r => r.remove())")
                     if scheme == "light" and width == 1440:
                         page.evaluate("() => { location.hash = '#compare-trade'; }")
                         page.wait_for_timeout(300)
@@ -192,6 +231,14 @@ class A11yRenderTest(unittest.TestCase):
             "tint text reverted": ({"v2_css": css.replace("  --v2-action-strong: #066B4C;", "  --v2-action-strong: #087F5B;", 1)},
                                    {"schemes": ("light",), "widths": (1440,), "tabs": ("player-values",)}),
         }
+        for tag, now, was in (("v2-lowconf", "--ddf-warn-ink", "--v2-older"), ("v2-estimated", "--ddf-muted", "--v2-muted")):
+            rule = f".{tag} {{ display: inline-block; margin-left: 4px; font-size: 11px; font-weight: 600; color: var("
+            broken[f"{tag} back on {was}"] = ({"v2_css": css.replace(rule + now, rule + was, 1)},
+                                             {"schemes": ("light",), "widths": (1440,), "tabs": ("player-values",)})
+        broken["stale badge back on its fixed light colour"] = (
+            {"v2_css": css.replace("1px solid var(--ddf-warn-ink); color: var(--ddf-warn-ink); font-weight: 600; font-size: 11.5px",
+                                   "1px solid #b45309; color: #b45309; font-weight: 600; font-size: 11.5px", 1)},
+            {"schemes": ("dark",), "widths": (1440,), "tabs": ("player-values",)})
         for name, (kwargs, scope) in broken.items():
             with self.subTest(mutation=name):
                 body = next(iter(kwargs.values()))

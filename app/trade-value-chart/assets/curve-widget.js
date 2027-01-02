@@ -710,12 +710,13 @@
 
   function eligibilityReason(key, natives, options) {
     if (sourceMissingFromData(key)) return {reason: "missing from this build", run: false};
-    const block = compositeBlock(key, options);
-    // JEG-726: an amber hold (merely lagging) labels the source but does NOT
-    // hide it from DDF Value or projection ordering. Only red holds hide.
+    let block = compositeBlock(key, options);
+    // JEG-726: an amber hold labels the source but does NOT hide it from
+    // DDF Value or projection ordering. Only red holds hide. JEG-2381: nor
+    // does it bring back a source the checks below leave out.
     if (block && block.heldBy) {
-      if (block.holdLevel === "amber") return null; // amber: eligible, visible label only
-      return {reason: block.reason, run: true, hidden: true, block};
+      if (block.holdLevel === "amber") block = null;
+      else return {reason: block.reason, run: true, hidden: true, block};
     }
     if (sourceValidationStatus(key) !== undefined && sourceValidationStatus(key) !== "live") {
       return {reason: "held: did not pass source validation", run: true, hidden: true};
@@ -1219,7 +1220,8 @@
         : typeof hold === "string" ? hold : field;
       const detail = typeof hold === "object" ? hold : {};
       return {field, reason, week: detail.week ?? null, root: detail.root ?? null,
-        keptWeek: detail.kept_week ?? null, holdLevel: detail.hold_level ?? "red", source: sectionKey};
+        keptWeek: detail.kept_week ?? null, holdLevel: detail.hold_level ?? "red", lowStar: detail.low_star ?? null,
+        source: sectionKey};
     }
     return null;
   }
@@ -2367,12 +2369,19 @@
     // JEG-726: distinguish amber (merely lagging, still in DDF) from red (hidden from DDF).
     const redHeldKeys = heldKeys.filter(k => { const h = seriesHold(k); return h && h.holdLevel !== "amber"; });
     const amberHeldKeys = heldKeys.filter(k => { const h = seriesHold(k); return h && h.holdLevel === "amber"; });
+    // JEG-2381: one star's number is very low. Only a projection carries this label, so it is never also listed above
+    // as lagging. It counts only while DDF Value runs on projections, and unless another rule leaves
+    // the source out.
+    const lowStarNote = PIPELINE_SOURCE_KEYS.map(key => ({key, star: seriesHold(key)?.lowStar})).filter(x => x.star)
+      .map(x => ` ${sourceLabel(x.key)}'s number for ${x.star.name} is unusually low`
+        + (pipeline?.ddfBasis === "projections" && !basisConfig && pipelineState.included.includes(x.key)
+          && !pipelineState.hidden.has(x.key) ? " (included in DDF Value)." : ".")).join("");
     const heldNote = (redHeldKeys.length
       ? ` ${redHeldKeys.map(sourceLabel).join(", ")} ${redHeldKeys.length === 1 ? "is" : "are"} held and grayed out (no computation on held data).`
       : "")
       + (amberHeldKeys.length
       ? ` ${amberHeldKeys.map(sourceLabel).join(", ")} ${amberHeldKeys.length === 1 ? "is" : "are"} lagging (included in DDF Value; a refresh is pending).`
-      : "");
+      : "") + lowStarNote;
     const ddfText = basisConfig
       ? `DDF Value follows your basis (${basisLabelOf(basisConfig)}), averaging Adjusted values on one league pie. This is not our methodology.`
       : included

@@ -188,11 +188,14 @@ class GarbageValuesDetected(unittest.TestCase):
         self.assertIn("Patrick Mahomes", names)
 
     def test_column_shift_low_value_is_red(self):
-        """A sentinel at 3.0 (rushing yards per game in a PPG field) is caught."""
-        s = validity("razzball", {**GOOD, 3594: 3.0})
+        """Every sentinel at 3.0 (another column read into the PPG field) is caught. A shifted column hits them all; one
+        low star alone is Razzball's own number and only labels it (JEG-2381), on ESPN it is still red."""
+        s = validity("razzball", dict.fromkeys(GOOD, 3.0))
         self.assertEqual("red", s["status"])
-        names = {b["name"] for b in s["signals"]["sentinel_failures"]}
-        self.assertIn("Patrick Mahomes", names)
+        self.assertEqual({p["full_name"] for p in PLAYERS}, {b["name"] for b in s["signals"]["sentinel_failures"]})
+        for source, status in (("razzball", "amber"), ("espn", "red")):
+            s = validity(source, {**GOOD, 3594: 3.0})
+            self.assertEqual((status, ["Patrick Mahomes"]), (s["status"], [b["name"] for b in s["signals"]["sentinel_failures"]]))
 
     def test_espn_garbage_value_is_red(self):
         """A sentinel at 0 on ESPN is caught, not just Razzball."""
@@ -213,9 +216,10 @@ class FallbackWhenSourcesMissing(unittest.TestCase):
     """(c) Other sources missing = fall back safely."""
 
     def test_fallback_band_used_when_no_players_data(self):
-        """When players_data is None, the fixed fallback band is used."""
+        """When players_data is None, the fixed fallback band is used (one low Razzball star: a label, JEG-2381)."""
         s = validity("razzball", {**GOOD, 3594: 10.5}, players_data=None)
-        self.assertEqual("red", s["status"])
+        self.assertEqual("amber", s["status"])
+        self.assertEqual("red", validity("razzball", {**GOOD, 3594: 10.5, 506: 7.1}, players_data=None)["status"])
         bad = [b for b in s["signals"]["sentinel_failures"] if b["name"] == "Patrick Mahomes"]
         self.assertEqual(1, len(bad))
         self.assertEqual("fallback", bad[0]["band_source"])
@@ -225,7 +229,8 @@ class FallbackWhenSourcesMissing(unittest.TestCase):
         sparse = [{"name": "Someone Else", "player_key": 999, "pos": "QB",
                     "espn_ppg": {"half_ppr": 20.0}}]
         s = validity("razzball", {**GOOD, 3594: 10.5}, players_data=sparse)
-        self.assertEqual("red", s["status"])
+        self.assertEqual("amber", s["status"])
+        self.assertEqual("red", validity("razzball", {**GOOD, 3594: 10.5, 506: 7.1}, players_data=sparse)["status"])
         bad = [b for b in s["signals"]["sentinel_failures"] if b["name"] == "Patrick Mahomes"]
         self.assertEqual(1, len(bad))
         self.assertEqual("fallback", bad[0]["band_source"])
@@ -239,7 +244,8 @@ class FallbackWhenSourcesMissing(unittest.TestCase):
         self.assertNotEqual("red", s["status"])
         # But a value below the fallback floor is caught.
         s2 = validity("razzball", {**GOOD, 3594: 10.0}, players_data=sparse)
-        self.assertEqual("red", s2["status"])
+        self.assertEqual("amber", s2["status"])
+        self.assertEqual("red", validity("razzball", {**GOOD, 3594: 10.0, 506: 7.1}, players_data=sparse)["status"])
         bad = [b for b in s2["signals"]["sentinel_failures"] if b["name"] == "Patrick Mahomes"]
         self.assertEqual("fallback", bad[0]["band_source"])
 

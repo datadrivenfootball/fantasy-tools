@@ -182,6 +182,8 @@ league with none has the same prices, link and saved state as before.
 - **Carries need `rush_att` in `draft_projections_latest`:** the migration is at
   `supabase/migrations/draft_projections_carries_20261230.sql`, approved by Jeremy and applied 2027-01-01 (JEG-2329). The page reads every column the view has. Setup names the positions with none (tight ends), and Values marks any other player without them.
 - **Yards per point** is how Setup shows `pass_yds`, `rush_yds` and `rec_yds`; the league still keeps points per yard.
+- **Real ESPN pages (2027-01-01):** in a narrow window the settings page hides its scoring headings, so each row's code
+  says where it belongs. The members page puts every cell on its own line, and its codes are not always capitals, so a code is known by its place under ABBRV.
 - **2-point play is one field.** A platform that scores the passer, runner and receiver differently has its rows listed
   instead. Thresholds with no field (400 and 200 yards) are listed too.
 - **By link, managers come along:** Sleeper's `display_name`, ESPN's `members` (first and last name, else display name).
@@ -283,9 +285,10 @@ narrow screens. Fixed by adding `.tag.warn { font-size: 11px }` after
   count lists "teams (assumed 12)" as not found.
 - Pasting draft results into the board, snake mode, nominations and the
   opponent model are later phases.
-- Superflex leagues get one-QB market and platform prices: FantasyPros ECR
-  and ESPN values are published for one-QB leagues only. Ours prices the
-  superflex slot; market and platform do not.
+- Superflex and two-QB leagues get one-QB market and platform prices. Ours
+  prices the extra QB spot; market and platform do not. FantasyPros ranks and,
+  from 2026, ESPN dollars do exist for superflex, but the pull doesn't keep them
+  (JEG-2394, `learnings/2027-01-01-jeg-2394-two-qb-should-sell.md`).
 - A projection row with no name is matched to a player by inference (the one
   market-only player of the same position and team). Sources join on name
   and position, so one player can show twice (a projected row and a

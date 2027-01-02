@@ -689,6 +689,31 @@ class PublicSiteRenderCrawlTest(unittest.TestCase):
             page.held[0].abort()
             page.context.close()
 
+    def test_build_a_trade_remembers_add_to_my_roster(self):
+        """JEG-2225: clicked while the values are missing, the players are added when they come; also by a reload after a failure."""
+        from tests import test_jeg2225_roster_click_render as steps
+        for name, during, want in steps.DURING:
+            with self.subTest(name):
+                page = self._open("build.html", qb=1, hold="grid.json", saved=False)
+                self._until(page, lambda: page.held and page.evaluate(f"{steps.SCRIPT} && {steps.SHOWN}"), "the page never asked for its values")
+                during(page)
+                page.held[0].continue_()
+                self._until(page, lambda: page.evaluate(steps.LIVE), "the page never started")
+                self.assertEqual(page.evaluate(steps.STATE), want)
+                page.context.close()
+        with self.subTest("the values do not load, then a reload"):
+            page = self._open("build.html", qb=1, break_file="grid.json", saved=False)
+            self._wait_note(page, FAILED_TEXT)
+            steps.paste(page, steps.ONE)
+            self.assertEqual([page.evaluate(steps.SAYS), page.evaluate(steps.TEXT)], [steps.ENGINE_FAILED, steps.ONE])
+            self.assertTrue(page.is_visible(NOTE), "this build hides the page's parts and shows its own message")
+            page.unroute_all()
+            page.route(lambda url: not url.startswith(self.base), lambda route: route.fulfill(status=204, body=b""))
+            page.reload(wait_until="load")
+            self._until(page, lambda: page.evaluate(steps.LIVE), "the page never started")
+            self.assertEqual(page.evaluate(steps.STATE), steps.result([steps.ONE], "1 player added to your roster."))
+            page.context.close()
+
     def test_no_element_of_a_page_shows_when_it_is_marked_hidden(self):
         """JEG-2223, on the public pages."""
         from tests.test_jeg2222_build_trade_load_render import STILL_SHOWN
