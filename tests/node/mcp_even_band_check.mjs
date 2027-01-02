@@ -2,6 +2,7 @@
 // The site's rule is evenBand in app/v2/trade.js (JEG-1125): max(1 point, 3% of the average side), a net inside it is
 // even. Stub get-values, no network. Run by tests/test_mcp_even_band.py.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { handleRpc } from "../../supabase/functions/mcp/rpc.ts";
 import { PUBLIC_EXPLANATIONS } from "../../supabase/functions/mcp/public-text.ts";
@@ -31,7 +32,8 @@ const signOf = (verdict) => (/even/.test(verdict) ? 0 : /^you win/.test(verdict)
 const TRADES = [
   [[20], [20]], [[20], [20.9]], [[20.9], [20]], [[20], [21]], [[20], [21.1]], [[21.1], [20]], [[20], [21.9]],
   [[100], [101.9]], [[100], [102.5]], [[102.5], [100]], [[100], [103]], [[100], [103.2]], [[103.2], [100]],
-  [[60, 40.2], [102.9]], [[30, 30, 40], [55, 48.3]],
+  // Only the average side gives both: 1.5 is even (the smaller side says no), 1.53 is a win (the larger side says even).
+  [[50], [51.5]], [[50], [51.53]], [[60, 40.2], [102.9]], [[30, 30, 40], [55, 48.3]],
 ];
 const seen = new Set();
 for (const scoring of ["standard", "half_ppr", "ppr"]) {
@@ -52,7 +54,9 @@ for (const scoring of ["standard", "half_ppr", "ppr"]) {
 assert.deepEqual([...seen].sort(), [-1, 0, 1], "the trades cover even, win and lose");
 
 const how = (await call("explain", { topic: "how_to_trade" })).content[0].text;
-for (const text of [how, PUBLIC_EXPLANATIONS.how_to_trade]) {
+// The published Claude skill repeats the rule, so it has to match the tool it describes.
+const skill = readFileSync(new URL("../../app/llm/skill/SKILL.md", import.meta.url), "utf8");
+for (const text of [how, PUBLIC_EXPLANATIONS.how_to_trade, skill]) {
   assert.match(text, BAND_COPY);
   assert.doesNotMatch(text, OLD_RULE);
 }
