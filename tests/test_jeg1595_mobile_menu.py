@@ -78,6 +78,23 @@ class MobileMenuPanelTest(unittest.TestCase):
                     # Opening the panel must not widen the page (values.html has its own wide table at 320, unrelated to the Menu).
                     self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), closed_scroll_width, "panel widened the page")
 
+    def test_small_tablet_panel_is_a_menu_not_a_banner(self):
+        """JEG-1596: from 768 to 900 the panel spanned the header (about 876px). It is capped and sits by the Menu button."""
+        for name in PAGES:
+            for width in (768, 800, 821, 900):
+                with self.subTest(page=name, width=width):
+                    page = self.open_page(name, width, 1100)
+                    page.locator(BUTTON).first.tap()
+                    page.wait_for_timeout(150)
+                    self.assertTrue(self.is_open(page), "Menu tap opens the panel")
+                    left, right = page.eval_on_selector(PANEL, "e => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }")
+                    button = page.eval_on_selector(BUTTON, "e => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }")
+                    self.assertLessEqual(right - left, 420.5, f"panel too wide: {left}-{right}")
+                    self.assertGreaterEqual(left, 8)
+                    self.assertLessEqual(right, width - 8)
+                    self.assertLess(left, button[1], "panel is not under the Menu button")
+                    self.assertGreater(right, button[0], "panel is not under the Menu button")
+
     def test_labels_are_not_clipped_and_rows_are_44px(self):
         for name in ("index", "learn"):
             for width, height in VIEWPORTS[:2]:
