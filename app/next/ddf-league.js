@@ -21,7 +21,7 @@
  * API: window.DDF.league
  *   ready            Promise<current()>, after DDF.engine.ready and DDF.link.ready (link decode); a link's settings applied
  *   arrived          the same after DDF.engine.arrived: resolves even when ready was rejected, never rejects (JEG-2205)
- *   current()        {name, source:'link'|'pasted'|'saved', settings:{scoring, teams, superflex, superflexSlots?, slots:[qb,rb,wr,te,flex,bench], kdef?:[k,def]},
+ *   current()        {name, source:'link'|'pasted'|'saved', leagueState (pasted/saved: league-state/1 or null), leagueStateReason, weeksFilled (JEG-1685), settings:{scoring, teams, superflex, superflexSlots?, slots:[qb,rb,wr,te,flex,bench], kdef?:[k,def]},
  *                     me:index|null, teams:[{index, name, players:[record | {name, key:null, pos, unpriced:true}],
  *                     unmatched:[{line|name, reason}], count, rostered, notHeld?, kdef?, kdefLines?}], waivers:[record], waiversFromLink:boolean,
  *                     sizeKnown:boolean (the league or the reader gave the roster size, JEG-2167)} or null
@@ -170,7 +170,8 @@
         unmatched: Array.isArray(t && t.unmatched) ? t.unmatched : [], count: Array.isArray(t && t.players) ? list.length : (Number(t && t.players) || 0),
         linesNotHeld: linesNotHeld(list, t && t.unmatched), kdef: kdefHeld(list, t && t.unmatched), kdefLines: DDF.rosterKdef(t)};
     });
-    return {name: String(p.name || "Your league"), source: "pasted", settings: null, me: Number.isInteger(p.me) && teams[p.me] ? p.me : null, teams: teams, linkWaivers: null, sizeKnown: sizeKnown("pasted", p)};
+    return {name: String(p.name || "Your league"), source: "pasted", settings: null, me: Number.isInteger(p.me) && teams[p.me] ? p.me : null, teams: teams, linkWaivers: null, sizeKnown: sizeKnown("pasted", p),
+      leagueState: p.leagueState || null, leagueStateReason: p.leagueState ? null : (p.leagueStateReason || null), weeksFilled: p.leagueState ? p.weeksFilled || null : null};
   }
   function fromSaved(ix) {
     try { if (!localStorage) return null; } catch (e) { return null; }   // storage blocked: reading the property throws
@@ -189,7 +190,8 @@
       return {index: i, name: String(t.name || ("Team " + (i + 1))), players: own.players, offSpot: own.offSpot, unmatched: [], count: list.length,
         unlisted: Number.isInteger(extra) && extra > 0 ? extra : 0};
     });
-    return {name: String(ws.name || "Your league"), source: "saved", settings: null, me: me, teams: teams, linkWaivers: null, sizeKnown: sizeKnown("saved", ws)};
+    return {name: String(ws.name || "Your league"), source: "saved", settings: null, me: me, teams: teams, linkWaivers: null, sizeKnown: sizeKnown("saved", ws),
+      leagueState: ws.leagueState || null, leagueStateReason: ws.leagueState ? null : (ws.leagueStateReason || "No season state was captured for this league."), weeksFilled: ws.leagueState ? ws.weeksFilled || null : null};
   }
   // The league's settings in the link format; a pasted or saved league has none of its own, so they are the engine's.
   function engineSettings() {
@@ -266,6 +268,7 @@
     var value = {name: lg.name, source: lg.source, settings: lg.source === "link" && lg.settings ? lg.settings : engineSettings(),
       me: lg.me, teams: lg.teams, waivers: waivers, waiversFromLink: !!lg.linkWaivers,
       sizeKnown: lg.sizeKnown === undefined ? sizeKnown(lg.source) : lg.sizeKnown};
+    if (lg.source !== "link") { value.leagueState = lg.leagueState; value.leagueStateReason = lg.leagueStateReason; value.weeksFilled = lg.weeksFilled; }   // JEG-1685
     cache = {value: value};
     return value;
   }

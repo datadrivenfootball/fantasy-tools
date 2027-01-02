@@ -193,7 +193,7 @@ recipe is in the PR-C notes). These are the user-visible ones:
 | `assets/` (whole), `modules/`, `classic/`, `next/`, `public-preview/`, `answers/`, `draft/` (draft hold), `weekly-signals/`, `waiver-dashboard/`, `connect/` (old AI page), `consolidated-values.json` | private or internal |
 | `llms.txt`, `ddf-skill/`, `ddf-skill.zip`, `mcp-server-card.json`, `.well-known/mcp/`, `get-values.openapi.yaml` | private tool surfaces. Public versions come with JEG-1906 (`llms.txt` has 1 hit today) |
 | v9 `engine/seed-league.js` | review scaffolding. Live never seeds a league ("no demo labels") |
-| `app/next/tradecharts-published.json`, `league-state.js` | not loaded by root pages |
+| `app/next/tradecharts-published.json` | not loaded by root pages. `league-state.js` ships since JEG-1685: `connect.html` and `settings.html` load it |
 
 **Components inside kept pages** (private fence unless noted; selectors are from live `app/next`):
 
