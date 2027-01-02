@@ -52,6 +52,8 @@ class TwoQbStepOnDdfValue(unittest.TestCase):
         self.assertEqual([s["n7"], s["n8"], s["n9"]], ["out", "out", "out"])  # half PPR, one QB, July
         self.assertEqual(s["n4"], "test")
         self.assertEqual(self.out["chain"], [True, False])
+        # Two test rooms that meet only in a shut room are still one group (Codex, PR 2975).
+        self.assertEqual(self.out["hub"], ["linked", "test", "test", True])
         self.assertEqual(self.out["refused"], [True, True])
         self.assertTrue(self.out["wrongFile"])
         self.assertEqual(len(self.out["got"]), sum(v == "test" for v in s.values()))

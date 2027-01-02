@@ -92,14 +92,16 @@ export function candidates(all, old, v3split) {
   return Object.keys(all).filter((id) => all[id].fits && all[id].qb === 2 && !V3.reasonOut(all[id]) && !half(all[id]) && (!(id in old) || (v3split.rooms[id] || {}).set === "reserved"));
 }
 // -> {id: {set: "test" | "linked" | "unknown", group}}. Linked rooms share a person or a scoring with a priced one and stay
-// shut; so do rooms whose people couldn't be read. Among the rest, links run on down the chain and make the groups.
+// shut; so do rooms whose people couldn't be read. Groups come from every room, shut and priced ones too, before any is left
+// out: two test rooms joined only through a shut room are one group.
 export function splitNew(all, old, seen, v3split, people) {
   const ids = candidates(all, old, v3split), held = count(Object.keys(all).filter((id) => all[id].fits && all[id].qb === 2).map((id) => scoring(all[id])));
   const keys = (id) => { const s = scoring(all[id]); return [...(people[id] || []), ...(held[s] < STOCK ? [s] : [])]; }, used = new Set(seen.flatMap(keys)), out = {}, up = {}, first = {};
   const root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
-  ids.forEach((id) => { if (!(people[id] || []).length) out[id] = { set: "unknown", group: id }; else if (keys(id).some((k) => used.has(k))) out[id] = { set: "linked", group: id }; else up[id] = id; });
+  ids.forEach((id) => { if (!(people[id] || []).length) out[id] = { set: "unknown", group: id }; else out[id] = { set: keys(id).some((k) => used.has(k)) ? "linked" : "test", group: id }; });
+  [...new Set([...ids, ...seen])].forEach((id) => { up[id] = id; });
   Object.keys(up).forEach((id) => keys(id).forEach((k) => { if (k in first) up[root(id)] = root(first[k]); else first[k] = id; }));
-  Object.keys(up).forEach((id) => { out[id] = { set: "test", group: root(id) }; });
+  Object.keys(out).forEach((id) => { if (out[id].set === "test") out[id].group = root(id); });
   return out;
 }
 export function loadNew(stateFile, splitFile, set) {

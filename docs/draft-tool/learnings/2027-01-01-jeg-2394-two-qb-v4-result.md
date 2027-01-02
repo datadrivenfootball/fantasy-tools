@@ -64,6 +64,18 @@ On the same sales, QBs (-1.16, interval -1.80 to -0.51), RBs (-0.35, -0.63 to -0
 - **Mostly superflex:** 51 of 54 rooms. True two-QB leagues have 3, too few to judge alone.
 - **Bigger benches are unclear:** 4 rooms in 2 groups. Full PPR only; half PPR was not tested.
 
+### Corrected after scoring: how the rooms were grouped (2027-01-02, same verdict)
+
+Codex's review of PR 2975 found that two test rooms linked only through a shut room were counted as separate groups. The plan says links run "on down the chain".
+The fix links every room first, priced and shut ones included, and only then picks the test rooms. The corrected count was made before the marks were counted again.
+
+- **Nothing was priced again.** The same 58 rooms and the same saved prices were used, so every error and average miss above stays. Only the groups, and so the intervals, changed.
+- **Groups:** 17 in place of 19 for 2025 and 2026 (12 needed), and 25 in place of 30 over four seasons. The odds in the table above don't depend on these groups.
+- **Verdict: still pass, every mark met.** The widest change that matters: QBs 7 to 20, average miss -3.74 to -0.09. TE 2025 and 2026: -0.87 to 0.33. RB over four seasons: -0.93 to -0.00.
+- **One room per group is still unclear,** now on TEs over four seasons only ($0.09 worse, -0.43 to 0.60).
+
+The tables above show the intervals as first scored.
+
 ### A correction to version 3's write-up
 
 Version 3 called its 65 rooms new and unlinked. **44 of them shared a person with a room from version 1 or 2.** Its linking rule looked at neighbours in the search and missed people who showed up in both. The rooms themselves had not been priced, so its
