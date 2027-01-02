@@ -227,6 +227,35 @@ const CHECKS = {
     assert(hot.prices[rb][0] > plain.prices[rb][0]); assert.equal(hot.prices[wr][0], plain.prices[wr][0]);
   },
 
+  // A missing price is never $0 (JEG-2303): he is left out of the roster's total and
+  // named, and the difference from the plan is null. A real $0 or $1 still counts.
+  // The miss is against Should sell, so a missing price of ours doesn't touch it.
+  unpricedPlayers() {
+    const { state, model } = setup(), first = G.first(state, model);
+    const without = (...ks) => { const ours = { ...model.prices.ours }; ks.forEach(k => { delete ours[k]; }); return { ...model, prices: { ...model.prices, ours } }; };
+    const at = (k, v) => ({ ...model, prices: { ...model.prices, ours: { ...model.prices.ours, [k]: v } } });
+    const [a, b] = order.filter(k => ["RB", "WR"].includes(model.pos[k])), s = sell(sell(state, a, 0, 20), b, 0, 15);
+    const all = G.check(first, s, model), one = G.check(first, s, without(a)), none = G.check(first, s, without(a, b));
+    assert.deepEqual(all.unpriced, { count: 0, keys: [] });
+    assert.equal(all.value.difference, Math.round((all.value.roster - first.value) * 100) / 100);
+
+    assert.deepEqual(one.unpriced, { count: 1, keys: [a] });
+    assert(one.value.roster > 0 && one.value.roster < all.value.roster);
+    assert.equal(one.value.difference, null);
+
+    assert.equal(none.unpriced.count, 2);
+    assert.deepEqual([none.value.roster, none.value.difference], [null, null]);
+
+    [one, none].forEach(c => assert.deepEqual(c.miss, all.miss));
+    assert.equal(all.miss.sales, 2);
+
+    [0, 1].forEach(v => { const c = G.check(first, s, at(a, v)); assert.equal(c.unpriced.count, 0); assert.equal(typeof c.value.difference, "number"); });
+
+    // Bought by a rival: nothing of ours is missing, and the sale still counts in the miss.
+    const his = G.check(first, sell(state, a, 5, 30), without(a));
+    assert.deepEqual([his.unpriced.count, his.miss.sales], [0, 1]);
+  },
+
   // The browser loads the same files with no require.
   browser() {
     const box = vm.createContext({ console }), files = ["app/trade-value-chart/assets/value-model.js", ...["engine", "core", "mock", "plan", "gameplan"].map(f => `app/draft/draft-${f}.js`)];

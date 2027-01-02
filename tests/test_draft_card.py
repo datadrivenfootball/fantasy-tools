@@ -128,5 +128,74 @@ class TestDraftCard(unittest.TestCase):
         self.assertIn("OK", result.stdout)
 
 
+class TestStepsHtmlLimitReason(unittest.TestCase):
+    """stepsHtml gives the true reason for the bid limit (JEG-2415).
+
+    The node script loads draft-card.js and tests the stepsHtml function
+    directly.  One test covers the bug that existed before the fix (rivals-
+    limited bid incorrectly said "He isn't worth more to you").
+    """
+
+    CARD = str(ROOT / "app" / "draft" / "draft-card.js")
+
+    def _run(self, assertions: str) -> str:
+        script = (
+            "const { readFileSync } = require('fs');\n"
+            "eval(readFileSync(" + repr(self.CARD) + ", 'utf8'));\n"
+            "const { priceBar, stepsHtml } = global.DraftCard;\n"
+            "function assert(cond, msg) { if (!cond) throw new Error('FAIL: ' + msg); }\n"
+            "function text(bar, reason) {\n"
+            "  const html = stepsHtml(bar, reason);\n"
+            "  return html.replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();\n"
+            "}\n"
+        ) + assertions + "\nconsole.log('OK');\n"
+        r = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=15)
+        if r.returncode != 0:
+            self.fail("node: %s\n%s" % (r.stdout, r.stderr))
+        return r.stdout
+
+    def test_rivals_reason_says_that_already_wins_him(self):
+        """Bug fix (JEG-2415): rivals-limited bid must NOT say He isn't worth more to you."""
+        self.assertIn("OK", self._run(
+            "const bar = priceBar(7, null);\n"
+            "const t = text(bar, 'rivals');\n"
+            "assert(t.includes('That already wins him'), 'rivals: wrong msg: ' + t);\n"
+            "assert(!t.includes('worth more to you'), 'rivals: old wrong msg still there: ' + t);\n"
+        ))
+
+    def test_money_reason_says_most_you_can_bid(self):
+        self.assertIn("OK", self._run(
+            "const bar = priceBar(10, null);\n"
+            "const t = text(bar, 'money');\n"
+            "assert(t.includes('most you can bid'), 'money: wrong msg: ' + t);\n"
+        ))
+
+    def test_value_reason_says_isnt_worth_more(self):
+        # The code uses a curly apostrophe (\u2019); match on the surrounding text.
+        self.assertIn("OK", self._run(
+            "const bar = priceBar(30, null);\n"
+            "const t = text(bar, 'value');\n"
+            "assert(t.includes('worth more to you'), 'value: wrong msg: ' + t);\n"
+        ))
+
+    def test_undefined_reason_defaults_to_value(self):
+        """Missing limitReason (old callers or snake) defaults to value sentence."""
+        self.assertIn("OK", self._run(
+            "const bar = priceBar(30, null);\n"
+            "const t = text(bar, undefined);\n"
+            "assert(t.includes('worth more to you'), 'undefined reason: wrong msg: ' + t);\n"
+        ))
+
+    def test_sell_above_limit_overrides_any_reason(self):
+        """When clearing > limit a rival outbids us; the sentence stays 'Let a rival have him.'"""
+        self.assertIn("OK", self._run(
+            "const bar = priceBar(7, 20);\n"
+            "for (const r of ['rivals', 'money', 'value', undefined]) {\n"
+            "  const t = text(bar, r);\n"
+            "  assert(t.includes('Let a rival have him'), 'reason=' + r + ': expected rival override, got: ' + t);\n"
+            "}\n"
+        ))
+
+
 if __name__ == "__main__":
     unittest.main()

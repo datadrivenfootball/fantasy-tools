@@ -288,7 +288,7 @@ class RostersPage(unittest.TestCase):
     def test_a_snake_draft_keeps_its_own_my_roster(self):  # its Rosters: tests/test_draft_snake_rosters.py
         page = self.rosters()
         tabs = lambda: page.evaluate("[...document.querySelectorAll('nav [data-view]')].filter(b => !b.hidden).map(b => b.dataset.view)")
-        self.assertEqual(tabs(), ["board", "sold", "rosters", "roster", "setup", "values"])
+        self.assertEqual(tabs(), ["board", "sold", "rosters", "roster", "gameplan", "setup", "values"])  # Game plan: auctions only
         snake = state([["RB Player 01", 0, 0]], snake={"draftType": "snake", "draftOrder": [0, 1, 2, 3], "thirdRoundReversal": False})
         page.evaluate("async s => DraftApp.openLink('#s=' + await DraftCore.encodeState(s))", snake)
         self.assertEqual(tabs(), ["board", "roster", "sold", "rosters", "setup", "values"])

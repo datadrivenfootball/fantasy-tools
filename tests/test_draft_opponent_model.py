@@ -129,7 +129,8 @@ class FourFlags(unittest.TestCase):
 class VisibleNumbersPinned(unittest.TestCase):
     """The Bid rule change (option C, 2026-12-17) touches only opponentFlags.
     Walk-away, buy limit, push floor rule B and every engine board number
-    are pinned at their values from 486633cca (before the change)."""
+    are pinned at their values from 486633cca (before the change). The pin
+    leaves out limitReason, the words-only field JEG-2415 added later."""
 
     BOARD_SHA256 = "99c8fa50ea527cf58041d30d72f8a8a22bc067d8d13c4b8ae21bf5a31cffc49a"
 
@@ -141,6 +142,8 @@ class VisibleNumbersPinned(unittest.TestCase):
 
     def test_board_rows_byte_identical(self):
         rows = _cjs("E.board(st()).rows")
+        for row in rows:
+            self.assertIn(row.pop("limitReason"), ("rivals", "money", "value"))
         blob = json.dumps(rows, sort_keys=True, separators=(",", ":")).encode()
         self.assertEqual(hashlib.sha256(blob).hexdigest(), self.BOARD_SHA256)
 

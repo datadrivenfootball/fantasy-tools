@@ -6,20 +6,30 @@
 //   node tools/draft_season_run.mjs summary   the verdict; refuses until every chunk is in
 //   node tools/draft_season_run.mjs time --world wrong --arm buy --drafts 3    speed of ONE arm
 //   DRAFT_SEASON_TEST=upgrade node tools/draft_season_run.mjs start    the JEG-2287 test instead of the planner's
+//   DRAFT_SEASON_TEST=retest3 (3 WR) or retest2 (2 WR): the JEG-2398 retest on today's prices, in
+//     docs/draft-tool/learnings/2027-01-02-jeg-2398-planner-retest-plan.md. Neither shows a score until both are done.
+//   node tools/draft_season_run.mjs parity --drafts 6   the simulator's planner and Bid to against the page's own, bid by bid
 //   DRAFT_SEASON_SMOKE=1 node tools/draft_season_run.mjs start    proves start, stop and resume; saves no scores
 //   node tools/draft_season_run.mjs repeat --seed 2 --from 0    buy limit against round 1's saved drafts
 // Stop with Ctrl-C and start again: finished chunks are kept. At most 2
-// processes at nice 19, and a chunk starts only when the 1-minute load is
-// under 30. Output goes to data/private/jeg2288/runs (git-ignored), numbers only.
+// processes at nice 15, and a chunk starts only when the 1-minute load is
+// under 30. Output goes to data/private/jeg2288/runs (git-ignored), or to
+// DRAFT_SEASON_OUT, numbers only.
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { DEFAULT_RIVALS, RIVAL_BID_MODELS, simulate, truthWorld, uniform } from "./draft_sim.mjs";
-import { claimOrder, inputProblems, LEAGUE, madeUpSeason, market, priceErrors, PRIVATE, REAL, realSeason, ROOT, sha256, worldPoints } from "./draft_season_data.mjs";
+import { BUNDLE, claimOrder, inputProblems, LEAGUE, madeUpSeason, market, priceErrors, PRIVATE, REAL, realSeason, ROOT, sha256, worldPoints } from "./draft_season_data.mjs";
 import { playSeason, prepareSeason } from "./draft_season_judge.mjs";
+import { SHAPE, TEST_NAME } from "./draft_season_shape.mjs";
 
-// Two tests share this judge. DRAFT_SEASON_TEST picks one; each has its own
+const RETEST = { gain: 1, perSeed: 300, maxPerSeed: 600, key: "set", arms: {
+  buy: { name: "Bid to", rule: "B", factor: "personal" },
+  set: { name: "Planner, set bench (0.35)", rule: "plan", factor: "personal", benchWeight: 0.35 },
+} };
+// Several tests share this judge. DRAFT_SEASON_TEST picks one; each has its own
 // arms, never-used seeds, pass bar and run folder. "key" is the only arm that
 // can pass. The upgrade test's plan is in
 // docs/draft-tool/learnings/2026-12-29-jeg-2287-season-retest.md.
@@ -36,8 +46,10 @@ export const TESTS = {
     buy120: { name: "Buy limit x1.2", rule: "B", factor: "personal", scale: 1.2 },
     up120: { name: "Upgrades, x1.2", rule: "B", factor: "personal", upgradeRule: true, scale: 1.2 },
   } },
+  retest3: { ...RETEST, seeds: [239831, 239832], runs: "retest3", with: "retest2" },
+  retest2: { ...RETEST, seeds: [239821, 239822], runs: "retest2", with: "retest3" },
 };
-const TEST = TESTS[process.env.DRAFT_SEASON_TEST || "planner"];
+const TEST = TESTS[TEST_NAME];
 if (!TEST) throw new Error(`DRAFT_SEASON_TEST must be one of ${Object.keys(TESTS).join(", ")}`);
 export const SEEDS = TEST.seeds, ARMS = TEST.arms;
 const KEY = TEST.key, OTHERS = Object.keys(ARMS).filter(a => a !== "buy");
@@ -49,8 +61,9 @@ const DRY = Number(process.env.DRAFT_SEASON_DRY || 0);
 // DRAFT_SEASON_SMOKE=1 runs a few real drafts of the buy limit alone, on seeds
 // that are not in the test, and saves only that the rosters were filled.
 const SMOKE = !!process.env.DRAFT_SEASON_SMOKE;
-const RUNS = path.join(PRIVATE, SMOKE ? "smoke" : DRY ? "dry" : TEST.runs), SELF = new URL(import.meta.url).pathname;
-const CODE = ["tools/draft_season_run.mjs", "tools/draft_season_data.mjs", "tools/draft_season_judge.mjs", "tools/draft_sim.mjs", "tools/draft_planner.mjs", "app/draft/draft-plan.js",
+const OUT = process.env.DRAFT_SEASON_OUT || PRIVATE, runsOf = t => path.join(OUT, SMOKE ? "smoke" : DRY ? `dry${t.with ? `_${t.runs}` : ""}` : t.runs);
+const RUNS = runsOf(TEST), SELF = new URL(import.meta.url).pathname;
+const CODE = ["tools/draft_season_run.mjs", "tools/draft_season_shape.mjs", "app/draft/draft-mock.js", "tools/draft_season_data.mjs", "tools/draft_season_judge.mjs", "tools/draft_sim.mjs", "tools/draft_planner.mjs", "app/draft/draft-plan.js",
   "app/draft/draft-engine.js", "app/draft/draft-core.js", "config/lineup_parameters.json", "data/inputs/weekly_projections_sleeper.csv.gz",
   "data/inputs/weekly_actuals_nflverse_2015_2025.csv.gz", "data/inputs/weekly_actuals_2024_2026.csv", "data/inputs/espn_weekly_projections_2026.csv",
   "data/inputs/sleeper_projection_idmap.csv", "data/inputs/nfl_schedule_2015_2025.json"];
@@ -63,14 +76,14 @@ function codeHash() {
 }
 
 // ------------------------------------------------------------------- chunks
-export function chunkList(perSeed = PLAN.perSeed) {
+export function chunkList(perSeed = PLAN.perSeed, seeds = SEEDS) {
   const out = [], add = (world, seed, n, half) => {
     for (let from = 0; from < n; from += PLAN.chunk) out.push({ id: `${world}_${seed}_${from}`, world, seed, from, arms: from < half ? Object.keys(ARMS) : ["buy", KEY] });
   };
-  SEEDS.forEach(s => add("wrong", s, perSeed, PLAN.perSeed / 2));
-  SEEDS.forEach(s => add("right", s, PLAN.perSeed, PLAN.perSeed / 2));
-  [...REAL, 2026].forEach(y => add(`real${y}`, SEEDS[0], PLAN.perReal, PLAN.perReal / 2));
-  SEEDS.forEach(s => add("old", s, PLAN.oldPerSeed, 0));
+  seeds.forEach(s => add("wrong", s, perSeed, PLAN.perSeed / 2));
+  seeds.forEach(s => add("right", s, PLAN.perSeed, PLAN.perSeed / 2));
+  [...REAL, 2026].forEach(y => add(`real${y}`, seeds[0], PLAN.perReal, PLAN.perReal / 2));
+  seeds.forEach(s => add("old", s, PLAN.oldPerSeed, 0));
   return out.sort((a, b) => early(b) - early(a)); // the spread check's drafts first
 }
 const early = c => Number(c.world === "wrong" && c.from < PLAN.spreadAfter);
@@ -125,10 +138,15 @@ export function runChunk({ world, seed, from, arms }, drafts = PLAN.chunk) {
 }
 // Nothing about a player may leave the loader: saved rows are numbers only.
 export function numbersOnly(x) {
-  if (typeof x === "number") return true;
+  if (typeof x === "number") return Number.isFinite(x); // NaN would be saved as null and read back as 0
   return !!x && typeof x === "object" && Object.values(x).every(numbersOnly);
 }
 export function isIgnored(file) {
+  if (path.relative(ROOT, file).startsWith("..")) { // outside this worktree: safe only if no repo holds it
+    let at = path.dirname(file);
+    while (!fs.existsSync(at)) at = path.dirname(at);
+    try { execFileSync("git", ["-C", at, "rev-parse", "--git-dir"], { stdio: "ignore" }); return false; } catch { return true; }
+  }
   try { execFileSync("git", ["-C", ROOT, "check-ignore", "-q", file]); return true; } catch { return false; }
 }
 
@@ -164,9 +182,21 @@ export function verdict(d) {
   return { result, pass, fail, real };
 }
 
+// A saved chunk must hold every draft and a number for every score it was asked for.
+const SCORES = ["filled", "unspent", "holes", "finish", "pickupStarts", "pickupPoints", "claims0", "claims1", "claims2", "noBreakouts", "noPlayedLevel"];
+export function checkChunk(saved, { id, from, arms }) {
+  const bad = why => { throw new Error(`chunk ${id}: ${why}`); };
+  if (saved.id !== id || saved.rows?.length !== PLAN.chunk) bad("not the drafts it should hold");
+  saved.rows.forEach((r, i) => {
+    if (r.draft !== from + i) bad(`draft ${from + i} is missing`);
+    arms.forEach(a => SCORES.forEach(k => { if (!Number.isFinite(r[a]?.[k])) bad(`draft ${r.draft}, ${a}: no number for ${k}`); }));
+  });
+  return saved;
+}
+
 // ------------------------------------------------------------------ commands
 const fileOf = id => path.join(RUNS, `${id}.json`);
-const load = c => JSON.parse(fs.readFileSync(fileOf(c.id), "utf8"));
+const load = c => checkChunk(JSON.parse(fs.readFileSync(fileOf(c.id), "utf8")), c);
 const have = c => fs.existsSync(fileOf(c.id));
 const sizeFile = path.join(RUNS, "size.json");
 const perSeed = () => (fs.existsSync(sizeFile) ? JSON.parse(fs.readFileSync(sizeFile, "utf8")).perSeed : PLAN.perSeed);
@@ -182,7 +212,7 @@ function chunk(id) {
   if (!isIgnored(fileOf(id))) throw new Error("the run folder is not git-ignored; refusing to write");
   const rows = SMOKE ? runChunk(c, 4).map(r => ({ draft: r.draft, filled: r.buy.filled })) : DRY ? dryRows(c) : runChunk(c);
   if (!numbersOnly(rows)) throw new Error("a row holds something other than numbers; refusing to write");
-  save(fileOf(id), { id, code: codeHash(), rows });
+  save(fileOf(id), SMOKE ? { id, code: codeHash(), rows } : checkChunk({ id, code: codeHash(), rows }, c));
 }
 // Spread only. The mean is never printed or saved.
 function spreadCheck() {
@@ -197,6 +227,12 @@ function status() {
   const all = chunksNow(), done = all.filter(have);
   console.log(`${done.length} of ${all.length} chunks done. 1-minute load ${os.loadavg()[0].toFixed(0)}.`);
   return done.length === all.length && (SMOKE || fs.existsSync(sizeFile));
+}
+// Another test's chunks are all in, whatever size its spread check set.
+function finished(t) {
+  const dir = runsOf(t), size = path.join(dir, "size.json");
+  if (!fs.existsSync(size)) return false;
+  return chunkList(JSON.parse(fs.readFileSync(size, "utf8")).perSeed, t.seeds).every(c => fs.existsSync(path.join(dir, `${c.id}.json`)));
 }
 async function start() {
   const bad = inputProblems();
@@ -220,13 +256,13 @@ async function start() {
   status();
   try {
     for (;;) {
-      spreadCheck();
+      if (!running.size) spreadCheck(); // once every early chunk has closed, so its status line comes first
       // Until the size is set, only the drafts the spread check needs.
       const left = chunksNow().filter(c => !have(c) && !running.has(c.id) && (failed[c.id] || 0) < 3 && (SMOKE || fs.existsSync(sizeFile) || early(c)));
       if (!left.length && !running.size) break;
       if (left.length && running.size < PLAN.processes && (DRY || os.loadavg()[0] < PLAN.maxLoad)) {
         const { id } = left[0];
-        const p = spawn("nice", ["-n", "19", process.execPath, SELF, "chunk", id], { stdio: ["ignore", "ignore", "pipe"] });
+        const p = spawn("nice", ["-n", "15", process.execPath, SELF, "chunk", id], { stdio: ["ignore", "ignore", "pipe"] });
         let err = "";
         p.stderr.on("data", x => { err += x; });
         p.on("close", codeOut => {
@@ -245,6 +281,7 @@ async function start() {
 function summary() {
   if (SMOKE) throw new Error("a smoke run has no scores");
   if (!status()) { console.log("No summary until every chunk is in."); return; }
+  if (TEST.with && !finished(TESTS[TEST.with])) { console.log(`No summary until ${TEST.with} is done too.`); return; }
   const chunks = chunkList(perSeed()).map(c => ({ ...c, ...load(c) })), codes = new Set(chunks.map(c => c.code));
   if (codes.size !== 1 || !codes.has(codeHash())) throw new Error("chunks come from different code; clear the run folder and start again");
   const rows = (world, seed) => chunks.filter(c => c.world === world && (seed == null || c.seed === seed)).flatMap(c => c.rows);
@@ -252,8 +289,8 @@ function summary() {
   const f = x => (x >= 0 ? "+" : "") + x.toFixed(2), show = s => `${f(s.mean)} +/- ${s.se.toFixed(2)} (${s.n})`;
   const worlds = [["wrong", "Values wrong"], ["right", "Values right"], ...REAL.map(y => [`real${y}`, String(y)]), ["real2026", "2026 (reported only)"], ["old", "Values wrong, older rivals"]];
   if (DRY) console.log("DRY RUN: made-up scores, not a result.");
-  console.log(`\nPoints a week minus the buy limit, +/- 1 SE (drafts). Only "${ARMS[KEY].name}" can pass.\n`);
-  console.log(`| World | ${OTHERS.map(a => ARMS[a].name).join(" | ")} |\n| --- | --- | --- | --- |`);
+  console.log(`\n${SHAPE.name}. Points a week minus ${ARMS.buy.name}, +/- 1 SE (drafts). Only "${ARMS[KEY].name}" can pass.\n`);
+  console.log(`| World | ${OTHERS.map(a => ARMS[a].name).join(" | ")} |\n| --- |${" --- |".repeat(OTHERS.length)}`);
   worlds.forEach(([w, name]) => console.log(`| ${name} | ${OTHERS.map(a => { const s = diff(rows(w), a); return s.n ? show(s) : "not run"; }).join(" | ")} |`));
   console.log("\n| World | Arm | Points a week | Average finish | Pickup starts a week, points each | Rosters not filled |\n| --- | --- | --- | --- | --- | --- |");
   worlds.forEach(([w, name]) => Object.keys(ARMS).forEach(a => {
@@ -295,7 +332,7 @@ function time(o) {
 // The buy limit must repeat round 1 to the last digit on its own seeds.
 function repeat(o) {
   const seed = Number(o.seed), from = Number(o.from || 0), n = Number(o.drafts || 50), tmp = path.join(PRIVATE, `repeat_${seed}_${from}.json`);
-  execFileSync(process.execPath, [path.join(ROOT, "tools", "draft_sim_room.mjs"), "--bundle", path.join(PRIVATE, "bundle_2026.json"), "--drafts", String(n), "--from", String(from),
+  execFileSync(process.execPath, [path.join(ROOT, "tools", "draft_sim_room.mjs"), "--bundle", BUNDLE, "--drafts", String(n), "--from", String(from),
     "--seed", String(seed), "--variants", "B x1.0", "--rows", tmp], { stdio: ["ignore", "ignore", "inherit"], maxBuffer: 1 << 28 });
   const now = JSON.parse(fs.readFileSync(tmp, "utf8"))["B x1.0"];
   fs.rmSync(tmp);
@@ -305,9 +342,41 @@ function repeat(o) {
   if (same !== n || old.length !== n) process.exitCode = 1;
 }
 
+// The page's own numbers against the simulator's, at every bid of real
+// simulated drafts. The simulator's are read as it hands them to the auction;
+// the page's come from the same sales entered on a board of the same league.
+function parity(o) {
+  const require = createRequire(import.meta.url), at = f => require(path.join(ROOT, "app", "draft", `draft-${f}.js`));
+  const M = at("mock"), C = at("core"), P = at("plan"), real = M.auction, n = Number(o.drafts || 6), { model } = market(2026);
+  let differ = 0;
+  for (const world of ["real2026", "wrong"]) for (const arm of ["buy", KEY]) {
+    let bids = 0, same = 0, worst = 0;
+    for (let d = 0; d < n; d += 1) {
+      const asked = []; // before each sale: the player, and our bid when we can make one
+      M.auction = (state, key, bid, live) => { asked.push({ key, bid }); return real(state, key, bid, live); };
+      let room;
+      try { room = draftRoom(world, 1, d, arm); } finally { M.auction = real; } // seed 1: never a test draft
+      const owner = new Map(room.rosters.flatMap((r, t) => r.map(k => [k, t])));
+      const mine = world === "wrong" ? { ...model, prices: { ...model.prices, ...pick(truthWorld(market(2026).prices, 1, d)) } } : model;
+      const s = C.normalizeState({ ...C.newState({ ...C.defaultLeague(), slots: LEAGUE.slots, scoring: model.league.scoring }), me: room.me });
+      asked.forEach(({ key, bid }, i) => {
+        if (bid !== null) {
+          const page = arm === "buy" ? C.board(s, mine).rows[key].buyLimit : P.forBoard(s, mine, C.derive(s, mine), key);
+          bids += 1; if (page === bid) same += 1; else worst = Math.max(worst, page === null ? Infinity : Math.abs(page - bid));
+        }
+        s.picks.push(C.makePick(key, owner.get(key), room.saleLog[i].price));
+      });
+    }
+    differ += bids - same;
+    console.log(`${SHAPE.name}, ${world === "wrong" ? "values wrong" : "2026 prices"}, ${ARMS[arm].name}: ${same} of ${bids} bids equal the page's${same < bids ? `, largest gap $${worst}` : ""}`);
+  }
+  if (differ) process.exitCode = 1;
+}
+const pick = ({ ours, market: m, platform }) => ({ ours, market: m, platform });
+
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(SELF)) {
   const [cmd, ...rest] = process.argv.slice(2);
-  const run = { start, status, summary, chunk: () => chunk(rest[0]), time: () => time(options(rest)), repeat: () => repeat(options(rest)) }[cmd];
-  if (!run) { console.error("commands: start, status, summary, time, repeat"); process.exit(2); }
+  const run = { start, status, summary, chunk: () => chunk(rest[0]), time: () => time(options(rest)), repeat: () => repeat(options(rest)), parity: () => parity(options(rest)) }[cmd];
+  if (!run) { console.error("commands: start, status, summary, time, repeat, parity"); process.exit(2); }
   await run();
 }

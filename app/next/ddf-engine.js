@@ -226,7 +226,14 @@
       .filter(function (x) { return r[x[0]] > 0; }).map(function (x) { return r[x[0]] + " " + x[1]; });
     return parts.concat([r.BENCH + " bench"]).join(", ");
   }
+  // JEG-1728: a league read while another one is being edited waits for Next or Looks right (connect-entry.js waitForNext).
+  // Until then its settings are on its own record (ddf:pasted settingsWait), for this tab only: they price every page here,
+  // a change to them is kept there, and the saved settings stay the saved league's.
+  function waitingRecord() { var p = readJSON("sessionStorage", "ddf:pasted"); return p && p.settingsWait ? p : null; }
+  function tabLeague() { var p = waitingRecord(); return p ? p.settingsWait : chatLeague(); }
   function saveSettings() {
+    var waiting = waitingRecord();
+    if (waiting) { waiting.settingsWait = settings(); writeJSON("sessionStorage", "ddf:pasted", waiting); return; }
     var text = JSON.stringify(snapshot());
     try {
       if (text === defaults) localStorage.removeItem(LEAGUE_KEY);
@@ -266,6 +273,13 @@
     saveSettings();
     changed();
     return settings();
+  }
+  // The settings in use in this tab, read again: the saved ones, then the tab's own league (waiting, or from a chat link).
+  function reload() {
+    if (!C) return;   // not loaded yet: it starts on these settings anyway
+    applySaved(readJSON("localStorage", LEAGUE_KEY) || JSON.parse(defaults));
+    var own = tabLeague();
+    if (own) applyVisit(own); else changed();
   }
   // The same settings for this visit only (a shared link's league, JEG-1537): nothing is saved, as v2 applyLinkLeague.
   function applyVisit(partial) {
@@ -611,8 +625,8 @@
   }).then(function (c) {
     defaults = JSON.stringify(snapshot());
     applySaved(readJSON("localStorage", LEAGUE_KEY));
-    var chat = chatLeague();
-    if (chat) applyVisit(chat);
+    var own = tabLeague();
+    if (own) applyVisit(own);
     var visit = hashLeague();   // an explicit link on this address wins over the tab's chat league
     if (visit) applyVisit(visit);
     load();
@@ -629,7 +643,7 @@
     });
     window.addEventListener("storage", function (e) {
       if (e.key === OV_KEY && !state.session) { load(); push(); }
-      if (e.key === LEAGUE_KEY) { applySaved(readJSON("localStorage", LEAGUE_KEY) || JSON.parse(defaults)); changed(); }
+      if (e.key === LEAGUE_KEY) reload();
     });
     build();
     mirror();
@@ -645,7 +659,7 @@
     players: function () { return build().list; },
     player: function (key) { return build().byKey.get(String(key)) || null; },
     unpriced: unpriced,
-    settings: settings, defaultRoster: defaultRoster, defaultTeams: defaultTeams, rosterText: rosterText, isStandardRoster: isStandardRoster, apply: apply, applyVisit: applyVisit, meta: meta, league: league,
+    settings: settings, defaultRoster: defaultRoster, defaultTeams: defaultTeams, rosterText: rosterText, isStandardRoster: isStandardRoster, apply: apply, applyVisit: applyVisit, reload: reload, meta: meta, league: league,
     on: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
     overrides: overrides,
     basis: function () { return JSON.parse(JSON.stringify(state.basis)); },
