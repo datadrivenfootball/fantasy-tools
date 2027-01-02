@@ -107,6 +107,34 @@ class Cbs(unittest.TestCase):
         self.assertEqual([(r["target_week"], r["player_key"], r["coverage"], r["source_player_id"])
                           for r in rows], [(10, 11, "current_week", "josh allen|QB|BUF")])
 
+    def test_te_table_backs_held_at_rb_stay_unmatched_and_are_named(self):
+        """JEG-1684: CBS prints Connor Heyward, Max Bredeson and Riley Nowakowski in its TE
+        table; public.players (Sleeper id 8181 / 13516 / 13433, all RB) holds them at RB. No
+        per-source position exception (Jeremy 2026-10-12, JEG-539), so player_key stays null,
+        the row is still stored, and the detail names them. A name nobody holds is unresolved
+        but is not listed as a position conflict."""
+        players = PLAYERS + [
+            {"id": "u3", "player_key": 914, "full_name": "Connor Heyward", "position": "RB", "active": True},
+            {"id": "u4", "player_key": 3963, "full_name": "Riley Nowakowski", "position": "RB", "active": True},
+            {"id": "u5", "player_key": 9001, "full_name": "Max Bredeson", "position": "RB", "active": True},
+        ]
+
+        def row(name, pos="TE"):
+            return {"player_name": name, "player_norm": name.lower(), "pos": pos, "team": "XX",
+                    "points_standard": 1.5, "points_half_ppr": 1.5, "points_ppr": 1.5}
+
+        weekly = {"weeks": {"10": [row("Connor Heyward"), row("Max Bredeson"), row("Riley Nowakowski"),
+                                   row("Nobody Known"), row("Will Mallory")]}}
+        rows, rep = pw.cbs_rows(weekly, PlayerIndex(players, BASE), content_week=10, **COMMON)
+        by_name = {r["full_name"]: r["player_key"] for r in rows}
+        self.assertEqual(by_name, {"Connor Heyward": None, "Max Bredeson": None, "Riley Nowakowski": None,
+                                   "Nobody Known": None, "Will Mallory": 22})
+        self.assertEqual(rep["unresolved_rows"], 4)
+        self.assertEqual(rep["position_conflict_players"],
+                         [{"name": "Connor Heyward", "cbs_position": "TE"},
+                          {"name": "Max Bredeson", "cbs_position": "TE"},
+                          {"name": "Riley Nowakowski", "cbs_position": "TE"}])
+
 
 SCHEDULE_CSV = """game_id,season,game_type,week,gameday,gametime,away_team,away_score,home_team,home_score,spread_line,total_line
 2025_01_A_B,2025,REG,1,2025-09-07,13:00,A,,B,,,
