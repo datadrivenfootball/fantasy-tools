@@ -334,6 +334,13 @@
     var st = readJSON("sessionStorage", "ddf:league");
     var s = st && st.settings;
     if (!s || ["standard", "half_ppr", "ppr"].indexOf(s.scoring) < 0 || !Array.isArray(s.slots) || s.slots.length !== 6) return null;
+    // JEG-2257: a manual confirm (no real chat link, ddf:link source "manual") loses to newer saved settings.
+    // A real chat link's settings (#s=) are not "manual" and are always kept for the visit.
+    var linfo = readJSON("sessionStorage", "ddf:link");
+    if (linfo && linfo.source === "manual") {
+      var lsaved = readJSON("localStorage", LEAGUE_KEY);
+      if (lsaved && lsaved.savedAt && linfo.at && lsaved.savedAt > linfo.at) return null;
+    }
     var keys = ["QB", "RB", "WR", "TE", "FLEX", "BENCH"], roster = {};
     keys.forEach(function (k, i) { if (Number.isInteger(s.slots[i])) roster[k] = s.slots[i]; });
     roster.SUPERFLEX = !s.superflex ? 0 : (Number(s.superflexSlots) === SF_SLOTS_MAX ? SF_SLOTS_MAX : 1);
