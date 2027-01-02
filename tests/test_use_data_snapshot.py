@@ -21,6 +21,11 @@ import use_data_snapshot as uds  # noqa: E402
 FIXTURES = Path("data/fixtures/current")
 HISTORY = Path("data/history")
 INPUTS = Path("data/inputs")
+LEGS = Path("data/ddf-two-tier")
+
+
+def leg(day: str, source: str = "espn") -> str:
+    return f"{LEGS}/ddf-{day}-{source}-ppr-12t-0p15/ddf_leg.json"
 
 
 def git(repo: Path, *args: str) -> str:
@@ -51,6 +56,9 @@ class SnapshotRepo(unittest.TestCase):
         write(self.repo, f"{HISTORY}/index.json", {"weeks": [12, 13]})
         write(self.repo, f"{HISTORY}/week-13.json", {"week": 13})
         write(self.repo, f"{INPUTS}/espn_anchor.json", {"espn_snapshot": "2026-12-06"})
+        write(self.repo, leg("20261201"), {"value": 1})
+        write(self.repo, leg("20261206"), {"value": 2})
+        write(self.repo, leg("20261204", "razzball"), {"value": 3})
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-qm", "live data")
         uds.refresh(self.repo, "HEAD")
@@ -68,6 +76,9 @@ class SnapshotRepo(unittest.TestCase):
         write(self.repo, f"{HISTORY}/week-14.json", {"week": 14})
         write(self.repo, f"{HISTORY}/index.json", {"weeks": [12, 13, 14]})
         write(self.repo, f"{INPUTS}/espn_anchor.json", {"espn_snapshot": "2026-12-10"})
+        write(self.repo, leg("20261206"), {"value": "rebuilt later the same day"})
+        write(self.repo, leg("20261210"), {"value": "newer"})
+        write(self.repo, leg("20261205", "razzball"), {"value": "newer"})
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-qm", "Automated comparison rebuild")
         git(self.repo, "update-ref", "refs/remotes/origin/main", "HEAD")
@@ -94,6 +105,24 @@ class SnapshotRepo(unittest.TestCase):
                          "a live-only week file must not survive the snapshot")
         self.assertEqual([], report["kept_from_pr"])
         self.assertTrue((self.repo / uds.MARKER).exists())
+
+    def test_the_projection_legs_are_pinned_with_the_fixtures_built_from_them(self):
+        # JEG-1882: pinned fixtures beside live legs differ on nearly every player.
+        self.assertEqual({Path(leg("20261206")).relative_to(LEGS).as_posix(),
+                          Path(leg("20261204", "razzball")).relative_to(LEGS).as_posix()},
+                         uds._files(self.repo / uds.SNAP_LEGS), "only each source's newest leg is copied")
+        self.data_commit_on_main_holding_a_source()
+        git(self.repo, "checkout", "-qb", "pr")
+        write(self.repo, leg("20261211"), {"value": "the PR's own leg"})
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", "a PR that adds a leg")
+        report = uds.apply(self.repo, uds.pr_changed_paths(self.repo))
+        self.assertEqual({"value": 2}, read(self.repo, leg("20261206")))
+        self.assertEqual({"value": 3}, read(self.repo, leg("20261204", "razzball")))
+        self.assertFalse((self.repo / leg("20261210")).exists(), "a newer live leg must not survive the snapshot")
+        self.assertFalse((self.repo / leg("20261205", "razzball")).exists())
+        self.assertEqual({"value": 1}, read(self.repo, leg("20261201")), "older legs are history and stay")
+        self.assertEqual([leg("20261211")], report["kept_from_pr"])
 
     def test_without_the_snapshot_the_hold_reaches_the_tests(self):
         # The failure the snapshot exists to prevent (JEG-1882).
@@ -173,6 +202,8 @@ class CheckedInSnapshot(unittest.TestCase):
             self.assertTrue((ROOT / snap_rel).is_dir(), snap_rel)
         self.assertTrue((ROOT / uds.SNAPSHOT_DIR / "fixtures/current/players.json").exists())
         self.assertTrue((ROOT / uds.SNAPSHOT_DIR / "history/index.json").exists())
+        legs = uds.newest_leg_dates(uds._files(ROOT / uds.SNAP_LEGS))
+        self.assertEqual({"espn", "cbsros", "razzball"}, set(legs))
 
 
 if __name__ == "__main__":

@@ -512,6 +512,9 @@ the PR's code on a pinned copy of the data:
 - `tests/data-snapshot/history/` stands in for `data/history/`
 - `tests/data-snapshot/inputs/` stands in for `data/inputs/` (the ESPN anchor CSV and
   other bake inputs move with the fixtures, so they must stay on one vintage)
+- `tests/data-snapshot/ddf-two-tier/` holds each projection source's newest legs, which the
+  fixtures' ESPN, CBS Sports and Razzball sections are built from (JEG-1882). They replace
+  the same legs in `data/ddf-two-tier/`, newer live legs are removed, and older ones stay
 - `tests/data-snapshot/SNAPSHOT.json` names the main commit it came from
 
 The step `python3 tests/use_data_snapshot.py --apply` runs first in

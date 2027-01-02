@@ -256,6 +256,12 @@ def check_full_suite(text):
     for name in ("full-suite", "test-core-live"):
         if not re.search(r"^    continue-on-error: true$", job(text, name) or "", re.M):
             problems.append(f"the {name} job must keep job-level continue-on-error")
+    # JEG-1882: the full suite's code tests read the pinned snapshot, applied before the build.
+    full = "".join(line for line in (job(text, "full-suite") or "").splitlines(True) if not line.lstrip().startswith("#"))
+    order = [full.find(s) for s in (f"        run: {SNAPSHOT_COMMAND}\n", "          make reference\n          make sync\n",
+                                    "          make test-unit\n")]
+    if -1 in order or order != sorted(order):
+        problems.append("the full-suite job must apply the pinned snapshot, then build, then run make test-unit")
     # JEG-1882: test-core's one live-data run; everywhere else it reads the pinned snapshot.
     live = job(text, "test-core-live") or ""
     code = "".join(line for line in live.splitlines(True) if not line.lstrip().startswith("#"))
@@ -365,6 +371,19 @@ class PreviewMatchesPagesTest(unittest.TestCase):
                 self.assertIn(old, live)
                 self.assertTrue(any("test-core on live data" in p for p in check_full_suite(head + live.replace(old, new, 1))))
         self.assertTrue(any("read-only" in p for p in check_full_suite(FULL_SUITE.replace("contents: read", "contents: write"))))
+
+    def test_full_suite_without_the_pinned_snapshot_is_caught(self):
+        # JEG-1882: on live data, finished sources failed about 50 of its test files every night.
+        step = ("      - name: Pinned data snapshot (PR gate, JEG-1923)\n"
+                f"        run: {SNAPSHOT_COMMAND}\n")
+        self.assertEqual(FULL_SUITE.count(step), 1)
+        bare = FULL_SUITE.replace(step, "")
+        suite_run = "          make test-unit\n"
+        for mutated in (bare, FULL_SUITE.replace(step, "".join("#" + line for line in step.splitlines(True))),
+                        bare.replace(suite_run, suite_run + step),
+                        FULL_SUITE.replace("          make reference\n          make sync\n", "          make sync\n", 1)):
+            self.assertNotEqual(FULL_SUITE, mutated)
+            self.assertTrue(any("pinned snapshot" in p for p in check_full_suite(mutated)))
 
     def test_the_deploy_job_applying_the_snapshot_is_caught(self):
         step = "      - uses: actions/download-artifact@v4\n"

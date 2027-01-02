@@ -67,8 +67,14 @@ jobs:
           bash .github/scripts/retry-browser-install.sh python3 -m playwright install --with-deps chromium
           npm ci --prefix tests/rendered_gate
           echo "RENDER_TESTS_REQUIRED=1" >> "$GITHUB_ENV"
+      # JEG-1882: on live data, a finished or held source failed dozens of these tests at once and hid
+      # real regressions. Code tests read the pinned copy, as on PRs and main; test-core-live below
+      # stays the one live-data run.
+      - name: Pinned data snapshot (PR gate, JEG-1923)
+        run: python3 tests/use_data_snapshot.py --apply
       - name: Build
         run: |
+          make reference
           make sync
       - name: Restore baseline night history
         if: matrix.shard == 1 && github.ref == 'refs/heads/main'

@@ -20,6 +20,9 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_PATH = ROOT / "scripts" / "check_weekly_freshness.py"
+# The script puts pipelines/ on sys.path and week_state imports lib.final_week only when called, after
+# _load_script has restored the path, so the folder stays on it here.
+sys.path.insert(0, str(ROOT / "pipelines"))
 
 # A Thursday inside game week 6 (season 2026). Fixed dates only.
 TODAY = dt.date(2026, 10, 15)
