@@ -218,7 +218,9 @@ pg_cron jobs `rebuild-chain-weekly-tue-evening` (`0 2 * * 3` UTC = Tue 20:00 CST
 `rebuild-chain-weekly-wed-morning` (`0 12 * * 3` UTC = Wed 06:00 CST) dispatch
 rebuild-chain.yml with source `pg_cron-weekly-tue-2000ct` / `pg_cron-weekly-wed-0600ct`.
 They were applied 2026-11-08; the record, verify and rollback are in
-`supabase/migrations/rebuild_chain_weekly_forced_20261108.sql`.
+`supabase/migrations/rebuild_chain_weekly_forced_20261108.sql`. Since 2027-01-01 both also send
+`bake_players=true` (JEG-2179); that change and its undo are in
+`supabase/migrations/rebuild_chain_weekly_bake_players_20270101.sql`.
 
 - **First-fire check (Tue 2026-11-10 20:00 CST = 11-11 02:00Z):**
   `cron.job_run_details` shows status `succeeded` for `rebuild-chain-weekly-tue-evening`;

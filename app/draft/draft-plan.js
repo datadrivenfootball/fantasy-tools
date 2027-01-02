@@ -190,9 +190,11 @@ const BENCH = 0.35; // the version that passed (JEG-2288 round 2): a bench seat 
 const SKILL = E.FLEX_ELIGIBLE.SUPERFLEX;
 
 // Can the planner answer for this league and position? It has no superflex
-// seat, it counts every filler at $1, and it never plans a K or DST.
+// seat, it counts every filler at $1, and it never plans a K or DST. With two or
+// more QB spots, rivals' prices still come from one-QB rooms, so it would say to
+// stop far too low on QBs (Burrow $11 when Bid to is $45).
 function covers(league, pos) {
-  return !(league.slots.SUPERFLEX > 0) && E.leagueShape(league).minBid === 1 && SKILL.includes(pos);
+  return !(league.slots.SUPERFLEX > 0) && !(league.slots.QB > 1) && E.leagueShape(league).minBid === 1 && SKILL.includes(pos);
 }
 
 // The engine state as the simulator gives it to the planner: K and DST seats

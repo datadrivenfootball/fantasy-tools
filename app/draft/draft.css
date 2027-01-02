@@ -502,6 +502,16 @@ footer.credits{max-width:1320px;margin:auto;padding-block:0 24px;padding-left:ma
 #leagues-card :is(p,span){overflow-wrap:anywhere;min-width:0}
 #lg-title:focus{outline:none}
 .lg-line>input{flex:1 1 200px;min-width:0;max-width:420px;min-height:44px;border:1px solid var(--border);border-radius:5px;padding:8px 12px;background:var(--canvas)}
+/* Google's and Apple's buttons: their own colors, equal in size, the marks in one line. Apple's title is 43% of the height. */
+.lg-ways{display:grid;gap:8px;grid-template-columns:minmax(0,1fr);max-width:340px}
+#leagues-card .lg-way{display:flex;align-items:center;width:100%;height:44px;padding:0 44px 0 0;font:500 19px/1 "Google Sans",Roboto,Arial,sans-serif;background:#fff;border-color:#747775;color:#1f1f1f}
+#leagues-card .lg-way.apple{font-family:-apple-system,system-ui,sans-serif;background:#000;border-color:#000;color:#fff}
+.lg-way svg{flex:none;width:22px;height:22px;margin:0 10px}
+.lg-way.apple svg{width:42px;height:42px;margin:0}
+.lg-way span{flex:1;text-align:center;white-space:nowrap}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #leagues-card .lg-way{background:#131314;border-color:#8e918f;color:#e3e3e3}:root:not([data-theme="light"]) #leagues-card .lg-way.apple{background:#fff;border-color:#fff;color:#000}}
+:root[data-theme="dark"] #leagues-card .lg-way{background:#131314;border-color:#8e918f;color:#e3e3e3}
+:root[data-theme="dark"] #leagues-card .lg-way.apple{background:#fff;border-color:#fff;color:#000}
 .lg-form>label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:4px}
 .lg-note,.lg-who{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
 .lg-note>span{flex:1 1 200px}

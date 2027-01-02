@@ -687,6 +687,10 @@ to, the verdict, the steps and nominations are as before (Jeremy, 2027-01-01:
   [learnings](learnings/2027-01-01-jeg-2288-planner-on-the-board.md).
 - **Hidden** in superflex leagues and when the minimum bid isn't $1, because the
   planner can't handle either. Also hidden for K and DST and with `?beta=none`.
+- **Hidden with two or more QB spots** (2027-01-01). Rivals' prices come from
+  one-QB rooms, so the planner expected good QBs to go cheap: at the start of a
+  12-team two-QB draft it read $11 on Joe Burrow when Bid to was $45, and was
+  under Bid to on all of the top 24 QBs, by $32 on average ($3 with one QB).
 - It was tested in a 12-team, one-QB league only.
 
 `tests/test_draft_plan_board.py` mirrors whole drafts and requires the board and
@@ -996,6 +1000,12 @@ from the same order. A player qualifying for Endgame is left to Endgame.
 is an Uncontested buy waiting; "early" for Price discovery is the same third
 as N2; Tier cliff skips a player the room would sell below our buy limit + $1
 (he is a buy for us, not an overpay).
+
+## No rival left (JEG-2400)
+
+`DraftEngine.noRivalLeft(teams, meId, league)` returns `{ winningPrice, ableCount }` or `null` when `meId` is null. An *able rival* has `openCount(t.open) > 0` (any slot including K and DST) and `maxBid(t, league) >= minBid`. The winning price = richest able rival's max bid + minBid (the minimum step above him); `minBid` when no able rival exists. A rival can bid his full max bid before us, so we must exceed it by one step — matching the Endgame (i): "Open $1 above the best of them." IR slots are excluded by `openCount`.
+
+The player card shows the "No rival left" line when: `winningPrice <= buyLimit`, `canRoster(me, pos)` is true, and `myMaxBid >= winningPrice`. Suppressed for snake drafts. Does not require the opponent model.
 
 **Mock auction.** `tests/test_draft_nominations.py` runs a whole auction in
 the USO XVIII room (12 teams, $200, its nomination order and the order its

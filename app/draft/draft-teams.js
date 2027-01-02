@@ -20,7 +20,7 @@
   var TEAM_WORD = /^(fantasy )?teams?( names?)?$/i, MANAGER_WORD = /^((team |league )?(managers?|owners?|members?)( ?\(s\))?( names?)?|user ?names?|display names?)$/i;
   var HEAD_WORD = /^(#|rk|rank|tm ?#|no\.?|pos|place|abbrv?\.?|abbreviation|division|e-?mails?( address)?|status|manager status|joined|actions?|name|record|w-l(-t)?|w|l|t|pct|gb|pf|pa|pts|points( for| against)?|streak|strk|waivers?( priority)?|moves|trades|last (visit|login|active)|draft (position|order|pick)|faab|budget|nomination order|starting budget)$/i;
   // What sits beside a name on these pages and is not one.
-  var NOT_NAME = /^((team |user |manager )?(logo|avatar|image|photo|icon)|(league |co-?)?commissioner|co-?commish|commish|league manager|lm|co-?(manager|owner)s?|joined|not joined|invited|pending|active|inactive|yes|no|online|offline|edit|view|message|invite|re-?send( invite)?|remove|tie|[wl]\d{1,2}|\d+(st|nd|rd|th) place)$/i, ORDINAL = /^\d+(st|nd|rd|th)$/; // "4TH" can be a team's code
+  var NOT_NAME = /^((team |user |manager )?(logo|avatar|image|photo|icon)|(league |co-?)?commissioner|co-?commish|commish|league manager|lm|co-?(manager|owner)s?|joined|not joined|invited|pending|active|inactive|yes|no|online|offline|edit|view|message|invite|send e-?mail|re-?send( invite)?|remove|tie|[wl]\d{1,2}|\d+(st|nd|rd|th) place)$/i, ORDINAL = /^\d+(st|nd|rd|th)$/; // "4TH" can be a team's code
   var ABBR = /^[A-Z0-9][A-Z0-9&'.]{0,5}$/;
   var LONGEST = 60;
 
@@ -88,6 +88,23 @@
       if (out.length > 1) return out;
     }
     return [];
+  }
+
+  // ESPN's members page (a real one, 2027-01-01): every cell on its own line under
+  // ABBRV, TEAM NAME, MANAGER NAME, so a code is known by its place, whatever it
+  // looks like ("Polo", "7"). A second manager is a row of its own; the first is kept.
+  function fromMembers(lines) {
+    var cells = lines.map(function (l) { return clean(l); });
+    var at = cells.map(function (c, i) { return /^abbrv?\.?$|^abbreviation$/i.test(c) && TEAM_WORD.test(cells[i + 1] || "") && MANAGER_WORD.test(cells[i + 2] || ""); }).indexOf(true);
+    if (at === -1) return [];
+    var out = [], i = at + 3;
+    while (i < cells.length && isHead(cells[i])) i += 1;
+    for (; i < cells.length; i += 1) {
+      if (cells[i] !== String(out.length + 1) || !isName(cells[i + 2] || "")) continue;
+      out.push({ name: cells[i + 2], manager: isName(cells[i + 3] || "") ? cells[i + 3] : "" });
+      i += 3;
+    }
+    return out;
   }
 
   // "@name" lines, each beside the team it belongs to.
@@ -174,7 +191,7 @@
     var single = [].concat.apply([], wide), rows = function (n) { var out = []; for (var i = 0; i < single.length; i += n) out.push(single.slice(i, i + n)); return out; };
     var all = wide.every(function (r) { return r.length === 1; });
     var tries = [function () { return fromRosters(text, o.rows); }, function () { return menu.teams.length ? fromSettings(text) : []; },
-      function () { return fromTable(lines); }, function () { return fromHandles(lines); },
+      function () { return fromTable(lines); }, function () { return fromMembers(lines); }, function () { return fromHandles(lines); },
       function () { return fromTable(lines, true); }, function () { return toTeams(numberedRows(lines), order, known); },
       function () { return toTeams(wide.filter(function (r) { return r.length > 1; }), order, known); },
       function () { if (!all) return [];
@@ -202,12 +219,12 @@
       });
     }
     var ask = false, got = null, seen = 0, what = " teams, and this league has " + want + ".";
-    // The first five know the page. The rest go by how many names there are, so they
+    // The first six know the page. The rest go by how many names there are, so they
     // are not asked once a real list with another number of teams has been seen.
     tries.some(function (t, n) {
-      var teams = n < 5 || !seen ? t() : [];
+      var teams = n < 6 || !seen ? t() : [];
       if (teams.length === want) got = teams;
-      else if (!seen && teams.length > 1 && (n < 5 || teams.length <= 32 && teams.length > lines.length / 2)) {
+      else if (!seen && teams.length > 1 && (n < 6 || teams.length <= 32 && teams.length > lines.length / 2)) {
         seen = teams.length;
         if (n === tries.length - 1) what = " names, and this league has " + want + " teams."; // one name a line: teams, managers or both
       }
