@@ -86,11 +86,16 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
    (Team, Trade & Waiver Recommendations, Build a Trade, Values menu) + a quiet "Your league" chip.
    League = a #s= link in the URL or ddf:league in sessionStorage. Pages without the main nav (entry flow) are untouched. */
 (function(){
+  /* JEG-2173: a broken or used link does not count; before DDF.link is ready it does, and ddf:link applies this again. */
+  function linkCounts(){
+    return /^#s=/.test(location.hash) && (!window.DDF || !DDF.link || typeof DDF.link.error !== 'function' || (DDF.link.hasState() && !DDF.link.error()));
+  }
   function leagueLoaded(){
     /* JEG-1539: DDF.league (ddf-league.js) sets DDF.leagueKnown after it reads the league, so a pasted or saved league counts too. */
     if(window.DDF && DDF.leagueKnown === true) return true;
     try{
-      if(/^#s=/.test(location.hash) || (sessionStorage.getItem('ddf:league') && !DDF.settingsOnly())) return true;
+      if(linkCounts()) return true;
+      if(sessionStorage.getItem('ddf:league') && !DDF.settingsOnly()) return true;
       return ownTeams();
     }
     catch(e){ return false; }
@@ -108,7 +113,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
     if(window.DDF && DDF.leagueKnown === true) return true;
     try{
       var raw = sessionStorage.getItem('ddf:league'), st = JSON.parse(raw || 'null');
-      if(!raw && /^#s=/.test(location.hash)) return true;   /* a chat link not read yet; ddf:link applies this again */
+      if(!raw && linkCounts()) return true;
       if(st && Array.isArray(st.teams) && st.teams.length && !DDF.settingsOnly()) return true;
       return ownTeams();
     }
@@ -134,7 +139,8 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   var MENU_PRE = [['index.html','Home'],['build.html?mode=any','Quick trade check'],['waivers.html','Waivers'],['values.html','Values'],['values.html#buy-sell','Buy / Sell'],['values.html#overrides','Overrides'],['learn.html','Learn'],['learn.html#numbers/pie','How we get our numbers'],['ai.html','Use DDF with AI'],['freshness.html','Source freshness'],['connect.html','Get started']];
   var MENU_POST = [['index.html','Home'],['values.html','Values'],['values.html#buy-sell','Buy / Sell'],['values.html#overrides','Overrides'],['waivers.html','Waivers'],['learn.html','Learn'],['learn.html#numbers/pie','How we get our numbers'],['ai.html','Use DDF with AI'],['freshness.html','Source freshness'],['connect.html','Paste my league'],['setup.html','Your team'],['settings.html','League settings'],['teams.html','Edit teams']];
   var PAGE_ALIAS = {'waivers.html':'find.html','check.html':'build.html','trade.html':'build.html','compare.html':'build.html'};
-  function file(){ var f = DDF.pageFile(); return PAGE_ALIAS[f] || f; }
+  /* JEG-2173: without a league, the menu has its own Waivers link to mark. */
+  function file(){ var f = DDF.pageFile(); if(f === 'waivers.html') return leagueLoaded() ? 'find.html' : f; return PAGE_ALIAS[f] || f; }
   /* Values opens a small menu so Buy / Sell and Overrides have a visible way in (Jeremy, 2026-11-06). */
   var VALUE_VIEWS = [['values.html','Chart','Every player ranked by trade value'],['values.html#buy-sell','Buy / Sell','Who to buy and sell on your roster'],['values.html#overrides','Overrides','Set your own value for a player']];
   function valueMenu(cur){
@@ -148,7 +154,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
   function links(list, current, withValueMenu){
     return list.map(function(it){
       if(withValueMenu && it[0] === 'values.html') return valueMenu(current);
-      var cur = it[0] === current ? ' aria-current="page"' : '';
+      var cur = it[0].split('?')[0] === current ? ' aria-current="page"' : '';
       return '<a href="' + it[0] + '"' + cur + '>' + it[1] + '</a>';
     }).join('');
   }
@@ -1203,7 +1209,7 @@ document.querySelectorAll('[data-slideshow]').forEach(function(slideshow){
       'ddf:skip', 'ddf:trade', 'ddf:settingsok', 'ddf:bridgedWs', 'ddf:bridgeKeep', 'ddf:editprev', 'ddf:editwas', 'ddf:bookmarked',
       'ddf:bmhint', 'ddf:bmwant', 'ddf:bmdone', 'ddf:bmovbase', 'ddf-recommendation'],
     sessionPrefixes: ['ddf:freshdismiss:'],
-    local: ['ddf.v2.workspaces', 'ddf.v2.league-settings', 'ddf.v2.waiverCandidates', 'ddf.v2.find-min-charts', 'ddf.v2.entry-last'],
+    local: ['ddf.v2.workspaces', 'ddf.v2.league-settings', 'ddf.v2.league-settings-default-at', 'ddf.v2.waiverCandidates', 'ddf.v2.find-min-charts', 'ddf.v2.entry-last'],
     /* the reader's own edits: only with "Also clear my value overrides" */
     overridesSession: ['ddf:overrides', 'ddf:basis', 'ddf:posweights', 'ddf-v2-link-state'],
     overridesLocal: ['ddf-v2-value-overrides'],
