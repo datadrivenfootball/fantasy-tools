@@ -248,7 +248,15 @@ def root_page_html(html: str, name: str, engine_html: str | None, tag: str | Non
         html = html.replace(ENGINE_MARKER, (engine_links if name in LAZY_ENGINE_PAGES else "") + engine_block(engine_html), 1)
     # JEG-2432: strip numbers scripts from learn.html head; learn-engine.js loads them on demand via DDFNumbers.prefetch().
     if name == "learn.html":
+        m1 = LEARN_AUDIT_SCRIPTS_RE.findall(html)
+        if len(m1) != 1:
+            raise ValueError(f"learn.html: LEARN_AUDIT_SCRIPTS_RE matched {len(m1)} time(s), expected exactly 1 "
+                             f"(the <!--<private>--> block carrying audit-pie.js and audit-source.js changed shape)")
         html = LEARN_AUDIT_SCRIPTS_RE.sub("", html)
+        m2 = LEARN_NUMBERS_JS_RE.findall(html)
+        if len(m2) != 1:
+            raise ValueError(f"learn.html: LEARN_NUMBERS_JS_RE matched {len(m2)} time(s), expected exactly 1 "
+                             f"(the numbers.js <script> tag changed shape)")
         html = LEARN_NUMBERS_JS_RE.sub("", html)
     return html
 

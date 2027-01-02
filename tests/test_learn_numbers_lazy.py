@@ -4,8 +4,14 @@ they load on demand when the Numbers tab is opened or prefetched.
 What we guard:
 - dist/learn.html head no longer carries static <script> tags for numbers.js, audit-pie.js or audit-source.js;
 - none of those files is requested before the Writing text appears (deferred scripts count: their startTime is early);
+- clicking the Numbers tab before the idle prefetch fires starts loading the scripts (early-click guard);
+- a script-load failure is retried on the next click or hashchange (cleared promise, not a stuck rejection);
 - the Numbers tab still renders when the reader opens it directly (deep link to #numbers/pie) and by clicking from
-  the Writing tab, so removing the scripts from the head does not break navigation.
+  the Writing tab after the background load.
+
+Tests that fail on 98bacf9d3 (the commit before early-click and retry fixes):
+  test_numbers_tab_renders_when_clicked_before_scripts_load
+  test_numbers_tab_retries_after_script_failure
 """
 from __future__ import annotations
 
@@ -121,6 +127,103 @@ class LearnNumbersLazyLoadTest(unittest.TestCase):
                     "() => window.DDFNumbers && DDFNumbers.snapshot()", timeout=60000)
                 page.click("#tab-numbers")
                 page.wait_for_selector("#pie-title:not(:empty)", timeout=5000)
+            finally:
+                browser.close()
+
+
+class LearnNumbersEarlyClickTest(unittest.TestCase):
+    """Browser tests: Numbers tab works even when clicked before the idle prefetch fires.
+
+    Both tests here fail on 98bacf9d3 (the commit before early-click and retry fixes):
+    - test_numbers_tab_renders_when_clicked_before_scripts_load: the stub had no click listener, so clicking
+      before scripts loaded did nothing and #pie-title never filled.
+    - test_numbers_tab_retries_after_script_failure: numbersLoading kept a rejected promise forever, so a
+      second click replayed the rejection and never retried.
+    """
+
+    def _make_browser(self, pw):
+        try:
+            return pw.chromium.launch(args=_render_env.HERMETIC_ARGS,
+                                      executable_path=_render_env.chromium_executable())
+        except Exception as exc:  # noqa: BLE001
+            raise _render_env.unavailable(f"Chromium not available: {exc}") from exc
+
+    def test_numbers_tab_renders_when_clicked_before_scripts_load(self):
+        """Holding the scripts back, click the Numbers tab right after Writing shows, release them,
+        then expect #pie-title to fill.  On 98bacf9d3 the stub had no click listener so clicking did
+        nothing and the test timed out.
+
+        The scripts are blocked (route.fulfill deferred) until an event releases them, so a single
+        click before the idle prefetch fires is the only trigger that starts the load.
+        """
+        if not PAGE.exists():
+            raise _render_env.unavailable("dist/learn.html is not built")
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError as exc:
+            raise _render_env.unavailable(f"Playwright not available: {exc}") from exc
+        import threading
+        release = threading.Event()
+        with serve() as base, sync_playwright() as pw:
+            browser = self._make_browser(pw)
+            try:
+                page = browser.new_page()
+                # Intercept all three numbers scripts and block until release is set.
+                def route_hold(route, request):
+                    release.wait(timeout=90)   # wait until the test releases scripts
+                    route.continue_()
+                for src in NUMBERS_SCRIPTS:
+                    page.route(f"**/{src}*", route_hold)
+                page.goto(f"{base}/learn.html", wait_until="domcontentloaded")
+                # Wait until Writing text is on screen.
+                page.wait_for_function(
+                    "() => document.querySelector('#learn-featured .feature-card')", timeout=30000)
+                # Click the Numbers tab while scripts are still blocked.
+                # The stub must start loading them (pointerenter/click listener from early-click fix).
+                # On 98bacf9d3 there were no such listeners; clicking did nothing and #pie-title never filled.
+                page.click("#tab-numbers")
+                # Small pause so the click-triggered loadAll() fires its fetch before we release.
+                page.wait_for_timeout(500)
+                # Release: scripts now flow through and the engine starts.
+                release.set()
+                # Numbers tab must eventually show a player's value.
+                page.wait_for_selector("#pie-title:not(:empty)", timeout=60000)
+            finally:
+                release.set()   # always unblock route thread on cleanup
+                browser.close()
+
+    def test_numbers_tab_retries_after_script_failure(self):
+        """First numbers.js request returns a network error; a second tab click must retry and succeed.
+        On 98bacf9d3 numbersLoading kept a rejected promise and the retry never happened."""
+        if not PAGE.exists():
+            raise _render_env.unavailable("dist/learn.html is not built")
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError as exc:
+            raise _render_env.unavailable(f"Playwright not available: {exc}") from exc
+        with serve() as base, sync_playwright() as pw:
+            browser = self._make_browser(pw)
+            try:
+                page = browser.new_page()
+                # Fail the first request for numbers.js, then allow subsequent ones.
+                attempts = {"n": 0}
+                def route_fail_once(route, request):
+                    attempts["n"] += 1
+                    if attempts["n"] == 1:
+                        route.abort()
+                    else:
+                        route.continue_()
+                page.route("**/learn/numbers/numbers.js*", route_fail_once)
+                page.goto(f"{base}/learn.html", wait_until="domcontentloaded")
+                # Wait for Writing text.
+                page.wait_for_function(
+                    "() => document.querySelector('#learn-featured .feature-card')", timeout=30000)
+                # First click — numbers.js fails; the stub must clear numbersLoading.
+                page.click("#tab-numbers")
+                page.wait_for_timeout(1500)   # give time for the failure to propagate
+                # Second click — must retry and succeed.
+                page.click("#tab-numbers")
+                page.wait_for_selector("#pie-title:not(:empty)", timeout=60000)
             finally:
                 browser.close()
 

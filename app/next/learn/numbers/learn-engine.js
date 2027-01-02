@@ -629,8 +629,9 @@
 
   /* JEG-2432: numbers scripts (numbers.js, audit-pie.js, audit-source.js) are stripped from the <head> by
      build_root_pages.py and load on demand when the Numbers tab is needed.  This stub lets learn.html call
-     DDFNumbers.prefetch() before those scripts land.  When numbers.js finishes loading it replaces this object
-     with its full implementation and the real prefetch() fires. */
+     DDFNumbers.prefetch() before those scripts land, and wires the tab's interaction events so a click or
+     hashchange before the idle prefetch starts loading immediately.  When numbers.js finishes loading it
+     replaces this object with its full implementation. */
   /*<private>*/(function () {
     var isNumbersHash = function () { return /^#numbers(\/|\?|$)/.test(location.hash); };
     var numbersLoading = null;
@@ -648,36 +649,72 @@
       var v = m && /[?&]v=([^&]+)/.exec(m.getAttribute('src') || '');
       return v ? '?v=' + v[1] : '';
     }
+    /* On failure, clear numbersLoading so the next click or hashchange retries rather than replaying the
+       rejected promise forever.  Re-throw so callers that need to show an error can catch it. */
     function loadAll() {
       if (numbersLoading) return numbersLoading;
       var tag = versionSuffix();
       /* Load audit-pie and audit-source first; numbers.js init() reads DDFAuditSource for the Source build-up tab. */
       numbersLoading = loadScript('v2/audit-pie.js' + tag)
         .then(function () { return loadScript('v2/audit-source.js' + tag); })
-        .then(function () { return loadScript('learn/numbers/numbers.js' + tag); });
+        .then(function () { return loadScript('learn/numbers/numbers.js' + tag); })
+        .catch(function (err) { numbersLoading = null; throw err; });
       return numbersLoading;
+    }
+    /* Show the Numbers panel error message using the existing #nx-error element.
+       The text "The live numbers could not be loaded. Reload the page to try again." already covers script
+       load failures; no new visible copy is added. */
+    function showLoadError() {
+      var panel = document.getElementById('panel-numbers');
+      var err = document.getElementById('nx-error');
+      if (panel) panel.hidden = false;
+      if (err) err.hidden = false;
     }
     if (!window.DDFNumbers) {
       var stub = {
         isNumbersHash: isNumbersHash,
         snapshot: function () { return null; },
+        /* warmNumbers() in learn.html calls prefetch() on idle; catch the rejection here so it stays handled. */
         prefetch: function () {
-          return loadAll().then(function () {
-            /* numbers.js has replaced window.DDFNumbers with its full object; call the real prefetch(). */
-            if (window.DDFNumbers !== stub) {
-              var pf = window.DDFNumbers.prefetch;
-              if (typeof pf === 'function') return pf();
-            }
-          });
+          return loadAll()
+            .then(function () {
+              /* numbers.js has replaced window.DDFNumbers with its full object; call the real prefetch(). */
+              if (window.DDFNumbers !== stub) {
+                var pf = window.DDFNumbers.prefetch;
+                if (typeof pf === 'function') return pf();
+              }
+            })
+            .catch(function () { /* silent for background prefetch — no UI interruption */ });
         }
       };
       window.DDFNumbers = stub;
-      /* For a direct #numbers deep link, start loading immediately rather than waiting for idle warmNumbers(). */
+      /* Wire early-click triggers so a reader who reaches for the Numbers tab before the idle prefetch fires
+         still gets the scripts loading (and sees the error box if that load fails).
+         Keyboard navigation between tabs is wired by numbers.js init(); it works as soon as scripts land. */
+      function onUserTrigger() { loadAll().catch(showLoadError); }
+      function onHashChange() { if (isNumbersHash()) loadAll().catch(showLoadError); }
+      function wireTriggers() {
+        var tab = document.getElementById('tab-numbers');
+        if (tab) {
+          ['pointerenter', 'focus', 'touchstart', 'click'].forEach(function (ev) {
+            tab.addEventListener(ev, onUserTrigger, { passive: true });
+          });
+        }
+        window.addEventListener('hashchange', onHashChange);
+      }
+      /* For a direct #numbers deep link or a pre-DOM hashchange, start loading immediately. */
       if (isNumbersHash()) {
         if (document.readyState === 'loading') {
-          document.addEventListener('DOMContentLoaded', function () { loadAll(); }, { once: true });
+          document.addEventListener('DOMContentLoaded', function () { loadAll().catch(showLoadError); wireTriggers(); }, { once: true });
         } else {
-          loadAll();
+          loadAll().catch(showLoadError);
+          wireTriggers();
+        }
+      } else {
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', wireTriggers, { once: true });
+        } else {
+          wireTriggers();
         }
       }
     }
