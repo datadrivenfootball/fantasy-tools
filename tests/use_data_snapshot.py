@@ -9,7 +9,12 @@ copy of the data:
   tests/data-snapshot/fixtures/current/  stands in for  data/fixtures/current/
   tests/data-snapshot/history/           stands in for  data/history/
   tests/data-snapshot/inputs/            stands in for  data/inputs/
+  tests/data-snapshot/ddf-two-tier/      the newest projection legs in data/ddf-two-tier/
   tests/data-snapshot/SNAPSHOT.json      which main commit it was copied from
+
+The fixtures' ESPN, CBS Sports and Razzball sections are built from each source's newest
+leg, so the legs are pinned with them (JEG-1882). Only the newest are copied: older legs
+are left in place, and --apply removes the live legs dated after the pinned ones.
 
 --apply  (a PR-gate step in preview.yml, v2-render-test.yml and
          jeg1140-settings-render.yml, before `make sync`) mirrors the snapshot
@@ -22,8 +27,8 @@ copy of the data:
          data/.pr-gate-snapshot; ci/local/deploy-cloudflare.sh refuses to deploy
          a checkout that has it.
 
---refresh [--from REF]  copies data/fixtures/current, data/history and data/inputs at REF
-         (default origin/main) into the snapshot. Refresh on purpose, in its own
+--refresh [--from REF]  copies data/fixtures/current, data/history, data/inputs and the newest legs
+         at REF (default origin/main) into the snapshot. Refresh on purpose, in its own
          PR, never from the runner's data commits.
 
 pages.yml's validate-shard job applies it too (JEG-1882): those code tests publish
@@ -35,6 +40,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -51,6 +57,9 @@ PAIRS = (
     (SNAPSHOT_DIR / "history", Path("data") / "history"),
     (SNAPSHOT_DIR / "inputs", Path("data") / "inputs"),
 )
+SNAP_LEGS = SNAPSHOT_DIR / "ddf-two-tier"
+LIVE_LEGS = Path("data") / "ddf-two-tier"
+LEG_NAME = re.compile(r"ddf-(\d{8})-([a-z]+)-")   # ddf-20261206-espn-half_ppr-12t-0p15/ddf_leg.json
 
 
 def _git(root: Path, *args: str) -> str:
@@ -64,6 +73,25 @@ def _files(folder: Path) -> set[str]:
     return {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
 
 
+def newest_leg_dates(names) -> dict[str, str]:
+    """{source: YYYYMMDD} of each source's newest leg among paths relative to the leg folder."""
+    newest: dict[str, str] = {}
+    for date, source in (m.groups() for m in map(LEG_NAME.match, names) if m):
+        newest[source] = max(date, newest.get(source, ""))
+    return newest
+
+
+def is_newest_leg(name: str, newest: dict[str, str]) -> bool:
+    match = LEG_NAME.match(name)
+    return bool(match) and newest[match[2]] == match[1]
+
+
+def postdates_snapshot(name: str, newest: dict[str, str]) -> bool:
+    """A live leg the pinned data cannot have been built from: dated after its source's pinned legs."""
+    match = LEG_NAME.match(name)
+    return bool(match) and match[1] > newest.get(match[2], max(newest.values()))
+
+
 def pr_changed_paths(root: Path, base_ref: str = "origin/main") -> set[str]:
     """Paths the checked-out commit changes since its merge base with base_ref."""
     try:
@@ -74,14 +102,18 @@ def pr_changed_paths(root: Path, base_ref: str = "origin/main") -> set[str]:
 
 
 def apply(root: Path, keep: set[str]) -> dict:
-    """Mirror each snapshot folder over its live folder, except paths in keep."""
+    """Mirror each snapshot folder over its live folder, except paths in keep. Legs older than the pinned ones stay."""
     kept, replaced, removed = [], 0, 0
-    for snap_rel, live_rel in PAIRS:
+    for snap_rel, live_rel in (*PAIRS, (SNAP_LEGS, LIVE_LEGS)):
         snap, live = root / snap_rel, root / live_rel
         if not snap.is_dir():
             raise SystemExit(f"use_data_snapshot: {snap_rel} is missing; run --refresh")
         snap_files = _files(snap)
-        for rel in sorted(_files(live) - snap_files):
+        live_only = _files(live) - snap_files
+        if live_rel == LIVE_LEGS:
+            newest = newest_leg_dates(snap_files)
+            live_only = {rel for rel in live_only if postdates_snapshot(rel, newest)}
+        for rel in sorted(live_only):
             path = (live_rel / rel).as_posix()
             if path in keep:
                 kept.append(path)
@@ -105,14 +137,18 @@ def apply(root: Path, keep: set[str]) -> dict:
 
 
 def refresh(root: Path, ref: str) -> dict:
-    """Replace the snapshot with data/fixtures/current, data/history and data/inputs at ref."""
+    """Replace the snapshot with data/fixtures/current, data/history, data/inputs and the newest legs at ref."""
     commit = _git(root, "rev-parse", "--verify", f"{ref}^{{commit}}").strip()
-    for snap_rel, live_rel in PAIRS:
+    for snap_rel, live_rel in (*PAIRS, (SNAP_LEGS, LIVE_LEGS)):
         snap = root / snap_rel
         if snap.exists():
             shutil.rmtree(snap)
-        names = _git(root, "ls-tree", "-r", "--name-only", commit, live_rel.as_posix()).split("\n")
-        for name in filter(None, names):
+        names = [n for n in _git(root, "ls-tree", "-r", "--name-only", commit, live_rel.as_posix()).split("\n") if n]
+        if live_rel == LIVE_LEGS:
+            rel = {n: Path(n).relative_to(live_rel).as_posix() for n in names}
+            newest = newest_leg_dates(rel.values())
+            names = [n for n in names if is_newest_leg(rel[n], newest)]
+        for name in names:
             blob = subprocess.run(["git", "-C", str(root), "show", f"{commit}:{name}"],
                                   check=True, capture_output=True).stdout
             target = snap / Path(name).relative_to(live_rel)
@@ -143,7 +179,8 @@ def main(argv: list[str] | None = None) -> int:
               f"({meta['source_committed_at']}); commit tests/data-snapshot/ in its own PR")
         return 0
     if os.environ.get("CI") != "true" and not args.force:
-        print("use_data_snapshot: --apply overwrites data/fixtures/current, data/history and data/inputs; "
+        print("use_data_snapshot: --apply overwrites data/fixtures/current, data/history, data/inputs and the "
+              "newest data/ddf-two-tier legs; "
               "it runs in the PR gate (CI=true). Pass --force to run it here.", file=sys.stderr)
         return 2
     report = apply(root, pr_changed_paths(root))

@@ -239,6 +239,9 @@ def run_checks(v2_js=None, trade_js=None, viewports=((1440, 1000), (390, 844))) 
             for width, height in viewports:
                 tag = f"[{width}px] "
                 page = browser.new_page(viewport={"width": width, "height": height})
+                # The data's own week, not the real clock: a week later the page rightly shows the older-week notice
+                # instead of the one-series notice checked below (JEG-1152, JEG-1882).
+                page.add_init_script(_render_env.pin_data_week_script())
                 page_errors = []
                 page.on("pageerror", lambda e: page_errors.append(str(e)))
                 page.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
