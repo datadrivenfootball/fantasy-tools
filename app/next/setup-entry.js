@@ -119,7 +119,7 @@
       if (!done && was === null) localStorage.removeItem(SETTINGS_KEY); else if (!done) localStorage.setItem(SETTINGS_KEY, was);
     } catch (e) { /* not kept: still waiting */ }
     if (!done) return "failed";
-    delete rec.settingsWait;
+    delete rec.settingsWait; delete rec.settingsBase;
     DDF.state.set("pasted", rec);
     DDF.state.remove("editwas");
     return "written";

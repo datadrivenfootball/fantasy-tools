@@ -736,7 +736,7 @@
     player: function (key) { return build().byKey.get(String(key)) || null; },
     unpriced: unpriced,
     settings: settings, defaultRoster: defaultRoster, defaultTeams: defaultTeams, rosterText: rosterText,
-    isStandardRoster: isStandardRoster, apply: apply, applyVisit: applyVisit, endVisit: endVisit, meta: meta,
+    isStandardRoster: isStandardRoster, apply: apply, applyVisit: applyVisit, reload: reload, endVisit: endVisit, meta: meta,
     status: function () { return clone(status); },
     league: savedLeague,
     on: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },

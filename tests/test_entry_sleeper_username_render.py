@@ -284,6 +284,8 @@ class SleeperUsernameTest(unittest.TestCase):
                 page.wait_for_selector("#recognized:not([hidden])", timeout=20000)
                 # JEG-1728: this tab shows the league just read on its own settings; nothing is saved until Next
                 self.assertEqual(page.evaluate("localStorage.getItem('ddf.v2.league-settings')"), saved, "reading the Sleeper league changes nothing yet")
+                tab = page.evaluate("DDF.engine.settings()")
+                self.assertEqual((tab["scoring"], tab["teams"], tab["roster"]["SUPERFLEX"]), ("half_ppr", 8, 1), "this tab: the Sleeper league's own settings")
                 page.click("#entry-keep")
                 page.wait_for_url("**/team.html", timeout=30000)
                 page.wait_for_function(ENGINE_LOADED, timeout=60000)

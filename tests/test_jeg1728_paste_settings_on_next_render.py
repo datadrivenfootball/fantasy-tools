@@ -12,6 +12,8 @@ OneLeagueAtATime checks that as a table, start x exit x end. WaysOut runs the wa
 
 Fixtures: tests/fixtures/paste_defaults. The saved league is sleeper-14team.txt (14 teams); the new paste is
 espn-10team.txt, which shows 10 teams and 6 bench. Waits are for page states, never for a fixed time.
+
+tests/test_jeg1728_public_render.py runs all of this again on the public build (dist-public, the public engine).
 """
 from __future__ import annotations
 
@@ -37,18 +39,30 @@ ESPN = ROOT / "tests" / "fixtures" / "espn"
 ESPN_DATA = json.dumps(dict(json.loads((ESPN / "settings.json").read_text()), **json.loads((ESPN / "teams.json").read_text())))   # "Use what I copied"
 
 
+SLEEPER = ROOT / "tests" / "fixtures" / "sleeper"
+SLEEPER_ID = "100000000000000001"   # 4 teams (valued at 8), Half PPR, one SUPERFLEX
+SLEEPER_FILES = {f"league/{SLEEPER_ID}": "league.json", f"league/{SLEEPER_ID}/users": "users.json", f"league/{SLEEPER_ID}/rosters": "rosters.json",
+                 "state/nfl": "state.json"}
+
+
 class Browser(unittest.TestCase):
+    @classmethod
+    def site(cls):
+        """The built site to serve. test_jeg1728_public_render.py gives the public one."""
+        _render_env.ensure_built()
+        return ROOT / "dist"
+
     how = "check"   # how the paste is read: the rosters box, or readAgain (the team names fixed)
 
     @classmethod
     def setUpClass(cls):
-        _render_env.ensure_built()
+        site = cls.site()
         try:
             from playwright.sync_api import sync_playwright, Error as PlaywrightError
         except Exception as exc:
             raise _render_env.unavailable(f"Playwright not available: {exc}") from exc
         from tests._dist_server import serve
-        cls._serve = serve()
+        cls._serve = serve(site)
         cls.base = cls._serve.__enter__()
         cls._pwcm = sync_playwright()
         cls.pw = cls._pwcm.__enter__()
@@ -70,9 +84,16 @@ class Browser(unittest.TestCase):
         self.addCleanup(ctx.close)
         page = ctx.new_page()
         page.route(lambda u: not (u.startswith("http://127.0.0.1") or u.startswith("http://localhost")), lambda r: r.abort())
+        page.route("https://api.sleeper.app/v1/**", self.sleeper)
         page.errors = []
         page.on("pageerror", lambda e: page.errors.append(str(e)))
         return page
+
+    @staticmethod
+    def sleeper(route):
+        name = SLEEPER_FILES.get(route.request.url.split("/v1/", 1)[1])
+        route.fulfill(status=200 if name else 404, body=(SLEEPER / name).read_text() if name else "null", content_type="application/json",
+                      headers={"Access-Control-Allow-Origin": "*"})
 
     def go(self, page, path):
         page.goto(f"{self.base}/{path}", wait_until="networkidle", timeout=60000)
@@ -425,8 +446,11 @@ class TwoLeagues(Browser):
         me = cls("make_the_saved_league")
         try:
             me.make_the_saved_league()
-        finally:
+        except BaseException:
             me.doCleanups()
+            cls.tearDownClass()   # unittest does not, and an open browser keeps the run from ending
+            raise
+        me.doCleanups()
 
     def make_the_saved_league(self):
         page = self.page()
@@ -451,6 +475,12 @@ class TwoLeagues(Browser):
         self.edit(page)
         self.assert_league(page, self.old, self.old)
         return page
+
+    def open_a_chat_league(self, page):
+        token = page.evaluate("""() => DDF.link.encodeToken({v: 1, view: 'team', settings: {scoring: 'ppr', teams: 8, superflex: false, slots: [1, 2, 3, 1, 1, 4]},
+            me: 0, teams: [{name: 'Chat One', players: ['Josh Allen']}, {name: 'Chat Two', players: ['Lamar Jackson']}]})""")
+        self.go(page, f"team.html#s={token}")
+        page.wait_for_function("() => DDF.engine.settings().teams === 8")
 
     def read_new(self, page):
         self.read(page, "espn-10team.txt", scoring="standard")
@@ -627,10 +657,7 @@ class OtherWritersWhileItWaits(TwoLeagues):
 
     def test_editing_a_league_from_a_chat_link_leaves_the_saved_league_alone(self):
         page = self.start("new tab")
-        token = page.evaluate("""() => DDF.link.encodeToken({v: 1, view: 'team', settings: {scoring: 'ppr', teams: 8, superflex: false, slots: [1, 2, 3, 1, 1, 4]},
-            me: 0, teams: [{name: 'Chat One', players: ['Josh Allen']}, {name: 'Chat Two', players: ['Lamar Jackson']}]})""")
-        self.go(page, f"team.html#s={token}")
-        page.wait_for_function("() => DDF.engine.settings().teams === 8")
+        self.open_a_chat_league(page)
         chat = [page.evaluate("() => sessionStorage.getItem('ddf:league')"), self.settings(page)]
         self.edit(page)
         self.read_new(page)
@@ -649,6 +676,255 @@ class OtherWritersWhileItWaits(TwoLeagues):
         self.assert_league(page, self.old, self.new)
         self.assert_come_back(page, self.old)
         self.assertEqual(page.errors, [])
+
+
+class EveryWayToRead(TwoLeagues):
+    """Which league's settings a read starts from, for each way to read a league, while another one waits. What the read shows
+    goes on top of them. Editing and "Paste my league" start from the old league; "Paste rosters again" from the waiting one.
+    Never from a league that was only read: the waiting one has 8 or 12 teams, and no other league here has them."""
+    WAYS = ("paste", "paste that shows no settings", "team names fixed", "sleeper", "espn", "typed")
+
+    def box(self, page, text):
+        """The rosters box as if pasted, whichever platform is picked (its own steps may hide the box)."""
+        page.evaluate("t => { const b = document.getElementById('rosters'); b.value = t; b.dispatchEvent(new Event('input', {bubbles: true})); }", text)
+
+    def fail_to_read(self, page):
+        """A copy of ESPN's data that is cut off: the league read before it is dropped."""
+        self.box(page, ESPN_DATA[: len(ESPN_DATA) // 2])
+        page.evaluate("() => DDF.connectEntry.check(false, false)")
+        page.wait_for_function("() => !DDF.state.get('pasted', null)")
+
+    def read_by(self, page, way):
+        """-> the record"""
+        stamp = "DDF.state.set('pasted', Object.assign(DDF.state.get('pasted', null) || {teams: []}, {seen: 1}))"
+        if page.evaluate("() => !!DDF.state.get('pasted', null)"):
+            page.evaluate(f"() => {{ {stamp}; }}")
+        new = "() => { const p = DDF.state.get('pasted', null); return !!p && !p.seen && p.teams.length > 1 && p.source === %s; }"
+        if way == "sleeper":
+            page.click("[data-provider=sleeper]")
+            page.fill("#league-ref", "")
+            page.fill("#league-ref", SLEEPER_ID)
+            page.click("#get-link")
+            page.wait_for_function(new % "'sleeper'", timeout=30000)
+        elif way == "typed":
+            page.evaluate("() => { const t = document.getElementById('manual-toggle'); if (t.getAttribute('aria-expanded') !== 'true') t.click(); }")
+            page.evaluate("""() => { const n = document.getElementById('manual-names'); n.value = 'Typed One\\nTyped Two'; n.dispatchEvent(new Event('input', {bubbles: true})); }""")
+            page.wait_for_function("() => document.getElementById('manual-team').options.length === 2")
+            for i, name in enumerate(("Josh Allen", "Lamar Jackson")):
+                page.evaluate("""([i, name]) => { document.getElementById('manual-team').value = String(i); document.getElementById('find-player').value = name;
+                    document.getElementById('manual-add').click(); }""", [i, name])
+            page.wait_for_function("() => { const p = DDF.state.get('pasted', null); return !!p && p.source === 'manual' && p.teams.length === 2 && p.teams.every(t => t.players.length); }")
+        elif way == "team names fixed":
+            text = (FIX / "espn-10team.txt").read_text(encoding="utf-8")
+            self.box(page, text)
+            page.evaluate("""n => { document.getElementById('edit-names-input').value = n; document.getElementById('edit-names-go').click(); }""",
+                          "\n".join(re.findall(r"^(.+) \(\d+-\d+-\d+\)$", text, re.M)))
+            page.wait_for_function(new % "'paste'", timeout=30000)
+        else:
+            self.box(page, ESPN_DATA if way == "espn" else (FIX / {"paste": "espn-10team.txt", "yahoo": "yahoo-12team-superflex.txt"}.get(way, "espn-10team-partial.txt")).read_text(encoding="utf-8"))
+            page.evaluate("() => DDF.connectEntry.check(false, false)")
+            page.wait_for_function(new % ("'espn'" if way == "espn" else "'paste'"), timeout=30000)
+        return json.loads(self.record(page))
+
+    def wait_with(self, page, way):
+        """Another league, read and waiting: Sleeper's, or one the next read can follow (names are fixed over a paste only)."""
+        rec = self.read_by(page, {"sleeper": "espn", "team names fixed": "yahoo"}.get(way, "sleeper"))
+        self.assertIn(rec["settingsWait"]["teams"], (8, 12))
+        return rec["settingsWait"]
+
+    def on_top_of(self, base, rec):
+        """base, with what the league itself shows"""
+        shown = rec.get("importSettings") or {}
+        roster = dict(base["roster"], **(shown.get("roster") or {}))
+        if shown:
+            roster["SUPERFLEX"] = 1 if shown.get("superflex") else 0
+        ps = rec.get("pasteSettings") or {}
+        roster.update({k: v for k, v in (ps.get("roster") or {}).items() if v is not None})
+        return {"scoring": shown.get("scoring") or base["scoring"], "teams": shown.get("teams") or ps.get("teams") or base["teams"], "roster": roster}
+
+    def assert_settings(self, page, want):
+        self.assertEqual(self.settings(page), want, "this tab")
+        self.assertEqual(json.loads(self.record(page))["settingsWait"], want, "the waiting record")
+        self.assertEqual(page.evaluate(SAVED), self.old, "the saved copy")
+
+    def old_settings(self):
+        return {k: self.old[k] for k in ("scoring", "teams", "roster")}
+
+    def from_the_old_league(self, page):
+        for way in self.WAYS:
+            with self.subTest(way=way):
+                self.wait_with(page, way)
+                self.assert_settings(page, self.on_top_of(self.old_settings(), self.read_by(page, way)))
+        self.assertEqual(page.errors, [])
+
+    def test_editing_starts_from_the_league_being_replaced(self):
+        self.from_the_old_league(self.start("new tab"))
+
+    def test_paste_my_league_starts_from_the_saved_league(self):
+        page = self.start("new tab")
+        self.go(page, "connect.html")
+        self.from_the_old_league(page)
+
+    def again(self, page):
+        """Edit teams > Paste rosters again, by its button."""
+        self.go(page, "teams.html")
+        page.click("#tm-again")
+        page.wait_for_url("**/connect.html?edit=1&again=1", timeout=30000)
+        self.loaded(page)
+
+    def test_paste_again_starts_from_the_waiting_league(self):
+        for way in self.WAYS:
+            with self.subTest(way=way):
+                page = self.start("new tab")
+                waiting = self.wait_with(page, way)
+                self.again(page)
+                self.read_by(page, way)
+                self.assert_settings(page, waiting)
+                self.assertEqual(page.errors, [])
+
+    def test_a_wrong_league_read_first_leaves_nothing_for_paste_again(self):
+        page = self.start("new tab")
+        self.read_by(page, "paste")
+        waiting = self.settings(page)
+        self.assertEqual(waiting["teams"], 10)
+        self.again(page)
+        self.assertEqual(self.read_by(page, "sleeper")["source"], "sleeper")
+        rec = self.read_by(page, "paste that shows no settings")
+        self.assert_settings(page, waiting)
+        self.assertEqual(rec["scoring"], waiting["scoring"])
+
+    def test_the_same_league_pasted_or_loaded_again_keeps_its_own_settings_to_the_end(self):
+        """The review's path: read, leave without Next, Edit teams, Paste rosters again, the same league, Next, Looks right."""
+        for way in ("paste", "sleeper"):
+            with self.subTest(way=way):
+                page = self.start("new tab")
+                self.read_by(page, way)
+                new = page.evaluate(TAB)
+                self.assertEqual(new["teams"], {"paste": 10, "sleeper": 8}[way])
+                self.assertEqual(new["roster"]["SUPERFLEX"], {"paste": 0, "sleeper": 1}[way])
+                self.leave_by_the_wordmark(page)
+                self.again(page)
+                self.read_by(page, way)
+                self.assert_league(page, self.old, new)
+                if way == "sleeper":   # no team by the old one's name
+                    self.next_to(page, "setup.html")
+                    page.locator(".setup-option").first.click()
+                self.next_to(page, "settings.html")
+                self.assert_league(page, new, new)
+                if way == "paste":
+                    self.assertEqual(self.markers(page), FIELDS, "not checked by the reader yet, so still marked")
+                    self.assertIn(WE_SET, self.notice(page))
+                self.next_to(page, "team.html")
+                self.assert_league(page, new, new)
+                self.assert_come_back(page, new)
+                self.assertEqual(page.errors, [])
+
+    def test_keep_my_current_rosters_gives_back_the_waiting_league_and_keep_my_league_the_old_one(self):
+        page = self.start("new tab")
+        self.read_new(page)
+        self.again(page)
+        page.evaluate("() => DDF.engine.apply({teams: 12})")   # the reader's own change, before pasting again
+        tab, record = dict(self.new, teams=12), self.record(page)
+        self.assertEqual(page.evaluate(TAB), tab)
+        self.again(page)
+        record = self.record(page)
+        rec = self.read_by(page, "paste")
+        self.assertEqual(rec["settingsWait"]["teams"], 12, "paste again keeps the reader's change")
+        self.assertNotIn("BENCH", rec["confirmed"])
+        self.reload(page)
+        self.keep(page)
+        self.assertEqual(self.record(page), record, "the league this tab had before pasting again")
+        self.assert_league(page, self.old, tab)
+        self.edit(page)
+        self.assertEqual(page.text_content("#entry-keep"), "Keep my league")
+        self.keep(page)
+        self.assert_league(page, self.old, self.old)
+        self.assertEqual(page.errors, [])
+
+    def test_a_dropped_league_leaves_nothing_for_the_next_read(self):
+        """The review's public path: a Sleeper league, an ESPN copy that is cut off, then a paste that shows no settings, Next."""
+        page = self.start("new tab")
+        self.read_by(page, "sleeper")
+        self.fail_to_read(page)
+        self.assertEqual(self.settings(page), self.old_settings(), "the old league again")
+        rec = self.read_by(page, "paste that shows no settings")
+        want = self.on_top_of(self.old_settings(), rec)
+        self.assert_settings(page, want)
+        self.next_to(page, "settings.html")   # the old league's team is in it by name, so it is picked already
+        saved = page.evaluate(SAVED)
+        self.assertEqual({k: saved[k] for k in want}, want)
+        self.assertEqual(len(saved["rosters"]), 10)
+        self.assertEqual(page.errors, [])
+
+    def test_a_chat_league_given_back_on_this_page_is_still_where_the_next_read_starts(self):
+        page = self.start("new tab")
+        self.open_a_chat_league(page)
+        chat = self.settings(page)
+        self.edit(page)
+        self.read_by(page, "sleeper")
+        self.fail_to_read(page)
+        self.assertEqual(self.settings(page), chat)
+        self.type_a_name(page)   # one typed team is no league yet: the chat league stays
+        self.assertEqual(self.settings(page), chat)
+        self.assert_settings(page, self.on_top_of(chat, self.read_by(page, "paste that shows no settings")))
+
+    def test_a_typed_league_while_editing(self):
+        for end in ("keep", "looks right"):
+            with self.subTest(end=end):
+                page = self.start("new tab")
+                self.read_by(page, "typed")
+                new = page.evaluate(TAB)
+                self.assertEqual(sorted(new["rosters"]), ["Typed One", "Typed Two"])
+                self.leave_by_the_wordmark(page)
+                self.menu(page, "setup.html")
+                page.locator(".setup-option").nth(1).click()
+                self.next_to(page, "settings.html")
+                self.assert_league(page, self.old, new)
+                self.assert_come_back(page, self.old)
+                if end == "keep":
+                    self.edit(page)
+                    self.keep(page)
+                    self.assert_league(page, self.old, self.old)
+                else:
+                    self.next_to(page, "team.html")
+                    self.assert_league(page, new, new)
+                    self.assert_come_back(page, new)
+                self.assertEqual(page.errors, [])
+
+    def test_keep_and_a_typed_name_before_the_player_values_load(self):
+        for act in ("keep", "typed name"):
+            with self.subTest(act=act):
+                page = self.start("new tab")
+                self.read_new(page)
+                # the data files never come; the player table is read with a blocking request, so that one does
+                page.route(re.compile(r"\.json(\?|$)"), lambda r: r.continue_() if r.request.resource_type == "xhr" else None)
+                page.goto(f"{self.base}/connect.html?edit=1", wait_until="domcontentloaded", timeout=60000)
+                page.wait_for_selector("#entry-keep:not([hidden])", timeout=10000)
+                self.assertEqual(page.evaluate("() => Promise.race([DDF.engine.ready.then(() => 'loaded'), Promise.resolve().then(() => 'loading')])"), "loading")
+                page.evaluate("() => { window.stay = e => e.preventDefault(); document.getElementById('entry-keep').addEventListener('click', stay); }")
+                if act == "keep":
+                    page.click("#entry-keep")
+                else:
+                    self.type_a_name(page)
+                self.assertIsNone(page.evaluate("() => DDF.state.get('pasted', null)"))
+                self.assertEqual(page.errors, [])
+
+    def type_a_name(self, page):
+        page.evaluate("() => { const n = document.getElementById('manual-names'); n.value = 'Typed One'; n.dispatchEvent(new Event('input', {bubbles: true})); }")
+
+    def test_start_fresh_while_a_league_waits_leaves_nothing(self):
+        for where in ("connect.html?edit=1", "team.html"):
+            with self.subTest(where=where):
+                page = self.start("new tab")
+                self.read_new(page)
+                self.go(page, where)
+                page.evaluate("() => DDF.startFresh.open()")
+                page.click(".ddf-sf-go")
+                page.wait_for_function("() => /connect(\\.html)?$/.test(location.pathname) && !location.search && document.readyState === 'complete'")
+                self.loaded(page)
+                self.assertEqual(self.stored(page), [None, None, None, None], "nothing was saved as the page closed")
+                self.assertEqual(self.settings(page), page.evaluate("() => ({scoring: 'ppr', teams: DDF.engine.defaultTeams(), roster: DDF.engine.defaultRoster()})"))
+                self.assertEqual(page.errors, [])
 
 
 class PasteMyLeague(TwoLeagues):

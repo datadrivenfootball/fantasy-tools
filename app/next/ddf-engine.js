@@ -276,6 +276,7 @@
   }
   // The settings in use in this tab, read again: the saved ones, then the tab's own league (waiting, or from a chat link).
   function reload() {
+    if (!C) return;   // not loaded yet: it starts on these settings anyway
     applySaved(readJSON("localStorage", LEAGUE_KEY) || JSON.parse(defaults));
     var own = tabLeague();
     if (own) applyVisit(own); else changed();
