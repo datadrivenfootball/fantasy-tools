@@ -670,8 +670,16 @@ class HeldPlanTest(test_draft_leagues.Leagues):
 
     # ------------------------------------------------------------- signed out
     def test_signed_out_drafts_from_links(self):
+        self.drafts_from_links(preview=False)
+
+    def test_drafts_from_links_in_the_review_preview(self):  # no accounts there, but still one plan a draft
+        self.drafts_from_links(preview=True)
+
+    def drafts_from_links(self, preview):
         a, b = ("#s=" + self.token(test_draft_leagues.state(n, **x)) for n, x in (("A", {}), ("B", self.dear())))
         page = self.tab(self.device(), a)
+        if preview:
+            page.evaluate("DraftApp.app.preview = true")
         first = self.before(page)
         self.sell(page, 0)
         early = self.link(page)
@@ -683,7 +691,8 @@ class HeldPlanTest(test_draft_leagues.Leagues):
         self.sell(page, 0)
         self.assertEqual(self.held(page), other)
         mine = self.link(page)
-        self.refresh(page)
+        if not preview:  # the preview has no address of its own to reload
+            self.refresh(page)
         self.assertEqual(self.held(page), other)
         self.open_link(page, latest)
         self.assertEqual(self.held(page), first)

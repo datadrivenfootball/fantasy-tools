@@ -551,7 +551,8 @@
     // A link is opened over the draft on this page.
     // -> why it can not be: the draft on the page would be lost. Otherwise "".
     function linkOpened(state, token) {
-      if (!on() || !cur) return "";
+      if (!cur) return "";
+      if (!on()) { cur = draft({ token: token }); return ""; } // the review preview: no accounts, still another draft
       persist();
       if (dirty() && !cur.kept) return STAYS;
       cur.left = canon(app.state);
