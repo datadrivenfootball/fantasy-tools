@@ -110,15 +110,17 @@ class SpecReferenceEqualsReferenceOnTheChartsSplit(unittest.TestCase):
         lineup = sp.resolve_lineup(cfg) if cfg else None
         # JEG-1791: the reference reads the same day as the live snapshot the spec reference
         # loads (the served data's content week). A fixed 2026-11-07 put the reference in
-        # Week 9 while the snapshot moved on, so the two included different charts. Neither
-        # side has a week view here (the spec reference has none), so no hist.
+        # Week 9 while the snapshot moved on, so the two included different charts.
+        # JEG-1782: the spec reference judges sources by the JEG-1177 week view over the
+        # snapshot's history, so the reference reads the same history and week view.
         from tests.test_week_history import _fixture_today
         inp = vr.Inputs.load(today=date.fromisoformat(_fixture_today()))
+        hist = vr.History(pl.default_paths()["history"])
         for split in ("all", "charts"):
             for sc, t, sf in (("ppr", 12, 0), ("half_ppr", 12, 1), ("standard", 10, 0)):
                 with self.subTest(split=split, setting=(sc, t, sf)):
                     spec = pl.run_setting(data, sc, t, sf, {}, lineup, setting_extra={"ddf_split": split})
-                    st = vr.Setting(inp, sc, t, sf, ddf_split=split)
+                    st = vr.Setting(inp, sc, t, sf, ddf_split=split, hist=hist)
                     res = st.result()
                     self.assertEqual(sorted(spec["included"]), sorted(res["included"]))
                     for g, w in res["ddf_weights"].items():

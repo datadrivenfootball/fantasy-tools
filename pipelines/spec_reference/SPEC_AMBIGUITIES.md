@@ -42,10 +42,10 @@ Status 2026-10-09 (after the lead's "Spec rulings" in PR #484): SA-1, SA-2, SA-3
   makes the source **hidden**: excluded from the DDF Value blend (VP-6.3) and
   the Indexed basis (VP-6.4). A `validationHold` with `hold_level: "amber"`
   (JEG-726, amber-hold-001, Jeremy 2026-10-19) labels the source but does NOT
-  hide it.  "Unpublished" (a weekly chart whose content week is older than the
-  current one) is read from `data/history/index.json`
-  `served[s].week < content_week`, charts only. The spec does not say where a
-  section's content week lives.
+  hide it.  "Unpublished" is read from `data/history/index.json`:
+  `served[s].week` before the setting's JEG-1177 view week (JEG-1782,
+  `pipeline_live.week_view`), any source; without served weeks,
+  `served[s].week < content_week`, charts only.
 - **SA-6 Default roster and the superflex combo. RESOLVED (ruling, VP-0): as read here.** Original note: The VP section never states
   the default slot counts. Taken: QB1 RB2 WR3 TE1 FLEX1 BENCH6 ("standard
   roster", elsewhere in methodology.md), which gives the 8 starters and the
