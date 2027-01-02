@@ -708,7 +708,7 @@ nothing, so an undo is just the earlier state. The tab
 | --- | --- |
 | `first(state, model, opts)` | The plan before the draft, keepers in. The same at any point of the draft |
 | `update(first, state, model, opts)` | The plan now with every spot, what each target became, money by position, groups, new and dropped targets |
-| `check(first, state, model)` | A mock against its plan: targets landed, miss on expected price, roster value. Plain data to save |
+| `check(first, state, model)` | A mock against its plan: targets landed, miss on expected price, roster value. Plain data to save. A player of ours with no price is never $0: he is named in `unpriced`, left out of `value.roster`, and `value.difference` is null |
 | `unavailable(state, model)` | `snake`, `two_qb`, `superflex`, `min_bid`, `not_covered`, or null. The others return `{available: false, reason}`; a team with under $1 a spot gives `no_money` |
 
 - **The picker is the roster planner's** (`DraftPlan.bestPlan`, `BENCH`), with two
