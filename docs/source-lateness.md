@@ -123,3 +123,12 @@ pulse measure age at the cutoff, so a source that had gone quiet before it
 stays flagged. A red hold because our chart did not match our own rows clears
 itself once the chart equals the kept copy. Any other red hold stays until
 `verified_copy` in `config/source_season_end.json` names the checked copy.
+
+## Scheduled-jobs-stopped alert (JEG-2414)
+
+`pipelines/stopped_jobs_alert.py`, run as a step in this workflow, checks whether
+`source-vintage-check.yml` has had a `workflow_dispatch` run in the last 3 hours.
+It opens one `ops-alert` issue (key `scheduled-jobs-stopped`) when it has not, and
+closes it when runs resume. The issue body says to check the `github_dispatch_token`
+in Supabase Vault, which pg_cron uses to dispatch all data jobs via the GitHub API;
+only Jeremy replaces it.

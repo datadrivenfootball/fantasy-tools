@@ -34,6 +34,7 @@ on:
 permissions:
   contents: read
   issues: write
+  actions: read
 
 concurrency:
   group: source-lateness
@@ -107,6 +108,20 @@ jobs:
           alert=""
           [ "${{ github.ref }}" = "refs/heads/main" ] && alert="--alert"
           python3 pipelines/discovery_overdue_alert.py check $alert
+      # JEG-2414: if no workflow_dispatch run of source-vintage-check.yml has started in 3+ h,
+      # pg_cron's GitHub dispatch token has likely expired; open one ops-alert issue.
+      # Branch runs print only (no alert open/close). Needs actions:read in permissions.
+      - name: Scheduled-jobs stopped alert (JEG-2414)
+        if: always() && inputs.week_held_drill != 'true'
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.ref == 'refs/heads/main' && secrets.GITHUB_TOKEN || '' }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          args=""
+          [ "${{ github.ref }}" != "refs/heads/main" ] && args="--dry-run"
+          python3 pipelines/stopped_jobs_alert.py $args
+
       - name: Week-held alert drill (JEG-1512)
         if: inputs.week_held_drill == 'true'
         continue-on-error: true

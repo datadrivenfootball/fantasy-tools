@@ -294,6 +294,7 @@ def pulse_alerts(pulse):
 
 
 SITE_KEY = "site-not-deployed"
+STOPPED_JOBS_KEY = "scheduled-jobs-stopped"  # owned by stopped_jobs_alert.py
 
 
 class SiteUnknown(Exception):
@@ -338,6 +339,11 @@ def in_pulse_scope(key):
     return bool(key) and (key.startswith(PULSE_PREFIX) or key == SITE_KEY)
 
 
+def in_stopped_jobs_scope(key):
+    """The key stopped_jobs_alert.py owns (JEG-2414)."""
+    return key == STOPPED_JOBS_KEY
+
+
 def evaluate(summary, import_health, now, stuck_days=SOURCE_STUCK_DAYS, stale_hours=REBUILD_STALE_HOURS,
              bake_stale_hours=BAKE_STALE_HOURS):
     """All alert conditions that hold now (list of Alert, unique keys)."""
@@ -364,12 +370,17 @@ def render_body(alert, now, mention, by="health-artifacts.yml"):
             + (f"\n\ncc @{mention}" if mention else ""))
 
 
-def plan(alerts, open_issues, scope=lambda key: not in_pulse_scope(key)):
+def _default_scope(key):
+    """Keys health-artifacts.yml owns: everything except fidelity-pulse and stopped-jobs scopes."""
+    return not in_pulse_scope(key) and not in_stopped_jobs_scope(key)
+
+
+def plan(alerts, open_issues, scope=_default_scope):
     """Return (to_open, to_update, to_close). Pure; one open issue per key.
 
     `scope` names the keys this run owns: health-artifacts.yml owns every key
-    except the fidelity pulse's (in_pulse_scope), fidelity-pulse.yml owns only
-    those, so neither run closes the other's issues."""
+    except the fidelity pulse's (in_pulse_scope) and stopped_jobs_alert.py's
+    (in_stopped_jobs_scope), so no run closes another's issues."""
     by_key = {}
     for issue in open_issues:
         k = issue_key(issue)
@@ -486,7 +497,7 @@ def post_webhook(url, text):
 
 
 def reconcile(alerts, client, now, mention=None, webhook=None, log=print,
-              scope=lambda key: not in_pulse_scope(key), source="health-artifacts.yml"):
+              scope=_default_scope, source="health-artifacts.yml"):
     client.ensure_label()
     to_open, to_update, to_close = plan(alerts, client.open_issues(), scope)
     for a in to_open:
@@ -569,7 +580,7 @@ def main(argv=None) -> int:
         review = security_review(summary)
         for kind, names in (review.approved if review else {}).items():
             print(f"security: approved, no alert: {kind} {', '.join(names)}")
-        scope, by = (lambda key: not in_pulse_scope(key)), "health-artifacts.yml"
+        scope, by = _default_scope, "health-artifacts.yml"
     for a in alerts:
         print(f"::warning title=ops-alert {a.key}::{a.title}")
     print(f"{len(alerts)} alert condition(s) hold: {', '.join(a.key for a in alerts) or 'none'}")
