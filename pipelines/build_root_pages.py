@@ -108,19 +108,9 @@ PLAYERS_ISLAND = re.compile(r'<script id="players-data" type="application/json">
 # Shared scripts copied as they are: legacy-routes.js names the redesigned pages on purpose (it is the redirect map).
 NO_REWRITE = frozenset({"legacy-routes.js"})
 ENGINE_MARKER = "<!-- ddf-engine -->"
-# JEG-2432: numbers scripts (audit-pie.js, audit-source.js, numbers.js) are loaded on demand by learn-engine.js
-# (not at page start), so strip their static <script> tags from the generated learn.html head.  learn-engine.js
-# provides a DDFNumbers stub that triggers the load via warmNumbers() in learn.html.  Two patterns: one for the
-# private block carrying the audit scripts, one for numbers.js (learn-engine.js between them is kept).
-LEARN_AUDIT_SCRIPTS_RE = re.compile(
-    r'<!--<private>-->'
-    r'<script src="v2/audit-pie\.js[^"]*"\s+defer></script>'
-    r'<script src="v2/audit-source\.js[^"]*"\s+defer></script>'
-    r'<!--</private>-->'
-)
-LEARN_NUMBERS_JS_RE = re.compile(
-    r'<script src="learn/numbers/numbers\.js[^"]*"\s+defer></script>'
-)
+# JEG-2432: only the value pie reads audit-pie.js (51 KB), and only once the engine is in. learn.html's head asked for it
+# before the writing showed, so the builder moves the tag to the end of the engine template: learn-engine.js boot() runs it.
+WITH_ENGINE_SCRIPT = {"learn.html": re.compile(r'<script src="v2/audit-pie\.js[^"]*" defer></script>')}
 ICON_BLANK = '<link rel="icon" href="data:,">'
 ICON_SITE = '<link rel="icon" href="icon.jpg">'
 BUILD_META = '<meta name="trade-chart-build" content="{tag}">'
@@ -245,19 +235,14 @@ def root_page_html(html: str, name: str, engine_html: str | None, tag: str | Non
             raise ValueError(f"{name}: needs the engine page, which is not built")
         if html.count(ENGINE_MARKER) != 1:
             raise ValueError(f"{name}: needs exactly one {ENGINE_MARKER} marker before its own scripts")
-        html = html.replace(ENGINE_MARKER, (engine_links if name in LAZY_ENGINE_PAGES else "") + engine_block(engine_html), 1)
-    # JEG-2432: strip numbers scripts from learn.html head; learn-engine.js loads them on demand via DDFNumbers.prefetch().
-    if name == "learn.html":
-        m1 = LEARN_AUDIT_SCRIPTS_RE.findall(html)
-        if len(m1) != 1:
-            raise ValueError(f"learn.html: LEARN_AUDIT_SCRIPTS_RE matched {len(m1)} time(s), expected exactly 1 "
-                             f"(the <!--<private>--> block carrying audit-pie.js and audit-source.js changed shape)")
-        html = LEARN_AUDIT_SCRIPTS_RE.sub("", html)
-        m2 = LEARN_NUMBERS_JS_RE.findall(html)
-        if len(m2) != 1:
-            raise ValueError(f"learn.html: LEARN_NUMBERS_JS_RE matched {len(m2)} time(s), expected exactly 1 "
-                             f"(the numbers.js <script> tag changed shape)")
-        html = LEARN_NUMBERS_JS_RE.sub("", html)
+        late = ""
+        if name in WITH_ENGINE_SCRIPT:
+            tags = WITH_ENGINE_SCRIPT[name].findall(html)
+            if len(tags) != 1 or html.index(tags[0]) > html.index(ENGINE_MARKER):
+                raise ValueError(f"{name}: needs exactly one audit-pie.js tag before {ENGINE_MARKER} (found {len(tags)})")
+            late = tags[0]
+            html = html.replace(late, "", 1)
+        html = html.replace(ENGINE_MARKER, (engine_links if name in LAZY_ENGINE_PAGES else "") + engine_block(engine_html) + late, 1)
     return html
 
 
