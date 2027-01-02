@@ -26,6 +26,10 @@ Per-game basis (MR-20): a weekly projection is ESPN's projection for that
 scheduled week of the player's team. It is 0 (or the block is missing) when
 ESPN projects him out or his team is on bye, so the rows are per TEAM week,
 not per game played. The basis is written on every stored row.
+
+No projection vs a real zero (JEG-1683): a padded block (bye, out, no role)
+has an empty ESPN stats object; a real projection has ESPN's stat dict, even
+when it rounds to 0 points. Each row carries has_projection = bool(raw stats).
 """
 from __future__ import annotations
 
@@ -133,6 +137,11 @@ def weekly_rows(payloads_by_pos: dict, source: int, team_map: dict,
                     # ESPN's own total under the leaguedefaults/3 scoring (JEG-1641
                     # stores it as source_points); None when ESPN gives none
                     "applied_total": _num(s["appliedTotal"]) if s.get("appliedTotal") is not None else None,
+                    # JEG-1683: ESPN sends a block for every player and week, and pads
+                    # bye, out and no-role weeks with an EMPTY stats object (appliedTotal
+                    # 0). A real projection always carries ESPN's stat dict. map_stats
+                    # turns both into zeros, so keep the difference here.
+                    "has_projection": bool(raw),
                 })
     rows.sort(key=lambda r: (r["week"], r["pos"], r["espn_id"]))
     return rows, notes
