@@ -275,7 +275,8 @@ class Leagues(board.SnakeBoardPage):
         token = page.evaluate("DraftApp.app.latestSave()")
         page.wait_for_timeout(200)
         self.assertEqual(self.server.calls, [])
-        self.assertEqual(page.evaluate("[Object.keys(localStorage), Object.keys(sessionStorage), localStorage['ddf:draft'], location.hash]"), [["ddf:draft"], [], token, "#s=" + token])
+        self.assertEqual(page.evaluate("[Object.keys(localStorage).sort(), Object.keys(sessionStorage), localStorage['ddf:draft'], location.hash]"),
+                         [["ddf:draft", "ddf:draft:gameplan"], [], token, "#s=" + token])  # the Game plan's first plan, for a reload
         self.assertFalse(page.is_visible("#league-bar"))
         self.assertIn("Sign in to keep several leagues. Duplicate copies the settings and preferences to a new one.", self.card(page))
         self.assertIn("Nothing is stored on a server.", page.inner_text("#app"))

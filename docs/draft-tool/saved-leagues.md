@@ -249,6 +249,28 @@ The name becomes the one given, or "<name> copy".
 
 Neither is written for someone who never signed in.
 
+### The Game plan's first plan
+
+JEG-2303. Held from the first sale until no sale is left (reset or undo), in
+`ddf:draft:gameplan`, signed in or not. `draft-gameplan-screen.js` asks
+`current()` which draft is open. League settings never decide it: two leagues
+can have the same ones.
+
+| The draft was | Its plan is found by |
+| --- | --- |
+| Open on this page already | `key`, which an id gained later doesn't change |
+| Loaded from a link, a reload or "Only in this browser" | Its link. The record keeps a short number for every link the draft has had since its first sale, so an older bookmark works too |
+| Opened from the account | The league id, if one of the first five sales is still there. If none is, it was reset on another device |
+| Put back with Undo, or on the page when another person signs in | `copyOf`, the key of the draft it came from |
+
+- **None found, with sales already in the draft** (a link or a second device
+  part-way through): the tab says there is no first plan and shows only the
+  plan from here. Nothing is held until that draft has no sales again.
+- **Our team or the lineup slots changed after the first sale:** the plan stays
+  held, but is not compared while they differ.
+- The record is written right after the draft's own link, so a reload finds
+  both or neither. The 12 drafts changed last are kept.
+
 ### When the page asks
 
 | Case | What happens |

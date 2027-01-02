@@ -259,7 +259,14 @@
     return CELLS.has(id) ? id : null;
   }
   var defaultsText = JSON.stringify({v: 1, scoring: DEFAULTS.scoring, teams: DEFAULTS.teams, roster: DEFAULTS.roster});
+  // JEG-1728: a league read while another one is being edited waits for Next or Looks right (connect-entry.js waitForNext).
+  // Until then its settings are on its own record (ddf:pasted settingsWait), for this tab only: they price every page here,
+  // a change to them is kept there, and the saved settings stay the saved league's.
+  function waitingRecord() { var p = readJSON("sessionStorage", "ddf:pasted"); return p && p.settingsWait ? p : null; }
+  function tabLeague() { var p = waitingRecord(); return p ? p.settingsWait : chatLeague(); }
   function saveSettings() {
+    var waiting = waitingRecord();
+    if (waiting) { waiting.settingsWait = settings(); writeJSON("sessionStorage", "ddf:pasted", waiting); return; }
     var text = JSON.stringify({v: 1, scoring: league.scoring, teams: league.teams, roster: rosterShape()});
     try {
       if (text === defaultsText) localStorage.removeItem(LEAGUE_KEY);
@@ -279,8 +286,8 @@
      it). A page link's league (#route?scoring=..) is someone else's: its lineup is not in the reader's League settings. */
   function applyOwn() {
     applySaved(readJSON("localStorage", LEAGUE_KEY));
-    var chat = chatLeague();
-    if (chat) setLeague(chat, function (fn) { try { fn(); } catch (e) { /* skipped */ } });
+    var own = tabLeague();
+    if (own) setLeague(own, function (fn) { try { fn(); } catch (e) { /* skipped */ } });
   }
   function visiting() {
     var used = league, lineup = function () { return JSON.stringify([league.scoring, league.teams, Object.assign(rosterShape(), {K: 0, DST: 0})]); };
@@ -378,6 +385,8 @@
     if (GRID) loadTable();
     return settings();
   }
+  /* The settings in use in this tab, read again: the saved ones, then the tab's own league. */
+  function reload() { applyOwn(); if (GRID) loadTable(); }
   function defaultRoster() { return clone(DEFAULTS.roster); }
   function defaultTeams() { return DEFAULTS.teams; }
   function isStandardRoster() {
@@ -703,7 +712,7 @@
     });
     window.addEventListener("storage", function (e) {
       if (e.key === OV_KEY && !state.session) { load(); push(); }
-      if (e.key === LEAGUE_KEY) { applySaved(readJSON("localStorage", LEAGUE_KEY)); loadTable(); }
+      if (e.key === LEAGUE_KEY) reload();
     });
     loadTable();
     return C;
@@ -727,7 +736,7 @@
     player: function (key) { return build().byKey.get(String(key)) || null; },
     unpriced: unpriced,
     settings: settings, defaultRoster: defaultRoster, defaultTeams: defaultTeams, rosterText: rosterText,
-    isStandardRoster: isStandardRoster, apply: apply, applyVisit: applyVisit, endVisit: endVisit, meta: meta,
+    isStandardRoster: isStandardRoster, apply: apply, applyVisit: applyVisit, reload: reload, endVisit: endVisit, meta: meta,
     status: function () { return clone(status); },
     league: savedLeague,
     on: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },

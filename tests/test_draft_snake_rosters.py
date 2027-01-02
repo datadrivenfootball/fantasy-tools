@@ -400,7 +400,7 @@ class SnakeRosters(unittest.TestCase):
             for width in (1440, 1100, 900, 768, 390, 320):
                 page.set_viewport_size({"width": width, "height": 844})
                 self.assertEqual(page.evaluate(OVERLAPS), [], (at, width))
-                self.assertEqual(page.evaluate("[...document.querySelectorAll('nav.tabs button')].filter(b => { const r = b.getBoundingClientRect(); return !r.width || r.left < 0 || r.right > innerWidth; }).length"), 0, width)
+                self.assertEqual(page.evaluate("[...document.querySelectorAll('nav.tabs button')].filter(b => !b.hidden).filter(b => { const r = b.getBoundingClientRect(); return !r.width || r.left < 0 || r.right > innerWidth; }).length"), 0, width)
                 clipped = page.evaluate("""[...document.querySelectorAll('.rt > :not(.c-name), .sl > :nth-child(n+3)')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className + ' ' + e.textContent)""")
                 self.assertEqual(clipped, [], (at, width))
 

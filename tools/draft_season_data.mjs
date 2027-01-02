@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 import { createRequire } from "node:module";
+import { SHAPE } from "./draft_season_shape.mjs";
 import { uniform } from "./draft_sim.mjs";
 
 const require = createRequire(import.meta.url);
@@ -18,17 +19,19 @@ const IN = path.join(ROOT, "data", "inputs");
 export const PRIVATE = path.join(ROOT, "data", "private", "jeg2288");
 export const ARC = process.env.ARC_DIR || path.join(os.homedir(), "code", "fantasy-career-arc", "research_pipeline");
 export const SKILL = ["QB", "RB", "WR", "TE"];
-export const SLOTS = { QB: 1, RB: 2, WR: 3, TE: 1, FLEX: 1, SUPERFLEX: 0, K: 1, DST: 1, BN: 5 };
-export const LEAGUE = { teams: 12, budget: 200, minBid: 1, scoring: "yahoo_half", ecr: "half", slots: SLOTS };
+export const SLOTS = SHAPE.slots;
+export const LEAGUE = { teams: 12, budget: 200, minBid: 1, scoring: SHAPE.scoring, ecr: "half", slots: SLOTS };
 export const REAL = [2019, 2021, 2022, 2023, 2025]; // the unseen seasons that count
 export const DONOR = [2018, 2020, 2024]; // injuries and scoring noise only
 export const weeksOf = y => (y === 2026 || y <= 2020 ? 16 : 17);
 const gamesOf = y => (y <= 2020 ? 16 : 17);
 const LINEUP = JSON.parse(fs.readFileSync(path.join(ROOT, "config", "lineup_parameters.json"), "utf8"));
 
-// The private inputs, pinned: a changed file stops the run.
+// The private inputs, pinned: a changed file stops the run. BUNDLE_2026 names
+// the page bundle when it is kept outside this worktree.
+export const BUNDLE = process.env.BUNDLE_2026 || path.join(PRIVATE, "bundle_2026.json");
 export const PINNED = {
-  [path.join(PRIVATE, "bundle_2026.json")]: "7e75dc6f05cc69fbddb90452883baa0607b9f6ade89c07e9f121e745b52c0a9d",
+  [BUNDLE]: "7e75dc6f05cc69fbddb90452883baa0607b9f6ade89c07e9f121e745b52c0a9d",
   [path.join(ARC, "jeg1873", "consensus-adp.json")]: "da8c3149f00fd067ef4bfe73205335358f1a761fede8cb6537fd515666473ea1",
   [path.join(ARC, "jeg1951", "inputs", "consensus_2019.csv")]: "3615c750c751891f94c296fd246bdcc0c161dc6b521bc1787948d0f0fc3ef080",
   [path.join(ARC, "jeg1951", "inputs", "consensus_2021.csv")]: "d2836d9e82f6381faae96eae5cf3491c2faa28b7c00bcdebfe3e94993ddb07f0",
@@ -59,6 +62,13 @@ export function parseCsv(text) {
   const head = rows.shift();
   return rows.filter(r => r.length === head.length).map(r => Object.fromEntries(head.map((h, i) => [h, r[i]])));
 }
+// A blank or non-numeric number in a file is an error. Read as 0 it would pass
+// for a player who scored nothing, or who was out.
+export function num(text, what) {
+  const v = String(text ?? "").trim() === "" ? NaN : Number(text);
+  if (!Number.isFinite(v)) throw new Error(`${what} is not a number: ${JSON.stringify(text)}`);
+  return v;
+}
 const memo = new Map();
 const once = (name, f) => { if (!memo.has(name)) memo.set(name, f()); return memo.get(name); };
 const csv = f => once(f, () => { const raw = fs.readFileSync(f); return parseCsv((f.endsWith(".gz") ? zlib.gunzipSync(raw) : raw).toString("utf8")); });
@@ -73,8 +83,10 @@ export function weekly(year) {
   return once(`weekly${year}`, () => {
     const out = { proj: {}, act: {}, pos: {}, team: {} };
     const project = (k, p, week, points) => {
-      const pos = p === "FB" ? "RB" : p, v = Number(points);
-      if (!k || !SKILL.includes(pos) || !(v > 0)) return;
+      const pos = p === "FB" ? "RB" : p;
+      if (!k || !SKILL.includes(pos)) return;
+      const v = num(points, `${year} week ${week} projection`);
+      if (!(v > 0)) return;
       (out.proj[k] ||= {})[week] = Math.max(v, out.proj[k][week] || 0); out.pos[k] = pos;
     };
     let rows;
@@ -89,7 +101,7 @@ export function weekly(year) {
     }
     rows.get(String(year)).forEach(r => {
       const k = year === 2026 ? r.player_key : r.player_id;
-      (out.act[k] ||= {})[r.week] = Number(r.half_ppr); (out.team[k] ||= {})[r.week] = r.team;
+      (out.act[k] ||= {})[r.week] = num(r.half_ppr, `${year} week ${r.week} points`); (out.team[k] ||= {})[r.week] = r.team;
     });
     return out;
   });
@@ -112,7 +124,7 @@ export function fillProjections(proj, act, pre, weeks) {
 
 const adpList = year => json(path.join(ARC, "jeg1873", "consensus-adp.json")).seasons[year].players
   .filter(p => p.gsis && SKILL.includes(p.pos)).sort((a, b) => a.adp - b.adp);
-const bundle2026 = () => json(path.join(PRIVATE, "bundle_2026.json"));
+const bundle2026 = () => json(BUNDLE);
 
 const STAT = { pass_yds: "passing_yards", pass_tds: "passing_tds", ints: "interceptions", rush_yds: "rushing_yards", rush_tds: "rushing_tds",
   rec: "receptions", rec_yds: "receiving_yards", rec_tds: "receiving_tds", fum_lost: "fumbles_lost" };
@@ -153,7 +165,7 @@ export function dollarCurve(points) {
 // {model: the page's own, prices: for simulate(), pos, ppg: preseason points per game, curve, bye, rank}
 export function market(year) {
   return once(`market${year}`, () => {
-    const bundle = year === 2026 ? bundle2026() : pastBundle(year), scoring = { ...E.SCORING_PRESETS.yahoo_half };
+    const bundle = year === 2026 ? bundle2026() : pastBundle(year), scoring = { ...E.SCORING_PRESETS[SHAPE.scoring] };
     const model = C.buildModel(bundle, { ...C.defaultLeague(), slots: SLOTS, scoring }, {}, LINEUP);
     const skill = Object.keys(model.players).filter(k => SKILL.includes(model.pos[k]));
     const players = Object.fromEntries(skill.map(k => [k, { pos: model.pos[k], name: model.players[k].name }]));
@@ -359,7 +371,7 @@ export function claimOrder(weeks, teams, ...seedParts) {
 export function priceErrors(year) {
   const m = market(year), act = weekly(year).act, weeks = weeksOf(year);
   const realized = Object.fromEntries(Object.keys(m.pos).map(k => [k, Object.entries(act[k] || {}).reduce((t, [w, x]) => t + (Number(w) <= weeks ? x : 0), 0) * 17 / weeks]));
-  const worth = E.ourPrices(E.ddfDraftValues({ league: { ...LEAGUE, scoring: E.SCORING_PRESETS.yahoo_half }, players: m.prices.players, projections: { realized }, lineupConfig: LINEUP }), { ...LEAGUE, scoring: E.SCORING_PRESETS.yahoo_half });
+  const worth = E.ourPrices(E.ddfDraftValues({ league: { ...LEAGUE, scoring: E.SCORING_PRESETS[SHAPE.scoring] }, players: m.prices.players, projections: { realized }, lineupConfig: LINEUP }), { ...LEAGUE, scoring: E.SCORING_PRESETS[SHAPE.scoring] });
   const keys = Object.keys(m.pos).filter(k => m.prices.ours[k] || m.prices.market[k] || worth[k]);
   const rmse = p => Math.sqrt(keys.reduce((t, k) => t + ((p[k] || 0) - (worth[k] || 0)) ** 2, 0) / keys.length);
   return { players: keys.length, ours: rmse(m.prices.ours), market: rmse(m.prices.market) };
