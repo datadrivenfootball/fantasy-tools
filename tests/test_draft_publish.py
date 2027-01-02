@@ -53,6 +53,17 @@ class DraftPageBuild(unittest.TestCase):
                 self.assertTrue((self.out / src).is_file(), src)
         self.assertNotIn("trade-value-chart", html)
 
+    def test_every_script_the_source_page_loads_is_in_the_build(self):
+        # From the source page, not the built one: each script tag in app/draft/index.html has a real, non-empty file
+        # in the build, and the built page loads the same number of scripts (JEG-1959: draft-snake.js was missed).
+        source = re.findall(r'<script src="([^"]+)"', (ROOT / "app" / "draft" / "index.html").read_text(encoding="utf-8"))
+        built = re.findall(r'<script src="([^"]+)"', (self.out / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("draft-snake.js", source)
+        self.assertEqual([Path(x).name for x in source], [Path(x).name for x in built])
+        for src in built:
+            if not src.startswith("../assets/"):
+                self.assertGreater((self.out / src).stat().st_size, 0, src)
+
     def test_no_page_links_the_draft_tool(self):
         linked = []
         for page in (ROOT / "app").rglob("*.html"):
@@ -158,6 +169,7 @@ class DraftPageServed(unittest.TestCase):
         self.assertGreater(page.locator("#rows tr[data-key]").count(), 50)
         self.assertEqual(errors, [])
         self.assertEqual(failed, [])
+        self.assertTrue(page.evaluate("() => typeof DraftSnake === 'object'"))
         self.assertTrue(page.evaluate("() => typeof DDFRosterPaste === 'object' && !!window.ValueModel"))
 
 

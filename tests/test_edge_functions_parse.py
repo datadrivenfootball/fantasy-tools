@@ -16,7 +16,8 @@ class EdgeFunctionParseTests(unittest.TestCase):
 
     @unittest.skipIf(shutil.which("deno") is None, "deno not installed")
     def test_entrypoints_parse(self):
-        for entry in ("get-values/index.ts", "mcp/index.ts", "ddf-account/index.ts"):
+        for entry in ("get-values/index.ts", "mcp/index.ts", "ddf-account/index.ts",
+                      "get-values-public/index.ts", "mcp-public/index.ts"):  # JEG-1906
             out = subprocess.run(["deno", "cache", "--no-check", str(FUNCTIONS / entry)],
                                  capture_output=True, text=True, timeout=120)
             self.assertEqual(out.returncode, 0, entry + "\n" + out.stderr)

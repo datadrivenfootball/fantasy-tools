@@ -47,6 +47,11 @@ player_norm) -- the shared table's source_trade_values_grain constraint.
 Rows also carry the resolved numeric player_key for downstream matching.
 Upserts are idempotent per weekly grain; prior weeks are retained.
 
+A save is about 1,130 rows in requests of 500. If one of them fails, the rows
+before it stay (JEG-2258: 2 of the season's 306 saves), so the bake_id ends in
+the save's 1-QB row count and readers skip a save that holds fewer. The
+superflex rows go first, so that the count covers them too.
+
 Usage:
     python3 save_fantasycalc_references.py [--week 3] [--dry-run]
 """
@@ -77,6 +82,7 @@ from save_espn_cbs_references import (  # noqa: E402
     upsert_rows,
     count_rows,
 )
+from lib.trade_value_reads import sized_bake_id  # noqa: E402
 from canonical_players import SILENT_REASONS  # noqa: E402 -- inactive players are never flagged (JEG-539)
 from save_usatoday_references import (  # noqa: E402
     apply_reindex,
@@ -204,6 +210,18 @@ def build_fantasycalc_rows_final(
     return clean, review, pulled_at
 
 
+def saved_rows_params(week: int, bake_id: str) -> str:
+    """The read that counts a save's rows back.
+
+    scoring, league_teams and qb_slots name every list this saver writes, so they leave no row
+    of the save out. They are there for source_trade_values_bake_version_uidx, which has them
+    before season and week: without them the read walks FantasyCalc's whole season (JEG-2271).
+    """
+    return ("?select=player_key&source=eq.fantasycalc&variant=eq.as_published"
+            f"&scoring=in.({','.join(FC_COMBOS.values())})&league_teams=eq.12&qb_slots=in.(1,2)"
+            f"&season=eq.{SEASON}&week=eq.{week}&bake_id=eq.{bake_id}")
+
+
 def save_fantasycalc(
     *,
     dry_run: bool,
@@ -225,6 +243,9 @@ def save_fantasycalc(
             f"({len(review)} in review). Never writing an empty save."
         )
 
+    bake_id = sized_bake_id(bake_id, clean)
+    clean = [dict(r, bake_id=bake_id) for r in sorted(clean, key=lambda r: -r["qb_slots"])]
+
     if dry_run:
         print(
             f"[dry-run] fantasycalc: would upsert {len(clean)} rows into "
@@ -241,11 +262,7 @@ def save_fantasycalc(
         }
 
     upsert_rows("source_trade_values", clean, USAT_UPSERT_CONFLICT_VERSIONED)
-    live = count_rows(
-        "source_trade_values",
-        f"?select=player_key&source=eq.fantasycalc&variant=eq.as_published"
-        f"&bake_id=eq.{bake_id}&season=eq.{SEASON}&week=eq.{week}",
-    )
+    live = count_rows("source_trade_values", saved_rows_params(week, bake_id))
     if live != len(clean):
         raise SystemExit(
             f"Fail closed: source_trade_values holds {live} rows for the "
@@ -275,7 +292,7 @@ def main() -> int:
     parser.add_argument(
         "--bake-id",
         default=None,
-        help="Override the bake_id (default: fcwk<week>_<utc-date>_v1).",
+        help="Override the bake_id (default: fcwk<week>_<utc-date>_v1). The save adds _n<1-QB rows>.",
     )
     parser.add_argument(
         "--dry-run",

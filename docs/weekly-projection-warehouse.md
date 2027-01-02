@@ -83,7 +83,7 @@ and does not stop the other sources. The run then exits 1, and
 from `source_projection_runs`:
 
 - A source is **stale** when its newest run is more than 26 h old, or when it has
-  never run. Every source alerts. Nothing is due after 2027-01-05 (offseason).
+  never run. Every source alerts. Nothing is due from 2027-01-12, the Tuesday after Week 18 (offseason).
 - It runs as a step in weekly-projection-warehouse.yml (`--warehouse-run`),
   where a stale Sleeper, CBS, nflverse schedule or nflverse injuries run fails
   the run. That step does not judge ESPN, which espn-weekly-store writes

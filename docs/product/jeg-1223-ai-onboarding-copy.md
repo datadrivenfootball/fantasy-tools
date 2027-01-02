@@ -26,7 +26,7 @@ IDs are for the implementer. Every string is a draft for Jeremy. Destinations ar
 |---|---|---|
 | `ai.h` | Find your best trade in Claude or ChatGPT | none |
 | `ai.body` | Give the chat your roster and the other team's, or your whole league's. It looks for trades that add value for you and still look fair to them on the trade charts, checks each one against both lineups and depth, and labels how natural a fit each one is. Answers include a link to the matching page on this site. | none |
-| `ai.cta` | Connect the tool | `https://jb-barrel-droid.github.io/fantasy-tools/connect/` |
+| `ai.cta` | Connect the tool | `https://ddf.galleryparkholdings.com/connect/` |
 | `ai.cta.note` | Data Driven Football is free, with no DDF account or sign-in. You add one web address as a custom connector in Claude or ChatGPT. You still need your own Claude or ChatGPT account, and whether you can add custom connectors depends on your plan and settings there. | none |
 
 ### Connected-user next step
@@ -56,7 +56,7 @@ The site cannot tell whether a reader's chat is connected, so this line is condi
 | ID | When | String |
 |---|---|---|
 | `ai.err.copy` | Clipboard write fails | Couldn't copy. Copy this link: `<url>` (matches today's fallback, `v2.js` `Copy this link:`) |
-| `ai.err.notconnected` | Help text on the connect page | If the chat answers without Data Driven Football numbers or a site link, it may not have used the DDF tool. Ask it to use Data Driven Football, or check that the tool is connected in that chat. [Connect the tool](https://jb-barrel-droid.github.io/fantasy-tools/connect/) |
+| `ai.err.notconnected` | Help text on the connect page | If the chat answers without Data Driven Football numbers or a site link, it may not have used the DDF tool. Ask it to use Data Driven Football, or check that the tool is connected in that chat. [Connect the tool](https://ddf.galleryparkholdings.com/connect/) |
 | `ai.err.names` | Help text | Names the tool can't match are listed so you can fix the spelling. It doesn't guess between players with the same name. |
 | `ai.err.league` | Help text | The tool covers 8, 10, 12 and 14 teams, with standard, half PPR or PPR scoring, superflex or not. |
 | `ai.err.busy` | Help text | The DDF tool is free and shared. If a chat says it's busy, wait a minute and ask again. |
@@ -102,7 +102,7 @@ The site cannot tell whether a reader's chat is connected, so this line is condi
 ## Acceptance checks for the implementer
 
 1. Every string in the copy pack appears verbatim, or with Jeremy's edits, and no other AI claim is added.
-2. `ai.cta` and `ai.err.notconnected` link exactly `https://jb-barrel-droid.github.io/fantasy-tools/connect/`, the same href as the footer's `Connect the tool` (the existing `test_v2_assist_render` footer check).
+2. `ai.cta` and `ai.err.notconnected` link exactly `https://ddf.galleryparkholdings.com/connect/`, the same href as the footer's `Connect the tool` (the existing `test_v2_assist_render` footer check).
 3. No homepage or Copy link string contains "tested", "import", "sync", "automatic", "same numbers", "guarantee", "will accept", "perfect", "Sleeper", "ESPN" or "Yahoo". A grep over the built page's AI block passes.
 4. The connected-user step never reads as a detected state: no checkmark, "you're connected" or similar.
 5. No string says or implies that the chat uses the reader's value basis or player overrides. Revisit when JEG-1225 ships and the live `read_state` check in claim 8 returns the custom values.

@@ -188,6 +188,9 @@ jobs:
           # ~/ddf-runner/artifacts, which GitHub's artifact API never sees (it
           # kept returning the last GitHub-hosted scrape, 2026-11-28). Newest
           # local artifact that passes the check first; none -> GitHub API.
+          # JEG-2145: the newest file on this runner can be an older pull than
+          # Supabase's (the other runner saved since), so the check compares the
+          # numbers and both lookups try the newest 3.
           while IFS= read -r zip; do
             [ -n "$zip" ] || continue
             rm -rf /tmp/espn-artifact
@@ -202,15 +205,21 @@ jobs:
             espn_csv=/tmp/espn-artifact/espn_projections.csv
             echo "ESPN scrape CSV from the local runner artifact $local_zip"
           else
-            run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=espn-projections&per_page=20" \
-              --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "main")][0].workflow_run.id' || true)
-            rm -rf /tmp/espn-artifact
-            if [ -n "$run_id" ] && [ "$run_id" != "null" ] \
-               && gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name espn-projections --dir /tmp/espn-artifact \
-               && python3 pipelines/check_espn_bake_csv.py /tmp/espn-artifact/espn_projections.csv; then
-              espn_csv=/tmp/espn-artifact/espn_projections.csv
-            else
-              echo "::warning title=bake-players::no usable ESPN scrape CSV (run ${run_id:-none}); ESPN stays on the committed anchor"
+            tried=""
+            while IFS= read -r run_id; do
+              [ -n "$run_id" ] || continue
+              tried="$tried $run_id"
+              rm -rf /tmp/espn-artifact
+              if gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name espn-projections --dir /tmp/espn-artifact </dev/null \
+                 && python3 pipelines/check_espn_bake_csv.py /tmp/espn-artifact/espn_projections.csv; then
+                espn_csv=/tmp/espn-artifact/espn_projections.csv
+                echo "ESPN scrape CSV from GitHub run $run_id"
+                break
+              fi
+            done < <(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=espn-projections&per_page=20" \
+                       --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "main")][:3][].workflow_run.id' || true)
+            if [ "$espn_csv" = data/inputs/espn_projections.csv ]; then
+              echo "::warning title=bake-players::no usable ESPN scrape CSV (GitHub runs tried:${tried:- none}); ESPN stays on the committed anchor"
             fi
           fi
           if ! python3 pipelines/projection_identity.py decide --force "${FORCE:-false}" \
@@ -673,12 +682,16 @@ jobs:
             #     status): main's report is newer, so it is kept and the rest
             #     of this run's output publishes beside it;
             #   - a rebuild input or output (fixture, week history, DDF legs,
-            #     projection inputs, config/, fidelity holds, the chain's own
-            #     dist files), or any other file this run also wrote: this
-            #     run's numbers are not the newest, so nothing is published and
-            #     a fresh run regenerates from current main (the handoff below).
+            #     projection inputs, config/, the chain's own dist files), or
+            #     any other file this run also wrote: this run's numbers are
+            #     not the newest, so nothing is published and a fresh run
+            #     regenerates from current main (the handoff below).
             #     A failed chain hands off only for a file it wrote itself: its
             #     status-only commit publishes beside newer inputs (JEG-1308);
+            #   - a newer fidelity pulse: main's pulse is kept and this run
+            #     publishes, unless the red holds it asks for differ from the
+            #     ones this run carries or cannot be compared; then a fresh
+            #     run regenerates (JEG-2179, pipelines/pulse_conflict.py);
             #   - anything else (code, docs, other reports): kept as main has
             #     it, and this run's files publish on top.
             # The publication is ONE normal commit on current main, built in a
@@ -715,7 +728,20 @@ jobs:
                 case "$path" in
                   dist/modules/source-import-health.json|dist/modules/github-actions.json|dist/modules/pipeline-checkpoints.json|dist/modules/monitoring-summary.json|dist/modules/ops-status.json)
                     if $ours; then keep_main+=(":(exclude)$path"); fi ;;
-                  data/fixtures/*|data/history/*|data/ddf-two-tier/*|data/inputs/*|config/*|dist/modules/fidelity-pulse.json|dist/modules/comparison-sources-data.json|dist/modules/comparison-chain-status.json|dist/modules/input-lineage.json|dist/modules/value-check.json)
+                  dist/modules/fidelity-pulse.json)
+                    # JEG-2179: the previous run's pulse is often committed during this
+                    # one. It voids this run only when the red holds differ, or when
+                    # they cannot be compared.
+                    if $ours || [ "$CHAIN_OUTCOME" = "success" ]; then
+                      git show "$tip:$path" > "$pub/pulse.json" || true
+                      git show "$candidate:data/fixtures/current/comparison-sources-data.json" > "$pub/fixture.json" || true
+                      if python3 pipelines/pulse_conflict.py "$pub/pulse.json" "$pub/fixture.json"; then
+                        keep_main+=(":(exclude)$path")
+                      else
+                        regen="$path"; break
+                      fi
+                    fi ;;
+                  data/fixtures/*|data/history/*|data/ddf-two-tier/*|data/inputs/*|config/*|dist/modules/comparison-sources-data.json|dist/modules/comparison-chain-status.json|dist/modules/input-lineage.json|dist/modules/value-check.json)
                     # A failed chain stages only status and health, so a newer
                     # input says nothing about that red status (JEG-1308).
                     if $ours || [ "$CHAIN_OUTCOME" = "success" ]; then regen="$path"; break; fi ;;

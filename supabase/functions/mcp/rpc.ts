@@ -1,7 +1,9 @@
 // JEG-1012: minimal stateless MCP (Streamable HTTP, JSON responses only).
 // JSON-RPC 2.0 dispatch, no Deno APIs, so it runs under node in the tests.
 
-import { checkTradeReplySize, type FetchValues, type FinderDeps, runTool, ToolInputError, ToolUnavailableError, TOOLS } from "./tools.ts";
+import { checkTradeReplySize, type FetchValues, type FinderDeps, type Profile, runTool, ToolInputError, ToolUnavailableError, TOOLS } from "./tools.ts";
+import { PUBLIC_TOOLS } from "./public.ts";
+import { PUBLIC_INSTRUCTIONS } from "./public-text.ts";
 import type { Deps } from "./state.ts";
 import { MCP_BUILD_SHA } from "./build.ts";
 
@@ -23,7 +25,7 @@ const INSTRUCTIONS =
   "If the user pastes a ```ddf-state block or a site link, call read_state first and continue from that work. " +
   "When the user wants to carry your work to the site (a trade, rosters, a player to target), call make_state and give them the block or link. " +
   "If a result says the pasted league has settings these tools do not apply, tell the user the numbers may differ from the site and point them to the link. " +
-  "DDF Value is the average of the four adjusted trade charts. If a name comes back ambiguous or not found, ask which player was meant instead of guessing.";
+  "DDF Value is the average of the adjusted trade charts, or of the projections when fewer than two charts are publishing. The tool result says which one is in use. If a name comes back ambiguous or not found, ask which player was meant instead of guessing.";
 
 // deno-lint-ignore no-explicit-any
 type Json = any;
@@ -35,7 +37,11 @@ const err = (id: Json, code: number, message: string) => ({
 });
 
 // Returns the JSON-RPC response, or null for a notification (HTTP 202).
-export async function handleRpc(msg: Json, fetchValues: FetchValues, deps?: Deps, finderDeps?: FinderDeps): Promise<Json | null> {
+// JEG-1906: profile "public" is mcp-public: its own tool list and instructions, and runTool's public profile.
+export async function handleRpc(
+  msg: Json, fetchValues: FetchValues, deps?: Deps, finderDeps?: FinderDeps, profile: Profile = "private",
+): Promise<Json | null> {
+  const pub = profile === "public";
   if (!msg || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") {
     return err(msg?.id, -32600, "Invalid Request");
   }
@@ -52,17 +58,17 @@ export async function handleRpc(msg: Json, fetchValues: FetchValues, deps?: Deps
           protocolVersion: SUPPORTED.includes(asked) ? asked : SUPPORTED[0],
           capabilities: { tools: { listChanged: false } },
           serverInfo: SERVER_INFO,
-          instructions: INSTRUCTIONS,
+          instructions: pub ? PUBLIC_INSTRUCTIONS : INSTRUCTIONS,
         },
       };
     }
     case "ping":
       return { jsonrpc: "2.0", id, result: {} };
     case "tools/list":
-      return { jsonrpc: "2.0", id, result: { tools: TOOLS } };
+      return { jsonrpc: "2.0", id, result: { tools: pub ? PUBLIC_TOOLS : TOOLS } };
     case "tools/call": {
       try {
-        const result = await runTool(String(params?.name ?? ""), params?.arguments ?? {}, fetchValues, deps, finderDeps);
+        const result = await runTool(String(params?.name ?? ""), params?.arguments ?? {}, fetchValues, deps, finderDeps, profile);
         checkTradeReplySize(String(params?.name ?? ""), result);
         return { jsonrpc: "2.0", id, result };
       } catch (e) {

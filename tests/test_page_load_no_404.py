@@ -51,7 +51,7 @@ def failed_requests(overrides=None):
         exe = chromium_executable(p)
         if exe is None:
             raise _render_env.unavailable("no Chromium available")
-        browser = p.chromium.launch(args=_render_env.HERMETIC_ARGS, executable_path=exe)
+        browser = _render_env.launch_chromium(p, exe)
         try:
             with serve(DIST, overrides) as base:
                 for path in PAGES:

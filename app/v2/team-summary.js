@@ -220,7 +220,7 @@
       const bench = t.thinBench && !weak ? `${lead ? " " : ""}Thin bench.` : "";
       const gaps = t.higher.concat(t.lower).sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap) || a.name.localeCompare(b.name));
       const gap = gaps.length ? gaps[0] : null;
-      const note = gap ? ` DDF Value (projections) prices ${gap.name} ${money(Math.abs(gap.gap))} ${gap.gap > 0 ? "above" : "below"} the adjusted trade charts, the biggest gap on ${subject ? "your" : "its"} roster.` : "";
+      const note = gap ? ` DDF Value (projections) prices ${gap.name} ${money(Math.abs(gap.gap))} DD ${gap.gap > 0 ? "above" : "below"} the adjusted trade charts, the biggest gap on ${subject ? "your" : "its"} roster.` : "";
       return `${lead}${bench}${note}`.trim();
     };
     if (ranked.length === 1) {

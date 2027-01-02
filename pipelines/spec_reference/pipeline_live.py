@@ -230,6 +230,41 @@ def projection_natives(data: dict, s: str, scoring: str) -> dict | None:
     return out or None
 
 
+def projection_holds(data: dict, s: str) -> set | None:
+    """JEG-1992, JEG-2081: the players projection `s` prices but we hold back. ESPN and CBS rest of season have no
+    per-player hold; Razzball's are the players rows with a reason in rz_held (JEG-555, JEG-611). Rows that carry it
+    as null and none with a reason = an empty set, nobody held (JEG-2190). None = unknown (no row carries the field),
+    and then nobody missing from it counts as 0. A saved week: saved_holds."""
+    if s in ("espn", "cbsros"):
+        return set()
+    if s != "razzball":
+        return None
+    if not any("rz_held" in p for p in data["players"]):
+        return None
+    return {int(p["player_key"]) for p in data["players"] if p.get("rz_held")}
+
+
+def saved_holds(data: dict, s: str, now: dict | None) -> set | None:
+    """JEG-2100: the holds for the prior week's run of projection `s`; `now` = its source dict this week. A week
+    saved with its holds uses them. One saved without cannot tell held from unlisted, so a player missing then is
+    unlisted then only if he is unlisted now (neither priced nor held)."""
+    if s in ("espn", "cbsros"):
+        return set()
+    if now is None or now.get("held") is None:
+        return None
+    held = ((data["prior"].get("sources") or {}).get(s) or {}).get("held")
+    return {int(k) for k in held} if held is not None else set(now["values"]) | now["held"]
+
+
+def view_holds(data: dict, s: str, week: int) -> set | None:
+    """JEG-2105: the holds of projection `s` when it is ahead of the view and priced on its saved copy of `week`: the
+    holds saved with it, never this week's players rows. A week saved without them is unknown (None)."""
+    if s in ("espn", "cbsros"):
+        return set()
+    held = (((week_doc(data, week) or {}).get("sources") or {}).get(s) or {}).get("held")
+    return {int(k) for k in held} if isinstance(held, list) else None
+
+
 def saved_natives(data: dict, s: str, scoring: str, week: int | None) -> dict | None:
     """A source's natives from its saved `week-<week>.json` entry (complete
     entries only). Saved weeks keep 1-QB natives only, so a superflex setting
@@ -329,7 +364,8 @@ def run_setting(data: dict, scoring: str, teams: int, sf: int, dropped: dict,
         nat = natives[s]
         reason = eligibility(data, s, nat, wview)
         served = served_week(data, s)
-        if not reason and nat and wview and served is not None and served > wview["week"]:
+        ahead = bool(wview and served is not None and served > wview["week"])
+        if not reason and ahead:
             # JEG-1177, no carry-forward: a source ahead of the view is priced
             # on its saved copy of the view's week.
             nat = saved_natives(data, s, scoring, wview["week"])
@@ -342,6 +378,8 @@ def run_setting(data: dict, scoring: str, teams: int, sf: int, dropped: dict,
             nat = None
         if nat:
             current[s] = {"family": fam, "values": nat, "status": reason or "eligible"}
+            if s in PROJECTIONS:
+                current[s]["held"] = view_holds(data, s, wview["week"]) if ahead else projection_holds(data, s)
         if reason:
             excluded.append({"key": s, "reason": reason})
             continue
@@ -353,11 +391,18 @@ def run_setting(data: dict, scoring: str, teams: int, sf: int, dropped: dict,
         pn = saved_natives(data, s, scoring, prior_week)
         if pn:
             prior[s] = {"family": fam, "values": pn}
+            if s in PROJECTIONS:
+                prior[s]["held"] = saved_holds({"prior": week_doc(data, prior_week)}, s, current.get(s))
     included, has_prior = vp.included_set(eligible, {s: s in prior for s in eligible})
     for s in eligible:
         if s not in included:
             excluded.append({"key": s, "reason": "no prior week"})
             current[s]["status"] = "no prior week"
+    used_prior = prior_week if has_prior else None
+    # JEG-2109: two weeks whose projections end at different NFL weeks are not compared; I does not change.
+    # The week compared is the view's (JEG-1782), as in value_reference.window_change.
+    changed = ((data["index"].get("window_changes") or {}).get(str(week)) or {})
+    has_prior = has_prior and not any(s in changed for s in included)
     res = vp.run(setting, data["pos_of"], current, prior if has_prior else None, included,
                  names=data["names"], lineup=lineup, hidden=hidden)
     cur = res["current"]
@@ -407,7 +452,7 @@ def run_setting(data: dict, scoring: str, teams: int, sf: int, dropped: dict,
                     "bench_share": setting.bench_share},
         "week": {"view": wview is not None, "week": week, "newest": (wview or {}).get("newest"),
                  "on_newest": (wview or {}).get("on_newest"), "total": (wview or {}).get("total"),
-                 "prior_week": prior_week if has_prior else None},
+                 "prior_week": used_prior},
         "included": cur["included"], "excluded": excluded, "has_prior_week": has_prior,
         "pie": cur["pie"], "bench_share_applied": cur["bench_share_applied"],
         "bench_share_readout": cur.get("bench_share_readout"),
@@ -419,7 +464,10 @@ def run_setting(data: dict, scoring: str, teams: int, sf: int, dropped: dict,
     }
 
 
-def build(paths: dict | None = None, only: list | None = None) -> dict:
+def build(paths: dict | None = None, only: list | None = None,
+          setting_extra: dict | None = None) -> dict:
+    """setting_extra: Setting fields for every setting (JEG-1745: pie_basis,
+    budget_per_team); None = the defaults."""
     paths = {**default_paths(), **(paths or {})}
     data = load(paths)
     dropped: dict = {}
@@ -430,7 +478,7 @@ def build(paths: dict | None = None, only: list | None = None) -> dict:
         sid = setting_id(sc, t, sf)
         if only and sid not in only:
             continue
-        settings[sid] = run_setting(data, sc, t, sf, dropped, lineup)
+        settings[sid] = run_setting(data, sc, t, sf, dropped, lineup, setting_extra)
     prior_weeks = {s["week"]["prior_week"] for s in settings.values()}
     return {
         "schema": SCHEMA,

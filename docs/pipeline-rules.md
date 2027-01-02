@@ -183,6 +183,13 @@ See also: `docs/modular-pipeline.md` for the four-stage flow these rules guard.
   tie-broken by greatest bake_id; fail-closed when no created_at exists).
   `import_supabase_references._select_latest_bake` is the single choke
   point; every reader of a versioned table goes through it.
+- A FantasyCalc save takes three requests, and one that dies halfway leaves
+  its rows behind (2 of 306 saves in 2026, JEG-2258). Its `bake_id` ends in
+  its 1-QB row count (`..._v1_n565`; superflex rows are posted first), and
+  the import, import health, the fidelity pulse and week history skip a save
+  with fewer rows (`lib/trade_value_reads.is_unfinished`). An id without a
+  count is trusted as before: USA Today and FantasyPros also save in two
+  requests and do not carry one yet; CBS fits in one.
 - Post-write verification counts are scoped to the new bake_id, never the
   whole week grain (which now legitimately holds multiple versions).
 - Unique index: `source_trade_values_bake_version_uidx` on
@@ -191,6 +198,21 @@ See also: `docs/modular-pipeline.md` for the four-stage flow these rules guard.
   was retired (sql/migrations/006) after all three as-published savers
   (usatoday, fantasypros, fantasycalc) moved to the versioned grain; the
   legacy player_norm grain was made bake-aware (sql/migrations/005).
+- Reads of `source_trade_values` (JEG-2047): `order=week.desc&limit=1` reads
+  the source's whole range, and `order=id` for one week or a small source
+  walks the primary key past every other row. Both can reach the 8 s REST
+  limit. Use `pipelines/lib/trade_value_reads.py`, which orders by scoring
+  first so `source_trade_values_lookup_idx` (source, scoring, season, week,
+  variant) answers. The `[sbclient-retry]` log line names the request.
+- PostgREST reuses one plan for every value, and a plain `qb_slots=eq.1` or
+  `bake_id=eq.X` makes that plan use `source_trade_values_bake_version_uidx`,
+  which walks the source's whole season per page (21,337 pages against 1,359;
+  the hourly vintage check timed out on it). Ask with `ONE_QB`, and for the
+  newest save with `newest_save_rows`: it looks the save up, reads only its
+  rows, and goes on to the one before while a save is unfinished. The importer
+  and the vintage check use it. The fidelity pulse and week history need the
+  older saves too and read them all. To judge a read, EXPLAIN the reused plan
+  (`explain (generic_plan)`), not only the one for fixed values.
 
 ## 8. Import health gates fixture updates
 
@@ -241,3 +263,34 @@ See also: `docs/modular-pipeline.md` for the four-stage flow these rules guard.
   Rule"). Each source gets: raw snapshot format, parser/normalizer,
   fail-closed identity matching, reference artifact update, and a test proving
   nulls, zeros, and player keys behave correctly.
+- Post-rebuild validation (`make validate-data` in rebuild-chain.yml) runs the
+  unit tests against the freshly rebuilt candidate fixture, not the committed
+  one. A test that builds rows from `data/fixtures/current/` must pick the
+  players it needs by value (for example the anchor's top N per position),
+  never by key order: dict order is alphabetical, and a new snapshot can make
+  the first N names all worthless. JEG-2026 (2026-12-21): ESPN's Dec 21
+  snapshot priced none of the 12 alphabetical full_12 TEs, the USA Today
+  reindex test fed an all-zero TE pie, the reindex failed closed as designed,
+  and no rebuild published from 00:24 UTC that day. To replay a failed chain's
+  candidate, extract `data/fixtures/current/*.json` from the tarball in
+  `~/ddf-runner/artifacts/<run>/1/candidate-evidence/candidate-evidence.zip`.
+- Snapshot vintages are New York calendar days (`nfl_week.today_ny`), the same
+  calendar as the content week (Tuesday flip). Never pass `date -u +%F` as a
+  vintage: from 00:00 UTC Tuesday to midnight ET Monday that is already the
+  next week. JEG-2044 (2026-12-22): a CBS ROS pull at 03:26 UTC Monday night
+  was filed as Week 16, matched the Week 15 capture, and post-rebuild
+  validation (`test_week_history` "prior week identical to the served
+  values") correctly refused to publish.
+  Capture weeks (`capture_calendar` in the CBS ROS and Razzball savers) use
+  the same New York day, and so do `projection_capture.capture_phase`
+  (Sunday = the New York Sunday) and `required_cells` (the current week is
+  `capture_week(now)`). The due times stay UTC clock times on the week's
+  dates, because the schedules they follow (pg_cron) run in GMT (JEG-1377).
+  JEG-2045 (2026-12-22): before JEG-2044 eight CBS and four Razzball
+  Monday-night pulls held the next week's midweek slot. Weeks 13-16 were
+  re-filed or removed (stage 1 of `tools/jeg2045_redate_captures.py`, backup
+  in `source_projection_captures_jeg2045_backup`); the seven batches of
+  weeks 7-12 (stage 2) follow once the dated `EXCEPTED_GAPS` for the slots
+  they empty (cbs week 12, razzball weeks 8 and 10: captures lost to the UTC
+  bug) are on main (Jeremy 2026-12-22, "A"). Saturday-night pulls (Sunday in UTC)
+  still hold some `sunday` slots; see the follow-up on JEG-2045.

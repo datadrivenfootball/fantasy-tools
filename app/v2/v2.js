@@ -240,13 +240,17 @@
   // JEG-870: the pulse's hold on a source, from the published data: "red" (held, out of the blend, "Paused this
   // week"), "amber" (JEG-726: lagging, still in DDF Value, a refresh pending) or null. Derived sections carry the
   // root's hold.
-  function sourceHoldLevel(publisher) {
+  function sourceHold(publisher) {
     const sources = (window.TradeValueComparisonData && window.TradeValueComparisonData.sources) || {};
     for (const section of [publisher, `${publisher}_adjusted`, `${publisher}_vorp`]) {
       const hold = sources[section] && (sources[section].validationHold || sources[section].promotionHold);
-      if (hold) return hold.hold_level === "amber" ? "amber" : "red";
+      if (hold) return hold;
     }
     return null;
+  }
+  function sourceHoldLevel(publisher) {
+    const hold = sourceHold(publisher);
+    return hold && (hold.hold_level === "amber" ? "amber" : "red");
   }
   // JEG-870: a held source's divergence is not a reading this week, so it never gets the in-range check. The chip
   // is the hold marker instead, in the existing hold words: an amber flag for a lag hold, "Paused" for a red hold.
@@ -254,8 +258,12 @@
   function holdChip(publisher, level, opts) {
     const name = PUBLISHER_NAMES[publisher] || publisher;
     const amber = level === "amber";
-    const word = amber ? "Lagging" : "Paused";
-    const message = amber ? `${name} is lagging: included in DDF Value, a refresh is pending.`
+    const hold = amber ? sourceHold(publisher) : null;
+    // JEG-2381: one star's number is very low. The source is up to date, so it is not "lagging".
+    const star = hold && hold.stage === "scrape_validity" && hold.low_star;
+    const word = star ? "One low number" : amber ? "Lagging" : "Paused";
+    const message = star ? `${name}'s number for ${star.name} is unusually low.`
+      : amber ? `${name} is lagging: included in DDF Value, a refresh is pending.`
       : `${name} is paused this week: temporarily held for a data check.`;
     const chip = document.createElement("span");
     chip.className = `v2-div-chip is-hold is-${amber ? "lag" : "paused"}`;
@@ -470,6 +478,13 @@
     return info;
   }
   // JEG-912: a rounding residue never shows a sign ("-0.0" is "0.0").
+  // JEG-1912: the DD unit (v2.css) after a DDF number. Nothing for another source or a missing value.
+  function appendDdUnit(node, v, key) {
+    if (!Number.isFinite(v) || !isDdfKey(key)) return;
+    const unit = document.createElement("span");
+    unit.className = "v2-dd-suf";
+    node.appendChild(unit);
+  }
   const fmt = v => { if (!Number.isFinite(v)) return "—"; const text = v.toFixed(1); return text === "-0.0" ? "0.0" : text.replace("-", "−"); };
 
   // JEG-502 (Jeremy, 2026-10-09): every active NFL player is searchable. A player no source
@@ -1979,6 +1994,7 @@
         if (col.cls === "num") {
           if (Number.isFinite(v)) {
             td.textContent = fmt(v);
+            appendDdUnit(td, v, col.source);
             appendLowConfidence(td, row, col.source);
             // JEG-1059: the badge next to the value the reader set (our DDF Value only).
             if (col.source === DDF_KEY) appendOverrideFlag(td, row);
@@ -2156,6 +2172,7 @@
     const v = row.values[key];
     if (Number.isFinite(v)) {
       big.textContent = fmt(v);
+      appendDdUnit(big, v, key);
       appendLowConfidence(big, row, key);
       // JEG-1059: the badge next to the value the reader set.
       if (key === DDF_KEY) appendOverrideFlag(big, row);
@@ -2300,6 +2317,7 @@
       td.className = "num";
       td.dataset.source = item.key;
       td.textContent = fmt(value);
+      appendDdUnit(td, value, item.key);
       appendLowConfidence(td, row, item.key);
       // JEG-1059: the badge on our composite, which is the value the reader set.
       if (ddf && item.key === DDF_KEY) appendOverrideFlag(td, row);
@@ -4319,6 +4337,9 @@
   let mathTipOwner = null;
   let mathTipOpenedAt = 0;
   const fmtTotal = n => n.toLocaleString("en-US", {maximumFractionDigits: 0});
+  // Three decimals turn a small factor into one digit (FantasyCalc prints thousands: 0.005936 read "0.006"), and
+  // published x factor no longer gave the value on the next line. Under 0.1 the tip shows four significant digits.
+  const fmtFactor = f => (Math.abs(f) < 0.1 ? f.toPrecision(4) : f.toFixed(3));
   function mathTipLines(p, chart, cell) {
     const name = PUBLISHER_NAMES[chart] || chart;
     const item = (targetsView && targetsView.infoByKey[chart]) || (view && view.infoByKey && view.infoByKey[chart]);
@@ -4334,7 +4355,7 @@
     lines.push([`${name}${week} (original)`, String(math.native)]);
     const totalsNote = math.anchorTotal !== null && math.chartTotal !== null
       ? `${fmtTotal(math.anchorTotal)} (anchor total) ÷ ${fmtTotal(math.chartTotal)} (${name} total)` : "";
-    lines.push(["× rescale factor", math.factor.toFixed(3), totalsNote]);
+    lines.push(["× rescale factor", fmtFactor(math.factor), totalsNote]);
     lines.push(["= rescaled value", fmt(cell.value)]);
     if (cell.gap !== null && Number.isFinite(p.ours)) {
       lines.push(["− our value", fmt(p.ours)]);
@@ -5614,7 +5635,7 @@
         line.append(document.createTextNode(`${row.name} `));
         if (Number.isFinite(v)) {
           const b = document.createElement("b");
-          b.textContent = fmt(v);
+          b.textContent = fmt(v) + (isDdfKey(result.key) ? " DD" : "");
           line.appendChild(b);
           appendLowConfidence(line, row, result.key);
           // JEG-1059: the badge next to the value the reader set.
@@ -5626,7 +5647,7 @@
       });
       const t = document.createElement("p");
       t.className = "v2-cbreak-total";
-      t.textContent = total === null ? "Total: incomplete" : `Total ${fmt(total)}`;
+      t.textContent = total === null ? "Total: incomplete" : `Total ${fmt(total)}${isDdfKey(result.key) ? " DD" : ""}`;
       col.appendChild(t);
       grid.appendChild(col);
     });
@@ -5634,7 +5655,7 @@
     sum.className = `v2-cbreak-net ${result.net === null ? "" : netLabel(result.net).cls}`;
     sum.textContent = result.net === null
       ? "Receive − give: incomplete. A missing value is never counted as zero."
-      : `Receive − give = ${fmtGap(result.net)} ${sourceMeta(result.key).method === "vorp" ? "value above waivers points" : "trade-value points"}`;
+      : `Receive − give = ${fmtGap(result.net)}${isDdfKey(result.key) ? " DD" : ""} ${sourceMeta(result.key).method === "vorp" ? "value above waivers points" : "trade-value points"}`;
     td.append(grid, sum);
     tr.appendChild(td);
     return tr;
@@ -5862,9 +5883,12 @@
         net.appendChild(node);
       } else {
         give.textContent = fmt(result.give);
+        appendDdUnit(give, result.give, result.key);
         get.textContent = fmt(result.receive);
+        appendDdUnit(get, result.receive, result.key);
         const n = netLabel(result.net);
         net.append(document.createTextNode(n.text));
+        appendDdUnit(net, result.net, result.key);
         const why = document.createElement("span");
         why.className = `delta ${n.cls}`;
         why.textContent = n.label;

@@ -1045,6 +1045,32 @@ class Parsers(unittest.TestCase):
                                                             divs[0]["player_key"]))
         json.dumps(runs)  # serialisable for PostgREST
 
+    def test_history_rows_projection_source_week_not_null(self):
+        """Projection sources have chart_week=None and stored_week=None; divergence rows must
+        fall back to content_week so the NOT NULL constraint on fidelity_divergences.week is met.
+        JEG-2280."""
+        env = ProjEnv()
+        env.pub[2] = ("Jahmyr Gibbs", "RB", dict(PROJ[2][2], half="20.7"))  # publisher differs → divergence row
+        ident = fp.Identity.load(PLAYERS + FILLER)
+        _r, div = env.run()
+        doc = env.doc  # full pulse document; ProjEnv.run() also stores it here
+        self.assertTrue(div, "expected at least one divergence for razzball")
+        # Verify the source result has no chart/stored week but has content_week
+        r = doc["sources"][0]
+        self.assertIsNone(r.get("chart_week"))
+        self.assertIsNone(r.get("stored_week"))
+        self.assertIsNotNone(r.get("content_week"))
+        runs, divs = fp.history_rows(doc, {"razzball": div}, ident)
+        self.assertEqual(1, len(runs))
+        # NOT NULL columns on fidelity_runs that are relevant here
+        for col in ("run_id", "check_name", "season", "week"):
+            self.assertIsNotNone(runs[0].get(col), f"runs[0][{col!r}] is None")
+        self.assertTrue(len(divs) >= 1, "expected at least one divergence row")
+        # NOT NULL columns on fidelity_divergences (the table that was being refused)
+        for col in ("run_id", "check_name", "season", "week", "scoring_format", "divergence_type", "checked_at"):
+            self.assertIsNotNone(divs[0].get(col), f"divs[0][{col!r}] is None")
+        self.assertIsInstance(divs[0]["week"], int, "divergence row week must be an integer")
+
 
 if __name__ == "__main__":
     unittest.main()

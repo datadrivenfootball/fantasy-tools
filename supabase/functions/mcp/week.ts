@@ -71,9 +71,15 @@ interface Result {
  * `missing_sources` in structuredContent, a week line after the settings line, and `wk=` on the site
  * link when a week was asked for (read by the site's week selector, JEG-1176 part B; until that ships the site ignores it).
  */
-export function withWeek<R extends Result>(result: R, data: WeekFields | null, asked: number | null): R {
+export function withWeek<R extends Result>(result: R, data: WeekFields | null, asked: number | null,
+  profile: "private" | "public" = "private"): R {
   if (!data || result.isError) return result;
-  const fields = {
+  // JEG-1906: the public server's results carry the week only, never what was included or left out.
+  const fields = profile === "public" ? {
+    week: data.week ?? null,
+    default_week: data.default_week ?? null,
+    weeks: data.weeks ?? [],
+  } : {
     week: data.week ?? null,
     default_week: data.default_week ?? null,
     weeks: data.weeks ?? [],
@@ -81,7 +87,7 @@ export function withWeek<R extends Result>(result: R, data: WeekFields | null, a
     missing_sources: data.missing_sources ?? [],
   };
   let text = result.content[0]?.text ?? "";
-  const line = weekLine(data);
+  const line = weekLine(profile === "public" ? { ...data, missing_sources: [] } : data);
   if (line) {
     // The one-line answer (structuredContent.summary) stays first.
     const summary = typeof result.structuredContent?.summary === "string" ? result.structuredContent.summary : "";

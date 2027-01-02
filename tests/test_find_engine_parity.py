@@ -25,12 +25,16 @@ SET = """([id, value]) => { const el = document.getElementById(id); el.value = v
 
 # The page's cards, as printed.
 READ_PAGE = r"""() => {
+  // The page can move their valuation to DDF itself, in a week with too few analyst charts.
+  const isDdf = id => document.getElementById(id).value.startsWith('DDF'), on = {you: isDdf('your-valuation'), them: isDdf('their-valuation')};
+  // JEG-1912: a number carries the DD unit when its side is on DDF, and only then.
+  const unit = (t, ddf) => !ddf || t === null ? t : t.endsWith(' DD') ? t.slice(0, -3) : t + ' (no DD unit)';
   const txt = (a, sel) => { const el = a.querySelector(sel); return el ? el.textContent.trim() : null; };
   const cards = sel => [...document.querySelectorAll(sel + ' [data-offer]')].map(a => ({
     partner: a.dataset.partner, give: a.dataset.give, receive: a.dataset.receive,
     // Natural fit 2 (Jeremy, 2026-11-19): each side's starters change is on the card's lineup block, trade value leads.
-    you: txt(a, '[data-lineup="you"] .lm-d'), them: txt(a, '[data-lineup="them"] .lm-d'), edge: txt(a, '[data-trade-value]')}));
-  const picks = [...document.querySelectorAll('#pickup-cards [data-pickup]')].map(a => ({add: a.dataset.add, drop: a.dataset.drop, gain: a.querySelector('.gain').textContent.trim()}));
+    you: unit(txt(a, '[data-lineup="you"] .lm-d'), on.you), them: unit(txt(a, '[data-lineup="them"] .lm-d'), on.them), edge: unit(txt(a, '[data-trade-value]'), on.you)}));
+  const picks = [...document.querySelectorAll('#pickup-cards [data-pickup]')].map(a => ({add: a.dataset.add, drop: a.dataset.drop, gain: unit(a.querySelector('.gain').textContent.trim(), on.you)}));
   return {natural: cards('#natural-table'), neutral: cards('#all-table'), picks, status: document.getElementById('search-status').textContent};
 }"""
 
@@ -45,7 +49,10 @@ ORACLE = r"""(o) => {
   const POS = ['QB', 'RB', 'WR', 'TE'];
   const LISTED = ['cbs', 'usatoday', 'fantasypros', 'fantasycalc', 'espn', 'cbsros', 'razzball'];
   // The engine's priced players (the rows every page reads): QB/RB/WR/TE with a DDF Value or a listed source value.
-  const rows = C.getAllRows().filter(r => POS.includes(r.pos) && r.values && (finite(r.values.ddf_value) || LISTED.some(k => finite(r.values[k]) && !(r.estimated || {})[k])));
+  // JEG-2143 (Jeremy, 2026-12-29): a current analyst chart that does not price a player counts 0, never the engine's estimate.
+  const analystOn = ['cbs', 'usatoday', 'fantasypros'].filter(k => C.getSourceInfo().some(i => i.key === k && i.available));
+  const zeroed = r => ({...r, values: {...r.values, ...Object.fromEntries(analystOn.filter(k => (r.estimated || {})[k]).map(k => [k, 0]))}});
+  const rows = C.getAllRows().filter(r => POS.includes(r.pos) && r.values && (finite(r.values.ddf_value) || LISTED.some(k => finite(r.values[k]) && !(r.estimated || {})[k]))).map(zeroed);
   const byKey = new Map(rows.map(r => [String(r.player_key), r]));
   const resolve = p => {
     if (p.key && byKey.has(String(p.key))) return byKey.get(String(p.key));
@@ -62,7 +69,6 @@ ORACLE = r"""(o) => {
   const available = new Set(info.filter(i => i.available).map(i => i.key));
   const gate = F.CHART_KEYS.filter(k => available.has(k));
   // Two of the three analyst charts are enough for their average (Jeremy 2026-11-18, option A).
-  const analystOn = ['cbs', 'usatoday', 'fantasypros'].filter(k => available.has(k));
   const analyst = analystOn.length >= 2 ? analystOn : null;
   const shape = C.getRosterShape();
   const expected = F.expectedDepth(C.getAdjustmentWeights().allocation, C.getState().teams);
@@ -77,7 +83,7 @@ ORACLE = r"""(o) => {
   const cands = rows.filter(r => finite(r.values.ddf_value) && !rostered.has(String(r.player_key)))
     .sort((a, b) => b.values.ddf_value - a.values.ddf_value || String(a.player_key).localeCompare(String(b.player_key)))
     .map(r => ({key: String(r.player_key), name: r.name, pos: r.pos, team: r.team || ''}));
-  const all = new Map(C.getAllRows().map(r => [String(r.player_key), r]));
+  const all = new Map(C.getAllRows().map(r => [String(r.player_key), zeroed(r)]));
   const view = W.viewFor({'DDF': 'ddf', 'DDF (Projection based)': 'projections', 'Market': 'market', 'FantasyCalc': 'src:fantasycalc'}[o.your], null);
   const wres = W.evaluateAll({shape, weights, expected, chartKeys: analyst, rosterSize: W.rosterSizeOf(shape), byes: window.TradeValueByes ? window.TradeValueByes.byes : null,
     status: W.statusFreshness(window.TradeValueStatus || null, Date.now()), view}, W.rowsFor(entries, all).rows, W.rowsFor(W.dedupe(cands, entries).kept, all).rows);
@@ -135,7 +141,7 @@ ORACLE = r"""(o) => {
 }"""
 
 # waivers.html's best adds, as printed.
-READ_WAIVERS = r"""() => [...document.querySelectorAll('#adds [data-pickup]')].map(a => ({add: a.dataset.add, drop: a.dataset.drop, gain: a.querySelector('.wa-gain b').textContent.trim()}))"""
+READ_WAIVERS = r"""() => [...document.querySelectorAll('#adds [data-pickup]')].map(a => ({add: a.dataset.add, drop: a.dataset.drop, gain: a.querySelector('.wa-gain b').textContent.trim().replace(/ DD$/, '')}))"""
 
 VALUATION_CASES = [("DDF", "Market", "Analyst charts"), ("DDF (Projection based)", "FantasyCalc", "Live market (FantasyCalc)")]
 
