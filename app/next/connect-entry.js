@@ -407,6 +407,7 @@
     var rec = kept(), card = $("recognized");
     if (!rec || !rec.importSettings || !card || card.hidden || !DDF.engine || !DDF.engine.apply) return;
     if (rec.source !== "sleeper" && rec.source !== "espn") return;
+    if (rec.settingsUsed) return;   /* JEG-1728: Next already used them, and the reader may have changed them since */
     try { DDF.engine.apply(rec.importSettings); } catch (e) { /* settings.html asks */ }
   }
   /* Next. A league that waits brings all its settings with it, also after a reload, when the read card is gone. */

@@ -120,6 +120,7 @@
     } catch (e) { /* not kept: still waiting */ }
     if (!done) return "failed";
     delete rec.settingsWait; delete rec.settingsBase;
+    rec.settingsUsed = true;   /* Back, then Next again: what was read is not applied over them (connect-entry.js applyImported) */
     DDF.state.set("pasted", rec);
     DDF.state.remove("editwas");
     return "written";

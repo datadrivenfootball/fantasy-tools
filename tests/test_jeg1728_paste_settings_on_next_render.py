@@ -819,6 +819,27 @@ class EveryWayToRead(TwoLeagues):
                 self.assert_come_back(page, new)
                 self.assertEqual(page.errors, [])
 
+    def test_back_then_next_again_leaves_the_settings_in_use_alone(self):
+        """Next, a change on League settings, Back to this page as the browser kept it (see ReadFromTheBox), Next again: what
+        the platform gave is not applied a second time, so the reader's change stays."""
+        next_held = """() => { const a = document.getElementById('connect-next');
+            a.addEventListener('click', e => e.preventDefault(), {once: true}); a.click(); }"""
+        for start in (self.edit, self.again):
+            for way in ("sleeper", "espn"):
+                with self.subTest(start=start.__name__, way=way):
+                    page = self.start("new tab")
+                    start(page)
+                    self.read_by(page, way)
+                    page.evaluate(next_held)
+                    self.assertNotIn("settingsWait", json.loads(self.record(page)))
+                    page.evaluate("() => { DDF.engine.apply({teams: 10}); window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true})); }")
+                    used = self.settings(page)
+                    self.assertEqual(used["teams"], 10)
+                    self.assertTrue(page.is_visible("#recognized"), "the read card is still there, with its Next")
+                    page.evaluate(next_held)
+                    self.assertEqual(self.settings(page), used)
+                    self.assertEqual(page.errors, [])
+
     def test_keep_my_current_rosters_gives_back_the_waiting_league_and_keep_my_league_the_old_one(self):
         page = self.start("new tab")
         self.read_new(page)

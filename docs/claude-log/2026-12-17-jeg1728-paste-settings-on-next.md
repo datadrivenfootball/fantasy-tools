@@ -110,6 +110,15 @@ read while editing, they required this tab to stay on the old settings, which wi
 rule forbids. They now require the saved settings not to move. Their Keep my league check is unchanged. The Sleeper one also
 requires the tab to be on the Sleeper league's own settings (Half PPR, 8 teams, one superflex).
 
+Sixth version (2027-01-01, after the full run and the automatic review of `ce5dbe693`):
+- Next marks the league's settings as used (`settingsUsed`, `setup-entry.js` useWaiting), and `applyImported` stops there. Before,
+  Back to this page as the browser kept it, then Next again, put the platform's settings over the reader's own changes. The
+  guard main has for "Paste rosters again" had gone; the mark also covers a plain edit.
+- New test `test_back_then_next_again_leaves_the_settings_in_use_alone` (edit and paste again, Sleeper and ESPN): all 4 cases
+  fail without the guard and pass with it. The file: 61 passed. That test on the public build (one value-grid cell): passed.
+- `tests/node/public_engine_parity_check.cjs` lists `reload`, which the public engine now has. Shard 3 failed on that list.
+- `test_public_engine_parity`, `test_engine_exports`, `test_edit_teams`, `test_edit_league`: 27 passed.
+
 ### Claimed, not confirmed
 - The real browser back-forward cache: the test sends its event by hand, because headless Chromium did not keep the page.
 - Full gate on the pushed head: pending. Live site check after merge: pending.
