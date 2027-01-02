@@ -177,8 +177,8 @@ function step(mock, choice = {}) {
 // The mock before the last step; the mock itself when nothing has been done.
 function undo(mock) { return mock.before || mock; }
 
-// The mock against its first plan: DraftGamePlan.check, which already leaves
-// unpriced players out of the roster total and the miss. roster and difference
+// The mock against its first plan: DraftGamePlan.check, which leaves
+// players we have no price for out of the roster total. roster and difference
 // are null when any skill player on our roster is unpriced; pricedRoster is
 // the priced-only total, and unpriced names who is left out.
 function compare(mock, model) {

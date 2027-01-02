@@ -161,7 +161,7 @@ const CHECKS = {
     assert.deepEqual([got.landed, got.miss, got.targets, got.openSpots], [want.landed, want.miss, want.targets, 0]);
     assert.deepEqual(got.value, { ...want.value, pricedRoster: want.value.roster, unpriced: [] });
     assert.equal(got.landed.got, done.plan.spots.filter(x => x.status === "target" && SKILL.includes(s.model.pos[x.key]) && done.state.picks.some(p => p[0] === x.key && p[1] === 0)).length);
-    assert.equal(got.miss.sales, done.room.sales.filter(x => done.plan.prices[x.key] && s.model.prices.ours[x.key] != null).length);
+    assert.equal(got.miss.sales, done.room.sales.filter(x => done.plan.prices[x.key]).length);
     assert.deepEqual(Play.record(done, s.model).result, got);
     const early = Play.compare(begin(s), s.model);
     assert.deepEqual([early.miss.average, early.landed.got], [null, 0]); assert(early.openSpots > 0);

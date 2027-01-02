@@ -282,21 +282,20 @@ function check(firstPlan, state, model) {
   const derived = C.derive(state, model), me = derived.teams[state.me], skill = k => SKILL.includes(model.pos[k]);
   // A player is priced by us when ours[k] is not null/undefined; a real $0 or $1 price counts.
   const priced = k => model.prices.ours[k] != null;
-  const sales = salesOf(firstPlan, state, model);
-  // Exclude any player we have no price for from the miss — a missing value is never zero.
-  const known = sales.filter(x => x.expected != null && priced(x.key));
-  const mean = f => (known.length ? cents(sum(known, f) / known.length) : null);
+  // The miss is the sale against Should sell, so it needs no price of ours.
+  const sales = salesOf(firstPlan, state, model), known = sales.filter(x => x.expected != null), mean = f => (known.length ? cents(sum(known, f) / known.length) : null);
   const targets = fates(firstPlan, derived.sold, state.me).filter(t => skill(t.key));
   const expected = Object.fromEntries(sales.map(x => [x.key, x.expected]));
   const roster = me.roster.filter(r => r.slot !== "OVER");
-  // Skill players on our roster with no price are left out of the value total.
+  // A missing price is never $0: he is left out of the roster's total, and with him
+  // out it can't be set against the plan, so the difference is null.
   const unpricedKeys = roster.filter(r => skill(r.key) && !priced(r.key)).map(r => r.key);
-  const got = worth(roster.filter(r => !skill(r.key) || priced(r.key)), model);
+  const counted = roster.filter(r => skill(r.key) && priced(r.key)), got = unpricedKeys.length && !counted.length ? null : worth(counted, model);
   return { available: true, v: 1, league: { teams: state.league.teams.length, budget: me.budget, slots: { ...state.league.slots } },
     openSpots: sum(SKILL.concat(Object.keys(E.FLEX_ELIGIBLE), "BN"), s => me.open[s] || 0), moneyLeft: me.budgetLeft,
     landed: { got: targets.filter(t => t.status === "got").length, of: targets.length }, targets,
     miss: { sales: known.length, average: mean(x => Math.abs(x.price - x.expected)), bias: mean(x => x.price - x.expected) },
-    value: { plan: firstPlan.value, roster: got, difference: cents(got - firstPlan.value) },
+    value: { plan: firstPlan.value, roster: got, difference: unpricedKeys.length ? null : cents(got - firstPlan.value) },
     roster: roster.map(r => ({ key: r.key, slot: r.slot, paid: r.price, expected: expected[r.key] == null ? null : expected[r.key] })),
     unpriced: { count: unpricedKeys.length, keys: unpricedKeys } };
 }

@@ -227,47 +227,33 @@ const CHECKS = {
     assert(hot.prices[rb][0] > plain.prices[rb][0]); assert.equal(hot.prices[wr][0], plain.prices[wr][0]);
   },
 
-  // A player on our roster with no price from us is left out of roster value and
-  // the average miss; a real $0 or $1 price still counts; no NaN even when everyone
-  // is unpriced. JEG-2303.
+  // A missing price is never $0 (JEG-2303): he is left out of the roster's total and
+  // named, and the difference from the plan is null. A real $0 or $1 still counts.
+  // The miss is against Should sell, so a missing price of ours doesn't touch it.
   unpricedPlayers() {
     const { state, model } = setup(), first = G.first(state, model);
-    const targets = first.spots.filter(s => s.status === "target");
-    const bought = order.find(k => !targets.some(t => t.key === k));  // a player not in the plan
-    const rivalTarget = targets.find(s => model.pos[s.key] === "WR");  // a WR in the plan
+    const without = (...ks) => { const ours = { ...model.prices.ours }; ks.forEach(k => { delete ours[k]; }); return { ...model, prices: { ...model.prices, ours } }; };
+    const at = (k, v) => ({ ...model, prices: { ...model.prices, ours: { ...model.prices.ours, [k]: v } } });
+    const [a, b] = order.filter(k => ["RB", "WR"].includes(model.pos[k])), s = sell(sell(state, a, 0, 20), b, 0, 15);
+    const all = G.check(first, s, model), one = G.check(first, s, without(a)), none = G.check(first, s, without(a, b));
+    assert.deepEqual(all.unpriced, { count: 0, keys: [] });
+    assert.equal(all.value.difference, Math.round((all.value.roster - first.value) * 100) / 100);
 
-    // (1) No unpriced players: unpriced count is 0, value matches the priced total.
-    const s0 = sell(state, bought, 0, 20);  // we bought someone
-    const c0 = G.check(first, s0, model);
-    assert.deepEqual(c0.unpriced, { count: 0, keys: [] });
-    assert(c0.value.roster > 0);
+    assert.deepEqual(one.unpriced, { count: 1, keys: [a] });
+    assert(one.value.roster > 0 && one.value.roster < all.value.roster);
+    assert.equal(one.value.difference, null);
 
-    // (2) One unpriced player on our roster: left out of value and miss.
-    // This fails on main because check counts the player as $0.
-    const m1 = { ...model, prices: { ...model.prices, ours: { ...model.prices.ours } } };
-    delete m1.prices.ours[bought];
-    const c1 = G.check(first, s0, m1);
-    assert.deepEqual(c1.unpriced, { count: 1, keys: [bought] });
-    assert.equal(c1.value.roster, 0);        // only player is unpriced, so 0 (not a $0 lie)
-    assert.equal(c1.miss.sales, 0);          // bought's sale excluded from known
-    assert.equal(c1.miss.average, null);     // no known sales left
+    assert.equal(none.unpriced.count, 2);
+    assert.deepEqual([none.value.roster, none.value.difference], [null, null]);
 
-    // (3) An unpriced player among plan targets sold to a rival: excluded from miss, not our roster.
-    const s2 = sell(state, rivalTarget.key, 5, 30);
-    const m2 = { ...model, prices: { ...model.prices, ours: { ...model.prices.ours } } };
-    delete m2.prices.ours[rivalTarget.key];
-    const c2 = G.check(first, s2, m2);
-    assert.deepEqual(c2.unpriced, { count: 0, keys: [] });  // not on our roster
-    assert.equal(c2.miss.sales, 0);          // rivalTarget excluded from known
-    assert.equal(c2.miss.average, null);
+    [one, none].forEach(c => assert.deepEqual(c.miss, all.miss));
+    assert.equal(all.miss.sales, 2);
 
-    // (4) Everyone on our roster is unpriced: no NaN, clear report.
-    const m3 = { ...model, prices: { ...model.prices, ours: {} } };
-    const c3 = G.check(first, s0, m3);
-    assert(c3.unpriced.count >= 1 && c3.unpriced.keys.includes(bought));
-    assert.equal(c3.value.roster, 0);
-    assert.equal(typeof c3.value.difference, "number");  // not NaN
-    assert.equal(c3.miss.average, null);
+    [0, 1].forEach(v => { const c = G.check(first, s, at(a, v)); assert.equal(c.unpriced.count, 0); assert.equal(typeof c.value.difference, "number"); });
+
+    // Bought by a rival: nothing of ours is missing, and the sale still counts in the miss.
+    const his = G.check(first, sell(state, a, 5, 30), without(a));
+    assert.deepEqual([his.unpriced.count, his.miss.sales], [0, 1]);
   },
 
   // The browser loads the same files with no require.
