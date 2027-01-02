@@ -34,7 +34,8 @@ import sbclient  # noqa: E402
 # The calendar is pipelines/nfl_week.py (one week rule). This dashboard is
 # labelled by GAME week (Thursday flip): the week whose games it covers.
 # BUMP the season there every August (runbook).
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pipelines"))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [os.path.join(ROOT, "pipelines"), ROOT]  # week_state imports lib.final_week from the repo root
 import nfl_week  # noqa: E402
 import week_state  # noqa: E402
 
