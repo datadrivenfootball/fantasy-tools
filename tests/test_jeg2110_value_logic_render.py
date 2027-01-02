@@ -90,6 +90,19 @@ def number(text: str) -> float:
     return float(text.replace(",", "").rstrip("%"))
 
 
+def strip_commit_subject(text: str, subject: str) -> str:
+    """Remove the first (and only) occurrence of the printed commit subject from text.
+
+    The Provenance section wraps the commit subject in parentheses:
+    "from commit <hash> (<subject>). Every value..."
+    A subject that contains "NaN", "undefined" or "()" should not fail the check, so
+    the whole "(subject)" unit is removed at once — its exact rendered form.  Every
+    other occurrence of those strings in the page (chart sentences, other Provenance
+    text) is unaffected.
+    """
+    return text.replace(f"({subject})", "", 1)
+
+
 class ValueLogicStates(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -426,7 +439,8 @@ class ValueLogicStates(unittest.TestCase):
             self.assertIsNone(order)
             self.assertNotIn("Indexed charts match", dict(read["obs"])["Deploy gate on the pie holds"])
         everything = read["page"] + "".join(c["text"] for c in read["cards"].values()) + "".join(t["text"] for t in self.trace[state])
-        self.assertNotRegex(everything, r"NaN|undefined|\b0 charts|\b0 ranked pairs|\(\s*\)")
+        clean = strip_commit_subject(everything, self.data[state]["meta"]["commit_subject"])
+        self.assertNotRegex(clean, r"NaN|undefined|\b0 charts|\b0 ranked pairs|\(\s*\)")
 
 
     # JEG-2110 Q2: the weights every projection is paid on have their own row whenever a trade chart is shown.
@@ -488,6 +502,40 @@ class OpenMathReviewQuestions(unittest.TestCase):
                 "| MR-01 to MR-03, MR-05 | Closed as questions | x |\n| MR-06 (a) | Decided 2026-10-16 | x |\n"
                 "| MR-07 | Carried | closed later, see MR-08 |\n\n## Next\n| MR-09 | Closed | x |\n")
         self.assertEqual(bve.closed_math_review_ids(text), {"MR-01", "MR-02", "MR-03", "MR-05", "MR-06"})
+
+
+class CommitSubjectStrippingTests(unittest.TestCase):
+    """Offline tests for strip_commit_subject (JEG-2430).
+
+    No browser or dist build required; each runs in under a second.
+    """
+
+    _PATTERN = r"NaN|undefined|\b0 charts|\b0 ranked pairs|\(\s*\)"
+
+    def test_subject_with_parens_passes_after_stripping(self):
+        # The Provenance section wraps the commit subject in (): "from commit abc1234 (add real main() tests)."
+        # That "()" inside the subject must not fail the check after the whole "(subject)" is stripped.
+        subject = "add real main() tests"
+        page = f"from commit abc1234 ({subject}). Every value is read from the chart engine."
+        # Old assertion (without stripping) rejects it — the "()" inside the subject is still visible:
+        self.assertRegex(page, self._PATTERN)
+        # New assertion (with stripping) accepts it — the whole "(subject)" unit is removed at once:
+        clean = strip_commit_subject(page, subject)
+        self.assertNotRegex(clean, self._PATTERN)
+
+    def test_empty_parens_in_chart_sentence_still_fails_after_stripping(self):
+        # "()" that is NOT the commit subject must still be caught, even after the subject is stripped.
+        subject = "add real main() tests"
+        page = f"across the () charts in this week's values\nfrom commit abc1234 ({subject})."
+        clean = strip_commit_subject(page, subject)
+        self.assertRegex(clean, self._PATTERN)
+
+    def test_empty_parens_elsewhere_in_provenance_still_fails_after_stripping(self):
+        # A bare "()" elsewhere in the Provenance section (not the commit subject wrapper) must still be caught.
+        subject = "add real main() tests"
+        page = f"from commit abc1234 ({subject}). Built by pipeline.py () at 2027-01-01."
+        clean = strip_commit_subject(page, subject)
+        self.assertRegex(clean, self._PATTERN)
 
 
 if __name__ == "__main__":
