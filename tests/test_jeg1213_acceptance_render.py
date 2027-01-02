@@ -13,20 +13,23 @@ from urllib.parse import parse_qs, urlsplit
 
 from tests import _render_env
 from tests._league_render import browser_on_build, fixture, open_page, seed, wait_opps
-from tests._served_weeks import route_pinned_weeks
 from tests.test_v2_league_parsed_render import espn_league_text
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def open_pinned_page(browser, base):
-    """open_page with every source on the newest served week (tests/_served_weeks.py). A source still on last week
-    (2026-11-17: USA Today) is left out of the newer week, so the finder's per-team columns and the fit explanations
-    show an em dash instead of the numbers these two tests measure."""
-    context = browser.new_context(viewport={"width": 1366, "height": 768}, accept_downloads=True)
-    route_pinned_weeks(context, ROOT / "dist")
-    return open_page(browser, base, context=context)
+# These two market assertions need the three open charts supplied by the
+# server's held-proof fixture. Put the week pin on that same served copy:
+# routing payloads from ROOT/dist would replace its pinned holds (and
+# suppress market totals on a week with two actual publisher holds).
+PINNED_MARKET_CHARTS = ["fantasycalc", "fantasypros", "usatoday"]
+MARKET_PRECONDITION = """() => {
+  const C=window.TradeValueCurveControls, F=window.TradeValueFinder;
+  const available=new Set(C.getSourceInfo().filter(s=>s.available).map(s=>s.key));
+  const row=window.TradeValueLeague.ui.result?.rows?.[0];
+  return {engine:F.CHART_KEYS.filter(k=>available.has(k)).sort(), needed:F.MIN_CHARTS,
+    opportunity:[...(row?.fitDetails?.ctx?.chartKeys || [])].sort()}; }"""
 
 
 CLIPBOARD = """Object.defineProperty(navigator, 'clipboard', {configurable: true,
@@ -64,6 +67,12 @@ def show_all(page):
 
 
 class Jeg1213AcceptanceRenderTest(unittest.TestCase):
+    def assert_pinned_market(self, page):
+        actual = page.evaluate(MARKET_PRECONDITION)
+        self.assertGreaterEqual(len(actual["engine"]), actual["needed"], actual)
+        self.assertEqual(actual["engine"], PINNED_MARKET_CHARTS, actual)
+        self.assertEqual(actual["opportunity"], PINNED_MARKET_CHARTS, actual)
+
     def test_transfer_menu_explains_actions_and_fits_phone(self):
         with browser_on_build() as (browser, base):
             for width in (1366, 390):
@@ -317,10 +326,11 @@ class Jeg1213AcceptanceRenderTest(unittest.TestCase):
             page.context.close()
 
     def test_opportunity_order_projection_position_and_fit_explanations(self):
-        with browser_on_build() as (browser, base):
-            page = open_pinned_page(browser, base)
+        with browser_on_build(pin_weeks=True) as (browser, base):
+            page = open_page(browser, base)
             seed(page, "4team")
             wait_opps(page)
+            self.assert_pinned_market(page)
             fold = page.locator("#v2LgOppsTable .v2-lg-fold-btn").first
             if fold.count():
                 fold.click()
@@ -361,10 +371,11 @@ class Jeg1213AcceptanceRenderTest(unittest.TestCase):
     def test_summary_columns_and_numeric_and_text_filters_use_current_team_values(self):
         required = {"rank", "team", "rosterF", "starterF", "benchF", "rosterM", "starterM", "benchM", "altRank", "projRank", "disagree", "under", "over",
                     "rosterP", "starterP", "benchP", "strengths", "weaknesses", "allocationQB", "allocationRB", "allocationWR", "allocationTE"}
-        with browser_on_build() as (browser, base):
-            page = open_pinned_page(browser, base)
+        with browser_on_build(pin_weeks=True) as (browser, base):
+            page = open_page(browser, base)
             seed(page, "4team")
             wait_opps(page)
+            self.assert_pinned_market(page)
             totals = page.evaluate(TOTALS)
             by_team = {t["id"]: t for t in totals["teams"]}
             row_opponents = page.evaluate("() => Object.fromEntries(window.TradeValueLeague.ui.result.rows.map(r=>[r.id,r.opponentId]))")
